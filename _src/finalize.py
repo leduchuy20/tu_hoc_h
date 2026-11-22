@@ -23,6 +23,7 @@ PAGES = [
     "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html",
     "lam_viec_voi_claude/lam_viec_voi_claude.html",
     "word_form/word_form.html",
+    "passage/oxford5000-passages/index.html",
     "MOS/word/WORD/Hoc MOS Word/So tay MOS Word (ban web offline).html",
     "MOS/excel/EXCEL/TuHoc_Excel/So_tay_MOS_Excel_2019.html",
     "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/So tay MOS PowerPoint.html",
@@ -104,6 +105,10 @@ def strip(s, tag):
     return re.sub(r"<!-- " + tag + r" START.*?<!-- " + tag + r" END -->\n?", "", s, flags=re.S)
 
 def main():
+    try:  # nối liên khoá + khối OXX cho Passage (phải chạy TRƯỚC khi chèn khối và băm)
+        import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import xlink; xlink.main()
+    except Exception as e:
+        print("xlink lỗi (bỏ qua):", e)
     h = hashlib.sha1()
     for rel in PAGES:
         p = os.path.join(R, rel)

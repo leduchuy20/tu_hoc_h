@@ -16,7 +16,7 @@ def goc_tu():
     open(os.path.join(R,"goc_tu.html"),"w",encoding="utf8").write(s); print("goc_tu.html", len(s))
 def word_form():
     fam = rd("word_form","families.txt")
-    data = "const FAM_RAW = " + json.dumps(fam, ensure_ascii=False) + ";\nconst NB = " + rd("word_form","nb.json").strip() + ";\n" + rd("word_form","items.js") + "\n" + rd("word_form","lessons.js")
+    data = "const FAM_RAW = " + json.dumps(fam, ensure_ascii=False) + ";\nconst NB = " + rd("word_form","nb.json").strip() + ";\nconst OX = " + (rd("word_form","ox.json").strip() if os.path.exists(os.path.join(S,"word_form","ox.json")) else "{}") + ";\n" + rd("word_form","items.js") + "\n" + rd("word_form","lessons.js")
     s = rd("word_form","shell.html").replace("/*CSS*/", rd("word_form","style.css")).replace("/*APP*/", rd("word_form","app.js")).replace("/*DATA*/", data)
     os.makedirs(os.path.join(R,"word_form"), exist_ok=True)
     open(os.path.join(R,"word_form","word_form.html"),"w",encoding="utf8",newline="\n").write(s); print("word_form/word_form.html", len(s))
@@ -24,6 +24,10 @@ def hub():
     s = rd("hub","hub_shell.html").replace("/*CH*/", json.dumps(json.loads(rd("hub","ch.json")), ensure_ascii=False))
     open(os.path.join(R,"index.html"),"w",encoding="utf8").write(s); print("index.html", len(s))
 w = sys.argv[1] if len(sys.argv) > 1 else "all"
+try:
+    import xlink; xlink.main()   # cập nhật ox.json (Word form) và ch.json "ox" (trang tổng) trước khi dựng
+except Exception as e:
+    print("xlink lỗi (bỏ qua):", e)
 if w in ("goc_tu","all"): goc_tu()
 if w in ("word_form","all"): word_form()
 if w in ("hub","all"): hub()

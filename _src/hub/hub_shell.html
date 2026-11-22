@@ -41,6 +41,15 @@ h2 small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
 .stat b{font-size:24px;letter-spacing:-.02em;display:block;line-height:1.1}
 .stat span{font-size:13px;color:var(--muted)}
 .up{color:var(--ok)}
+/* Hôm nay cần ôn */
+.due{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.due a,.due div.dz{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);padding:16px 18px;border-top:4px solid var(--c,var(--acc))}
+.due a:hover{transform:translateY(-2px)}
+.due .dn{font-size:30px;font-weight:800;line-height:1.1}
+.due .dn small{font-size:14px;font-weight:600;color:var(--muted)}
+.due .dl{font-weight:700}.due .dm{font-size:13px;color:var(--muted)}
+.due a.zero .dn{color:var(--ok)}
+.due-empty{padding:16px 18px;color:var(--muted)}
 .btn{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;text-decoration:none;font-size:14.5px;transition:transform .15s}
 .btn:hover{transform:translateY(-1px)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
@@ -142,6 +151,15 @@ const dayNum = () => { const d = new Date(); return Math.floor((d.getTime() - d.
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const countKeys = p => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(p)) n++; } catch (e) {} return n; };
 
+// Các khoá có ôn tập ngắt quãng (SRS): mọi khoá lưu ngày đến hạn d = số ngày local (cùng công thức dayNum).
+const DUE = [
+  { icon: "📒", c: "#0f766e", name: "Sổ từ vựng", key: "stv:srs", href: "tu_vung/so_tu_vung.html#/srs", unit: "thẻ" },
+  { icon: "📖", c: "#b45309", name: "Oxford 5000 qua đoạn văn", key: "ox5k_srs", href: "passage/oxford5000-passages/index.html#review", unit: "từ" },
+  { icon: "🔤", c: "#0e7490", name: "Word form · họ từ", key: "wf:srs", href: "word_form/word_form.html#/srs", unit: "họ từ" },
+  { icon: "🧠", c: "#7c3aed", name: "Tâm lý học hành vi", key: "tlhh_srs", href: "tam_ly_hoc/tam_ly_hoc_hanh_vi.html#review", unit: "câu" },
+  { icon: "🏫", c: "#15924a", name: "Hiểu & dạy HS THCS", key: "thcs_srs", href: "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html#review", unit: "câu" }
+];
+function dueOf(k) { const s = get(k, {}), t = dayNum(); let n = 0, all = 0; Object.values(s || {}).forEach(v => { if (v && typeof v.d === "number") { all++; if (v.d <= t) n++; } }); return { n, all }; }
 // Mỗi khoá: nơi lưu tiến độ + cách đọc. Thêm khoá mới = thêm 1 object vào mảng này (xem CLAUDE.md).
 const COURSES = [
   { id: "goc", group: "Ngôn ngữ", icon: "🧬", c: "#e2560b", name: "Gốc từ tiếng Anh",
@@ -171,6 +189,13 @@ const COURSES = [
       const srs = get("wf:srs", {}), t = dayNum(), due = Object.values(srs).filter(s => s && s.d <= t).length, pr = get("wf:prac", {}), last = get("wf:last", null);
       const ex = [Object.keys(srs).length + " họ từ đang ôn", (pr.r || 0) + " câu luyện làm đúng", "Kỷ lục game: " + get("wf:game", 0) + " điểm"]; if (due) ex.unshift("🔁 " + due + " thẻ đến hạn ôn");
       return { done, extra: ex, last: last === null ? null : String(last), hot: due > 0 }; } },
+  { id: "ox", group: "Ngôn ngữ", icon: "📖", c: "#b45309", name: "Oxford 5000 qua đoạn văn",
+    desc: "114 đoạn A1→C1 phủ 4.982 từ · đọc hiểu, phân tích câu, dịch ngược, nghe chép, luyện gõ, ôn SRS",
+    file: "passage/oxford5000-passages/index.html", list: CH.ox, href: id => "passage/oxford5000-passages/index.html#p" + id, unit: "đoạn", rule: "nộp bài đọc hiểu của đoạn",
+    read() { const done = {}; CH.ox.forEach(x => { const r = get("ox5k_rc_" + x[0], null); if (r && r.sub) done[x[0]] = 1; });
+      const L = get("ox5k_learned", []), d = dueOf("ox5k_srs"), cur = get("ox5k_cur", null);
+      const ex = [L.length + "/4.982 từ đã thuộc"]; if (d.n) ex.unshift("🔁 " + d.n + " từ đến hạn ôn");
+      return { done, extra: ex, last: cur === null ? null : String(cur + 1), hot: d.n > 0 }; } },
   { id: "mw", group: "Tin học văn phòng (MOS)", icon: "📝", c: "#2b579a", name: "MOS Word 2019 🔒",
     desc: "Sổ tay ôn thi MO-100: 6 chương kỹ năng, lời giải 24 project, quiz · đường đi lệnh động",
     file: "MOS/word/WORD/Hoc MOS Word/khoa.html", list: CH.mw, href: id => "MOS/word/WORD/Hoc MOS Word/khoa.html#" + id, unit: "chương", rule: "tick “Đã nắm” mọi kỹ năng của chương",
@@ -228,6 +253,8 @@ function render(first) {
   for (let d = t - 13; d <= t; d++) { const v = snap[d], p = before(d); days.push({ d, v: v != null && p != null ? Math.max(0, v - p) : 0 }); }
   const mx = Math.max(1, ...days.map(x => x.v));
   const groups = [...new Set(COURSES.map(c => c.group))];
+  const dueRows = DUE.map(x => Object.assign({}, x, dueOf(x.key))).filter(x => x.all > 0).sort((a, b) => b.n - a.n);
+  const dueTotal = dueRows.reduce((a, x) => a + x.n, 0), dueTop = dueTotal ? dueRows[0] : null;
   const hr = new Date().getHours(), hi = hr < 11 ? "Chào buổi sáng ☀️" : hr < 14 ? "Chào buổi trưa 🌤️" : hr < 18 ? "Chào buổi chiều 🌇" : "Chào buổi tối 🌙";
   document.getElementById("app").innerHTML = `
   <section class="hero">
@@ -237,6 +264,7 @@ function render(first) {
       <p class="muted" style="margin:0 0 16px;max-width:520px">Tất cả khoá tự học của bạn ở một chỗ: tiến độ từng khoá, chương đang học dở và đường tắt để học tiếp ngay.</p>
       ${(() => { const s = st.map((x, i) => ({ x, c: COURSES[i] })).filter(o => o.x.next && o.x.started); const o = s[0] || st.map((x, i) => ({ x, c: COURSES[i] })).find(o => o.x.next);
         return o ? `<a class="btn" href="${o.c.href(o.x.next[0])}">▶ Học tiếp: ${esc(o.c.name)}</a>` : ""; })()}
+      ${dueTop ? ` <a class="btn ghost" href="${dueTop.href}">🔁 Ôn ${dueTotal} thẻ đến hạn</a>` : ""}
     </div>
     <div class="card hero-r ${first ? "fade" : ""}" style="animation-delay:.08s">
       <div class="big-ring">${ring(done / total, "var(--acc)", 150, 14)}<b>${Math.round(done / total * 100)}%<small>${done}/${total} bài · chương</small></b></div>
@@ -247,6 +275,10 @@ function render(first) {
       </div>
     </div>
   </section>
+
+  <h2>🔁 Hôm nay cần ôn <small>${dueTotal ? dueTotal + " thẻ đến hạn trong mọi khoá" : "thẻ ôn tập ngắt quãng (SRS) của các khoá"}</small></h2>
+  ${dueRows.length ? `<div class="due">${dueRows.map(x => `<a class="card ${x.n ? "" : "zero"}" style="--c:${x.c}" href="${x.href}"><span class="dl">${x.icon} ${esc(x.name)}</span><span class="dn">${x.n ? x.n : "✓"} <small>${x.n ? x.unit + " đến hạn" : "đã ôn xong"}</small></span><span class="dm">${x.all} ${x.unit} đang ôn · ${x.n ? "Ôn ngay →" : "Mở"}</span></a>`).join("")}</div>`
+    : `<div class="card due-empty">Chưa có thẻ ôn tập nào. Đánh dấu “thuộc” trong Sổ từ vựng, Oxford 5000, Word form hoặc các khoá tâm lý để chúng xuất hiện ở đây theo lịch.</div>`}
 
   <h2>▶ Học tiếp <small>chương kế tiếp của từng khoá</small></h2>
   <div class="next">${st.map((s, i) => { const c = COURSES[i];
@@ -293,7 +325,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {

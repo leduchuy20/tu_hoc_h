@@ -12,6 +12,7 @@ Lệnh: `python _src/build.py all` → dựng `goc_tu.html` + `index.html`, rồ
 
 | File | Việc |
 |---|---|
+| `xlink.py` | nối từ vựng liên khoá: khối OXX cho Passage, `word_form/ox.json`, `hub/ch.json["ox"]` (finalize & build tự gọi) |
 | `finalize.py` | chèn khối PWA / HUB-BACK / MOBILE-FIX vào mọi trang trong `PAGES`, tạo `sw.js` từ `sw_template.js`. Chạy lại sau mọi lần sửa tay một trang. |
 | `sw_template.js` | khuôn service worker (`__VERSION__`, `__CORE__` được điền tự động) |
 Sửa nội dung khoá Gốc từ = sửa `_src/goc_tu/data.js` rồi dựng lại (không sửa trực tiếp goc_tu.html).

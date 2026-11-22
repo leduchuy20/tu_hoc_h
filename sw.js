@@ -1,9 +1,9 @@
 // Service worker của Góc tự học — FILE sw.js Ở THƯ MỤC GỐC ĐƯỢC TẠO TỰ ĐỘNG từ _src/sw_template.js bởi _src/finalize.py. Đừng sửa sw.js bằng tay.
 // Trang HTML: lấy bản mới từ mạng trước (chờ tối đa 4 giây), mất mạng thì dùng bản đã lưu → học offline được.
 // File khác (icon, manifest) và Google Fonts: dùng bản đã lưu, chưa có thì tải rồi lưu.
-const VERSION = "gth-eaa7b580ac";
+const VERSION = "gth-3b77c2e775";
 const FONTS = "gth-fonts";
-const CORE = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "index.html", "goc_tu.html", "ngu_phap/ngu-phap-tieng-anh-A-Z.html", "japan/TiengNhat_N5.html", "tu_vung/so_tu_vung.html", "tam_ly_hoc/index.html", "tam_ly_hoc/tam_ly_hoc_hanh_vi.html", "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html", "lam_viec_voi_claude/lam_viec_voi_claude.html", "word_form/word_form.html", "MOS/word/WORD/Hoc MOS Word/khoa.html", "MOS/excel/EXCEL/TuHoc_Excel/khoa.html", "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/khoa.html"];
+const CORE = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "index.html", "goc_tu.html", "ngu_phap/ngu-phap-tieng-anh-A-Z.html", "japan/TiengNhat_N5.html", "tu_vung/so_tu_vung.html", "tam_ly_hoc/index.html", "tam_ly_hoc/tam_ly_hoc_hanh_vi.html", "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html", "lam_viec_voi_claude/lam_viec_voi_claude.html", "word_form/word_form.html", "passage/oxford5000-passages/index.html", "MOS/word/WORD/Hoc MOS Word/khoa.html", "MOS/excel/EXCEL/TuHoc_Excel/khoa.html", "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/khoa.html"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
