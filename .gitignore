@@ -1,0 +1,12 @@
+# Bản sao lưu trước mỗi đợt sửa — chỉ giữ trên máy
+_backup/
+# Bản Word song song của Ngữ pháp / Tiếng Nhật — không cần cho web
+*.docx
+~$*
+# File hệ thống Windows / Google Drive / macOS
+desktop.ini
+Thumbs.db
+.DS_Store
+# Python
+__pycache__/
+*.pyc

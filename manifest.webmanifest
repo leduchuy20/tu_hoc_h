@@ -1,0 +1,22 @@
+{
+  "name": "Góc tự học",
+  "short_name": "Góc tự học",
+  "description": "Kho khoá tự học: gốc từ, ngữ pháp tiếng Anh, tiếng Nhật N5, sổ từ vựng, tâm lý học",
+  "lang": "vi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f2ea",
+  "theme_color": "#f6f2ea",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Ôn từ vựng (SRS)", "short_name": "Ôn từ vựng", "url": "./tu_vung/so_tu_vung.html#/srs" },
+    { "name": "Gốc từ tiếng Anh", "short_name": "Gốc từ", "url": "./goc_tu.html" },
+    { "name": "Tiếng Nhật N5", "short_name": "Tiếng Nhật", "url": "./japan/TiengNhat_N5.html" }
+  ]
+}

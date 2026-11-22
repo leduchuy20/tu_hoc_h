@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Góc tự học — Bảng theo dõi các khoá học</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f2ea;--paper:#fffdf8;--ink:#1f1b14;--muted:#6f685b;--line:#e7dfd0;--soft:#efe9dc;--acc:#e2560b;--ok:#15924a;--shadow:0 1px 0 rgba(31,27,20,.04),0 10px 28px -14px rgba(31,27,20,.22)}
+body.dark{--bg:#16140f;--paper:#201d17;--ink:#f1ebdf;--muted:#a59d8e;--line:#353026;--soft:#2b271f;--shadow:0 10px 28px -14px rgba(0,0,0,.6)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,4vw,40px) 80px}
+.top{display:flex;align-items:center;gap:12px;padding:18px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em}
+.logo{display:inline-flex;gap:3px}.logo i{width:9px;height:22px;border-radius:4px;display:block;animation:bob 2.4s ease-in-out infinite}
+.logo i:nth-child(1){background:#2563eb}.logo i:nth-child(2){background:#e2560b;animation-delay:.2s}.logo i:nth-child(3){background:#15924a;animation-delay:.4s}.logo i:nth-child(4){background:#7c3aed;animation-delay:.6s}
+@keyframes bob{0%,100%{transform:none}50%{transform:translateY(-4px)}}
+.date{margin-left:auto;color:var(--muted);font-size:14px;font-weight:600}
+.icon-btn{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;font-size:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.fade{animation:up .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+h1{font-size:clamp(30px,4.5vw,48px);line-height:1.1;letter-spacing:-.03em;margin:.15em 0 .3em;font-weight:800}
+h2{font-size:24px;letter-spacing:-.02em;margin:38px 0 14px;font-weight:800;display:flex;align-items:center;gap:10px}
+h2 small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
+.kicker{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.muted{color:var(--muted)}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:stretch;margin-top:6px}
+.hero-l{padding:28px}
+.hero-r{padding:24px;display:flex;align-items:center;gap:22px}
+.big-ring{width:150px;height:150px;flex:none;position:relative}
+.big-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;letter-spacing:-.03em;line-height:1;text-align:center}
+.big-ring b small{display:block;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:0;margin-top:4px}
+.ring circle{fill:none}.ring .bgc{stroke:var(--soft)}.ring .fg{stroke-linecap:round;transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1)}
+.stats{display:flex;flex-direction:column;gap:12px}
+.stat b{font-size:24px;letter-spacing:-.02em;display:block;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.up{color:var(--ok)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;text-decoration:none;font-size:14.5px;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.col{background:var(--c);color:#fff}
+/* continue strip */
+.next{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.nx{display:flex;flex-direction:column;gap:6px;padding:16px;text-decoration:none;border-top:4px solid var(--c);transition:transform .2s}
+.nx:hover{transform:translateY(-3px)}
+.nx .c{font-size:12.5px;font-weight:700;color:var(--c)}
+.nx .t{font-weight:700;line-height:1.35}
+.nx .go{margin-top:auto;font-size:13px;color:var(--muted);font-weight:600}
+.nx.fin{border-top-color:var(--ok)}
+/* activity */
+.act{padding:20px 22px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:12px}
+.bars div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bars i{display:block;width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:var(--acc);min-height:3px;transition:height .9s cubic-bezier(.2,.8,.2,1)}
+.bars i.zero{background:var(--soft)}
+.bars span{font-size:11px;color:var(--muted)}
+.bars em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--acc);min-height:14px}
+/* courses */
+.courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:16px}
+.course{padding:22px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.course::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--c)}
+.ch{display:flex;gap:14px;align-items:flex-start}
+.ic{width:52px;height:52px;flex:none;border-radius:15px;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--c) 14%,transparent)}
+.ch h3{margin:0;font-size:19px;letter-spacing:-.01em;line-height:1.3}
+.ch p{margin:3px 0 0;font-size:14px;color:var(--muted)}
+.mini-ring{margin-left:auto;width:66px;height:66px;flex:none;position:relative}
+.mini-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:15px}
+.bar{height:9px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--c);transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.chip.hl{background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details{border-top:1px dashed var(--line);padding-top:10px}
+summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--muted);list-style:none;display:flex;align-items:center;gap:6px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";transition:transform .2s;display:inline-block}
+details[open] summary::before{transform:rotate(90deg)}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:10px}
+.list a{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;text-decoration:none;padding:4px 6px;border-radius:8px;line-height:1.35}
+.list a:hover{background:var(--soft)}
+.list .dot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;margin-top:1px}
+.list a.ok .dot{background:var(--c);border-color:var(--c);color:#fff}
+.list a.ok span{color:var(--muted)}
+.list a.cur{background:color-mix(in srgb,var(--c) 10%,transparent);font-weight:700}
+.note{margin-top:40px;padding:16px 20px;font-size:14px;color:var(--muted)}
+.note b{color:var(--ink)}
+/* sao lưu & cài app */
+.sync{padding:20px 22px;margin-top:38px;display:grid;gap:10px}
+.sync h3{margin:0;font-size:19px}
+.sync p{margin:0;color:var(--muted);font-size:14.5px}
+.sync .row{display:flex;flex-wrap:wrap;gap:8px}
+.sync .msg{font-size:14px;font-weight:600;min-height:20px}
+.sync .msg.ok{color:var(--ok)}.sync .msg.err{color:#b91c1c}
+@media (max-width:600px){
+  .wrap{padding-bottom:110px}
+  .bars{gap:3px}.bars div:nth-child(even) span{visibility:hidden}
+  summary{padding:10px 0;font-size:15px}
+  .list a{padding:9px 8px;font-size:14.5px}
+  .acts .btn{padding:11px 16px}
+  .sync .row .btn{flex:1 1 140px;justify-content:center}
+}
+@media (max-width:860px){.hero{grid-template-columns:1fr}.courses{grid-template-columns:1fr}.list{grid-template-columns:1fr}.hero-r{flex-direction:column;align-items:flex-start}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Góc tự học">
+<script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
+<!-- PWA END -->
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="logo"><i></i><i></i><i></i><i></i></span>Góc tự học</div>
+    <span class="date" id="today"></span>
+    <button class="icon-btn" id="theme" title="Đổi giao diện sáng/tối">🌙</button>
+  </header>
+  <div id="app"></div>
+  <section class="card sync" id="sync">
+    <h3>💾 Sao lưu & chuyển tiến độ</h3>
+    <p>Tiến độ lưu riêng trong từng trình duyệt — máy tính, điện thoại và bản mở bằng file trên máy là ba nơi khác nhau. Xuất ra file <code>.json</code> ở nơi này rồi nhập ở nơi kia để học tiếp đúng chỗ.</p>
+    <div class="row">
+      <button class="btn" id="exBtn">⬇ Xuất tiến độ</button>
+      <label class="btn ghost" tabindex="0">⬆ Nhập tiến độ<input type="file" id="imFile" accept=".json,application/json" hidden></label>
+      <button class="btn ghost" id="installBtn" hidden>📲 Cài thành app</button>
+    </div>
+    <p id="iosTip" hidden>📲 Trên iPhone/iPad: mở bằng Safari → nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> để cài như app.</p>
+    <div class="msg" id="syncMsg"></div>
+  </section>
+  <div class="card note">
+    💡 <b>Tiến độ được đọc trực tiếp từ từng khoá học</b> (dữ liệu lưu trong trình duyệt). Hãy mở trang này và các khoá học bằng <b>cùng một trình duyệt</b> để số liệu khớp nhau (nếu mở bằng file trên máy, dùng Chrome hoặc Edge). Trang tự cập nhật khi bạn quay lại từ tab khoá học.
+    Biểu đồ hoạt động chỉ ghi nhận vào những ngày bạn mở trang này.
+  </div>
+</div>
+<script>
+const CH = {"np": [["ch1", "Nền tảng: Câu và các thành phần câu"], ["ch2", "Danh từ (Nouns)"], ["ch3", "Mạo từ (Articles: a / an / the / Ø)"], ["ch4", "Đại từ (Pronouns)"], ["ch5", "Từ hạn định và Lượng từ (Determiners & Quantifiers)"], ["ch6", "Tính từ (Adjectives)"], ["ch7", "Trạng từ (Adverbs)"], ["ch8", "So sánh (Comparisons)"], ["ch9", "Động từ: Phân loại và Trợ động từ (Verbs & Auxiliaries)"], ["ch10", "Các thì trong tiếng Anh (Tenses)"], ["ch11", "Sự hòa hợp giữa chủ ngữ và động từ (Subject–Verb Agreement)"], ["ch12", "Động từ khuyết thiếu (Modal Verbs)"], ["ch13", "Câu bị động (Passive Voice)"], ["ch14", "Danh động từ và Động từ nguyên mẫu (Gerunds & Infinitives)"], ["ch15", "Câu điều kiện (Conditional Sentences)"], ["ch16", "Câu ước và Thể giả định (Wishes & Subjunctive)"], ["ch17", "Câu tường thuật (Reported Speech)"], ["ch18", "Mệnh đề quan hệ (Relative Clauses)"], ["ch19", "Liên từ và Mệnh đề trạng ngữ (Conjunctions & Adverbial Clauses)"], ["ch20", "Mệnh đề danh từ (Noun Clauses)"], ["ch21", "Rút gọn mệnh đề bằng phân từ (Participle Clauses)"], ["ch22", "Giới từ (Prepositions)"], ["ch23", "Cụm động từ (Phrasal Verbs)"], ["ch24", "Câu hỏi (Questions)"], ["ch25", "Câu phủ định và Câu mệnh lệnh (Negatives & Imperatives)"], ["ch26", "Chủ ngữ giả \"There\" và \"It\" (Dummy Subjects)"], ["ch27", "Đảo ngữ (Inversion)"], ["ch28", "Câu chẻ và Cấu trúc nhấn mạnh (Cleft Sentences & Emphasis)"], ["ch29", "Các cấu trúc câu thông dụng (Common Structures)"], ["ch30", "Cấu tạo từ (Word Formation)"], ["ch31", "Dấu câu và Viết hoa (Punctuation & Capitalization)"]], "jp": [["tong-quan", "Tổng quan tiếng Nhật & lộ trình đến N5"], ["hiragana", "Hiragana — bảng chữ mềm"], ["katakana", "Katakana — bảng chữ cứng"], ["phat-am", "Phát âm, ngữ điệu & quy tắc viết"], ["chao-hoi", "Chào hỏi & câu giao tiếp cơ bản"], ["so-dem", "Số đếm, thời gian, ngày tháng & trợ số từ"], ["ngu-phap", "Ngữ pháp N5 — 20 bài + bổ sung"], ["chia-dong-tu", "Động từ & tính từ — phân nhóm và bảng chia"], ["tu-vung", "Từ vựng N5 theo chủ đề"], ["kanji", "Kanji N5 — kèm âm Hán Việt"], ["luyen-de", "Đề luyện tổng hợp theo cấu trúc JLPT N5"], ["meo-hoc", "Phương pháp học, lỗi thường gặp & tài nguyên"]], "k1": [["l1", "Hành vi là gì? Lịch sử & mô hình ABC"], ["l2", "Điều kiện hoá cổ điển (Pavlov)"], ["l3", "Điều kiện hoá thao tác (Skinner)"], ["l4", "Lịch trình củng cố & vì sao ta “nghiện” điện thoại"], ["l5", "Học qua quan sát & nhận thức (Bandura, Tolman)"], ["l6", "Hai hệ thống tư duy & lối tắt nhận thức"], ["l7", "Thiên kiến nhận thức & cách phòng tránh"], ["l8", "Động lực: điều gì thúc đẩy ta hành động?"], ["l9", "Cảm xúc: nguồn gốc, lý thuyết & điều tiết"], ["l10", "Tâm lý học xã hội: sức mạnh của tình huống"], ["l11", "Kinh tế học hành vi: quyết định & cú hích"], ["l12", "Thói quen & khoa học thay đổi hành vi"], ["l13", "Não bộ, trị liệu & tư duy khoa học"], ["l14", "Học không liên kết, nỗi sợ & vòng lặp né tránh"], ["l15", "Thái độ, ý định & nghệ thuật thuyết phục"], ["l16", "Sinh học & tiến hoá của hành vi"], ["l17", "Tính cách: con người hay tình huống?"], ["l18", "Phát triển: gắn bó & tuổi vị thành niên"], ["l19", "Chú ý, trí nhớ & cách học hiệu quả"], ["l20", "Khuôn mẫu, định kiến & cách giảm thiểu"], ["l21", "Đo lường hành vi & phương pháp nghiên cứu"], ["l22", "Làn sóng thứ ba: ACT, chánh niệm & DBT"], ["l23", "Ứng dụng trong lớp học & giáo dục"], ["tongket", "Tổng kết & bài kiểm tra cuối khoá"]], "k2": [["l1", "Chân dung tuổi 11–15: dậy thì & chuyển cấp"], ["l2", "Bộ não đang lớn: chức năng điều hành & bốc đồng"], ["l3", "Bạn bè, bản thân & mạng xã hội"], ["l4", "Động lực học tập: tự chủ, tôn trọng & ý nghĩa"], ["l5", "Hành vi là thông điệp: thám tử ABC & kỹ năng còn thiếu"], ["l6", "Cảm xúc tuổi dậy thì: chu kỳ bùng nổ & hạ nhiệt"], ["l7", "Quan hệ thầy–trò & quản lý lớp học"], ["l8", "Kỷ luật tích cực & thực hành phục hồi"], ["l9", "Khác biệt cá nhân & học sinh có nhu cầu đặc biệt"], ["l10", "Bắt nạt, bắt nạt qua mạng & an toàn học sinh"], ["l11", "Làm việc với phụ huynh"], ["l12", "Phòng máy & lớp Tin học"], ["l13", "Sức khoẻ giáo viên: giữ lửa mà không cháy"], ["l14", "Phòng mô phỏng: 6 tình huống lớp học & sổ ghi ABC"], ["tongket", "Tổng kết & bài kiểm tra cuối khoá"]], "gt": [["0", "Nhập môn: Giải phẫu một từ"], ["1", "Tiền tố phủ định & đối lập"], ["2", "Tiền tố thời gian & vị trí"], ["3", "Tiền tố số lượng & kích thước"], ["4", "Tiền tố “ẩn” trong từ Latin & Hy Lạp"], ["5", "Hậu tố tạo danh từ"], ["6", "Hậu tố tạo tính từ, động từ & trạng từ"], ["7", "Gốc Latin: giác quan & giao tiếp"], ["8", "Gốc Latin: mang, dẫn, ném, kéo"], ["9", "Gốc Latin: xây, làm, đến, xoay, lấy, đặt"], ["10", "Gốc Hy Lạp (Greek)"], ["11", "Gốc nâng cao: sự sống, cơ thể & giá trị"], ["12", "Gốc Latin: đứng, đi, chạy, mang, giữ"], ["13", "Gốc Latin: hỏi, chọn, biết, nhớ, thở"], ["14", "Gốc Latin: giữ, gấp, ép, đầy, cuộn, đóng"], ["15", "Gốc nâng cao: luật lệ, giá trị, xã hội & vũ trụ"]], "stv": [["3", "Tháng 3 · 6 ngày ghi chép"], ["4", "Tháng 4 · 30 ngày ghi chép"], ["5", "Tháng 5 · 30 ngày ghi chép"], ["6", "Tháng 6 · 30 ngày ghi chép"], ["7", "Tháng 7 · 31 ngày ghi chép"], ["8", "Tháng 8 · 31 ngày ghi chép"], ["9", "Tháng 9 · 30 ngày ghi chép"], ["10", "Tháng 10 · 6 ngày ghi chép"]], "lvc": [["l1", "Vì sao Claude “quên”?"], ["l2", "Cái gì ghi vào đâu?"], ["l3", "Giải phẫu CLAUDE.md"], ["l4", "Vòng đời & 3 câu prompt"], ["l5", "Thư mục chuẩn & nguyên tắc"], ["l6", "Bài học thật"], ["l7", "Công cụ tạo prompt"], ["l8", "Kiểm tra & checklist"]]};
+const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : (JSON.parse(v) ?? d); } catch (e) { return d; } };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const dayNum = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const countKeys = p => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(p)) n++; } catch (e) {} return n; };
+
+// Mỗi khoá: nơi lưu tiến độ + cách đọc. Thêm khoá mới = thêm 1 object vào mảng này (xem CLAUDE.md).
+const COURSES = [
+  { id: "goc", group: "Ngôn ngữ", icon: "🧬", c: "#e2560b", name: "Gốc từ tiếng Anh",
+    desc: "Tiền tố, gốc Latin – Hy Lạp, hậu tố · animation, quiz, flashcard, game ghép từ",
+    file: "goc_tu.html", list: CH.gt, href: id => "goc_tu.html#/m/" + id, unit: "bài", rule: "qua quiz ≥ 70%",
+    read() { const S = get("gocTu.v1", {}), q = S.quiz || {}; const done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = 1; });
+      return { done, extra: [Object.keys(q).length + " quiz đã làm", Object.keys(S.known || {}).length + " flashcard đã thuộc", "Kỷ lục game: " + (S.gameBest || 0) + " điểm"] }; } },
+  { id: "np", group: "Ngôn ngữ", icon: "📘", c: "#2563eb", name: "Ngữ pháp tiếng Anh A–Z",
+    desc: "31 chương, giải thích tiếng Việt, ví dụ song ngữ, lỗi thường gặp, bài tập có đáp án",
+    file: "ngu_phap/ngu-phap-tieng-anh-A-Z.html", list: CH.np, href: id => "ngu_phap/ngu-phap-tieng-anh-A-Z.html#" + id, unit: "chương", rule: "tick “Đã học”",
+    read() { return { done: get("npaz-done", {}), extra: [] }; } },
+  { id: "jp", group: "Ngôn ngữ", icon: "🗾", c: "#d6336c", name: "Tiếng Nhật N5",
+    desc: "Hiragana, katakana, phát âm, ngữ pháp, từ vựng, kanji, đề luyện JLPT N5",
+    file: "japan/TiengNhat_N5.html", list: CH.jp, href: id => "japan/TiengNhat_N5.html#" + id, unit: "chương", rule: "bấm “Đánh dấu đã học xong”",
+    read() { return { done: get("jpN5:done", {}), extra: [countKeys("jpN5:quiz:") + " bài quiz đã làm"] }; } },
+  { id: "stv", group: "Ngôn ngữ", icon: "📒", c: "#0f766e", name: "Sổ từ vựng",
+    desc: "Từ vựng ghi chép hằng ngày (PDF) · flashcard SRS, quiz, tra cứu, nối với Gốc từ",
+    file: "tu_vung/so_tu_vung.html", list: CH.stv, href: id => "tu_vung/so_tu_vung.html#/srs/month/" + id, unit: "tháng", rule: "đã học hết từ của tháng (SRS)",
+    read() { const S = get("stv:summary", null), done = {}; if (!S) return { done, extra: ["Mở khoá học để bắt đầu"] };
+      Object.keys(S.months).forEach(m => { const x = S.months[m]; if (x.total && x.learned >= x.total) done[m] = 1; });
+      const ex = [S.learned + "/" + S.total + " từ đã học", S.known + " từ đã thuộc"]; if (S.due) ex.unshift("🔁 " + S.due + " thẻ đến hạn ôn");
+      return { done, extra: ex }; } },
+  { id: "tlhh", group: "Tâm lý & sư phạm", icon: "🧠", c: "#7c3aed", name: "Tâm lý học hành vi",
+    desc: "Từ cơ bản đến nâng cao: điều kiện hoá, thiên kiến, động lực, cảm xúc, thói quen…",
+    file: "tam_ly_hoc/tam_ly_hoc_hanh_vi.html", list: CH.k1, href: id => "tam_ly_hoc/tam_ly_hoc_hanh_vi.html#" + id, unit: "bài", rule: "đánh dấu hoàn thành bài",
+    read() { return tlRead("tlhh_", 103); } },
+  { id: "thcs", group: "Tâm lý & sư phạm", icon: "🏫", c: "#15924a", name: "Hiểu & dạy học sinh THCS",
+    desc: "Tâm lý tuổi 11–15, đọc hiểu hành vi bằng ABC, quản lý lớp, kỷ luật tích cực…",
+    file: "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html", list: CH.k2, href: id => "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html#" + id, unit: "bài", rule: "đánh dấu hoàn thành bài",
+    read() { return tlRead("thcs_", 53); } },
+  { id: "lvc", group: "Kỹ năng", icon: "🧭", c: "#c2410c", name: "Làm việc với Claude theo project",
+    desc: "CLAUDE.md, quản lý phiên, 3 câu prompt then chốt · trò chơi phân loại, công cụ tạo prompt",
+    file: "lam_viec_voi_claude/lam_viec_voi_claude.html", list: CH.lvc, href: id => "lam_viec_voi_claude/lam_viec_voi_claude.html#" + id, unit: "bài", rule: "đánh dấu đã học",
+    read() { const q = get("lvc:quiz", null); return { done: get("lvc:done", {}), last: get("lvc:last", null), extra: [q === null ? "Chưa làm bài kiểm tra" : "Bài kiểm tra: cao nhất " + q + "%"] }; } }
+];
+function tlRead(P, quizTotal) {
+  const srs = get(P + "srs", {}), t = dayNum(), notes = get(P + "notes", {});
+  const due = Object.keys(srs).filter(x => srs[x] && srs[x].d <= t).length;
+  const nn = Object.keys(notes).filter(x => (notes[x] || "").trim()).length;
+  const ex = [Object.keys(get(P + "quiz2", {})).length + "/" + quizTotal + " câu quiz đã làm"];
+  if (due) ex.unshift("🔁 " + due + " thẻ đến hạn ôn"); if (nn) ex.push(nn + " ghi chú");
+  return { done: get(P + "done", {}), last: get(P + "last", null), extra: ex, hot: due > 0 };
+}
+function state(c) {
+  const r = c.read(), ids = c.list.map(x => x[0]), nd = ids.filter(i => r.done[i]).length;
+  const next = (r.last && !r.done[r.last] && c.list.find(x => x[0] === r.last)) || c.list.find(x => !r.done[x[0]]) || null;
+  return { ...r, nd, total: ids.length, pct: nd / ids.length, next, started: nd > 0 || !!r.last || r.extra.some(e => /^[1-9]/.test(e)) };
+}
+function ring(p, c, size, w) {
+  const r = (size - w) / 2, C = 2 * Math.PI * r;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle class="bgc" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}"/><circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}" stroke="${c}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - p)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
+}
+function render(first) {
+  const st = COURSES.map(state), done = st.reduce((a, s) => a + s.nd, 0), total = st.reduce((a, s) => a + s.total, 0);
+  // ảnh chụp tiến độ theo ngày
+  const snap = get("hub:snap", {}), t = dayNum(); snap[t] = done;
+  Object.keys(snap).forEach(k => { if (+k < t - 90) delete snap[k]; }); put("hub:snap", snap);
+  const before = d => { const ks = Object.keys(snap).map(Number).filter(k => k < d).sort((a, b) => b - a); return ks.length ? snap[ks[0]] : null; };
+  const yest = before(t), wk = before(t - 6);
+  const dToday = yest == null ? 0 : done - yest, dWeek = wk == null ? (yest == null ? 0 : done - Math.min(...Object.values(snap))) : done - wk;
+  const days = [];
+  for (let d = t - 13; d <= t; d++) { const v = snap[d], p = before(d); days.push({ d, v: v != null && p != null ? Math.max(0, v - p) : 0 }); }
+  const mx = Math.max(1, ...days.map(x => x.v));
+  const groups = [...new Set(COURSES.map(c => c.group))];
+  const hr = new Date().getHours(), hi = hr < 11 ? "Chào buổi sáng ☀️" : hr < 14 ? "Chào buổi trưa 🌤️" : hr < 18 ? "Chào buổi chiều 🌇" : "Chào buổi tối 🌙";
+  document.getElementById("app").innerHTML = `
+  <section class="hero">
+    <div class="card hero-l ${first ? "fade" : ""}">
+      <div class="kicker">${hi}</div>
+      <h1>Hôm nay mình học gì?</h1>
+      <p class="muted" style="margin:0 0 16px;max-width:520px">Tất cả khoá tự học của bạn ở một chỗ: tiến độ từng khoá, chương đang học dở và đường tắt để học tiếp ngay.</p>
+      ${(() => { const s = st.map((x, i) => ({ x, c: COURSES[i] })).filter(o => o.x.next && o.x.started); const o = s[0] || st.map((x, i) => ({ x, c: COURSES[i] })).find(o => o.x.next);
+        return o ? `<a class="btn" href="${o.c.href(o.x.next[0])}">▶ Học tiếp: ${esc(o.c.name)}</a>` : ""; })()}
+    </div>
+    <div class="card hero-r ${first ? "fade" : ""}" style="animation-delay:.08s">
+      <div class="big-ring">${ring(done / total, "var(--acc)", 150, 14)}<b>${Math.round(done / total * 100)}%<small>${done}/${total} bài · chương</small></b></div>
+      <div class="stats">
+        <div class="stat"><b>${st.filter(s => s.started).length}/${COURSES.length}</b><span>khoá đã bắt đầu</span></div>
+        <div class="stat"><b class="${dToday > 0 ? "up" : ""}">${dToday > 0 ? "+" : ""}${dToday}</b><span>hoàn thành hôm nay</span></div>
+        <div class="stat"><b class="${dWeek > 0 ? "up" : ""}">${dWeek > 0 ? "+" : ""}${dWeek}</b><span>trong 7 ngày qua</span></div>
+      </div>
+    </div>
+  </section>
+
+  <h2>▶ Học tiếp <small>chương kế tiếp của từng khoá</small></h2>
+  <div class="next">${st.map((s, i) => { const c = COURSES[i];
+    return s.next ? `<a class="card nx ${first ? "fade" : ""}" style="--c:${c.c};animation-delay:${.05 * i}s" href="${c.href(s.next[0])}"><span class="c">${c.icon} ${esc(c.name)}</span><span class="t">${esc(s.next[1])}</span><span class="go">${s.nd}/${s.total} ${c.unit} · Mở →</span></a>`
+      : `<div class="card nx fin" style="--c:${c.c}"><span class="c">${c.icon} ${esc(c.name)}</span><span class="t">🎉 Đã hoàn thành toàn bộ!</span><span class="go">Ôn lại bằng quiz / flashcard</span></div>`; }).join("")}</div>
+
+  <h2>📈 Hoạt động 14 ngày <small>số bài/chương hoàn thành mỗi ngày</small></h2>
+  <div class="card act"><div class="bars">${days.map(x => { const dt = new Date(x.d * 86400000);
+    return `<div title="${dt.getUTCDate()}/${dt.getUTCMonth() + 1}: ${x.v}"><em>${x.v || ""}</em><i class="${x.v ? "" : "zero"}" style="height:0" data-h="${x.v / mx * 85}%"></i><span>${x.d === t ? "Nay" : dt.getUTCDate() + "/" + (dt.getUTCMonth() + 1)}</span></div>`; }).join("")}</div></div>
+
+  ${groups.map(g => `<h2>${g === "Ngôn ngữ" ? "🌏" : g === "Kỹ năng" ? "🛠️" : "🧩"} ${g}</h2><div class="courses">${COURSES.map((c, i) => c.group !== g ? "" : courseHTML(c, st[i], i, first)).join("")}</div>`).join("")}
+  <h2>🔗 Lối tắt</h2>
+  <div class="next">
+    <a class="card nx" style="--c:#7c3aed" href="tam_ly_hoc/index.html"><span class="c">🧠 Góc tự học tâm lý</span><span class="t">Lịch ôn thẻ (SRS), ghi chú và chuỗi ngày học của 2 khoá tâm lý</span><span class="go">Mở →</span></a>
+    <a class="card nx" style="--c:#e2560b" href="goc_tu.html#/game"><span class="c">🧩 Gốc từ</span><span class="t">Game ghép từ</span><span class="go">Chơi →</span></a>
+    <a class="card nx" style="--c:#e2560b" href="goc_tu.html#/flash"><span class="c">🃏 Gốc từ</span><span class="t">Flashcard gốc từ & từ vựng</span><span class="go">Ôn →</span></a>
+  </div>`;
+  requestAnimationFrame(() => setTimeout(() => {
+    document.querySelectorAll(".fg[data-off]").forEach(e => e.style.strokeDashoffset = e.dataset.off);
+    document.querySelectorAll(".bar i[data-w]").forEach(e => e.style.width = e.dataset.w);
+    document.querySelectorAll(".bars i[data-h]").forEach(e => e.style.height = e.dataset.h);
+  }, first ? 120 : 10));
+}
+function courseHTML(c, s, i, first) {
+  return `<article class="card course ${first ? "fade" : ""}" style="--c:${c.c};animation-delay:${.06 * i}s">
+    <div class="ch"><div class="ic">${c.icon}</div><div><h3>${esc(c.name)}</h3><p>${esc(c.desc)}</p></div>
+      <div class="mini-ring">${ring(s.pct, c.c, 66, 7)}<b>${Math.round(s.pct * 100)}%</b></div></div>
+    <div class="bar"><i style="width:0" data-w="${s.pct * 100}%"></i></div>
+    <div class="meta"><span class="chip hl">${s.nd}/${s.total} ${c.unit} hoàn thành</span>${s.extra.map(e => `<span class="chip${/🔁/.test(e) ? " hl" : ""}">${esc(e)}</span>`).join("")}</div>
+    <div class="acts">${s.next ? `<a class="btn col" href="${c.href(s.next[0])}">${s.started ? "Học tiếp" : "Bắt đầu"} →</a>` : ""}<a class="btn ghost" href="${c.file}">Mở khoá học</a>
+      <span class="muted" style="font-size:12.5px">Tính là xong khi: ${c.rule}</span></div>
+    <details><summary>Danh sách ${c.unit} (${c.list.length})</summary><div class="list">${c.list.map((x, j) => `<a href="${c.href(x[0])}" class="${s.done[x[0]] ? "ok" : ""} ${s.next && s.next[0] === x[0] ? "cur" : ""}"><span class="dot">${s.done[x[0]] ? "✓" : ""}</span><span>${esc(x[1])}</span></a>`).join("")}</div></details>
+  </article>`;
+}
+// giao diện sáng/tối
+const tb = document.getElementById("theme");
+function setTheme(d) { document.body.classList.toggle("dark", d); tb.textContent = d ? "☀️" : "🌙"; put("hub:dark", d); }
+tb.onclick = () => setTheme(!document.body.classList.contains("dark"));
+setTheme(get("hub:dark", false));
+document.getElementById("today").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" });
+render(true);
+// tự cập nhật khi quay lại từ tab khoá học
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(false); });
+window.addEventListener("storage", () => render(false));
+
+// ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "tlhh_", "thcs_", "stv:", "lvc:", "hub:"];
+const ownKey = k => PREFIXES.some(p => k.startsWith(p));
+const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
+document.getElementById("exBtn").onclick = () => {
+  const data = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ownKey(k)) data[k] = localStorage.getItem(k); } } catch (e) { msg("Trình duyệt không cho đọc dữ liệu.", "err"); return; }
+  const n = Object.keys(data).length;
+  if (!n) { msg("Chưa có tiến độ nào để xuất.", "err"); return; }
+  const d = new Date(), pad = x => String(x).padStart(2, "0");
+  const name = `goc-tu-hoc-tien-do-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  const blob = new Blob([JSON.stringify({ app: "goc-tu-hoc", v: 1, at: d.toISOString(), data }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  msg(`✓ Đã xuất ${n} mục dữ liệu → ${name}`, "ok");
+};
+document.getElementById("imFile").onchange = e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let o; try { o = JSON.parse(r.result); } catch (err) { msg("File không đúng định dạng JSON.", "err"); return; }
+    if (!o || o.app !== "goc-tu-hoc" || typeof o.data !== "object") { msg("Đây không phải file tiến độ của Góc tự học.", "err"); return; }
+    const keys = Object.keys(o.data).filter(ownKey);
+    const when = o.at ? new Date(o.at).toLocaleString("vi-VN") : "không rõ";
+    if (!confirm(`Nhập ${keys.length} mục tiến độ (xuất lúc ${when})?\nTiến độ hiện tại của những mục này trên trình duyệt này sẽ bị thay bằng bản trong file.`)) return;
+    let ok = 0; try { keys.forEach(k => { if (typeof o.data[k] === "string") { localStorage.setItem(k, o.data[k]); ok++; } }); } catch (err) { msg("Không ghi được dữ liệu (bộ nhớ trình duyệt đầy hoặc bị chặn).", "err"); return; }
+    setTheme(get("hub:dark", false)); render(false); msg(`✓ Đã nhập ${ok} mục. Mở các khoá học để thấy tiến độ.`, "ok");
+  };
+  r.readAsText(f);
+};
+document.querySelector('.sync label').addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); document.getElementById("imFile").click(); } });
+// ---- Cài thành app (PWA) ----
+let deferredPrompt = null;
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; document.getElementById("installBtn").hidden = false; });
+document.getElementById("installBtn").onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice.catch(() => {}); deferredPrompt = null; document.getElementById("installBtn").hidden = true; };
+window.addEventListener("appinstalled", () => msg("✓ Đã cài Góc tự học thành app.", "ok"));
+if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent) && /^https?:$/.test(location.protocol)) document.getElementById("iosTip").hidden = false;
+</script>
+<!-- MOBILE-FIX START · chỉnh giao diện điện thoại (tạo bởi _src/finalize.py) -->
+<style id="mobilefix-style">
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:640px){
+  /* iPhone tự phóng to khi ô nhập có chữ < 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}
+}
+
+</style>
+<!-- MOBILE-FIX END -->
+</body>
+</html>

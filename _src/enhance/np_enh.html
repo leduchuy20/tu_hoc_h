@@ -1,0 +1,362 @@
+<!-- NPX-ENHANCE START · animation & widget tương tác (có thể xoá cả khối này để quay về bản gốc) -->
+<style id="npx-style">
+/* ---------- hiệu ứng chung ---------- */
+html.npx-js .npx-rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+html.npx-js .npx-rv.npx-in{opacity:1;transform:none}
+@media print{html.npx-js .npx-rv{opacity:1!important;transform:none!important}}
+.f-row.npx-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}
+.npx-lbl{font-weight:700;margin-right:6px;color:var(--f-ink)}
+.npx-chip{display:inline-block;padding:2px 10px;border-radius:9px;font-weight:600;border:1.5px solid transparent;opacity:0;transform:translateY(10px) scale(.9);transition:opacity .4s,transform .5s cubic-bezier(.3,1.5,.5,1);transition-delay:calc(var(--i)*90ms)}
+.npx-plus{opacity:0;transition:opacity .4s;transition-delay:calc(var(--i)*90ms);color:var(--muted);font-weight:700}
+.formula.npx-in .npx-chip,.formula.npx-in .npx-plus{opacity:1;transform:none}
+.npx-c-s{background:#e3ecff;color:#1d4ed8;border-color:#bcd0ff}
+.npx-c-v{background:#ffe8d6;color:#c2410c;border-color:#ffc9a3}
+.npx-c-o{background:#dcf5e3;color:#15803d;border-color:#b0e6c1}
+.npx-c-x{background:var(--surface);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .npx-c-s{background:#1c2a4d;color:#9db8ff;border-color:#2c3f6e}
+:root[data-theme="dark"] .npx-c-v{background:#40261a;color:#ffb38a;border-color:#5c3825}
+:root[data-theme="dark"] .npx-c-o{background:#173322;color:#7fe0a0;border-color:#24503a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .npx-c-s{background:#1c2a4d;color:#9db8ff;border-color:#2c3f6e}:root:not([data-theme="light"]) .npx-c-v{background:#40261a;color:#ffb38a;border-color:#5c3825}:root:not([data-theme="light"]) .npx-c-o{background:#173322;color:#7fe0a0;border-color:#24503a}}
+.formula:hover .npx-chip{animation:npxBob .6s ease;animation-delay:calc(var(--i)*60ms)}
+@keyframes npxBob{50%{transform:translateY(-4px)}}
+.npx-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 0 2px}
+.npx-legend span{display:inline-flex;align-items:center;gap:5px}
+.npx-legend i{width:12px;height:12px;border-radius:4px;display:inline-block}
+/* lỗi sai -> sửa đúng */
+.mis .wrong>span:last-child{background:linear-gradient(currentColor,currentColor) no-repeat 0 55%/0 2px;transition:background-size .6s ease .2s}
+.mis.npx-in .wrong>span:last-child{background-size:100% 2px}
+.mis .wrong .mk{display:inline-block}
+.mis.npx-in .wrong .mk{animation:npxShake .5s .1s}
+html.npx-js .mis .right,html.npx-js .mis .why{opacity:0;transform:translateX(-12px);transition:opacity .5s,transform .5s cubic-bezier(.2,.8,.2,1)}
+html.npx-js .mis.npx-in .right{opacity:1;transform:none;transition-delay:.75s}
+html.npx-js .mis.npx-in .why{opacity:1;transform:none;transition-delay:1.1s}
+.mis.npx-in .right .mk{display:inline-block;animation:npxPop .5s .8s both}
+@keyframes npxShake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+@keyframes npxPop{0%{transform:scale(0)}70%{transform:scale(1.35)}100%{transform:scale(1)}}
+/* đáp án bài tập */
+.ans:not([hidden]){animation:npxAns .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes npxAns{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+/* nút nghe */
+.npx-say{border:0;background:transparent;cursor:pointer;font-size:13px;padding:0 6px 0 0;opacity:.55;transition:opacity .2s,transform .2s;vertical-align:baseline}
+.npx-say:hover{opacity:1;transform:scale(1.15)}
+.npx-say.npx-talk{opacity:1;animation:npxPulse .9s}
+@keyframes npxPulse{0%{filter:drop-shadow(0 0 0 var(--accent))}50%{filter:drop-shadow(0 0 6px var(--accent))}}
+
+/* ---------- widget chung ---------- */
+.npx-w{margin:18px 0 22px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.npx-wh{display:flex;align-items:center;gap:10px;padding:14px 18px;background:linear-gradient(90deg,var(--accent-soft),transparent);border-bottom:1px solid var(--line)}
+.npx-wh b{font-size:16.5px}
+.npx-wh .npx-badge{margin-left:auto;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.npx-wb{padding:16px 18px 18px}
+.npx-btn{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:7px 14px;border-radius:999px;cursor:pointer;transition:.15s}
+.npx-btn:hover{border-color:var(--accent);color:var(--accent)}
+.npx-btn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.npx-btn.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.npx-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.npx-hint{font-size:13px;color:var(--muted)}
+
+/* ---------- W1: dòng thời gian 12 thì ---------- */
+.npx-tgrid{display:grid;grid-template-columns:auto repeat(4,1fr);gap:6px;font-size:13px}
+.npx-tgrid .h{font-weight:700;color:var(--muted);text-align:center;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;align-self:end}
+.npx-tgrid .r{font-weight:700;color:var(--muted);align-self:center;font-size:12px;text-transform:uppercase}
+.npx-tgrid button{font:inherit;font-size:13px;font-weight:600;padding:8px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;line-height:1.25;transition:.15s}
+.npx-tgrid button:hover{border-color:var(--accent)}
+.npx-tgrid button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);transform:scale(1.03)}
+.npx-tl{width:100%;height:auto;display:block;margin:14px 0 6px}
+.npx-tl text{font-family:var(--sans);fill:var(--muted);font-size:12px}
+.npx-tl .ax{stroke:var(--ink);stroke-width:2}
+.npx-tl .now{stroke:#e2560b;stroke-width:2;stroke-dasharray:4 4}
+.npx-tl .ref{fill:var(--accent)}
+.npx-tl .act{stroke:#2563eb;stroke-width:5;fill:none;stroke-linecap:round}
+.npx-tl .dot{fill:#2563eb}
+.npx-tl .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:npxDraw .9s ease forwards}
+.npx-tl .popin{transform-box:fill-box;transform-origin:center;animation:npxPop .45s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes npxDraw{to{stroke-dashoffset:0}}
+.npx-tinfo{display:grid;grid-template-columns:1fr 1fr;gap:12px;animation:npxAns .4s}
+.npx-tinfo h4{margin:0 0 4px;font-size:18px}
+.npx-tinfo .f{font-family:var(--mono);font-size:13px;background:var(--f-bg);color:var(--f-ink);border-left:3px solid var(--f-line);padding:8px 10px;border-radius:0 10px 10px 0;line-height:1.7}
+.npx-tinfo .eg{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.npx-tinfo .eg .en{font-weight:600}
+.npx-tinfo .sig{font-size:13px;color:var(--muted);margin-top:6px}
+
+/* ---------- W2/W4: hàng chip câu ---------- */
+.npx-sent{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:46px;font-size:17px}
+.npx-tok{display:inline-flex;flex-direction:column;align-items:center;padding:5px 12px;border-radius:11px;font-weight:600;border:1.5px solid transparent;position:relative;will-change:transform}
+.npx-tok small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.75}
+.npx-tok.omit{opacity:.55;border-style:dashed}
+.npx-lab{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 4px}
+.npx-steps{display:grid;gap:6px;margin-top:12px;counter-reset:st}
+.npx-steps div{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:7px 10px;border-radius:10px;background:var(--surface-2);opacity:.45;transition:opacity .3s,background .3s}
+.npx-steps div::before{counter-increment:st;content:counter(st);flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-weight:800;font-size:12px}
+.npx-steps div.on{opacity:1;background:var(--accent-soft)}
+.npx-steps div.on::before{background:var(--accent);color:var(--accent-ink)}
+.npx-vi{margin-top:8px;font-size:14.5px;color:var(--muted);min-height:22px}
+.npx-flip{animation:npxFlip .6s ease both}
+@keyframes npxFlip{0%{transform:rotateX(0)}45%{transform:rotateX(90deg);opacity:.2}55%{transform:rotateX(90deg);opacity:.2}100%{transform:rotateX(0)}}
+.npx-tag{position:absolute;top:100%;left:50%;transform:translate(-50%,4px);white-space:nowrap;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--ink);color:var(--bg);opacity:0;transition:opacity .3s}
+.npx-tok.tagged .npx-tag{opacity:1}
+.npx-sent.rep{padding-bottom:20px}
+.npx-q{opacity:1;transition:opacity .4s}
+.npx-q.gone{opacity:0}
+
+/* ---------- W3: câu điều kiện ---------- */
+.npx-ccard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--surface-2);margin-top:12px}
+.npx-cl{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.npx-cl>div{flex:1 1 230px;border-radius:12px;padding:10px 12px;border:1.5px solid var(--line);background:var(--surface)}
+.npx-cl .lb{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:2px}
+.npx-cl .tx{font-size:17px;font-weight:600}
+.npx-cl mark{background:none;color:#c2410c;border-bottom:2.5px solid #fb923c;padding:0 1px}
+.npx-cl .if{border-color:#bcd0ff}
+.npx-cl .mn{border-color:#b0e6c1}
+.npx-meter{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.npx-meter i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#d93025,#f59e0b,#15924a);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.npx-cgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;font-size:14px}
+.npx-cgrid .f{font-family:var(--mono);font-size:13px;background:var(--f-bg);color:var(--f-ink);padding:8px 10px;border-radius:10px}
+.npx-swap{animation:npxAns .45s cubic-bezier(.2,.8,.2,1)}
+
+@media (max-width:700px){
+  .npx-tinfo,.npx-cgrid{grid-template-columns:1fr}
+  .npx-tl text{font-size:21px}
+  .npx-tgrid{grid-template-columns:auto repeat(4,1fr);font-size:12px}
+  .npx-tgrid button{font-size:11.5px;padding:7px 3px}
+  .npx-sent{font-size:15px}
+}
+@media (prefers-reduced-motion:reduce){
+  html.npx-js .npx-rv,.npx-chip,.npx-plus,html.npx-js .mis .right,html.npx-js .mis .why{opacity:1!important;transform:none!important;transition:none!important}
+  .npx-w *{animation:none!important;transition:none!important}
+}
+</style>
+<script id="npx-script">
+(function(){
+  "use strict";
+  var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.documentElement.classList.add("npx-js");
+  function el(tag, cls, html){ var e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+  function esc(t){ return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+  function $$(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+
+  /* ---------- phát âm tiếng Anh ---------- */
+  var voice=null;
+  function pick(){ if(!("speechSynthesis" in window)) return; var v=speechSynthesis.getVoices();
+    voice=v.filter(function(x){return /en-US/i.test(x.lang)&&/Google|Aria|Jenny|Guy|Samantha/i.test(x.name);})[0]||v.filter(function(x){return /en-US/i.test(x.lang);})[0]||v.filter(function(x){return /^en/i.test(x.lang);})[0]||null; }
+  if("speechSynthesis" in window){ pick(); speechSynthesis.onvoiceschanged=pick; }
+  function say(text, btn){
+    if(!("speechSynthesis" in window)) return;
+    text=String(text).replace(/^\s*(Active|Passive|Direct|Reported|Trực tiếp|Gián tiếp)\s*:\s*/i,"").replace(/[✗✓]/g,"").trim();
+    if(!text) return;
+    try{ speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(text); u.lang="en-US"; u.rate=.9; if(voice) u.voice=voice; speechSynthesis.speak(u);}catch(e){}
+    if(btn){ btn.classList.remove("npx-talk"); void btn.offsetWidth; btn.classList.add("npx-talk"); }
+  }
+  function sayBtn(text){ var b=el("button","npx-say","🔊"); b.type="button"; b.title="Nghe câu này"; b.setAttribute("aria-label","Nghe câu này"); b.dataset.npxSay=text; return b; }
+  document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("[data-npx-say]"); if(b){ e.preventDefault(); e.stopPropagation(); say(b.dataset.npxSay,b); } },true);
+  if("speechSynthesis" in window){
+    $$(".examples li .en").forEach(function(en){ en.insertBefore(sayBtn(en.textContent), en.firstChild); });
+    $$(".mis .right>span:last-child").forEach(function(sp){ sp.parentNode.appendChild(sayBtn(sp.textContent)); });
+  }
+
+  /* ---------- công thức tách mảnh màu ---------- */
+  function splitPlus(t){ var out=[],d=0,cur=""; for(var i=0;i<t.length;i++){ var c=t[i];
+      if(c==="("||c==="[") d++; if(c===")"||c==="]") d=Math.max(0,d-1);
+      if(c==="+"&&d===0&&/\s/.test(t[i-1]||" ")&&/\s/.test(t[i+1]||" ")){ out.push(cur.trim()); cur=""; continue; }
+      cur+=c; } out.push(cur.trim()); return out.filter(Boolean); }
+  function kind(s){
+    var x=s.replace(/\(.*?\)/g," ").trim();
+    if(/^(S|S\d|S'|Chủ ngữ|Subject|It|There|I|You|We|They|He|She)\b/.test(x)) return "s";
+    if(/động từ/i.test(x)) return "v";
+    if(/\b(V\d?|V-ing|V-ed|V_?\w*|to V|be|am|is|are|was|were|been|being|have|has|had|having|will|would|shall|should|can|could|may|might|must|do|does|did|didn't|don't|doesn't|won't|ought|used to|get|got)\b/i.test(x)) return "v";
+    if(/\b(O|O\d|N|Noun|C|Adj|Adv|tính từ|danh từ|trạng từ|tân ngữ|bổ ngữ)\b/i.test(x)) return "o";
+    return "x";
+  }
+  var nf=0;
+  $$(".formula .f-row").forEach(function(r){
+    if(r.children.length || r.innerHTML.indexOf("<")>-1) return;
+    var t=r.textContent.trim(), lbl="";
+    var m=t.match(/^([^:+]{2,40}):\s+(.*)$/); if(m && m[2].indexOf("+")>-1){ lbl=m[1]; t=m[2]; }
+    var parts=splitPlus(t); if(parts.length<2) return;
+    var h=lbl?'<span class="npx-lbl">'+esc(lbl)+':</span>':"";
+    parts.forEach(function(p,i){ if(i) h+='<span class="npx-plus" style="--i:'+i+'">+</span>'; var k=kind(p); h+='<span class="npx-chip npx-c-'+k+'" style="--i:'+i+'" title="'+({s:"Chủ ngữ",v:"Động từ / trợ động từ",o:"Tân ngữ / bổ ngữ / từ loại",x:""}[k])+'">'+esc(p)+'</span>'; });
+    r.innerHTML=h; r.classList.add("npx-f"); r.title=t; nf++;
+  });
+  if(nf){ $$(".formula").forEach(function(f){ if(f.querySelector(".npx-f")&&!f.dataset.npxLeg){ f.dataset.npxLeg=1; } }); }
+
+  /* ---------- hiện dần khi cuộn ---------- */
+  var targets=$$(".chapter .sec > h3, .formula, .examples, .note, .tbl-wrap, .bul, .mis, .exercises .ex, .npx-w");
+  if(!("IntersectionObserver" in window) || RM){ targets.forEach(function(t){ t.classList.add("npx-in"); }); }
+  else {
+    var io=new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add("npx-in"); io.unobserve(en.target); } }); },{rootMargin:"0px 0px -8% 0px",threshold:.08});
+    targets.forEach(function(t){ if(!t.classList.contains("mis")&&!t.classList.contains("formula")) t.classList.add("npx-rv"); io.observe(t); });
+    // phần đã ở trong màn hình lúc tải trang: hiện ngay
+    requestAnimationFrame(function(){ targets.forEach(function(t){ var b=t.getBoundingClientRect(); if(b.top<innerHeight&&b.bottom>0) t.classList.add("npx-in"); }); });
+  }
+
+  /* ---------- tiện ích widget ---------- */
+  function widget(sectionId, title, badge){
+    var sec=document.getElementById(sectionId); if(!sec) return null;
+    var h3=sec.querySelector("h3"); var w=el("div","npx-w");
+    w.innerHTML='<div class="npx-wh"><span style="font-size:20px">✨</span><b>'+title+'</b><span class="npx-badge">'+(badge||"Tương tác")+'</span></div><div class="npx-wb"></div>';
+    (h3&&h3.nextSibling)? sec.insertBefore(w,h3.nextSibling) : sec.appendChild(w);
+    return w.querySelector(".npx-wb");
+  }
+  function flip(nodes, fromRects, delayStep){
+    if(RM) return;
+    nodes.forEach(function(n,i){ var f=fromRects[i]; if(!f) return; var t=n.getBoundingClientRect();
+      var dx=f.left-t.left, dy=f.top-t.top;
+      n.animate([{transform:"translate("+dx+"px,"+dy+"px)"},{transform:"none"}],{duration:750,delay:i*(delayStep||140),easing:"cubic-bezier(.3,1.2,.4,1)",fill:"backwards"}); });
+  }
+  var COL={s:"npx-c-s",v:"npx-c-v",o:"npx-c-o",r:"npx-c-x"};
+
+  /* ========== W1: 12 thì trên dòng thời gian (ch10) ========== */
+  var TENSES=[
+   {t:"past",a:"s",en:"Past Simple",vi:"Quá khứ đơn",f:["(+) S + V2/V-ed","(−) S + did not + V","(?) Did + S + V?"],use:"Hành động đã xảy ra và kết thúc tại một thời điểm xác định trong quá khứ.",ex:"We visited Hue last summer.",exvi:"Chúng tôi đã đến Huế vào mùa hè năm ngoái.",sig:"yesterday, last week/year, ago, in 2020"},
+   {t:"past",a:"c",en:"Past Continuous",vi:"Quá khứ tiếp diễn",f:["(+) S + was/were + V-ing","(−) S + was/were not + V-ing","(?) Was/Were + S + V-ing?"],use:"Đang diễn ra tại một thời điểm trong quá khứ; thường bị một hành động khác (quá khứ đơn) xen vào.",ex:"I was cooking when you called.",exvi:"Tôi đang nấu ăn thì bạn gọi.",sig:"at 8 p.m. yesterday, while, when"},
+   {t:"past",a:"p",en:"Past Perfect",vi:"Quá khứ hoàn thành",f:["(+) S + had + V3","(−) S + had not + V3","(?) Had + S + V3?"],use:"Xảy ra và hoàn tất TRƯỚC một hành động hoặc thời điểm khác trong quá khứ.",ex:"The train had left when we arrived.",exvi:"Tàu đã rời đi khi chúng tôi đến.",sig:"before, after, by the time, already"},
+   {t:"past",a:"pc",en:"Past Perfect Continuous",vi:"Quá khứ hoàn thành tiếp diễn",f:["(+) S + had been + V-ing","(−) S + had not been + V-ing","(?) Had + S + been + V-ing?"],use:"Kéo dài liên tục cho đến một thời điểm trong quá khứ (nhấn mạnh quá trình).",ex:"He had been waiting for an hour before the bus came.",exvi:"Anh ấy đã chờ suốt một tiếng trước khi xe buýt đến.",sig:"for, since, before, by the time"},
+   {t:"pres",a:"s",en:"Present Simple",vi:"Hiện tại đơn",f:["(+) S + V / V-s/es","(−) S + do/does not + V","(?) Do/Does + S + V?"],use:"Thói quen, sự thật hiển nhiên, lịch trình cố định.",ex:"She drinks coffee every morning.",exvi:"Cô ấy uống cà phê mỗi sáng.",sig:"always, usually, often, every day, on Mondays"},
+   {t:"pres",a:"c",en:"Present Continuous",vi:"Hiện tại tiếp diễn",f:["(+) S + am/is/are + V-ing","(−) S + am/is/are not + V-ing","(?) Am/Is/Are + S + V-ing?"],use:"Đang diễn ra ngay lúc nói; kế hoạch gần đã sắp xếp.",ex:"They are playing football now.",exvi:"Bây giờ họ đang chơi bóng đá.",sig:"now, right now, at the moment, Look!, Listen!"},
+   {t:"pres",a:"p",en:"Present Perfect",vi:"Hiện tại hoàn thành",f:["(+) S + have/has + V3","(−) S + have/has not + V3","(?) Have/Has + S + V3?"],use:"Đã xảy ra trong quá khứ (không nói rõ lúc nào) và kết quả còn liên quan đến hiện tại; kinh nghiệm.",ex:"I have lost my keys.",exvi:"Tôi làm mất chìa khoá rồi (giờ vẫn chưa có).",sig:"already, yet, just, ever, never, so far"},
+   {t:"pres",a:"pc",en:"Present Perfect Continuous",vi:"Hiện tại hoàn thành tiếp diễn",f:["(+) S + have/has been + V-ing","(−) S + have/has not been + V-ing","(?) Have/Has + S + been + V-ing?"],use:"Bắt đầu trong quá khứ, kéo dài liên tục đến hiện tại (nhấn mạnh độ dài, quá trình).",ex:"She has been studying English for three hours.",exvi:"Cô ấy đã học tiếng Anh suốt ba tiếng rồi.",sig:"for, since, all day, how long"},
+   {t:"fut",a:"s",en:"Future Simple",vi:"Tương lai đơn",f:["(+) S + will + V","(−) S + will not (won't) + V","(?) Will + S + V?"],use:"Quyết định ngay lúc nói, dự đoán, lời hứa.",ex:"I will help you with your homework.",exvi:"Tôi sẽ giúp bạn làm bài tập.",sig:"tomorrow, next week, I think, probably"},
+   {t:"fut",a:"c",en:"Future Continuous",vi:"Tương lai tiếp diễn",f:["(+) S + will be + V-ing","(−) S + will not be + V-ing","(?) Will + S + be + V-ing?"],use:"Sẽ đang diễn ra tại một thời điểm xác định trong tương lai.",ex:"At 9 a.m. tomorrow, I will be taking an exam.",exvi:"9 giờ sáng mai, tôi sẽ đang làm bài thi.",sig:"at this time tomorrow, at + giờ + tương lai"},
+   {t:"fut",a:"p",en:"Future Perfect",vi:"Tương lai hoàn thành",f:["(+) S + will have + V3","(−) S + will not have + V3","(?) Will + S + have + V3?"],use:"Sẽ hoàn tất TRƯỚC một thời điểm trong tương lai.",ex:"By next June, she will have graduated from university.",exvi:"Trước tháng Sáu năm sau, cô ấy sẽ tốt nghiệp đại học.",sig:"by + thời điểm, by the time, before"},
+   {t:"fut",a:"pc",en:"Future Perfect Continuous",vi:"Tương lai hoàn thành tiếp diễn",f:["(+) S + will have been + V-ing","(−) S + will not have been + V-ing","(?) Will + S + have been + V-ing?"],use:"Kéo dài liên tục đến một thời điểm trong tương lai (nhấn mạnh độ dài).",ex:"By next month, I will have been working here for two years.",exvi:"Đến tháng sau, tôi sẽ làm việc ở đây được tròn hai năm.",sig:"by … for …, by the time"}
+  ];
+  (function(){
+    var b=widget("ch10-s1","Dòng thời gian 12 thì","Trực quan"); if(!b) return;
+    var A={s:"Đơn",c:"Tiếp diễn",p:"Hoàn thành",pc:"HT tiếp diễn"}, T={past:"Quá khứ",pres:"Hiện tại",fut:"Tương lai"};
+    var g='<div class="npx-tgrid"><span></span>'+["s","c","p","pc"].map(function(a){return '<span class="h">'+A[a]+'</span>';}).join("");
+    ["past","pres","fut"].forEach(function(t){ g+='<span class="r">'+T[t]+'</span>'; ["s","c","p","pc"].forEach(function(a){ var i=TENSES.findIndex(function(x){return x.t===t&&x.a===a;}); g+='<button type="button" data-i="'+i+'">'+TENSES[i].en+'</button>'; }); });
+    g+='</div>';
+    b.innerHTML='<p class="npx-hint" style="margin:0 0 10px">Bấm vào một ô để xem thì đó “nằm” ở đâu trên dòng thời gian. Mốc <b style="color:#e2560b">NOW</b> là lúc đang nói; cờ xanh là thời điểm mà câu nói nhắm tới.</p>'+g+
+      '<svg class="npx-tl" viewBox="0 0 640 150" role="img" aria-label="Dòng thời gian"></svg><div class="npx-row" style="justify-content:space-between;margin-bottom:10px"><span class="npx-hint">● điểm = hành động trọn vẹn · ∿ sóng = đang diễn ra · ━ thanh = kéo dài · → mũi tên = kết quả/liên hệ tới mốc</span><button type="button" class="npx-btn" data-auto>▶ Xem lần lượt 12 thì</button></div><div class="npx-info"></div>';
+    var svg=b.querySelector("svg"), info=b.querySelector(".npx-info"), X={past:150,pres:330,fut:510}, auto=null;
+    function wave(x1,x2,y){ var d="M"+x1+" "+y, n=Math.max(2,Math.round((x2-x1)/14)), w=(x2-x1)/n; for(var i=0;i<n;i++){ d+=" q "+(w/2)+" "+(i%2?10:-10)+" "+w+" 0"; } return d; }
+    function draw(i){
+      var d=TENSES[i], R=X[d.t], y=82, s="";
+      s+='<line class="ax" x1="20" y1="'+y+'" x2="620" y2="'+y+'"/><path d="M620 '+y+' l-10 -6 v12z" fill="currentColor" style="color:var(--ink)"/>';
+      s+='<text x="40" y="140">Quá khứ</text><text x="300" y="140">Hiện tại</text><text x="540" y="140">Tương lai</text>';
+      s+='<line class="now" x1="330" y1="22" x2="330" y2="118"/><text x="314" y="16" style="fill:#e2560b;font-weight:700">NOW</text>';
+      if(d.t!=="pres"){ s+='<g class="popin"><line x1="'+R+'" y1="'+(y+6)+'" x2="'+R+'" y2="34" stroke="var(--accent)" stroke-width="2"/><path class="ref" d="M'+R+' 34 h22 l-6 7 l6 7 h-22z"/></g>'; }
+      if(d.a==="s"){
+        if(d.t==="pres"){ for(var k=0;k<7;k++){ s+='<circle class="dot popin" style="animation-delay:'+(k*90)+'ms" cx="'+(90+k*80)+'" cy="'+y+'" r="7"/>'; } s+='<text x="210" y="60" style="fill:#2563eb">lặp lại: thói quen / sự thật</text>'; }
+        else { s+='<circle class="dot popin" cx="'+R+'" cy="'+y+'" r="9"/>'+(d.t==="fut"?'<text x="'+(R-30)+'" y="112" style="fill:#2563eb">sẽ xảy ra</text>':'<text x="'+(R-28)+'" y="112" style="fill:#2563eb">đã xong</text>'); }
+      } else if(d.a==="c"){
+        s+='<path class="act draw" pathLength="1" d="'+wave(R-60,R+60,y)+'"/><text x="'+(R-40)+'" y="112" style="fill:#2563eb">đang diễn ra</text>';
+      } else if(d.a==="p"){
+        var st=R-120; s+='<circle class="dot popin" cx="'+st+'" cy="'+y+'" r="8"/><path class="act draw" pathLength="1" style="stroke-width:3;animation-delay:.35s" d="M'+(st+10)+' '+(y-8)+' Q '+((st+R)/2)+' '+(y-50)+' '+(R-6)+' '+(y-10)+'"/><path d="M'+(R-6)+' '+(y-10)+' l-12 -2 l6 -9z" fill="#2563eb" class="popin" style="animation-delay:1s"/><text x="'+(st-30)+'" y="112" style="fill:#2563eb">xong trước mốc</text>';
+      } else {
+        var st2=R-150; s+='<path class="act draw" pathLength="1" style="stroke-width:9;stroke-linecap:butt;opacity:.85" d="M'+st2+' '+y+' H '+(R-2)+'"/><path d="M'+(R-2)+' '+(y-10)+' l12 10 l-12 10z" fill="#2563eb" class="popin" style="animation-delay:.9s"/><text x="'+(st2+10)+'" y="112" style="fill:#2563eb">kéo dài liên tục đến mốc</text>';
+      }
+      svg.innerHTML=s;
+      info.innerHTML='<div class="npx-tinfo"><div><h4>'+d.vi+'</h4><div class="npx-hint" style="margin-bottom:8px">'+d.en+'</div><div class="f">'+d.f.map(esc).join("<br>")+'</div></div><div><div style="font-size:14.5px;margin-bottom:8px">'+d.use+'</div><div class="eg"><span class="en">'+esc(d.ex)+'</span> <button type="button" class="npx-say" data-npx-say="'+esc(d.ex)+'">🔊</button><div class="npx-hint">'+d.exvi+'</div></div><div class="sig"><b>Dấu hiệu:</b> '+d.sig+'</div></div></div>';
+      $$(".npx-tgrid button",b).forEach(function(x){ x.classList.toggle("on",+x.dataset.i===i); });
+    }
+    b.addEventListener("click",function(e){ var t=e.target.closest(".npx-tgrid button"); if(t){ stop(); draw(+t.dataset.i); }
+      if(e.target.closest("[data-auto]")){ if(auto){ stop(); return; } var order=[0,1,2,3,4,5,6,7,8,9,10,11],k=0; e.target.textContent="⏸ Dừng"; draw(order[k]); auto=setInterval(function(){ k++; if(k>=order.length){ stop(); return; } draw(order[k]); },3200); } });
+    function stop(){ if(auto){ clearInterval(auto); auto=null; } var a=b.querySelector("[data-auto]"); if(a) a.textContent="▶ Xem lần lượt 12 thì"; }
+    draw(4);
+  })();
+
+  /* ========== W2: chủ động -> bị động (ch13) ========== */
+  var PASS=[
+    {tn:"Hiện tại đơn",be:"is",a:["Mary","cleans","the room","every day"],p:["The room","is cleaned","by Mary","every day"],vi:"Căn phòng được Mary dọn dẹp mỗi ngày."},
+    {tn:"Quá khứ đơn",be:"was",a:["Thomas Edison","invented","the light bulb",""],p:["The light bulb","was invented","by Thomas Edison",""],vi:"Bóng đèn được phát minh bởi Thomas Edison."},
+    {tn:"Hiện tại tiếp diễn",be:"is being",a:["They","are building","a new bridge","now"],p:["A new bridge","is being built","by them","now"],omit:true,vi:"Một cây cầu mới đang được xây. (by them thường lược bỏ)"},
+    {tn:"Hiện tại hoàn thành",be:"has been",a:["Someone","has stolen","my bike",""],p:["My bike","has been stolen","by someone",""],omit:true,vi:"Xe đạp của tôi đã bị lấy cắp. (by someone thường lược bỏ)"},
+    {tn:"Tương lai đơn",be:"will be",a:["The manager","will sign","the contract","tomorrow"],p:["The contract","will be signed","by the manager","tomorrow"],vi:"Hợp đồng sẽ được quản lý ký vào ngày mai."},
+    {tn:"Động từ khuyết thiếu",be:"must be",a:["You","must finish","the report","before 5 p.m."],p:["The report","must be finished","by you","before 5 p.m."],omit:true,vi:"Báo cáo phải được hoàn thành trước 5 giờ chiều."}
+  ];
+  (function(){
+    var b=widget("ch13-s1","Xem câu chủ động “biến hình” thành bị động","Animation"); if(!b) return;
+    b.innerHTML='<div class="npx-row" style="margin-bottom:10px">'+PASS.map(function(x,i){return '<button type="button" class="npx-btn" data-i="'+i+'">'+x.tn+'</button>';}).join("")+'</div>'+
+      '<div class="npx-lab">Chủ động (Active)</div><div class="npx-sent" data-row="a"></div>'+
+      '<div class="npx-row" style="margin:12px 0 2px"><button type="button" class="npx-btn go" data-go>Chuyển sang bị động ▶</button><button type="button" class="npx-btn" data-sa>🔊 Nghe</button></div>'+
+      '<div class="npx-lab">Bị động (Passive)</div><div class="npx-sent" data-row="p"><span class="npx-hint">Bấm “Chuyển sang bị động” để xem các thành phần di chuyển.</span></div><div class="npx-vi"></div>'+
+      '<div class="npx-steps"><div data-s="1"><span>Lấy <b>tân ngữ</b> của câu chủ động làm <b>chủ ngữ mới</b>.</span></div><div data-s="2"><span>Xác định <b>thì</b> của câu chủ động.</span></div><div data-s="3"><span>Đổi động từ thành <b>be (chia theo thì) + V3</b>.</span></div><div data-s="4"><span>Chủ ngữ cũ → <b>by + tân ngữ</b> (lược bỏ nếu là someone, people, they, you… hoặc không quan trọng).</span></div></div>';
+    var rowA=b.querySelector('[data-row="a"]'), rowP=b.querySelector('[data-row="p"]'), vi=b.querySelector(".npx-vi"), steps=$$(".npx-steps div",b), cur=0, busy=false;
+    var LB={s:"S",v:"V",o:"O",r:""};
+    function tok(txt,k,lab,extra){ return '<span class="npx-tok '+COL[k]+(extra||"")+'" data-k="'+k+'">'+esc(txt)+(lab?'<small>'+lab+'</small>':'')+'</span>'; }
+    function load(i){ cur=i; var d=PASS[i];
+      rowA.innerHTML=tok(d.a[0],"s","Chủ ngữ")+tok(d.a[1],"v","Động từ")+tok(d.a[2]+(d.a[3]?"":"."),"o","Tân ngữ")+(d.a[3]?tok(d.a[3]+".","r",""):"");
+      rowP.innerHTML='<span class="npx-hint">Bấm “Chuyển sang bị động” để xem các thành phần di chuyển.</span>'; vi.textContent="";
+      steps.forEach(function(s){ s.classList.remove("on"); });
+      $$(".npx-row .npx-btn[data-i]",b).forEach(function(x){ x.classList.toggle("on",+x.dataset.i===i); });
+      var s2=steps[1]; s2.innerHTML='<span>Xác định <b>thì</b> của câu chủ động: <b>'+d.tn+'</b> → be = <b>'+d.be+'</b>.</span>';
+    }
+    function go(){ if(busy) return; busy=true; var d=PASS[cur];
+      var from={o:rowA.querySelector('[data-k="o"]').getBoundingClientRect(),v:rowA.querySelector('[data-k="v"]').getBoundingClientRect(),s:rowA.querySelector('[data-k="s"]').getBoundingClientRect(),r:(rowA.querySelector('[data-k="r"]')||rowA).getBoundingClientRect()};
+      var ns=d.p[0].charAt(0).toUpperCase()+d.p[0].slice(1);
+      rowP.innerHTML=tok(ns,"o","Chủ ngữ mới")+tok(d.p[1],"v","be + V3")+tok(d.p[2]+(d.p[3]?"":"."),"s",d.omit?"by + O · có thể lược":"by + O",d.omit?" omit":"")+(d.p[3]?tok(d.p[3]+".","r",""):"");
+      var nodes=["o","v","s","r"].map(function(k){ return rowP.querySelector('[data-k="'+k+'"]'); }).filter(Boolean);
+      flip(nodes,["o","v","s","r"].slice(0,nodes.length).map(function(k){return from[k];}),260);
+      var vEl=rowP.querySelector('[data-k="v"]'); if(!RM) vEl.classList.add("npx-flip");
+      steps.forEach(function(s,i){ setTimeout(function(){ s.classList.add("on"); }, RM?0:i*420); });
+      setTimeout(function(){ vi.textContent=d.vi; busy=false; }, RM?0:1300);
+    }
+    b.addEventListener("click",function(e){ var t=e.target.closest("[data-i]"); if(t){ load(+t.dataset.i); return; }
+      if(e.target.closest("[data-go]")) go();
+      if(e.target.closest("[data-sa]")){ var d=PASS[cur], ready=rowP.querySelector('[data-k="v"]'); var txt=ready? (d.p[0]+" "+d.p[1]+" "+(d.omit?"":d.p[2]+" ")+d.p[3]) : (d.a.join(" ")); say(txt.replace(/\s+/g," ").trim()+".", e.target.closest("[data-sa]")); } });
+    load(0);
+  })();
+
+  /* ========== W3: câu điều kiện (ch15) ========== */
+  var COND=[
+    {k:"Loại 0",ifc:"If you **heat** ice,",mn:"it **melts**.",vi:"Nếu làm nóng nước đá, nó sẽ tan chảy.",f:["If + hiện tại đơn","hiện tại đơn"],p:100,pl:"Luôn đúng",time:"Mọi lúc (quy luật)",real:"Đây là quy luật tự nhiên – lúc nào cũng đúng."},
+    {k:"Loại 1",ifc:"If it **rains** tomorrow,",mn:"we **will stay** at home.",vi:"Nếu mai trời mưa, chúng tôi sẽ ở nhà.",f:["If + hiện tại đơn","will / can / may + V"],p:65,pl:"Có thể xảy ra",time:"Hiện tại → tương lai",real:"Mai có thể mưa, cũng có thể không – điều kiện hoàn toàn có khả năng xảy ra."},
+    {k:"Loại 2",ifc:"If I **had** more free time,",mn:"I **would learn** Japanese.",vi:"Nếu tôi có nhiều thời gian rảnh hơn, tôi sẽ học tiếng Nhật.",f:["If + quá khứ đơn (be → were)","would / could / might + V"],p:15,pl:"Không có thật ở hiện tại",time:"Hiện tại (giả định)",real:"Thực tế: hiện tại tôi KHÔNG có nhiều thời gian rảnh."},
+    {k:"Loại 3",ifc:"If I **had studied** harder,",mn:"I **would have passed** the exam.",vi:"Nếu tôi đã học chăm hơn, tôi đã đỗ kỳ thi rồi.",f:["If + quá khứ hoàn thành (had V3)","would / could / might + have V3"],p:0,pl:"Không thể thay đổi",time:"Quá khứ (đã qua)",real:"Thực tế: tôi đã KHÔNG học chăm và đã trượt."},
+    {k:"Hỗn hợp",ifc:"If I **had taken** the medicine last night,",mn:"I **would feel** better now.",vi:"Nếu tối qua tôi uống thuốc, thì bây giờ tôi đã thấy khoẻ hơn.",f:["If + had V3 (quá khứ)","would + V (hiện tại)"],p:0,pl:"Giả định trái quá khứ",time:"Quá khứ → kết quả ở hiện tại",real:"Thực tế: tối qua tôi KHÔNG uống thuốc, nên bây giờ vẫn mệt."}
+  ];
+  (function(){
+    var b=widget("ch15-s1","So sánh nhanh các loại câu điều kiện","Tương tác"); if(!b) return;
+    b.innerHTML='<div class="npx-row">'+COND.map(function(c,i){return '<button type="button" class="npx-btn" data-i="'+i+'">'+c.k+'</button>';}).join("")+'</div><div class="npx-out"></div><p class="npx-hint" style="margin:10px 0 0">Mẹo: càng “lùi” thì (hiện tại → quá khứ → quá khứ hoàn thành) thì điều kiện càng xa thực tế.</p>';
+    var out=b.querySelector(".npx-out");
+    function hl(s){ return esc(s).replace(/\*\*(.+?)\*\*/g,"<mark>$1</mark>"); }
+    function show(i){ var c=COND[i];
+      out.innerHTML='<div class="npx-ccard npx-swap"><div class="npx-cl"><div class="if"><span class="lb">Mệnh đề If</span><span class="tx">'+hl(c.ifc)+'</span></div><div class="mn"><span class="lb">Mệnh đề chính</span><span class="tx">'+hl(c.mn)+'</span></div></div>'+
+        '<div class="npx-row" style="margin-top:8px"><button type="button" class="npx-say" data-npx-say="'+esc((c.ifc+" "+c.mn).replace(/\*/g,""))+'">🔊</button><span class="npx-hint">'+c.vi+'</span></div>'+
+        '<div class="npx-cgrid"><div><b>Công thức</b><div class="f" style="margin-top:4px">'+esc(c.f[0])+' , '+esc(c.f[1])+'</div><div style="margin-top:8px"><b>Thời gian:</b> '+c.time+'</div></div>'+
+        '<div><b>Khả năng xảy ra:</b> '+c.pl+'<div class="npx-meter"><i style="width:0"></i></div><div style="margin-top:6px">'+c.real+'</div></div></div></div>';
+      var m=out.querySelector(".npx-meter i"); setTimeout(function(){ m.style.width=Math.max(c.p,3)+"%"; },60);
+      $$("[data-i]",b).forEach(function(x){ x.classList.toggle("on",+x.dataset.i===i); });
+    }
+    b.addEventListener("click",function(e){ var t=e.target.closest("[data-i]"); if(t) show(+t.dataset.i); });
+    show(1);
+  })();
+
+  /* ========== W4: trực tiếp -> gián tiếp (ch17) ========== */
+  var REP=[
+    [["She said,","She said (that)","say"],["“I","she","pron"],["am","was","tense"],["tired",null],["now.”","then.","adv"]],
+    [["He said,","He said (that)","say"],["“I","he","pron"],["will","would","tense"],["call",null],["you","me","pron"],["tomorrow.”","the next day.","adv"]],
+    [["Tom said,","Tom said (that)","say"],["“I","he","pron"],["have finished","had finished","tense"],["my","his","pron"],["homework.”","homework.","q"]],
+    [["She said,","She said (that)","say"],["“We","they","pron"],["visited","had visited","tense"],["Hue",null],["last week.”","the week before.","adv"]],
+    [["Lan said,","Lan said (that)","say"],["“I","she","pron"],["can","could","tense"],["swim",null],["here.”","there.","adv"]]
+  ];
+  var RK={pron:["npx-c-s","đổi ngôi"],tense:["npx-c-v","lùi thì"],adv:["npx-c-o","đổi trạng từ"],say:["npx-c-x","động từ tường thuật"],q:["npx-c-x",""]};
+  (function(){
+    var b=widget("ch17-s1","Máy chuyển câu trực tiếp → gián tiếp","Animation"); if(!b) return;
+    b.innerHTML='<div class="npx-row" style="margin-bottom:10px">'+REP.map(function(r,i){return '<button type="button" class="npx-btn" data-i="'+i+'">Câu '+(i+1)+'</button>';}).join("")+'</div>'+
+      '<div class="npx-lab">Trực tiếp (Direct)</div><div class="npx-sent" data-d></div>'+
+      '<div class="npx-row" style="margin:12px 0 4px"><button type="button" class="npx-btn go" data-go>Tường thuật lại ▶</button><span class="npx-hint">Màu: <b style="color:#1d4ed8">đổi ngôi</b> · <b style="color:#c2410c">lùi thì</b> · <b style="color:#15803d">đổi trạng từ</b></span></div>'+
+      '<div class="npx-lab">Gián tiếp (Reported)</div><div class="npx-sent rep" data-r><span class="npx-hint">Bấm “Tường thuật lại” để xem từng phần thay đổi.</span></div>';
+    var D=b.querySelector("[data-d]"), Rr=b.querySelector("[data-r]"), cur=0, timers=[];
+    function load(i){ cur=i; timers.forEach(clearTimeout); timers=[];
+      D.innerHTML=REP[i].map(function(t){return '<span class="npx-tok npx-c-x">'+esc(t[0])+'</span>';}).join("")+' <button type="button" class="npx-say" data-npx-say="'+esc(REP[i].map(function(t){return t[0];}).join(" ").replace(/[“”]/g,""))+'">🔊</button>';
+      Rr.innerHTML='<span class="npx-hint">Bấm “Tường thuật lại” để xem từng phần thay đổi.</span>';
+      $$("[data-i]",b).forEach(function(x){ x.classList.toggle("on",+x.dataset.i===i); });
+    }
+    function go(){ timers.forEach(clearTimeout); timers=[]; var r=REP[cur];
+      Rr.innerHTML=r.map(function(t,j){ return '<span class="npx-tok npx-c-x" data-j="'+j+'">'+esc(t[0])+'<span class="npx-tag"></span></span>'; }).join("");
+      var toks=$$(".npx-tok",Rr), k=0;
+      r.forEach(function(t,j){ if(t[1]===null) return; var d=(k++)*(RM?0:520)+200;
+        timers.push(setTimeout(function(){ var n=toks[j]; if(!RM){ n.classList.remove("npx-flip"); void n.offsetWidth; n.classList.add("npx-flip"); }
+          timers.push(setTimeout(function(){ var kk=RK[t[2]]; n.className="npx-tok "+kk[0]+(kk[1]?" tagged":""); n.innerHTML=esc(t[1])+(kk[1]?'<span class="npx-tag">'+kk[1]+'</span>':''); }, RM?0:280));
+        },d));
+      });
+      timers.push(setTimeout(function(){ var txt=r.map(function(t){return t[1]===null?t[0]:t[1];}).join(" "); Rr.insertAdjacentHTML("beforeend",' <button type="button" class="npx-say" data-npx-say="'+esc(txt)+'">🔊</button>'); }, k*(RM?0:520)+600));
+    }
+    b.addEventListener("click",function(e){ var t=e.target.closest("[data-i]"); if(t){ load(+t.dataset.i); return; } if(e.target.closest("[data-go]")) go(); });
+    load(0);
+  })();
+})();
+</script>
+<!-- NPX-ENHANCE END -->

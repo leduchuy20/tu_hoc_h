@@ -1,0 +1,260 @@
+<!-- JPX-ENHANCE START · animation, máy chia động từ, tô màu trợ từ (có thể xoá cả khối này để quay về bản gốc) -->
+<style id="jpx-style">
+:root{--p-wa:#c23a2b;--p-ga:#d9480f;--p-wo:#2b8a3e;--p-ni:#1c63c4;--p-de:#7048e8;--p-he:#0b7285;--p-to:#5c6b8a;--p-mo:#c2255c;--p-no:#5f6b7a;--p-kara:#8a5a00;--p-ka:#495057}
+:root[data-theme="dark"]{--p-wa:#ff8a7a;--p-ga:#ffa05c;--p-wo:#69db7c;--p-ni:#74b0ff;--p-de:#b197fc;--p-he:#3bc9db;--p-to:#a5b4d4;--p-mo:#f783ac;--p-no:#adb5bd;--p-kara:#e8b04a;--p-ka:#ced4da}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--p-wa:#ff8a7a;--p-ga:#ffa05c;--p-wo:#69db7c;--p-ni:#74b0ff;--p-de:#b197fc;--p-he:#3bc9db;--p-to:#a5b4d4;--p-mo:#f783ac;--p-no:#adb5bd;--p-kara:#e8b04a;--p-ka:#ced4da}}
+
+/* ---------- hiệu ứng chung ---------- */
+html.jpx-js .jpx-rv{opacity:0;transform:translateY(16px);transition:opacity .55s ease,transform .55s cubic-bezier(.2,.8,.2,1)}
+html.jpx-js .jpx-rv.jpx-in{opacity:1;transform:none}
+@media print{html.jpx-js .jpx-rv{opacity:1!important;transform:none!important}}
+.gp{transition:box-shadow .25s,transform .25s}
+.gp:hover{transform:translateY(-2px);box-shadow:0 12px 26px -18px rgba(0,0,0,.45)}
+.gp .ex li{transition:background .2s}
+.cell.jpx-pop{animation:jpxPop .45s cubic-bezier(.3,1.6,.5,1)}
+.cell.jpx-pop .k{animation:jpxJump .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes jpxPop{0%{transform:scale(1)}35%{transform:scale(.9)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes jpxJump{40%{transform:translateY(-6px)}}
+.cell{position:relative;overflow:hidden}
+.cell .jpx-ripple{position:absolute;border-radius:50%;background:var(--shu);opacity:.25;transform:scale(0);animation:jpxRip .6s ease-out forwards;pointer-events:none}
+@keyframes jpxRip{to{transform:scale(4);opacity:0}}
+.playing{transition:background .2s;box-shadow:0 0 0 2px var(--shu-soft)}
+
+/* ---------- tô màu trợ từ ---------- */
+.jpx-p{color:var(--pc);font-weight:700;border-bottom:2px solid color-mix(in srgb,var(--pc) 45%,transparent);border-radius:2px;position:relative;transition:opacity .25s,background .25s}
+.jpx-p:hover{background:color-mix(in srgb,var(--pc) 14%,transparent)}
+.jpx-p:hover::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;font:600 12px/1.3 var(--vi);color:#fff;background:#222;padding:4px 8px;border-radius:7px;z-index:20;pointer-events:none}
+body.jpx-nopart .jpx-p{color:inherit;font-weight:inherit;border-bottom:0}
+body.jpx-nopart .jpx-p::after{display:none}
+.jpx-p.jpx-dim{opacity:.35;border-bottom-color:transparent}
+.jpx-p.jpx-glow{animation:jpxGlow 1s ease}
+@keyframes jpxGlow{50%{background:color-mix(in srgb,var(--pc) 30%,transparent)}}
+.jpx-legend{border:1px solid var(--rule);background:var(--panel);border-radius:14px;padding:14px 16px;margin:16px 0 22px}
+.jpx-legend h4{margin:0 0 4px;font-size:16px}
+.jpx-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jpx-chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 8%,transparent);border-radius:999px;padding:4px 12px 4px 6px;font-size:13px;cursor:pointer;color:var(--ink);transition:.15s}
+.jpx-chip b{font-family:var(--jp);color:var(--pc);font-size:17px;min-width:26px;text-align:center;white-space:nowrap}
+.jpx-chip{white-space:nowrap}
+.jpx-chip.on{background:var(--pc);color:#fff}.jpx-chip.on b{color:#fff}
+.jpx-chip:hover{transform:translateY(-1px)}
+
+/* ---------- máy chia động từ ---------- */
+.jpx-cj{border:1px solid var(--rule);background:var(--panel);border-radius:18px;margin:18px 0 26px;overflow:hidden;box-shadow:0 10px 30px -24px rgba(0,0,0,.5)}
+.jpx-cjh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--rule);background:linear-gradient(90deg,var(--shu-soft),transparent)}
+.jpx-cjh b{font-size:17px}
+.jpx-cjh span{margin-left:auto;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--shu)}
+.jpx-cjb{padding:16px 18px 18px}
+.jpx-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.jpx-tab{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 14px;cursor:pointer;transition:.15s}
+.jpx-tab:hover{border-color:var(--indigo)}
+.jpx-tab.on{background:var(--indigo);border-color:var(--indigo);color:var(--panel)}
+.jpx-tab .jp{font-size:15px}
+.jpx-verbs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;max-height:132px;overflow:auto;padding:2px}
+.jpx-v{font-family:var(--jp);font-size:15px;border:1px solid var(--rule);background:var(--paper);border-radius:10px;padding:4px 10px;cursor:pointer;color:var(--ink);transition:.15s}
+.jpx-v:hover{border-color:var(--shu)}
+.jpx-v.on{background:var(--shu);border-color:var(--shu);color:#fff}
+.jpx-stage{border-radius:16px;background:var(--paper);border:1px dashed var(--rule);padding:18px 14px 14px;text-align:center;position:relative}
+.jpx-meta{font-size:14px;color:var(--muted)}
+.jpx-meta .jp{font-size:18px;color:var(--ink)}
+.jpx-row{display:flex;justify-content:center;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:10px 0 4px}
+.jpx-word{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;min-height:74px;align-items:center}
+.jpx-k{font-family:var(--jp);font-size:clamp(30px,6vw,46px);font-weight:700;display:inline-grid;place-items:center;min-width:1.15em;height:1.45em;border-radius:12px;background:var(--panel);border:1px solid var(--rule);line-height:1}
+.jpx-k.stem{color:var(--ink)}
+.jpx-k.old{color:var(--muted);background:transparent;border-style:dashed}
+.jpx-k.old.go{animation:jpxOut .55s ease forwards}
+.jpx-k.new{background:var(--shu);color:#fff;border-color:var(--shu);animation:jpxIn .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes jpxOut{to{transform:translateY(34px) rotate(18deg);opacity:0}}
+@keyframes jpxIn{from{transform:translateY(-26px) scale(.4);opacity:0}to{transform:none;opacity:1}}
+.jpx-arrow{font-size:26px;color:var(--muted);align-self:center}
+.jpx-lbl{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.jpx-rule{margin-top:12px;font-size:14.5px;background:var(--shu-soft);border-radius:12px;padding:10px 12px;text-align:left;animation:jpxFade .4s}
+.jpx-rule b.jp{font-size:16px}
+@keyframes jpxFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.jpx-all{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
+.jpx-all div{border:1px solid var(--rule);border-radius:10px;padding:6px 4px;text-align:center;cursor:pointer;transition:.15s;background:var(--panel)}
+.jpx-all div:hover{border-color:var(--indigo)}
+.jpx-all div.on{border-color:var(--shu);background:var(--shu-soft)}
+.jpx-all small{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.jpx-all .jp{font-size:15px}
+.jpx-ctrl{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+@media (max-width:640px){.jpx-all{grid-template-columns:repeat(3,1fr)}.jpx-k{border-radius:9px}}
+@media (prefers-reduced-motion:reduce){html.jpx-js .jpx-rv{opacity:1!important;transform:none!important;transition:none!important}.jpx-cj *,.cell,.cell *{animation:none!important}}
+</style>
+<script id="jpx-script">
+(function(){
+  "use strict";
+  var RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.documentElement.classList.add("jpx-js");
+  function $$(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+  function esc(t){ return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+  var store={ get:function(k,d){ try{ var v=localStorage.getItem("jpN5:"+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+              set:function(k,v){ try{ localStorage.setItem("jpN5:"+k,JSON.stringify(v)); }catch(e){} } };
+  var DATA=null; try{ DATA=JSON.parse(document.getElementById("data").textContent); }catch(e){}
+
+  /* ================= TÔ MÀU TRỢ TỪ ================= */
+  var P={ "には":["ni","に + は: nhấn mạnh nơi chốn/thời điểm"], "では":["de","で + は: nhấn mạnh nơi/phạm vi"],
+    "から":["kara","Từ (điểm bắt đầu) · vì (lý do)"], "まで":["kara","Đến (điểm kết thúc)"], "より":["kara","So với … (hơn)"],
+    "は":["wa","Chủ đề của câu (đọc là “wa”)"], "が":["ga","Chủ ngữ · đối tượng của thích/giỏi/có/hiểu"], "を":["wo","Tân ngữ trực tiếp (đọc là “o”)"],
+    "に":["ni","Thời điểm · đích đến · nơi tồn tại · người nhận"], "で":["de","Nơi diễn ra hành động · phương tiện · công cụ"],
+    "へ":["he","Hướng di chuyển (đọc là “e”)"], "と":["to","Và (nối danh từ) · cùng với ai"], "も":["mo","Cũng"], "の":["no","Của · nối danh từ bổ nghĩa"],
+    "や":["to","Liệt kê vài ví dụ (… và … v.v.)"], "か":["ka","Câu hỏi · hoặc"], "ね":["ka","Nhỉ / nhé (tìm sự đồng tình)"], "よ":["ka","Đấy / mà (báo thông tin mới)"] };
+  var ORDER=["には","では","から","まで","より","は","が","を","に","で","へ","と","も","の","や","か","ね","よ"];
+  // từ kết thúc bằng chữ giống trợ từ nhưng KHÔNG phải trợ từ
+  var EXC={"なに":1,"あに":1,"あね":1,"ひと":1,"いもうと":1,"おとうと":1,"そと":1,"おかね":1,"かね":1,"ふね":1,"えいが":1,"まんが":1,"なか":1,"ちか":1,"しごと":1,"こと":1,"もの":1,"かいもの":1,"たべもの":1,"のみもの":1,"きもの":1,"こども":1,"いつも":1,"はは":1,"いか":1,"あか":1,"この":1,"その":1,"あの":1,"どの":1,"ちょっと":1,"とても":1,"もっと":1,"きっと":1,"ずっと":1,"やっと":1,"ほんと":1};
+  var NI=/(くに|あに|なに|かに)$/;
+  var NOUNPRED=/^(です|でした|じゃ|では|だ|でしょう|ではありません)/;
+  var KJ="[\\u4e00-\\u9faf\\u3005\\u30a0-\\u30ff\\uff10-\\uff19A-Za-z0-9）」』]";
+  var INNER=new RegExp("("+KJ+")(は|が|を|に|で|へ|と|も|の)(?=[\\u4e00-\\u9faf\\u3005\\u30a0-\\u30ff「『])","g");
+  function pspan(p){ var r=P[p]; return '<span class="jpx-p" data-p="'+r[0]+'" style="--pc:var(--p-'+r[0]+')" data-tip="'+esc(p+" · "+r[1])+'">'+p+'</span>'; }
+  function inner(core){ return esc(core).replace(INNER,function(m,a,p){ return a+pspan(p); }); }
+  function markText(text){
+    var toks=text.split(/([ 　／・]+|[。、…？！]+)/), out="";
+    for(var i=0;i<toks.length;i++){
+      var t=toks[i]; if(i%2===1||!t){ out+=esc(t); continue; }
+      var m=t.match(/^(.*?)([?!」』〜]*)$/), core=m[1], punct=m[2], sep=toks[i+1]||"", next=toks[i+2]||"", done=false;
+      if(core==="では"&&/^ありません/.test(next)){ out+=esc(t); continue; }
+      if(P[core] && !/^(か|ね|よ|や)$/.test(core)){ out+=pspan(core)+esc(punct); continue; }
+      for(var k=0;k<ORDER.length;k++){ var p=ORDER[k];
+        if(core.length>p.length && core.slice(-p.length)===p){
+          var stem=core.slice(0,-p.length);
+          if((p==="には"||p==="では")&&NI.test(stem+p[0])) continue;
+          if(p==="で"&&(/(ん|ない)$/.test(stem)||/^、/.test(sep))) break;
+          if(EXC[core]||(/^(か|ね|よ)$/.test(p)&&!/(です|ます|でしょう|ません|ましょう|ました|でした|たい|い|だ|ない|た)$/.test(stem))) break;
+          if(!punct && NOUNPRED.test(next) && /^(が|に|と|も|の|か|ね|よ|や)$/.test(p)) break;
+          out+=inner(stem)+pspan(p)+esc(punct); done=true; break; }
+      }
+      if(!done) out+=inner(core)+esc(punct);
+    }
+    return out;
+  }
+  var nParts=0;
+  function colorize(root){
+    $$(".gp .ex .jp, .gp .form, .ex .jp, .reading li.say",root).forEach(function(e){
+      if(e.dataset.jpx||e.children.length) return; e.dataset.jpx=1;
+      var h=markText(e.textContent); if(h.indexOf("jpx-p")>-1){ e.innerHTML=h; nParts++; }
+    });
+  }
+  colorize(document);
+  // công tắc bật/tắt trong thanh công cụ
+  var on=store.get("particles",true); document.body.classList.toggle("jpx-nopart",!on);
+  var tools=document.querySelector(".tools");
+  if(tools){ var lb=document.createElement("label"); lb.className="toggle"; lb.innerHTML='<input type="checkbox" id="jpxPart"'+(on?" checked":"")+'> Tô màu trợ từ';
+    var hm=document.getElementById("hideMean"); (hm&&hm.closest("label"))? hm.closest("label").after(lb) : tools.insertBefore(lb,tools.firstChild);
+    lb.querySelector("input").addEventListener("change",function(e){ on=e.target.checked; store.set("particles",on); document.body.classList.toggle("jpx-nopart",!on); }); }
+  // bảng chú giải ở đầu chương Ngữ pháp
+  (function(){
+    var ch=document.getElementById("ngu-phap"); if(!ch) return;
+    var intro=ch.querySelector(".intro")||ch.querySelector(".chhead");
+    var L=[["は","wa"],["が","ga"],["を","wo"],["に","ni"],["で","de"],["へ","he"],["と","to"],["も","mo"],["の","no"],["から","kara"],["まで","kara"],["か","ka"]];
+    var box=document.createElement("div"); box.className="jpx-legend jpx-rv";
+    box.innerHTML='<h4>🎨 Trợ từ được tô màu</h4><div style="font-size:14px;color:var(--muted)">Trong các câu ví dụ, trợ từ được tô màu theo vai trò. Rê chuột (hoặc chạm) vào trợ từ để xem giải thích. Bấm một ô bên dưới để <b>làm nổi bật</b> chỉ trợ từ đó trong toàn bộ chương.</div><div class="jpx-chips">'+
+      L.map(function(x){ return '<button type="button" class="jpx-chip" data-f="'+x[0]+'" style="--pc:var(--p-'+x[1]+')"><b>'+x[0]+'</b>'+esc(P[x[0]][1].split(" · ")[0].replace(/ \(.*\)/,""))+'</button>'; }).join("")+'</div>';
+    intro.after(box);
+    var focus=null;
+    box.addEventListener("click",function(e){ var c=e.target.closest(".jpx-chip"); if(!c) return;
+      focus = focus===c.dataset.f ? null : c.dataset.f;
+      $$(".jpx-chip",box).forEach(function(x){ x.classList.toggle("on",x.dataset.f===focus); });
+      $$(".jpx-p",ch).forEach(function(p){ var hit=p.textContent===focus; p.classList.toggle("jpx-dim",!!focus&&!hit); if(hit&&!RM){ p.classList.remove("jpx-glow"); void p.offsetWidth; p.classList.add("jpx-glow"); } });
+    });
+  })();
+
+  /* ================= MÁY CHIA ĐỘNG TỪ ================= */
+  (function(){
+    var ch=document.getElementById("chia-dong-tu"); if(!ch||!DATA) return;
+    var groups=[]; DATA.chapters.forEach(function(c){ (c.blocks||[]).forEach(function(b){ if(b.t==="conj") groups.push(b.rows); }); });
+    if(groups.length<3) return;
+    var FORMS=[["dict","Từ điển",-1],["masu","ます",3],["te","て",4],["ta","た",5],["nai","ない",6]];
+    var toI={"う":"い","く":"き","ぐ":"ぎ","す":"し","つ":"ち","ぬ":"に","ぶ":"び","む":"み","る":"り"};
+    var toA={"う":"わ","く":"か","ぐ":"が","す":"さ","つ":"た","ぬ":"な","ぶ":"ば","む":"ま","る":"ら"};
+    var TE={"う":"って","つ":"って","る":"って","む":"んで","ぶ":"んで","ぬ":"んで","く":"いて","ぐ":"いで","す":"して"};
+    function J(t){ return '<b class="jp">'+esc(t)+'</b>'; }
+    function rule(g,row,f){
+      var dict=row[1], last=dict.slice(-1), res=row[FORMS.filter(function(x){return x[0]===f;})[0][2]];
+      if(g===0){
+        if(f==="masu") return "Nhóm 1: đuôi "+J(last)+" (cột u) → "+J(toI[last])+" (cột i) + "+J("ます")+".";
+        if(f==="te"||f==="ta"){ var ta=f==="ta";
+          if(/いく$/.test(dict)) return "Ngoại lệ duy nhất của nhóm 1: "+J("いく")+" → "+J(ta?"いった":"いって")+" (không phải いいて).";
+          var e=TE[last]; if(ta) e=e.replace("て","た").replace("で","だ");
+          var grp={"う":"う・つ・る","つ":"う・つ・る","る":"う・つ・る","む":"む・ぶ・ぬ","ぶ":"む・ぶ・ぬ","ぬ":"む・ぶ・ぬ","く":"く","ぐ":"ぐ","す":"す"}[last];
+          return "Nhóm 1: đuôi "+J(grp)+" → "+J(e)+(ta?" (thể た chia giống thể て, chỉ đổi て→た, で→だ).":".");
+        }
+        if(f==="nai"){ if(dict==="ある") return "Ngoại lệ: "+J("ある")+" → "+J("ない")+" (không phải あらない).";
+          if(last==="う") return "Nhóm 1: đuôi "+J("う")+" → "+J("わ")+" + "+J("ない")+" (không phải あ).";
+          return "Nhóm 1: đuôi "+J(last)+" (cột u) → "+J(toA[last])+" (cột a) + "+J("ない")+"."; }
+      }
+      if(g===1) return "Nhóm 2: bỏ "+J("る")+" rồi thêm "+J({masu:"ます",te:"て",ta:"た",nai:"ない"}[f])+". Đơn giản nhất!";
+      if(dict==="くる") return "Nhóm 3 (bất quy tắc): "+J("くる")+" → "+J(res)+(f==="nai"?" — chú ý đọc là こ.":" — chú ý đọc là き.");
+      if(dict==="する") return "Nhóm 3 (bất quy tắc): "+J("する")+" → "+J(res)+". Học thuộc.";
+      return "Nhóm 3: danh từ + "+J("する")+" → chỉ chia phần "+J("する")+" (する → "+J(res.slice(dict.length-2))+").";
+    }
+    var box=document.createElement("div"); box.className="jpx-cj";
+    box.innerHTML='<div class="jpx-cjh"><span style="font-size:22px;margin:0;color:inherit;letter-spacing:0;text-transform:none">🎛️</span><b>Máy chia động từ</b><span>Animation</span></div><div class="jpx-cjb">'+
+      '<div class="jpx-tabs" data-g>'+["Nhóm 1 · 五段","Nhóm 2 · 一段","Nhóm 3 · bất quy tắc"].map(function(t,i){return '<button type="button" class="jpx-tab" data-g="'+i+'">'+t+' <small style="opacity:.7">('+groups[i].length+')</small></button>';}).join("")+'</div>'+
+      '<div class="jpx-verbs"></div>'+
+      '<div class="jpx-tabs" data-f style="justify-content:center;margin-bottom:12px">'+FORMS.slice(1).map(function(f){return '<button type="button" class="jpx-tab" data-f="'+f[0]+'">Thể <span class="jp">'+f[1]+'</span></button>';}).join("")+'</div>'+
+      '<div class="jpx-stage"><div class="jpx-meta"></div><div class="jpx-word" aria-live="polite"></div><div class="jpx-rule"></div><div class="jpx-all"></div>'+
+      '<div class="jpx-ctrl"><button type="button" class="jpx-tab" data-act="replay">↻ Chạy lại</button><button type="button" class="jpx-tab" data-act="say">🔊 Nghe</button><button type="button" class="jpx-tab" data-act="rand">🎲 Ngẫu nhiên</button><button type="button" class="jpx-tab" data-act="tour">▶ Chia lần lượt 4 thể</button></div></div></div>';
+    var intro=ch.querySelector(".intro")||ch.querySelector(".chhead"); intro.after(box);
+    var S={g:0,v:0,f:"te"}, tour=null, talk=false, gen=0;
+    var vEl=box.querySelector(".jpx-verbs"), word=box.querySelector(".jpx-word"), meta=box.querySelector(".jpx-meta"), rl=box.querySelector(".jpx-rule"), all=box.querySelector(".jpx-all");
+    function row(){ return groups[S.g][S.v]; }
+    function verbs(){ vEl.innerHTML=groups[S.g].map(function(r,i){ return '<button type="button" class="jpx-v'+(i===S.v?" on":"")+'" data-v="'+i+'" title="'+esc(r[2])+'">'+esc(r[1])+'</button>'; }).join("");
+      $$("[data-g] .jpx-tab",box).forEach(function(b){ b.classList.toggle("on",+b.dataset.g===S.g); }); }
+    function form(f){ return FORMS.filter(function(x){return x[0]===f;})[0]; }
+    function play(){
+      var my=++gen, r=row(), dict=r[1], res=r[form(S.f)[2]], n=0;
+      while(n<dict.length && n<res.length && dict[n]===res[n]) n++;
+      // giữ trọn phần "danh từ" của nhóm 3 + する
+      var stem=dict.slice(0,n), oldT=dict.slice(n), newT=res.slice(n);
+      meta.innerHTML='<span class="jp say" data-say="'+esc(r[0])+'">'+esc(r[0])+'</span> · '+esc(r[2])+' · <b>Thể '+form(S.f)[1]+'</b>';
+      var h=""; stem.split("").forEach(function(c){ h+='<span class="jpx-k stem">'+c+'</span>'; });
+      oldT.split("").forEach(function(c,i){ h+='<span class="jpx-k old" data-o style="animation-delay:'+(i*80)+'ms">'+c+'</span>'; });
+      word.innerHTML=h; rl.innerHTML=""; rl.style.display="none";
+      $$(".jpx-all div",box).forEach(function(d){ d.classList.toggle("on",d.dataset.f===S.f); });
+      var olds=$$("[data-o]",word);
+      setTimeout(function(){ if(my!==gen) return; olds.forEach(function(o){ o.classList.add("go"); }); }, RM?0:450);
+      setTimeout(function(){ if(my!==gen) return; olds.forEach(function(o){ o.remove(); });
+        newT.split("").forEach(function(c,i){ var s=document.createElement("span"); s.className="jpx-k new"; s.style.animationDelay=(i*110)+"ms"; s.textContent=c; word.appendChild(s); });
+        rl.innerHTML=rule(S.g,r,S.f); rl.style.display="";
+        if(talk&&typeof speak==="function"){ try{ speak(res); }catch(e){} }
+      }, RM?0:1000);
+    }
+    function load(){ var r=row();
+      all.innerHTML=FORMS.map(function(f){ var v=f[2]<0?r[1]:r[f[2]]; return '<div data-f="'+f[0]+'"><small>'+f[1]+'</small><span class="jp">'+esc(v)+'</span></div>'; }).join("");
+      $$(".jpx-v",vEl).forEach(function(b){ b.classList.toggle("on",+b.dataset.v===S.v); });
+      $$("[data-f] .jpx-tab",box).forEach(function(b){ b.classList.toggle("on",b.dataset.f===S.f); });
+      play(); }
+    function stopTour(){ if(tour){ clearInterval(tour); tour=null; box.querySelector('[data-act="tour"]').textContent="▶ Chia lần lượt 4 thể"; } }
+    box.addEventListener("click",function(e){
+      talk=true;
+      var g=e.target.closest(".jpx-tab[data-g]"), v=e.target.closest(".jpx-v"), f=e.target.closest(".jpx-tab[data-f]"), a=e.target.closest("[data-act]"), cell=e.target.closest(".jpx-all div");
+      if(g){ stopTour(); S.g=+g.dataset.g; S.v=0; verbs(); load(); }
+      else if(v){ stopTour(); S.v=+v.dataset.v; load(); }
+      else if(f){ stopTour(); S.f=f.dataset.f; load(); }
+      else if(cell&&cell.dataset.f!=="dict"){ stopTour(); S.f=cell.dataset.f; load(); }
+      else if(a){ var k=a.dataset.act;
+        if(k==="replay") play();
+        if(k==="say"){ try{ speak(row()[form(S.f)[2]],a); }catch(_){} }
+        if(k==="rand"){ stopTour(); S.g=Math.floor(Math.random()*3); S.v=Math.floor(Math.random()*groups[S.g].length); S.f=["masu","te","ta","nai"][Math.floor(Math.random()*4)]; verbs(); load(); var on=vEl.querySelector(".on"); if(on) on.scrollIntoView({block:"nearest"}); }
+        if(k==="tour"){ if(tour){ stopTour(); return; } var fs=["masu","te","ta","nai"],i=0; S.f=fs[0]; load(); a.textContent="⏸ Dừng"; tour=setInterval(function(){ i++; if(i>=fs.length){ stopTour(); return; } S.f=fs[i]; load(); },3000); }
+      }
+    });
+    verbs(); load();
+  })();
+
+  /* ================= HIỆU ỨNG CHUNG ================= */
+  // ô kana: nảy + gợn sóng khi bấm
+  document.addEventListener("click",function(e){ var c=e.target.closest(".cell"); if(!c||c.classList.contains("empty")||RM) return;
+    c.classList.remove("jpx-pop"); void c.offsetWidth; c.classList.add("jpx-pop");
+    var b=c.getBoundingClientRect(), r=document.createElement("span"), d=Math.max(b.width,b.height); r.className="jpx-ripple";
+    r.style.width=r.style.height=d+"px"; r.style.left=(e.clientX-b.left-d/2)+"px"; r.style.top=(e.clientY-b.top-d/2)+"px"; c.appendChild(r); setTimeout(function(){ r.remove(); },650); });
+  // hiện dần khi cuộn
+  var T=$$("main .ch > h3, .gp, .tw, .box, .quiz, .reading, .kana, .jpx-cj, .jpx-legend, main .ch > .ex");
+  if(!("IntersectionObserver" in window)||RM){ T.forEach(function(t){ t.classList.add("jpx-in"); }); }
+  else{
+    var io=new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add("jpx-in"); io.unobserve(en.target); } }); },{rootMargin:"0px 0px -6% 0px",threshold:.06});
+    T.forEach(function(t){ var b=t.getBoundingClientRect(); t.classList.add("jpx-rv"); if(b.top<innerHeight&&b.bottom>0) t.classList.add("jpx-in"); else io.observe(t); });
+  }
+})();
+</script>
+<!-- JPX-ENHANCE END -->
