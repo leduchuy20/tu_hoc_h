@@ -22,6 +22,17 @@ PAGES = [
     "tam_ly_hoc/tam_ly_hoc_hanh_vi.html",
     "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html",
     "lam_viec_voi_claude/lam_viec_voi_claude.html",
+    "word_form/word_form.html",
+    "MOS/word/WORD/Hoc MOS Word/So tay MOS Word (ban web offline).html",
+    "MOS/excel/EXCEL/TuHoc_Excel/So_tay_MOS_Excel_2019.html",
+    "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/So tay MOS PowerPoint.html",
+]
+# Trang chỉ có trên máy (không đưa lên web, đã .gitignore): vẫn được chèn khối như trang khác nhưng KHÔNG cache offline.
+# Thay vào đó cache bản khoá khoa.html cùng thư mục (tạo bởi _src/lock_mos.py) nếu đã có.
+PRIVATE = [
+    "MOS/word/WORD/Hoc MOS Word/So tay MOS Word (ban web offline).html",
+    "MOS/excel/EXCEL/TuHoc_Excel/So_tay_MOS_Excel_2019.html",
+    "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/So tay MOS PowerPoint.html",
 ]
 CORE_EXTRA = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"]
 
@@ -31,6 +42,9 @@ PER_PAGE = {
     "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html": TL_TOP,
     "tam_ly_hoc/index.html": "@media (max-width:640px){.toc summary{padding:10px 0}.step .links{gap:8px}.step .links a{padding:6px 12px;font-size:14px}}",
     "japan/TiengNhat_N5.html": "@media (max-width:640px){.spk{min-width:34px;min-height:30px}}",
+    "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/So tay MOS PowerPoint.html": "aside.side,#nav{padding-bottom:84px!important}",
+    "MOS/word/WORD/Hoc MOS Word/So tay MOS Word (ban web offline).html": "#nav{padding-bottom:84px!important}",
+    "MOS/excel/EXCEL/TuHoc_Excel/So_tay_MOS_Excel_2019.html": "#learnIndex,#projIndex{padding-bottom:84px!important}",
     "ngu_phap/ngu-phap-tieng-anh-A-Z.html": "@media (max-width:640px){.npx-say{padding:6px 8px;margin:-6px -2px -6px -8px;font-size:15px;opacity:.7}}",
 }
 
@@ -100,11 +114,13 @@ def main():
             s = strip(s, t)
         up = "../" * rel.count("/")
         i = s.lower().find("</head>")
+        if i < 0: raise SystemExit("THIẾU </head>: " + rel)
         s = s[:i] + PWA.replace("{R}", up) + s[i:]
         tail = MOBILE.replace("{PER}", PER_PAGE.get(rel, ""))
         if rel != "index.html":
             tail = HUB_BACK.replace("{HREF}", up + "index.html") + tail
         i = s.lower().rfind("</body>")
+        if i < 0: i = len(s)  # trang thiếu </body>: chèn ở cuối
         s = s[:i] + tail + s[i:]
         open(p, "w", encoding="utf8", newline="\n").write(s)
         h.update(s.encode("utf8"))
@@ -113,9 +129,13 @@ def main():
         f = os.path.join(R, rel)
         if os.path.isfile(f):
             h.update(open(f, "rb").read())
-    ver = "gth-" + h.hexdigest()[:10]
     sw = open(os.path.join(R, "_src", "sw_template.js"), encoding="utf8").read()
-    sw = sw.replace("__VERSION__", ver).replace("__CORE__", json.dumps(CORE_EXTRA + PAGES, ensure_ascii=False))
+    locked = [os.path.dirname(p) + "/khoa.html" for p in PRIVATE if os.path.isfile(os.path.join(R, os.path.dirname(p), "khoa.html"))]
+    for rel in locked:
+        h.update(open(os.path.join(R, rel), "rb").read())
+    ver = "gth-" + h.hexdigest()[:10]
+    core = CORE_EXTRA + [p for p in PAGES if p not in PRIVATE] + locked
+    sw = sw.replace("__VERSION__", ver).replace("__CORE__", json.dumps(core, ensure_ascii=False))
     open(os.path.join(R, "sw.js"), "w", encoding="utf8", newline="\n").write(sw)
     print("sw.js", ver)
 

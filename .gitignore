@@ -1,7 +1,8 @@
 # Bản sao lưu trước mỗi đợt sửa — chỉ giữ trên máy
 _backup/
 # Bản Word song song của Ngữ pháp / Tiếng Nhật — không cần cho web
-*.docx
+ngu_phap/*.docx
+japan/*.docx
 ~$*
 # File hệ thống Windows / Google Drive / macOS
 desktop.ini
@@ -10,3 +11,11 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+# MOS: khoá bằng mật khẩu — chỉ đưa lên bản mã hoá khoa.html. Bản gốc, bộ đề Practice, đáp án, file bài tập: chỉ ở trên máy.
+MOS/**
+!MOS/**/
+!MOS/**/khoa.html
+# Khoá nội dung để mã hoá lại MOS — TUYỆT ĐỐI không đưa lên
+_src/.mos_key
+
+.venv*

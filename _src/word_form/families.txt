@@ -1,0 +1,400 @@
+# Họ từ cho khoá Word form. Mỗi dòng: N (vật/khái niệm) | N (người) | V | Adj | Adv | Phủ định/trái nghĩa | nghĩa tiếng Việt
+# "-" = không có/ít dùng. Nhiều dạng cùng loại cách nhau bằng "/". Dòng bắt đầu bằng # là chú thích.
+# Ràng buộc (kiểm tra bằng check_data.js): một từ chỉ được xuất hiện ở MỘT họ.
+action/activity|actor|act/activate|active|actively|inactive|hành động
+achievement|achiever|achieve|achievable|-|unachievable|đạt được
+addition|-|add|additional|additionally|-|thêm vào
+admiration|admirer|admire|admirable|admirably|-|ngưỡng mộ
+advertisement/advertising|advertiser|advertise|-|-|-|quảng cáo
+advice|adviser|advise|advisable|-|inadvisable|khuyên
+agreement|-|agree|agreeable|agreeably|disagree/disagreement|đồng ý
+amazement|-|amaze|amazing/amazed|amazingly|-|kinh ngạc
+anger|-|anger|angry|angrily|-|tức giận
+appearance|-|appear|apparent|apparently|disappear/disappearance|xuất hiện; rõ ràng
+application|applicant|apply|applicable|-|inapplicable|nộp đơn; áp dụng
+appreciation|-|appreciate|appreciative|appreciatively|unappreciated|trân trọng
+argument|-|argue|arguable|arguably|-|tranh luận
+arrival|-|arrive|-|-|-|đến nơi
+attention|-|-|attentive|attentively|inattentive|sự chú ý
+attraction|-|attract|attractive|attractively|unattractive|thu hút
+beauty|-|beautify|beautiful|beautifully|-|vẻ đẹp
+belief|believer|believe|believable|-|unbelievable|niềm tin
+benefit|beneficiary|benefit|beneficial|beneficially|-|lợi ích
+boredom|-|bore|boring/bored|boringly|-|sự chán
+care|carer|care|careful/caring|carefully|careless/carelessly|sự cẩn thận; quan tâm
+celebration|-|celebrate|celebratory|-|-|lễ kỷ niệm
+certainty|-|-|certain|certainly|uncertain/uncertainty|chắc chắn
+challenge|challenger|challenge|challenging|-|-|thử thách
+change|-|change|changeable|-|unchanged|thay đổi
+choice|-|choose|-|-|-|lựa chọn
+collection|collector|collect|collective|collectively|-|sưu tầm; thu thập
+comfort|-|comfort|comfortable|comfortably|uncomfortable|sự thoải mái
+communication|communicator|communicate|communicative|-|-|giao tiếp
+comparison|-|compare|comparable/comparative|comparatively|incomparable|so sánh
+competition|competitor|compete|competitive|competitively|uncompetitive|cạnh tranh
+completion|-|complete|complete|completely|incomplete|hoàn thành
+confidence|-|-|confident|confidently|-|tự tin
+confusion|-|confuse|confusing/confused|confusingly|-|bối rối
+connection|-|connect|connected|-|disconnect|kết nối
+consideration|-|consider|considerable/considerate|considerably/considerately|inconsiderate|cân nhắc
+construction|-|construct|constructive|constructively|-|xây dựng
+continuation|-|continue|continuous/continual|continuously/continually|discontinue|tiếp tục
+contribution|contributor|contribute|-|-|-|đóng góp
+convenience|-|-|convenient|conveniently|inconvenient/inconvenience|tiện lợi
+creation/creativity|creator|create|creative|creatively|uncreative|sáng tạo
+culture|-|-|cultural|culturally|-|văn hoá
+danger|-|endanger|dangerous|dangerously|-|nguy hiểm
+decision|-|decide|decisive|decisively|indecisive|quyết định
+decoration|decorator|decorate|decorative|-|-|trang trí
+definition|-|define|definite|definitely|indefinite|định nghĩa; xác định
+delight|-|delight|delightful/delighted|delightfully|-|niềm vui sướng
+dependence|-|depend|dependent/dependable|-|-|phụ thuộc
+independence|-|-|independent|independently|-|độc lập
+description|-|describe|descriptive|-|indescribable|miêu tả
+destruction|destroyer|destroy|destructive|destructively|-|phá huỷ
+development|developer|develop|developed/developing|-|undeveloped|phát triển
+difference|-|differ|different|differently|-|khác biệt
+difficulty|-|-|difficult|-|-|khó khăn
+direction|director|direct|direct|directly|indirect/indirectly|hướng; trực tiếp
+disappointment|-|disappoint|disappointing/disappointed|disappointingly|-|thất vọng
+discovery|discoverer|discover|-|-|-|khám phá
+economy/economics|economist|economize|economic/economical|economically|uneconomical|kinh tế; tiết kiệm
+education|educator|educate|educational/educated|-|uneducated|giáo dục
+effect|-|-|effective|effectively|ineffective|hiệu quả; tác động
+efficiency|-|-|efficient|efficiently|inefficient|năng suất
+employment|employer/employee|employ|-|-|unemployed/unemployment|việc làm; tuyển dụng
+encouragement|-|encourage|encouraging|-|discourage|khuyến khích
+energy|-|energize|energetic|energetically|-|năng lượng
+enjoyment|-|enjoy|enjoyable|-|-|thích thú
+entertainment|entertainer|entertain|entertaining|-|-|giải trí
+environment|environmentalist|-|environmental|environmentally|-|môi trường
+equality|-|equalize|equal|equally|unequal/inequality|bình đẳng
+excitement|-|excite|exciting/excited|excitedly|unexciting|hào hứng
+existence|-|exist|existing|-|non-existent|tồn tại
+expectation|-|expect|expected|-|unexpected/unexpectedly|mong đợi
+experience|-|experience|experienced|-|inexperienced|kinh nghiệm
+explanation|-|explain|explanatory|-|unexplained|giải thích
+expression|-|express|expressive|-|-|bày tỏ
+failure|-|fail|-|-|-|thất bại
+fame|-|-|famous|famously|-|danh tiếng
+fashion|-|-|fashionable|fashionably|unfashionable|thời trang
+flexibility|-|-|flexible|flexibly|inflexible|linh hoạt
+fluency|-|-|fluent|fluently|-|trôi chảy
+freedom|-|free|free|freely|-|tự do
+friendship|friend|befriend|friendly|-|unfriendly|thân thiện
+growth|grower|grow|growing|-|-|tăng trưởng
+happiness|-|-|happy|happily|unhappy/unhappiness|hạnh phúc
+harm|-|harm|harmful/harmless|-|-|có hại
+health|-|heal|healthy|healthily|unhealthy|sức khoẻ
+help|helper|help|helpful|helpfully|unhelpful/helpless|giúp đỡ
+honesty|-|-|honest|honestly|dishonest|trung thực
+hope|-|hope|hopeful|hopefully|hopeless|hy vọng
+imagination|-|imagine|imaginative/imaginary/imaginable|imaginatively|unimaginable|tưởng tượng
+importance|-|-|important|importantly|unimportant|quan trọng
+impression|-|impress|impressive|impressively|unimpressive|ấn tượng
+improvement|-|improve|-|-|-|cải thiện
+industry|industrialist|industrialize|industrial/industrious|industrially|-|công nghiệp; cần cù
+information|informant|inform|informative|-|uninformative|thông tin
+intelligence|-|-|intelligent|intelligently|unintelligent|thông minh
+intention|-|intend|intentional|intentionally|unintentional|có ý định
+interest|-|interest|interesting/interested|interestingly|uninteresting/uninterested|thú vị; quan tâm
+invention|inventor|invent|inventive|-|-|phát minh
+investment|investor|invest|-|-|-|đầu tư
+knowledge|-|know|knowledgeable|knowingly|-|kiến thức
+law|lawyer|legalize|legal|legally|illegal/illegally|pháp luật
+loss|loser|lose|lost|-|-|mất mát
+management|manager|manage|manageable|-|unmanageable|quản lý
+marriage|-|marry|married/marital|-|unmarried|hôn nhân
+measurement|-|measure|measurable|-|immeasurable|đo lường
+memory|-|memorize|memorable|memorably|-|trí nhớ; kỷ niệm
+motivation|-|motivate|motivated/motivational|-|unmotivated|động lực
+nation|-|nationalize|national|nationally|-|quốc gia
+nature|naturalist|-|natural|naturally|unnatural|tự nhiên
+necessity|-|necessitate|necessary|necessarily|unnecessary/unnecessarily|cần thiết
+obedience|-|obey|obedient|obediently|disobedient/disobey|vâng lời
+observation|observer|observe|observant|-|unobservant|quan sát
+organization|organizer|organize|organized/organizational|-|disorganized|tổ chức
+patience|-|-|patient|patiently|impatient/impatience|kiên nhẫn
+payment|payer/payee|pay|payable|-|unpaid|trả tiền
+perfection|perfectionist|perfect|perfect|perfectly|imperfect|hoàn hảo
+performance|performer|perform|-|-|-|biểu diễn; thành tích
+permission|-|permit|permissible|-|impermissible|cho phép
+persuasion|-|persuade|persuasive|persuasively|unpersuasive|thuyết phục
+pleasure|-|please|pleasant/pleased|pleasantly|unpleasant|niềm vui; dễ chịu
+politics|politician|-|political|politically|-|chính trị
+pollution|polluter|pollute|polluted|-|unpolluted|ô nhiễm
+popularity|-|popularize|popular|popularly|unpopular|phổ biến; được ưa chuộng
+population|-|populate|populous/populated|-|-|dân số; đông dân
+possibility|-|-|possible|possibly|impossible/impossibility|có thể
+poverty|-|impoverish|poor|poorly|-|nghèo
+power|-|empower|powerful|powerfully|powerless|sức mạnh; quyền lực
+practice|practitioner|practise/practice|practical|practically|impractical|thực hành; thực tế
+preference|-|prefer|preferable|preferably|-|ưa thích hơn
+preparation|-|prepare|preparatory|-|unprepared|chuẩn bị
+presence|-|-|present|presently|-|sự có mặt
+prevention|-|prevent|preventable/preventive|-|-|ngăn chặn
+probability|-|-|probable|probably|improbable|khả năng xảy ra
+production/product|producer|produce|productive|productively|unproductive|sản xuất; năng suất
+profession|professional|-|professional|professionally|unprofessional|nghề; chuyên nghiệp
+profit|-|profit|profitable|profitably|unprofitable|lợi nhuận
+progress|-|progress|progressive|progressively|-|tiến bộ
+protection|protector|protect|protective|protectively|unprotected|bảo vệ
+pride|-|-|proud|proudly|-|tự hào
+qualification|-|qualify|qualified|-|unqualified|bằng cấp; đủ tiêu chuẩn
+reality|realist|realize|real/realistic|really/realistically|unrealistic|thực tế; nhận ra
+reason|-|-|reasonable|reasonably|unreasonable|lý do; hợp lý
+recognition|-|recognize|recognizable|-|unrecognizable|nhận ra; công nhận
+recommendation|-|recommend|recommended|-|-|đề xuất
+reduction|-|reduce|reduced|-|-|giảm
+relation/relationship|relative|relate|related|relatively|unrelated|quan hệ; tương đối
+reliability|-|rely|reliable|reliably|unreliable|đáng tin cậy
+requirement|-|require|required|-|-|yêu cầu
+residence|resident|reside|residential|-|-|nơi cư trú
+respect|-|respect|respectful/respectable/respective|respectfully/respectively|disrespectful|tôn trọng
+responsibility|-|-|responsible|responsibly|irresponsible|trách nhiệm
+safety|-|-|safe|safely|unsafe|an toàn
+satisfaction|-|satisfy|satisfying/satisfied/satisfactory|satisfactorily|unsatisfactory/dissatisfied|hài lòng
+science|scientist|-|scientific|scientifically|unscientific|khoa học
+security|-|secure|secure|securely|insecure|an ninh; an toàn
+sense/sensitivity|-|-|sensible/sensitive|sensibly/sensitively|insensitive|giác quan; hợp lý; nhạy cảm
+service|server|serve|-|-|-|phục vụ
+simplicity|-|simplify|simple|simply|-|đơn giản
+society|-|socialize|social/sociable|socially|unsociable|xã hội
+solution|-|solve|solvable|-|unsolvable|giải quyết
+speech|speaker|speak|spoken|-|-|lời nói; bài phát biểu
+strength|-|strengthen|strong|strongly|-|sức mạnh
+success|-|succeed|successful/successive|successfully/successively|unsuccessful|thành công
+suggestion|-|suggest|-|-|-|gợi ý
+support|supporter|support|supportive|-|-|ủng hộ
+surprise|-|surprise|surprising/surprised|surprisingly|unsurprising|ngạc nhiên
+survival|survivor|survive|-|-|-|sống sót
+sympathy|-|sympathize|sympathetic|sympathetically|unsympathetic|thông cảm
+technology|-|-|technological|technologically|-|công nghệ
+tradition|-|-|traditional|traditionally|-|truyền thống
+translation|translator|translate|-|-|-|dịch
+truth|-|-|true/truthful|truly/truthfully|untrue|sự thật
+understanding|-|understand|understandable|understandably|misunderstand/misunderstanding|hiểu
+use/usage|user|use|useful/usable|usefully|useless|sử dụng; hữu ích
+value|-|value|valuable|-|valueless|giá trị
+variety|-|vary|various/variable/varied|variously|-|đa dạng; thay đổi
+violence|-|-|violent|violently|non-violent|bạo lực
+width|-|widen|wide|widely|-|chiều rộng
+length|-|lengthen|long|-|-|chiều dài
+depth|-|deepen|deep|deeply|-|chiều sâu
+height|-|heighten|high|highly|-|chiều cao
+weakness|-|weaken|weak|weakly|-|điểm yếu
+darkness|-|darken|dark|-|-|bóng tối
+wisdom|-|-|wise|wisely|unwise|khôn ngoan
+youth|-|-|young/youthful|-|-|tuổi trẻ
+kindness|-|-|kind|kindly|unkind|lòng tốt
+sadness|-|sadden|sad|sadly|-|nỗi buồn
+loneliness|-|-|lonely|-|-|cô đơn
+illness|-|-|ill|-|-|bệnh tật
+emphasis|-|emphasize|emphatic|emphatically|-|nhấn mạnh
+analysis|analyst|analyse|analytical|analytically|-|phân tích
+criticism|critic|criticize|critical|critically|uncritical|phê bình; chỉ trích
+emotion|-|-|emotional|emotionally|unemotional|cảm xúc
+origin|-|originate|original|originally|unoriginal|nguồn gốc
+assistance|assistant|assist|-|-|-|hỗ trợ
+attendance|attendee|attend|-|-|-|sự tham dự
+competence|-|-|competent|competently|incompetent|năng lực
+distance|-|-|distant|-|-|khoảng cách
+evidence|-|-|evident|evidently|-|bằng chứng
+frequency|-|-|frequent|frequently|infrequent|tần suất
+influence|-|influence|influential|-|-|ảnh hưởng
+maturity|-|mature|mature|-|immature|trưởng thành
+literacy|-|-|literate|-|illiterate/illiteracy|biết chữ
+logic|-|-|logical|logically|illogical|lô-gic
+regularity|-|-|regular|regularly|irregular|đều đặn
+relevance|-|-|relevant|-|irrelevant|liên quan
+replacement|-|replace|replaceable|-|irreplaceable|thay thế
+loyalty|-|-|loyal|loyally|disloyal|trung thành
+ability|-|enable|able|ably|unable/inability|khả năng
+advantage|-|-|advantageous|-|disadvantage|lợi thế
+likelihood|-|-|likely|-|unlikely|khả năng
+function|-|-|functional|-|-|chức năng
+accuracy|-|-|accurate|accurately|inaccurate|chính xác
+adequacy|-|-|adequate|adequately|inadequate|đầy đủ
+correction|-|correct|correct|correctly|incorrect|sửa; đúng
+sufficiency|-|suffice|sufficient|sufficiently|insufficient|đủ
+visibility|-|visualize|visible|visibly|invisible|nhìn thấy được
+formality|-|formalize|formal|formally|informal|trang trọng
+humanity|human|-|human/humane|humanely|inhumane|nhân loại; nhân đạo
+wealth|-|-|wealthy|-|-|giàu có
+luck|-|-|lucky|luckily|unlucky|may mắn
+fortune|-|-|fortunate|fortunately|unfortunate/unfortunately|vận may
+distraction|-|distract|distracting/distracted|-|-|xao nhãng
+consumption|consumer|consume|-|-|-|tiêu thụ
+reaction|-|react|reactive|-|-|phản ứng
+introduction|-|introduce|introductory|-|-|giới thiệu
+inspiration|-|inspire|inspiring/inspirational|-|uninspiring|truyền cảm hứng
+tolerance|-|tolerate|tolerant/tolerable|-|intolerant|khoan dung; chịu đựng
+consistency|-|-|consistent|consistently|inconsistent|nhất quán
+curiosity|-|-|curious|curiously|-|tò mò
+generosity|-|-|generous|generously|-|hào phóng
+anxiety|-|-|anxious|anxiously|-|lo âu
+ambition|-|-|ambitious|-|unambitious|tham vọng
+courage|-|-|courageous|courageously|-|lòng can đảm
+caution|-|-|cautious|cautiously|-|thận trọng
+disaster|-|-|disastrous|disastrously|-|thảm hoạ
+humour|-|-|humorous|humorously|humourless|hài hước
+mystery|-|-|mysterious|mysteriously|-|bí ẩn
+nervousness|-|-|nervous|nervously|-|hồi hộp
+glory|-|glorify|glorious|gloriously|-|vinh quang
+envy|-|envy|envious|enviously|-|ghen tị
+heroism|hero|-|heroic|heroically|-|anh hùng
+history|historian|-|historic/historical|historically|-|lịch sử
+class|-|classify|classic/classical|-|-|lớp; phân loại; cổ điển
+music|musician|-|musical|musically|unmusical|âm nhạc
+art|artist|-|artistic|artistically|-|nghệ thuật
+tourism|tourist|tour|-|-|-|du lịch
+journalism|journalist|-|journalistic|-|-|báo chí
+photography|photographer|photograph|photographic|-|-|nhiếp ảnh
+biology|biologist|-|biological|biologically|-|sinh học
+chemistry|chemist|-|chemical|chemically|-|hoá học
+physics|physicist|-|physical|physically|-|vật lý; thể chất
+mathematics|mathematician|-|mathematical|mathematically|-|toán học
+psychology|psychologist|-|psychological|psychologically|-|tâm lý học
+agriculture|-|-|agricultural|-|-|nông nghiệp
+geography|geographer|-|geographical|geographically|-|địa lý
+electricity|electrician|electrify|electric/electrical|electrically|-|điện
+volunteering|volunteer|volunteer|voluntary|voluntarily|involuntary|tình nguyện
+training|trainer/trainee|train|trained|-|untrained|đào tạo
+interview|interviewer/interviewee|interview|-|-|-|phỏng vấn
+examination|examiner/examinee|examine|-|-|-|kiểm tra; kỳ thi
+invitation|-|invite|inviting|-|uninvited|lời mời
+globalization|-|globalize|global|globally|-|toàn cầu
+modernization|-|modernize|modern|-|-|hiện đại
+finance|-|-|financial|financially|-|tài chính
+commerce|-|commercialize|commercial|commercially|-|thương mại
+strategy|strategist|-|strategic|strategically|-|chiến lược
+sustainability|-|sustain|sustainable|sustainably|unsustainable|bền vững
+recycling|-|recycle|recyclable|-|non-recyclable|tái chế
+prosperity|-|prosper|prosperous|-|-|thịnh vượng
+abundance|-|abound|abundant|abundantly|-|dồi dào
+scarcity|-|-|scarce|scarcely|-|khan hiếm
+access|-|access|accessible|-|inaccessible|tiếp cận
+availability|-|-|available|-|unavailable|có sẵn
+capability|-|-|capable|-|incapable|có khả năng
+injury|-|injure|injured|-|uninjured|chấn thương
+death|-|die|dead/deadly|-|-|cái chết
+life|-|live|alive/lively/living|-|lifeless|cuộc sống
+childhood|child|-|childish/childlike|-|-|tuổi thơ
+neighbourhood|neighbour|-|neighbouring|-|-|hàng xóm; khu phố
+leadership|leader|lead|leading|-|-|lãnh đạo
+membership|member|-|-|-|-|thành viên
+citizenship|citizen|-|-|-|-|công dân
+partnership|partner|-|-|-|-|đối tác
+optimism|optimist|-|optimistic|optimistically|-|lạc quan
+pessimism|pessimist|-|pessimistic|pessimistically|-|bi quan
+storage|-|store|-|-|-|lưu trữ
+shortage|-|shorten|short|shortly|-|thiếu hụt; ngắn
+departure|-|depart|-|-|-|khởi hành
+pressure|-|press|-|-|-|áp lực
+exposure|-|expose|exposed|-|-|tiếp xúc; phơi bày
+warmth|-|warm|warm|warmly|-|hơi ấm
+approval|-|approve|approving|-|disapprove/disapproval|tán thành
+refusal|-|refuse|-|-|-|từ chối
+proposal|-|propose|-|-|-|đề xuất
+removal|-|remove|removable|-|-|loại bỏ
+denial|-|deny|-|-|undeniable/undeniably|phủ nhận
+identity/identification|-|identify|identifiable|-|unidentified|danh tính; nhận dạng
+justice|-|justify|just/justifiable|justly|unjust/injustice|công lý; công bằng
+purity|-|purify|pure|purely|impure|tinh khiết
+apology|-|apologize|apologetic|apologetically|-|xin lỗi
+symbol|-|symbolize|symbolic|symbolically|-|biểu tượng
+summary|-|summarize|-|-|-|tóm tắt
+category|-|categorize|-|-|-|hạng mục
+characteristic/character|-|characterize|characteristic|characteristically|uncharacteristic|đặc điểm
+threat|-|threaten|threatening|-|-|mối đe doạ
+softness|-|soften|soft|softly|-|mềm mại
+tightness|-|tighten|tight|tightly|-|chặt
+breadth|-|broaden|broad|broadly|-|bề rộng
+fascination|-|fascinate|fascinating/fascinated|-|-|mê hoặc
+richness|-|enrich|rich|richly|-|giàu có; phong phú
+enlargement|-|enlarge|large|largely|-|mở rộng; to lớn
+intensity|-|intensify|intense/intensive|intensely/intensively|-|cường độ
+terror|terrorist|terrify|terrible/terrifying/terrified|terribly|-|nỗi kinh hoàng
+horror|-|horrify|horrible/horrified|horribly|-|kinh dị
+annoyance|-|annoy|annoying/annoyed|annoyingly|-|khó chịu
+embarrassment|-|embarrass|embarrassing/embarrassed|-|-|xấu hổ
+exhaustion|-|exhaust|exhausting/exhausted|-|-|kiệt sức
+frustration|-|frustrate|frustrating/frustrated|-|-|bực bội
+relaxation|-|relax|relaxing/relaxed|-|-|thư giãn
+shock|-|shock|shocking/shocked|-|-|sốc
+tiredness|-|tire|tiring/tired|-|-|mệt mỏi
+worry|-|worry|worrying/worried|-|-|lo lắng
+fear|-|fear/frighten|frightening/frightened/fearful|-|fearless|sợ hãi
+thrill|-|thrill|thrilling/thrilled|-|-|hồi hộp
+participation|participant|participate|-|-|-|tham gia
+study|student|study|studious|-|-|học tập
+library|librarian|-|-|-|-|thư viện
+teaching|teacher|teach|-|-|-|giảng dạy
+writing|writer|write|written|-|unwritten|viết
+# --- thêm từ các từ có trong Sổ từ vựng ---
+promotion|promoter|promote|promotional|-|-|thăng chức; quảng bá
+evaluation|evaluator|evaluate|evaluative|-|-|đánh giá
+instruction|instructor|instruct|instructive|-|-|hướng dẫn; chỉ dẫn
+reputation|-|-|reputable|-|disreputable|danh tiếng
+publication|publisher|publish|-|-|unpublished|xuất bản
+selection|selector|select|selective|selectively|-|lựa chọn
+treatment|-|treat|treatable|-|untreated|đối xử; điều trị
+equipment|-|equip|equipped|-|-|thiết bị; trang bị
+insurance|insurer|insure|-|-|uninsured|bảo hiểm
+absence|absentee|-|absent|-|-|vắng mặt
+excess|-|exceed|excessive|excessively|-|vượt quá
+extension|-|extend|extensive|extensively|-|mở rộng
+exclusion|-|exclude|exclusive|exclusively|-|loại trừ; độc quyền
+clarity/clarification|-|clarify|clear|clearly|unclear|rõ ràng
+generation|generator|generate|-|-|-|tạo ra; thế hệ
+majority|-|-|major|-|-|đa số
+minority|-|-|minor|-|-|thiểu số
+isolation|-|isolate|isolated|-|-|cô lập
+perception|-|perceive|perceptive|-|-|nhận thức
+correspondence|correspondent|correspond|corresponding|correspondingly|-|thư từ; tương ứng
+distribution|distributor|distribute|-|-|-|phân phối
+renovation|-|renovate|renovated|-|-|cải tạo
+statement|-|state|-|-|-|tuyên bố
+guidance|guide|guide|-|-|-|hướng dẫn
+revolution|revolutionary|revolutionize|revolutionary|-|-|cách mạng
+operation|operator|operate|operational|-|-|vận hành; ca mổ
+obesity|-|-|obese|-|-|béo phì
+depression|-|depress|depressing/depressed|-|-|trầm cảm; suy thoái
+amusement|-|amuse|amusing/amused|amusingly|-|thích thú; giải trí
+announcement|announcer|announce|-|-|-|thông báo
+assignment|-|assign|-|-|-|bài tập; giao việc
+accomplishment|-|accomplish|accomplished|-|-|thành tựu
+acquisition|-|acquire|-|-|-|sự đạt được; thu nạp
+navigation|navigator|navigate|-|-|-|điều hướng
+consequence|-|-|consequent|consequently|-|hậu quả
+quantity|-|quantify|quantitative|-|-|số lượng
+quality|-|-|qualitative|-|-|chất lượng
+personality|person|personalize|personal|personally|impersonal|tính cách; cá nhân
+recreation|-|-|recreational|-|-|giải trí
+implementation|-|implement|-|-|-|thực hiện
+vision|-|envision|visual|visually|-|tầm nhìn; thị giác
+endurance|-|endure|endurable|-|unendurable|sức chịu đựng
+obstruction|-|obstruct|obstructive|-|-|cản trở
+congestion|-|-|congested|-|-|tắc nghẽn
+suitability|-|suit|suitable|suitably|unsuitable|phù hợp
+seriousness|-|-|serious|seriously|-|nghiêm túc; nghiêm trọng
+type|-|typify|typical|typically|atypical|kiểu; điển hình
+gratitude|-|-|grateful|gratefully|ungrateful|biết ơn
+wonder|-|wonder|wonderful|wonderfully|-|điều kỳ diệu
+charity|-|-|charitable|-|-|từ thiện
+talk|talker|talk|talkative|-|-|nói chuyện
+explosion|-|explode|explosive|-|-|vụ nổ
+offence|offender|offend|offensive|offensively|inoffensive|xúc phạm
+consciousness|-|-|conscious|consciously|unconscious|ý thức
+innovation|innovator|innovate|innovative|-|-|đổi mới
+unity|-|unite|united|-|-|đoàn kết
+miracle|-|-|miraculous|miraculously|-|phép màu
+question|-|question|questionable|-|unquestionable|câu hỏi; đáng ngờ
+spontaneity|-|-|spontaneous|spontaneously|-|tự phát
+disruption|-|disrupt|disruptive|-|-|gián đoạn
+reception|receptionist|receive|receptive|-|-|tiếp nhận; lễ tân
+corruption|-|corrupt|corrupt|-|-|tham nhũng
+coherence|-|-|coherent|coherently|incoherent|mạch lạc
+dominance|-|dominate|dominant|-|-|thống trị
+diversity|-|diversify|diverse|-|-|đa dạng
+basis|-|-|basic|basically|-|cơ sở; cơ bản

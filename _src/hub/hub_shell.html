@@ -164,6 +164,28 @@ const COURSES = [
       Object.keys(S.months).forEach(m => { const x = S.months[m]; if (x.total && x.learned >= x.total) done[m] = 1; });
       const ex = [S.learned + "/" + S.total + " từ đã học", S.known + " từ đã thuộc"]; if (S.due) ex.unshift("🔁 " + S.due + " thẻ đến hạn ôn");
       return { done, extra: ex }; } },
+  { id: "wf", group: "Ngôn ngữ", icon: "🔤", c: "#0e7490", name: "Word form — Dạng từ",
+    desc: "Vị trí từ loại, hậu tố, tiền tố phủ định, cặp từ dễ nhầm · luyện điền từ có gợi ý, ôn họ từ SRS, game ghép hậu tố",
+    file: "word_form/word_form.html", list: CH.wf, href: id => "word_form/word_form.html#/l/" + id, unit: "bài", rule: "qua quiz bài ≥ 70%",
+    read() { const q = get("wf:quiz", {}), done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = 1; });
+      const srs = get("wf:srs", {}), t = dayNum(), due = Object.values(srs).filter(s => s && s.d <= t).length, pr = get("wf:prac", {}), last = get("wf:last", null);
+      const ex = [Object.keys(srs).length + " họ từ đang ôn", (pr.r || 0) + " câu luyện làm đúng", "Kỷ lục game: " + get("wf:game", 0) + " điểm"]; if (due) ex.unshift("🔁 " + due + " thẻ đến hạn ôn");
+      return { done, extra: ex, last: last === null ? null : String(last), hot: due > 0 }; } },
+  { id: "mw", group: "Tin học văn phòng (MOS)", icon: "📝", c: "#2b579a", name: "MOS Word 2019 🔒",
+    desc: "Sổ tay ôn thi MO-100: 6 chương kỹ năng, lời giải 24 project, quiz · đường đi lệnh động",
+    file: "MOS/word/WORD/Hoc MOS Word/khoa.html", list: CH.mw, href: id => "MOS/word/WORD/Hoc MOS Word/khoa.html#" + id, unit: "chương", rule: "tick “Đã nắm” mọi kỹ năng của chương",
+    read() { const sk = new Set(get("mosw:skills", [])), done = {}; Object.keys(CH.mwS).forEach(c => { if (CH.mwS[c].every(x => sk.has(x))) done[c] = 1; });
+      const q = get("mosw:best", null); return { done, extra: [get("mosw:tasks", []).length + "/" + CH.mwT.task + " task đã làm", "Quiz: " + (q ? q.s + "/" + q.t : "chưa làm")] }; } },
+  { id: "mx", group: "Tin học văn phòng (MOS)", icon: "📊", c: "#107c41", name: "MOS Excel 2019 🔒",
+    desc: "Sổ tay ôn thi MO-200: 6 cấp, 145 task, thi thử 50 phút · mô phỏng công thức, đường đi lệnh động",
+    file: "MOS/excel/EXCEL/TuHoc_Excel/khoa.html", list: CH.mx, href: id => "MOS/excel/EXCEL/TuHoc_Excel/khoa.html#" + id, unit: "cấp", rule: "đánh dấu đã đọc mọi bài của cấp",
+    read() { const rd = get("mosx_read", {}), dn = get("mosx_done", {}), done = {}; Object.keys(CH.mxS).forEach(c => { if (CH.mxS[c].every(x => rd[x])) done[c] = 1; });
+      const q = get("mosx_best", null); return { done, extra: [Object.keys(dn).filter(k => dn[k]).length + "/" + CH.mxT.task + " task đã làm", "Quiz: " + (q === null ? "chưa làm" : q + "/" + CH.mxT.quiz)] }; } },
+  { id: "mp", group: "Tin học văn phòng (MOS)", icon: "📽️", c: "#c43e1c", name: "MOS PowerPoint 2019 🔒",
+    desc: "Sổ tay ôn thi MO-300: 6 chương, lời giải 143 task · xem trước Transition/Animation, đường đi lệnh động",
+    file: "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/khoa.html", list: CH.mp, href: id => "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/khoa.html#" + id, unit: "chương", rule: "đánh dấu “Đã học” mọi bài của chương",
+    read() { const d = get("mosppt-done", {}), done = {}; Object.keys(CH.mpS).forEach(c => { if (CH.mpS[c].every(x => d["l:" + x])) done[c] = 1; });
+      const q = get("mosppt-quiz", null); return { done, extra: [Object.keys(d).filter(k => k.startsWith("t:") && d[k]).length + "/" + CH.mpT.task + " task đã làm", "Quiz: " + (q ? q.best + "/" + CH.mpT.quiz : "chưa làm")] }; } },
   { id: "tlhh", group: "Tâm lý & sư phạm", icon: "🧠", c: "#7c3aed", name: "Tâm lý học hành vi",
     desc: "Từ cơ bản đến nâng cao: điều kiện hoá, thiên kiến, động lực, cảm xúc, thói quen…",
     file: "tam_ly_hoc/tam_ly_hoc_hanh_vi.html", list: CH.k1, href: id => "tam_ly_hoc/tam_ly_hoc_hanh_vi.html#" + id, unit: "bài", rule: "đánh dấu hoàn thành bài",
@@ -235,7 +257,7 @@ function render(first) {
   <div class="card act"><div class="bars">${days.map(x => { const dt = new Date(x.d * 86400000);
     return `<div title="${dt.getUTCDate()}/${dt.getUTCMonth() + 1}: ${x.v}"><em>${x.v || ""}</em><i class="${x.v ? "" : "zero"}" style="height:0" data-h="${x.v / mx * 85}%"></i><span>${x.d === t ? "Nay" : dt.getUTCDate() + "/" + (dt.getUTCMonth() + 1)}</span></div>`; }).join("")}</div></div>
 
-  ${groups.map(g => `<h2>${g === "Ngôn ngữ" ? "🌏" : g === "Kỹ năng" ? "🛠️" : "🧩"} ${g}</h2><div class="courses">${COURSES.map((c, i) => c.group !== g ? "" : courseHTML(c, st[i], i, first)).join("")}</div>`).join("")}
+  ${groups.map(g => `<h2>${g === "Ngôn ngữ" ? "🌏" : g === "Kỹ năng" ? "🛠️" : g.startsWith("Tin học") ? "💻" : "🧩"} ${g}</h2><div class="courses">${COURSES.map((c, i) => c.group !== g ? "" : courseHTML(c, st[i], i, first)).join("")}</div>`).join("")}
   <h2>🔗 Lối tắt</h2>
   <div class="next">
     <a class="card nx" style="--c:#7c3aed" href="tam_ly_hoc/index.html"><span class="c">🧠 Góc tự học tâm lý</span><span class="t">Lịch ôn thẻ (SRS), ghi chú và chuỗi ngày học của 2 khoá tâm lý</span><span class="go">Mở →</span></a>
@@ -271,7 +293,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "tlhh_", "thcs_", "stv:", "lvc:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {
