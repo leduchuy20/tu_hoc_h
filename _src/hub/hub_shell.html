@@ -219,10 +219,31 @@ const COURSES = [
     desc: "Tâm lý tuổi 11–15, đọc hiểu hành vi bằng ABC, quản lý lớp, kỷ luật tích cực…",
     file: "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html", list: CH.k2, href: id => "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html#" + id, unit: "bài", rule: "đánh dấu hoàn thành bài",
     read() { return tlRead("thcs_", 53); } },
+  { id: "agv", group: "Tâm lý & sư phạm", icon: "🧑‍🏫", c: "#0369a1", name: "AI cho giáo viên",
+    desc: "KHBD theo khung 5512, ma trận đề 7991, rubric, phân hoá, liên lạc phụ huynh, tình huống sư phạm · ví dụ Tin học THPT & THCS",
+    file: "ai_giao_vien/ai_giao_vien.html", list: CH.agv, href: id => "ai_giao_vien/ai_giao_vien.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("agv:quiz", {}), cs = get("agv:case", {}) || {}, fx = get("agv:fix", {}), done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("agv:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Tình huống: " + Object.values(cs).filter(v => v && v.pick != null).length + "/10", "Sửa prompt tệ: " + Object.values(fx).filter(v => v && v.s != null).length + "/8"] }; } },
   { id: "lvc", group: "Kỹ năng", icon: "🧭", c: "#c2410c", name: "Làm việc với Claude theo project",
     desc: "CLAUDE.md, quản lý phiên, 3 câu prompt then chốt · trò chơi phân loại, công cụ tạo prompt",
     file: "lam_viec_voi_claude/lam_viec_voi_claude.html", list: CH.lvc, href: id => "lam_viec_voi_claude/lam_viec_voi_claude.html#" + id, unit: "bài", rule: "đánh dấu đã học",
-    read() { const q = get("lvc:quiz", null); return { done: get("lvc:done", {}), last: get("lvc:last", null), extra: [q === null ? "Chưa làm bài kiểm tra" : "Bài kiểm tra: cao nhất " + q + "%"] }; } }
+    read() { const q = get("lvc:quiz", null); return { done: get("lvc:done", {}), last: get("lvc:last", null), extra: [q === null ? "Chưa làm bài kiểm tra" : "Bài kiểm tra: cao nhất " + q + "%"] }; } },
+  { id: "ps", group: "Kỹ năng", icon: "🎞️", c: "#4f46e5", name: "Prompt tạo slide thuyết trình",
+    desc: "Claude · ChatGPT · Gemini: dàn ý → nội dung → .pptx → ghi chú · thư viện mẫu, bộ dựng prompt, sửa prompt tệ",
+    file: "prompt_slide/prompt_slide.html", list: CH.ps, href: id => "prompt_slide/prompt_slide.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("ps:quiz", {}), fx = get("ps:fix", {}), done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("ps:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Sửa prompt tệ: " + Object.values(fx).filter(v => v && v.s != null).length + "/8", "Đã chép " + get("ps:copies", 0) + " prompt"] }; } },
+  { id: "pdt", group: "Kỹ năng", icon: "🔬", c: "#0f766e", name: "Prompt làm đề tài",
+    desc: "Đồ án & NCKH: chọn đề tài, đề cương, đọc tài liệu, coding agent, thực nghiệm, liêm chính · lộ trình theo tuần",
+    file: "prompt_de_tai/prompt_de_tai.html", list: CH.pdt, href: id => "prompt_de_tai/prompt_de_tai.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("pdt:quiz", {}), fx = get("pdt:fix", {}), rd = (get("pdt:road", {}) || {}).done || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("pdt:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Lộ trình: " + Object.values(rd).filter(Boolean).length + "/22 việc", "Sửa prompt tệ: " + Object.values(fx).filter(v => v && v.s != null).length + "/8"] }; } },
+  { id: "hca", group: "Kỹ năng", icon: "🧑‍🏫", c: "#c2410c", name: "Học cùng AI",
+    desc: "AI làm gia sư, không làm hộ: tự giải thích, tự kiểm tra, luyện viết tiếng Anh, học code · nhật ký học, kiểm tra lệ thuộc AI",
+    file: "hoc_cung_ai/hoc_cung_ai.html", list: CH.hca, href: id => "hoc_cung_ai/hoc_cung_ai.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("hca:quiz", {}), lg = get("hca:log", []) || [], dp = get("hca:dep", []) || [], done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("hca:last", null);
+      const days = new Set(lg.map(e => e.d)); let st = 0, t = dayNum(); if (!days.has(t)) t--; while (days.has(t)) { st++; t--; }
+      return { done, last: l === null ? null : String(l), extra: ["Nhật ký: " + lg.length + " buổi · 🔥 " + st + " ngày", dp.length ? "Tự chủ khi dùng AI: " + dp[dp.length - 1].s + "%" : "Chưa làm kiểm tra lệ thuộc"] }; } }
 ];
 function tlRead(P, quizTotal) {
   const srs = get(P + "srs", {}), t = dayNum(), notes = get(P + "notes", {});
@@ -325,7 +346,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {

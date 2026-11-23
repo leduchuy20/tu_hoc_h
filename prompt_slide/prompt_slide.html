@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt tạo slide thuyết trình</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f3f8;--paper:#fff;--ink:#1c1a2e;--muted:#676480;--line:#e2e0ec;--soft:#ecebf4;
+  --acc:#4f46e5;--acc-bg:#e7e6fd;--hot:#e8553e;--hot-bg:#fde6e1;--ok:#15924a;--ok-bg:#d8f3e1;--bad:#d93025;--bad-bg:#fde2e0;--warn:#b45309;--warn-bg:#fdf0d5;
+  --c1:#4f46e5;--c2:#e8553e;--c3:#0e7490;--c4:#b45309;--c5:#15924a;--c6:#7c3aed;--c7:#be185d;
+  --rad:16px;--shadow:0 1px 0 rgba(28,26,46,.04),0 8px 24px -12px rgba(28,26,46,.2);
+}
+body.dark{--bg:#121120;--paper:#1c1b2d;--ink:#eeedf7;--muted:#a3a0bb;--line:#33314a;--soft:#262439;
+  --acc:#8b85ff;--acc-bg:#25234a;--hot:#ff8a73;--hot-bg:#3a201b;--ok:#5fd38c;--ok-bg:#143222;--bad:#ff7b72;--bad-bg:#3a1818;--warn:#f5b453;--warn-bg:#3a2a12;
+  --c1:#8b85ff;--c2:#ff8a73;--c3:#5cc8dc;--c4:#f5b453;--c5:#5fd38c;--c6:#b79bff;--c7:#f472b6;--shadow:0 8px 24px -12px rgba(0,0,0,.6)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+a{color:var(--acc)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{letter-spacing:-.02em;line-height:1.2}
+h3{font-size:19px;margin:30px 0 10px}
+code{background:var(--soft);padding:1px 6px;border-radius:6px;font-size:.92em}
+/* ---------- thanh trên ---------- */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:800;font-size:19px;white-space:nowrap}
+.logo{position:relative;width:30px;height:22px;border-radius:5px;background:var(--acc);display:inline-block;overflow:hidden;flex:none}
+.logo::before,.logo::after{content:"";position:absolute;left:5px;height:3px;border-radius:2px;background:#fff;animation:type 2.6s ease-in-out infinite}
+.logo::before{top:6px;width:14px}.logo::after{top:12px;width:20px;animation-delay:.3s;opacity:.7}
+@keyframes type{0%{transform:scaleX(0);transform-origin:left}40%,80%{transform:scaleX(1);transform-origin:left}100%{transform:scaleX(0);transform-origin:right}}
+.nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{text-decoration:none;padding:7px 13px;border-radius:999px;font-size:14.5px;font-weight:600;color:var(--muted);white-space:nowrap;transition:.2s}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a.on{background:var(--ink);color:var(--bg)}
+.icon-btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:6px 10px;line-height:1}
+.menu-btn{display:none}
+/* ---------- bố cục ---------- */
+.wrap{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:calc(100vh - 57px)}
+.side{position:sticky;top:57px;height:calc(100vh - 57px);overflow:auto;padding:18px 14px 40px;border-right:1px solid var(--line)}
+.side h4{margin:14px 10px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.side a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;text-decoration:none;color:var(--ink);font-size:14.5px;line-height:1.35;transition:.15s}
+.side a:hover{background:var(--soft)}
+.side a.on{background:var(--paper);box-shadow:var(--shadow);font-weight:700}
+.side .num{flex:none;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--soft);font-size:13px;font-weight:700}
+.side a.done .num{background:var(--ok);color:#fff}
+.side .sc{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
+.side .mtools{display:none;gap:8px;margin:0 10px 10px}.side .mtools>*{flex:1;justify-content:center}
+.overall{margin:4px 10px 12px;padding:12px;border-radius:14px;background:var(--paper);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--c1),var(--c6),var(--c2));border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+main{min-width:0;padding:28px clamp(16px,4vw,52px) 90px}
+.view{max-width:980px;margin:0 auto;animation:viewIn .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* ---------- chung ---------- */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--rad);box-shadow:var(--shadow);padding:16px 18px}
+.card h4{margin:0 0 8px;font-size:16px}
+.card ul{margin:0;padding-left:20px}.card small{display:block;color:var(--muted);margin-top:6px;line-height:1.5}
+.card.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}.card.good{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;text-decoration:none;font-size:15px;transition:transform .15s,opacity .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn:disabled{opacity:.45;transform:none;cursor:default}
+.btn.acc{background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sm{padding:7px 13px;font-size:14px}
+.kicker{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.lead{font-size:17.5px;color:var(--muted)}
+.tip{background:var(--acc-bg);border-radius:12px;padding:12px 16px}
+.note{border-left:4px solid var(--hot);background:var(--hot-bg);border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0}
+.more{font-size:14.5px;color:var(--muted)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0;background:var(--paper);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--soft)}
+.tbl.sm td{font-size:14.5px}
+.tbl tr:last-child td{border-bottom:0}
+pre.code{background:#16152a;color:#e6e4ff;border-radius:14px;padding:14px 16px;overflow:auto;font-size:13.5px;line-height:1.55}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600;transition:.15s}
+.chips button:hover,.chips button.on{border-color:var(--acc);color:var(--acc)}
+.chips button.on{background:var(--acc-bg)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:14.5px;z-index:90;opacity:0;transition:.3s;pointer-events:none}
+.toast.on{transform:translate(-50%,0);opacity:1}
+/* màu 7 mảnh */
+.pc{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4)}.c5{background:var(--c5)}.c6{background:var(--c6)}.c7{background:var(--c7)}
+body.dark .pc{color:#121120}
+/* ---------- khung prompt ---------- */
+.pr{position:relative;margin:12px 0;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px;white-space:pre-wrap;font-size:14.5px;line-height:1.6;word-break:break-word}
+.pr .ph{background:var(--warn-bg);color:var(--warn);border-radius:5px;padding:0 3px;font-weight:600}
+.pr .prbar{float:right;display:flex;gap:6px;margin:-6px -8px 4px 10px;white-space:normal}
+.pr .prbar button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700}
+.pr .prbar button:hover{border-color:var(--acc);color:var(--acc)}
+.pr .prbar button.okk{border-color:var(--ok);color:var(--ok)}
+.flow{counter-reset:f;list-style:none;padding:0;display:grid;gap:8px}
+.flow li{counter-increment:f;position:relative;padding:10px 14px 10px 54px;background:var(--paper);border:1px solid var(--line);border-radius:14px;animation:slideIn .5s both}
+.flow li::before{content:counter(f);position:absolute;left:12px;top:9px;width:30px;height:30px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800}
+.flow li:nth-child(2){animation-delay:.08s}.flow li:nth-child(3){animation-delay:.16s}.flow li:nth-child(4){animation-delay:.24s}.flow li:nth-child(5){animation-delay:.32s}
+.flow .ref{float:right;font-size:12.5px;color:var(--muted);font-weight:600}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+/* ---------- widget ---------- */
+.wg{margin:18px 0;background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px 20px}
+.wg .wt{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--acc);margin-bottom:8px}
+.wg .hint{color:var(--muted);font-size:14px}
+.anat-out{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14.5px;min-height:90px;margin-top:10px}
+.anat-out span{border-radius:5px;padding:0 2px;transition:.3s;animation:pop .35s both}
+.anat-res{margin-top:10px;padding:10px 14px;border-radius:12px;font-size:14.5px;transition:.3s}
+.anat-res.lv0{background:var(--bad-bg)}.anat-res.lv1{background:var(--warn-bg)}.anat-res.lv2{background:var(--ok-bg)}
+.meter{display:flex;gap:4px;margin:8px 0}.meter i{flex:1;height:8px;border-radius:99px;background:var(--soft);transition:.3s}
+.meter i.on{background:var(--acc)}
+.story{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:12px}
+.story .st{flex:1 1 130px;background:var(--soft);border-radius:14px;padding:10px 12px;animation:pop .45s cubic-bezier(.3,1.4,.5,1) both;position:relative}
+.story .st b{display:block;color:var(--acc)}.story .st small{color:var(--muted);font-size:13px;line-height:1.45;display:block;margin-top:2px}
+@keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.slider-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.slider-row input[type=range]{flex:1;min-width:180px;accent-color:var(--acc)}
+.slides-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.slides-strip i{width:42px;height:26px;border-radius:5px;background:var(--acc-bg);border:1.5px solid var(--acc);animation:pop .3s both}
+.slides-strip i.t{background:var(--acc)}
+.big{font-size:30px;font-weight:800;color:var(--acc)}
+.mock{aspect-ratio:16/9;max-width:520px;margin:12px auto 0;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5% 6%;display:flex;flex-direction:column;overflow:hidden;font-size:clamp(9px,1.6vw,13px);line-height:1.45;position:relative}
+.mock h5{margin:0 0 6px;font-size:1.55em;line-height:1.2;color:var(--acc)}
+.mock .dense{color:var(--muted);text-align:justify}
+.mock ul{margin:4px 0 0;padding-left:1.2em;font-size:1.25em}.mock li{animation:pop .4s both}
+.mock .fig{position:absolute;right:6%;bottom:9%;width:28%;height:38%;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--muted);font-size:1.05em;text-align:center;animation:pop .5s .4s both}
+.notes-out{max-width:520px;margin:8px auto 0;font-size:13.5px;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 12px;animation:pop .4s .6s both}
+.qs{display:grid;gap:10px;margin:8px 0}
+.qs .qq{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qs .qq span{flex:1 1 220px;font-weight:600;font-size:15px}
+.route-res{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--acc-bg);animation:pop .4s both}
+.route-res b{color:var(--acc)}
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
+.tabs button{border:1.5px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14.5px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabp{display:none}.tabp.on{display:block;animation:viewIn .35s both}
+/* ---------- trang chủ ---------- */
+.hero{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:stretch}
+.hero h1{font-size:clamp(30px,4.4vw,44px);margin:.2em 0 .35em}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.deck{position:relative;aspect-ratio:16/10;align-self:center}
+.deck .sl{position:absolute;inset:4%;border-radius:14px;background:var(--paper);border:1.5px solid var(--line);box-shadow:var(--shadow);padding:14px 16px;animation:deck 9s infinite;opacity:0}
+.deck .sl:nth-child(2){animation-delay:3s}.deck .sl:nth-child(3){animation-delay:6s}
+.deck .sl b{display:block;color:var(--acc);font-size:15px;margin-bottom:6px}.deck .sl p{margin:0;font-size:13.5px;color:var(--muted);white-space:pre-line}
+@keyframes deck{0%{opacity:0;transform:translateY(14px) rotate(-1deg)}6%,30%{opacity:1;transform:none}36%,100%{opacity:0;transform:translateY(-14px) rotate(1deg)}}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.tool{text-decoration:none;color:var(--ink);border-radius:16px;padding:16px;background:var(--paper);border:1px solid var(--line);transition:.2s}
+.tool:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tool .ic{font-size:26px}.tool b{display:block;margin-top:6px}.tool small{color:var(--muted);font-size:13px}
+.lgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.lcard{text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 16px;transition:.2s;position:relative}
+.lcard:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.lcard .ic{font-size:24px}.lcard b{display:block;margin:4px 0 2px;line-height:1.3}.lcard small{color:var(--muted);font-size:13px;line-height:1.4;display:block}
+.lcard .st{position:absolute;top:12px;right:12px;font-size:12px;font-weight:700;color:var(--muted)}
+.lcard.done .st{color:var(--ok)}
+/* ---------- bài học ---------- */
+.lhead .kicker{color:var(--acc)}
+.lhead h1{font-size:clamp(26px,3.6vw,36px);margin:.2em 0 .2em}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:34px;flex-wrap:wrap}
+/* ---------- quiz ---------- */
+.qbox{margin-top:36px}
+.qitem{margin:14px 0;padding:16px 18px}
+.qtext{font-size:17px;font-weight:600;margin-bottom:10px;line-height:1.55}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);display:flex;gap:12px;align-items:center;transition:.15s;font-size:15.5px}
+.opt:hover:not(:disabled){border-color:var(--ink);transform:translateX(3px)}
+.opt .k{flex:none;width:26px;height:26px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:13px}
+.opt.right{border-color:var(--ok);background:var(--ok-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg);animation:shake .4s}
+.opt:disabled{cursor:default}
+.expl{margin-top:10px;font-size:14.5px;padding:9px 12px;border-radius:10px;background:var(--soft);animation:pop .3s both}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.qscore{text-align:center;padding:20px}.qscore .big{font-size:44px}
+/* ---------- thư viện ---------- */
+.lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.tpl{display:flex;flex-direction:column;gap:6px}
+.tpl .tg{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted)}
+.tpl .tg span{background:var(--soft);border-radius:999px;padding:1px 8px}
+.tpl h4{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.tpl .fav{border:0;background:none;font-size:18px;line-height:1;padding:0 2px;opacity:.35;transition:.2s}
+.tpl .fav.on{opacity:1}
+.tpl .pr{margin:4px 0 0;max-height:180px;overflow:auto}
+.tpl.open .pr{max-height:none}
+.fill{display:grid;gap:8px;margin-top:6px}
+.fill label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--muted)}
+.fill input,.f input,.f select,.f textarea,.gradebox textarea,.fixbox textarea{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 11px;font-size:15px;width:100%}
+.fill input:focus,.f input:focus,.f select:focus,.f textarea:focus,.gradebox textarea:focus,.fixbox textarea:focus{outline:none;border-color:var(--acc)}
+.search{border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:9px 16px;width:100%;font-size:15px;margin-top:10px}
+.empty{color:var(--muted);text-align:center;padding:30px}
+/* ---------- bộ dựng ---------- */
+.bgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:4px;font-size:13.5px;font-weight:700}
+.f label small{font-weight:500;color:var(--muted)}
+.f .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f .checks{display:grid;gap:6px;font-weight:500;font-size:14.5px}
+.f .checks label{display:flex;gap:8px;align-items:center;font-weight:500;font-size:14.5px}
+.f .checks input{width:auto;accent-color:var(--acc)}
+.bout{position:sticky;top:76px}
+.bout .pr{max-height:none}
+.bout h4{margin:16px 0 0;display:flex;align-items:center;gap:8px}
+.bout h4 .n{width:26px;height:26px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:13px}
+/* ---------- chấm prompt ---------- */
+.gradebox textarea,.fixbox textarea{min-height:150px;resize:vertical;line-height:1.55}
+.glist{display:grid;gap:6px;margin-top:10px}
+.glist div{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:14.5px;animation:pop .3s both}
+.glist div.y{background:var(--ok-bg)}.glist div.n{background:var(--warn-bg)}
+.glist div .i{flex:none;font-size:16px}
+.glist div small{display:block;color:var(--muted);font-size:13px}
+.gscore{display:flex;align-items:center;gap:14px;margin-top:12px}
+.ring{--p:0;width:74px;height:74px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--soft) 0);display:grid;place-items:center;transition:--p .6s;flex:none}
+.ring b{width:56px;height:56px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font-size:17px}
+/* ---------- sửa prompt ---------- */
+.fixnav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.fixnav a{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;text-decoration:none;font-weight:800;background:var(--paper);border:1.5px solid var(--line);color:var(--ink)}
+.fixnav a.on{border-color:var(--acc);color:var(--acc)}.fixnav a.done{background:var(--ok);border-color:var(--ok);color:#fff}.fixnav a.on.done{box-shadow:0 0 0 3px var(--acc-bg),0 0 0 5px var(--acc)}
+.badp{font-size:17px;font-weight:600;padding:14px 16px;border-radius:14px;background:var(--bad-bg);border:1.5px dashed var(--bad);white-space:pre-wrap}
+.isl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.isl label{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);font-size:14.5px;cursor:pointer;transition:.15s}
+.isl label input{accent-color:var(--acc)}
+.isl label.hit{border-color:var(--ok);background:var(--ok-bg)}
+.isl label.miss{border-color:var(--warn);background:var(--warn-bg)}
+.isl label.fp{border-color:var(--bad);background:var(--bad-bg)}
+.step{margin-top:18px}
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr}
+  .side{position:fixed;inset:57px auto 0 0;width:285px;z-index:40;background:var(--bg);transform:translateX(-105%);transition:transform .3s;box-shadow:20px 0 40px -20px rgba(0,0,0,.35)}
+  .side.open{transform:none}
+  .menu-btn{display:inline-block}
+  .hero,.grid2,.bgrid{grid-template-columns:1fr}
+  .grid3,.lgrid{grid-template-columns:1fr 1fr}
+  .tools{grid-template-columns:1fr 1fr}
+  .lib{grid-template-columns:1fr}
+  .bout{position:static}
+}
+@media (max-width:640px){
+  .top{padding:8px 12px;gap:8px}
+  .nav{gap:2px}.nav a{padding:6px 9px;font-size:13.5px}.nav a[data-r=""],.nav .lg{display:none}
+  .top .brand,#themeBtn{display:none}.side .mtools{display:flex}
+  main{padding:18px 14px 110px}
+  .grid3,.lgrid,.isl,.f .row{grid-template-columns:1fr}
+  .tbl th,.tbl td{padding:8px 9px}
+  .tbl{font-size:14px}
+  .deck{max-width:420px;width:100%;justify-self:center}
+  .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}.chips.scroll button{flex:none}
+  .flow .ref{float:none;display:block}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.deck .sl{opacity:0}.deck .sl:first-child{opacity:1}}
+
+</style>
+<!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Góc tự học">
+<script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",function(){navigator.serviceWorker.register("../sw.js").catch(function(){})});</script>
+<!-- PWA END -->
+</head>
+<body>
+<header class="top">
+  <button class="icon-btn menu-btn" data-act="menu" aria-label="Mở danh sách bài">☰</button>
+  <a class="brand" href="#/"><span class="logo"></span>Prompt tạo slide</a>
+  <nav class="nav">
+    <a href="#/" data-r="">Trang chủ</a>
+    <a href="#/l/0" data-r="l">Bài học</a>
+    <a href="#/lib" data-r="lib">Thư viện</a>
+    <a href="#/builder" data-r="builder">Bộ dựng</a>
+    <a href="#/fix" data-r="fix">Sửa prompt</a>
+    <a href="#/grade" data-r="grade">Chấm<span class="lg"> prompt</span></a>
+  </nav>
+  <button class="icon-btn" data-act="theme" id="themeBtn" title="Sáng / tối">🌙</button>
+</header>
+<div class="wrap">
+  <aside class="side" id="side"></aside>
+  <main id="view"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* ===== Dữ liệu khoá "Prompt tạo slide thuyết trình" ===== */
+const STAGES = { plan: ["🗺️", "Dàn ý"], content: ["✍️", "Nội dung"], export: ["📤", "Ra file"], design: ["🎨", "Thiết kế"], speak: ["🎤", "Ghi chú & tập"], revise: ["🔁", "Sửa & soát"] };
+const SITS = { all: ["🧰", "Dùng chung"], bc: ["📊", "Báo cáo môn học / nhóm"], gb: ["🧑‍🏫", "Giảng bài cho học sinh"], yt: ["💡", "Trình bày ý tưởng / dự án"] };
+
+/* Thư viện mẫu prompt: st = giai đoạn, sit = tình huống. [..] = chỗ cần điền */
+const TEMPLATES = [
+/* ---- Dàn ý ---- */
+{ id: "p1", st: "plan", sit: "all", t: "Dàn ý chuẩn (mẫu gốc)", p: `Bạn là [vai trò]. Tôi cần thuyết trình [thời lượng] phút cho [người nghe] về [chủ đề].
+Mục tiêu: sau buổi này người nghe [hiểu / nhớ / làm được gì].
+Hãy đề xuất dàn ý khoảng [số] slide. Mỗi slide ghi: tiêu đề (là một câu kết luận) + 2–3 ý chính + thời lượng nói gợi ý.
+Chỉ đưa dàn ý, chưa viết nội dung chi tiết. Nếu cần thêm thông tin, hãy hỏi tôi trước.` },
+{ id: "p2", st: "plan", sit: "all", t: "Để AI phỏng vấn bạn trước", p: `Tôi sắp làm một bài thuyết trình về [chủ đề]. Đừng viết gì vội.
+Hãy hỏi tôi từng câu một (tối đa 6 câu) để hiểu: người nghe, mục tiêu, thời lượng, tài liệu tôi đang có, yêu cầu bắt buộc và phong cách mong muốn.
+Sau khi đủ thông tin, tóm tắt lại bối cảnh trong 5 dòng để tôi xác nhận, rồi mới đề xuất dàn ý.` },
+{ id: "p3", st: "plan", sit: "all", t: "3 phương án dàn ý để chọn", p: `Với bối cảnh trên, hãy đề xuất 3 dàn ý khác nhau về cách kể chuyện (ví dụ: đi từ câu hỏi, đi từ con số gây sốc, đi theo dòng thời gian). Mỗi phương án: tên khung, 6–8 tiêu đề slide, ưu và nhược điểm với người nghe [người nghe]. Chưa viết nội dung.` },
+{ id: "p4", st: "plan", sit: "all", t: "Từ tài liệu dài → dàn ý", p: `Đây là tài liệu của tôi: [dán hoặc đính kèm].
+Hãy rút ra 3–5 thông điệp quan trọng nhất cho người nghe [người nghe], rồi dựng dàn ý [số] slide xoay quanh các thông điệp đó.
+Chỉ dùng nội dung có trong tài liệu; ghi số trang hoặc mục gốc cạnh mỗi slide để tôi đối chiếu.` },
+{ id: "p5", st: "plan", sit: "bc", t: "Báo cáo nhóm: dàn ý + chia phần", p: `Bạn là trợ lý thiết kế bài báo cáo cho sinh viên. Nhóm tôi [số] người báo cáo [thời lượng] phút môn [tên môn] về đề tài [đề tài]. Tiêu chí chấm: [tiêu chí].
+Đề xuất dàn ý [số] slide theo khung Vấn đề → Phương pháp → Kết quả → Hạn chế & hướng phát triển, chia phần trình bày đều cho từng thành viên (ghi tên người cạnh slide), kèm thời lượng mỗi phần. Chỉ dàn ý.` },
+{ id: "p6", st: "plan", sit: "gb", t: "Giáo án → dàn ý slide 4 hoạt động", p: `Bạn là giáo viên [môn] giàu kinh nghiệm. Tôi dạy bài [tên bài] cho học sinh lớp [lớp], tiết [45] phút.
+Mục tiêu bài học: học sinh [nêu được / giải thích được / vận dụng được …].
+Đề xuất dàn ý slide theo 4 hoạt động Mở đầu → Hình thành kiến thức mới → Luyện tập → Vận dụng, kèm thời gian từng hoạt động. Slide chỉ hỗ trợ hoạt động của học sinh, không thay lời giáo viên.` },
+{ id: "p7", st: "plan", sit: "yt", t: "Pitch ý tưởng: dàn ý 7 slide", p: `Bạn là cố vấn pitching. Tôi có [thời lượng] phút trình bày ý tưởng [ý tưởng] trước [ban giám khảo / nhà đầu tư / lãnh đạo].
+Họ quan tâm nhất đến: [tiêu chí].
+Đề xuất dàn ý 7 slide theo khung Vấn đề → Giải pháp → Bằng chứng → Thị trường/Tác động → Kế hoạch → Đội ngũ → Lời kêu gọi. Slide 1 mở bằng một câu chuyện hoặc con số gây chú ý.` },
+/* ---- Nội dung ---- */
+{ id: "c1", st: "content", sit: "all", t: "Bảng nội dung từng slide", p: `Dàn ý đã ổn. Hãy viết nội dung cho từng slide theo bảng:
+| STT | Tiêu đề (câu kết luận, ≤ 12 từ) | Nội dung trên slide (tối đa 4 gạch đầu dòng, mỗi dòng ≤ 10 từ) | Gợi ý hình/biểu đồ | Ghi chú thuyết trình (60–100 từ) |
+Phần giải thích dài đặt vào cột Ghi chú. Giọng [thân thiện / trang trọng].` },
+{ id: "c2", st: "content", sit: "all", t: "Chỉ dùng tài liệu, không bịa", p: `Viết nội dung slide CHỈ dựa trên tài liệu tôi đưa: [dán hoặc đính kèm].
+Không thêm số liệu, tên người hay trích dẫn bên ngoài. Chỗ nào cần thông tin mà tài liệu không có, ghi [CẦN KIỂM TRA].
+Cuối cùng liệt kê mọi số liệu đã dùng kèm vị trí trong tài liệu gốc.` },
+{ id: "c3", st: "content", sit: "all", t: "Ép chữ một slide quá dài", p: `Slide [số] đang quá nhiều chữ: “[dán nội dung]”.
+Hãy rút còn tối đa 4 dòng, mỗi dòng ≤ 8 từ, giữ đúng ý chính. Phần bị cắt chuyển thành ghi chú thuyết trình. Đề xuất 1 hình hoặc biểu đồ có thể thay cho chữ.` },
+{ id: "c4", st: "content", sit: "all", t: "Viết lại tiêu đề thành câu kết luận", p: `Đây là tiêu đề các slide của tôi: [dán danh sách].
+Viết lại mỗi tiêu đề thành một câu kết luận ngắn (≤ 12 từ) nói rõ người nghe nên rút ra điều gì từ slide đó. Đưa 2 phương án cho mỗi tiêu đề.` },
+{ id: "c5", st: "content", sit: "gb", t: "Câu hỏi khởi động + luyện tập", p: `Cho bài [tên bài], lớp [lớp]: viết
+(1) 1 câu hỏi hoặc tình huống khởi động gần gũi đời sống học sinh,
+(2) 3 câu hỏi luyện tập từ dễ đến khó (nhận biết → thông hiểu → vận dụng), có đáp án và lỗi sai học sinh hay mắc,
+(3) 1 nhiệm vụ vận dụng làm theo nhóm trong [số] phút.
+Mỗi câu trên slide ≤ 25 chữ, chữ to, dễ đọc.` },
+{ id: "c6", st: "content", sit: "bc", t: "Slide phương pháp & kết quả", p: `Từ phần phương pháp và kết quả trong báo cáo [dán], hãy viết 3 slide:
+(1) sơ đồ quy trình phương pháp dạng các bước mũi tên (≤ 6 bước, mỗi bước ≤ 5 từ),
+(2) bảng hoặc biểu đồ kết quả chính (giữ nguyên số liệu),
+(3) 3 nhận xét rút ra, mỗi nhận xét 1 dòng.
+Không thêm số liệu ngoài báo cáo.` },
+{ id: "c7", st: "content", sit: "yt", t: "Mỗi slide một thông điệp lớn", p: `Viết nội dung cho bài pitch theo phong cách tối giản: mỗi slide chỉ 1 thông điệp lớn (≤ 15 chữ) hoặc 1 con số lớn + 1 dòng giải thích. Toàn bộ lời giải thích đưa vào ghi chú. Số liệu chỉ lấy từ: [dán]; thiếu thì ghi [CẦN NGUỒN].` },
+/* ---- Ra file ---- */
+{ id: "e1", st: "export", sit: "all", t: "Tạo thẳng file .pptx", p: `Từ bảng nội dung đã chốt, hãy tạo file PowerPoint (.pptx) để tôi tải về:
+- Tỉ lệ 16:9, font [Arial / Calibri], tiêu đề ≥ 32pt, nội dung ≥ 20pt.
+- Màu chủ đạo [màu], nền sáng, nhất quán mọi slide.
+- Ghi chú thuyết trình đưa vào phần Notes của từng slide.
+- Slide có số liệu: vẽ biểu đồ [loại] đúng số liệu trong bảng, không thêm số khác.
+- Chỗ cần hình mà chưa có ảnh: để khung trống ghi “[Hình: mô tả]”.` },
+{ id: "e2", st: "export", sit: "all", t: "Dàn ý .txt cho Slides from Outline", p: `Chuyển nội dung các slide ở trên thành dàn ý văn bản thuần để tôi nhập vào PowerPoint bằng Slides from Outline:
+- Mỗi tiêu đề slide nằm trên một dòng, KHÔNG thụt lề.
+- Mỗi gạch đầu dòng nằm trên một dòng, thụt lề bằng đúng 1 ký tự Tab.
+- Không dùng ký hiệu markdown (#, *, -), không đánh số, không dòng trống.
+Đặt toàn bộ trong một khối code để tôi chép nguyên văn.` },
+{ id: "e3", st: "export", sit: "all", t: "Script python-pptx", p: `Viết script Python dùng python-pptx tạo file [ten_file].pptx từ danh sách slide sau: [dán bảng/JSON].
+Yêu cầu: dữ liệu slide là một list dict ở đầu file; slide đầu dùng layout Title Slide, còn lại Title and Content; ghi chú vào notes_slide; tỉ lệ 16:9; font [tên font]; có hàm add_bar_chart() cho slide có số liệu. Chỉ dùng python-pptx, giải thích ngắn cách chạy.` },
+{ id: "e4", st: "export", sit: "all", t: "Đổ nội dung vào template có sẵn", p: `Tôi đính kèm file template .pptx của [trường / nhóm]. Hãy giữ nguyên master, màu, font và logo của template, chỉ đổ nội dung từ bảng trên vào đúng layout phù hợp (tiêu đề, nội dung, 2 cột, chỉ tiêu đề). Không tự tạo kiểu chữ mới. Liệt kê slide nào bạn chưa chắc nên dùng layout gì.` },
+/* ---- Thiết kế ---- */
+{ id: "d1", st: "design", sit: "all", t: "Chọn biểu đồ cho số liệu", p: `Với số liệu: [dán bảng], tôi muốn người nghe thấy [thông điệp].
+Đề xuất loại biểu đồ phù hợp nhất và lý do, tiêu đề biểu đồ dạng câu kết luận, cách tô màu để làm nổi đúng 1 điểm quan trọng. Không thay đổi số liệu.` },
+{ id: "d2", st: "design", sit: "all", t: "Bảng màu + font + quy tắc bố cục", p: `Đề xuất phong cách thiết kế cho bài thuyết trình [chủ đề] dành cho [người nghe]: 1 bảng màu (mã HEX: 1 màu chính, 1 màu nhấn, 2 màu trung tính), cặp font tiêu đề/nội dung có sẵn trên Windows, 3 quy tắc bố cục dùng cho mọi slide. Giải thích ngắn vì sao hợp với người nghe.` },
+{ id: "d3", st: "design", sit: "all", t: "Gợi ý hình cho từng slide", p: `Với từng slide ở trên, mô tả 1 hình minh hoạ phù hợp (ảnh chụp, icon, sơ đồ hay biểu đồ), kèm từ khoá tiếng Anh để tôi tìm trên kho ảnh miễn phí. Ưu tiên hình đơn giản, ít chi tiết. Slide nào không cần hình thì ghi “không cần”.` },
+{ id: "d4", st: "design", sit: "gb", t: "Slide dễ đọc cho cả lớp", p: `Kiểm tra bộ slide này cho tiết dạy lớp [lớp] trong phòng có máy chiếu: chữ có đủ to cho bàn cuối không (nội dung ≥ 28pt), độ tương phản màu, số chữ mỗi slide, hình có rõ không. Trả lời dạng bảng Slide | Vấn đề | Cách sửa.` },
+/* ---- Ghi chú & tập ---- */
+{ id: "s1", st: "speak", sit: "all", t: "Ghi chú thuyết trình (văn nói)", p: `Viết ghi chú thuyết trình cho từng slide, như lời tôi sẽ nói (văn nói, xưng “mình/các bạn”), mỗi slide khoảng [60–100] từ, tổng khoảng [thời lượng] phút.
+Mỗi ghi chú gồm: 1 câu mở, phần giải thích hoặc ví dụ, 1 câu chuyển sang slide tiếp. Đánh dấu [DỪNG] ở chỗ nên ngừng để người nghe suy nghĩ.` },
+{ id: "s2", st: "speak", sit: "all", t: "Canh thời gian, cắt cho vừa", p: `Đây là ghi chú của tôi cho [số] slide: [dán]. Tôi có [thời lượng] phút.
+Ước lượng thời gian nói từng slide (khoảng 130 từ/phút), chỉ ra slide nào quá dài, và đề xuất cắt gì để vừa thời lượng mà không mất ý chính.` },
+{ id: "s3", st: "speak", sit: "bc", t: "Giảng viên phản biện", p: `Đóng vai giảng viên chấm báo cáo môn [tên môn], khó tính nhưng công bằng. Dựa trên slide của tôi, hỏi tôi từng câu một (tổng 5 câu), từ dễ đến khó, nhắm vào điểm yếu về phương pháp, dữ liệu và kết quả. Sau mỗi câu trả lời, nhận xét ngắn và gợi ý cách trả lời tốt hơn.` },
+{ id: "s4", st: "speak", sit: "gb", t: "AI đóng vai học sinh", p: `Đóng vai học sinh lớp [lớp] đang nghe tôi giảng bài [tên bài]. Thỉnh thoảng hỏi những câu học sinh thật hay hỏi (kể cả câu ngây ngô hoặc hiểu sai). Sau buổi tập, liệt kê chỗ nào tôi giải thích còn trừu tượng và gợi ý ví dụ cụ thể hơn.` },
+{ id: "s5", st: "speak", sit: "yt", t: "Mở đầu 20 giây & kết 15 giây", p: `Viết câu mở đầu 20 giây và câu kết 15 giây thật dễ nhớ cho bài trình bày về [ý tưởng], người nghe là [người nghe]. Đưa 3 phương án khác giọng: truyền cảm / dựa trên số liệu / hài hước nhẹ.` },
+{ id: "s6", st: "speak", sit: "yt", t: "Ban giám khảo hỏi khó", p: `Đóng vai ban giám khảo [cuộc thi]. Hỏi tôi 5 câu khó nhất về tính khả thi, chi phí, đối thủ và tác động, mỗi lần 1 câu. Sau cùng chấm thang 10 theo 4 tiêu chí: rõ ràng, thuyết phục, khả thi, sáng tạo, kèm 1 điều cần sửa ngay.` },
+/* ---- Sửa & soát ---- */
+{ id: "r1", st: "revise", sit: "all", t: "Tự soát theo checklist", p: `Rà toàn bộ slide theo checklist: (1) mỗi slide một ý, (2) tiêu đề là câu kết luận, (3) không quá 5 dòng, (4) mọi số liệu đều có trong tài liệu tôi đưa (liệt kê số liệu KHÔNG có nguồn), (5) thuật ngữ khó đã được giải thích, (6) tổng thời lượng vừa [thời lượng] phút. Trả lời bảng Slide | Vấn đề | Cách sửa.` },
+{ id: "r2", st: "revise", sit: "all", t: "Sửa có mục tiêu (giữ – đổi)", p: `Giữ nguyên slide [các slide giữ]. Sửa slide [số]: [mô tả cụ thể muốn đổi, ví dụ “đổi thành so sánh trước–sau 2 cột, tiêu đề nêu kết luận”]. Không thay đổi các slide khác. Chỉ đưa lại những slide đã sửa.` },
+{ id: "r3", st: "revise", sit: "all", t: "Đọc bằng mắt người nghe", p: `Đọc bộ slide này như một [người nghe] lần đầu nghe về chủ đề. Chỉ ra 3 chỗ dễ khó hiểu nhất, 1 slide có thể bỏ, và 1 câu hỏi người nghe nhiều khả năng sẽ hỏi mà slide chưa trả lời.` },
+{ id: "r4", st: "revise", sit: "all", t: "Ẩn danh dữ liệu trước khi dán", p: `Tôi sẽ dán bảng dữ liệu [mô tả]. Trước khi phân tích, hãy nhắc tôi nếu thấy họ tên, số điện thoại, email hay điểm số gắn với người cụ thể, và gợi ý cách thay bằng mã (HS01, HS02…) để giữ quyền riêng tư.` }
+];
+
+/* Bài tập sửa prompt tệ → tốt. is = các vấn đề có thật (khoá trong FIXKEYS) */
+const FIXKEYS = {
+  role: "Thiếu vai trò cho AI", goal: "Không nêu mục tiêu", aud: "Không nói người nghe là ai", ctx: "Thiếu thời lượng / số slide / tiêu chí",
+  src: "Không đưa nguồn, dễ bị bịa số liệu", fmt: "Không quy định định dạng kết quả", style: "Không giới hạn độ dài / giọng văn",
+  scope: "Đòi tất cả trong một lượt", vague: "Yêu cầu sửa mơ hồ", privacy: "Lộ thông tin cá nhân"
+};
+const FIXES = [
+{ ctx: "Bạn cần báo cáo nhóm môn Kinh tế vi mô, 10 phút, đề tài giá xăng ảnh hưởng đến chi tiêu sinh viên.", bad: "Làm cho tôi bài thuyết trình về giá xăng.",
+  is: ["role", "goal", "aud", "ctx", "src", "fmt", "style"],
+  good: `Bạn là trợ lý thiết kế bài báo cáo cho sinh viên kinh tế. Nhóm tôi 4 người báo cáo 10 phút trước giảng viên môn Kinh tế vi mô về đề tài “Giá xăng tăng ảnh hưởng thế nào đến chi tiêu của sinh viên”.
+Mục tiêu: giảng viên thấy nhóm vận dụng được khái niệm độ co giãn của cầu.
+Đề xuất dàn ý 8 slide (tiêu đề là câu kết luận, tối đa 3 ý mỗi slide, chia phần cho 4 người), giọng rõ ràng, học thuật. Số liệu chỉ lấy từ bảng khảo sát tôi sẽ dán sau; chưa có thì ghi [CẦN SỐ LIỆU]. Chỉ dàn ý, hỏi tôi nếu thiếu thông tin.`,
+  why: "Câu gốc chỉ có chủ đề. AI phải đoán người nghe, độ dài, mục tiêu… nên sẽ ra một bài chung chung kiểu sách giáo khoa." },
+{ ctx: "Bạn dạy tiết Vật lý lớp 6, bài “Lực ma sát”, 45 phút.", bad: "Bạn là giáo viên giỏi. Hãy làm slide bài Lực ma sát thật hay, đầy đủ, chi tiết nhất có thể, khoảng 30 slide, có hình, có quiz, có trò chơi, có giáo án luôn.",
+  is: ["goal", "ctx", "scope", "style"],
+  good: `Bạn là giáo viên Vật lý THCS. Tôi dạy bài “Lực ma sát” cho lớp 6, tiết 45 phút, có máy chiếu.
+Mục tiêu: học sinh nêu được ma sát là gì và kể được 2 ví dụ ma sát có lợi, 2 ví dụ có hại.
+Trước tiên chỉ đề xuất dàn ý khoảng 12 slide theo 4 hoạt động Mở đầu → Hình thành kiến thức → Luyện tập → Vận dụng, kèm thời gian từng hoạt động. Mỗi slide ≤ 25 chữ. Giáo án và trò chơi tôi sẽ nhờ ở lượt sau.`,
+  why: "“Thật hay, chi tiết nhất” không phải tiêu chí đo được; 30 slide cho 45 phút là quá nhiều; đòi slide + giáo án + trò chơi cùng lúc làm chất lượng từng phần giảm." },
+{ ctx: "AI vừa đưa bộ 10 slide, bạn thấy slide 4 và 7 quá dài, slide 9 thiếu ví dụ.", bad: "Chưa ổn, làm lại hay hơn đi.",
+  is: ["vague"],
+  good: `Giữ nguyên slide 1–3, 5, 6, 8, 10.
+Slide 4 và 7: rút còn tối đa 3 dòng, mỗi dòng ≤ 8 từ; phần cắt chuyển vào ghi chú.
+Slide 9: thêm 1 ví dụ đời thường mà sinh viên năm nhất dễ liên hệ.
+Chỉ đưa lại 3 slide đã sửa.`,
+  why: "AI không biết bạn chê điều gì nên sẽ viết lại toàn bộ, có khi làm hỏng cả những slide đang tốt." },
+{ ctx: "Bạn trình bày ý tưởng app học từ vựng ở cuộc thi khởi nghiệp, 5 phút.", bad: "Viết slide pitch app học từ vựng, nhớ thêm số liệu thị trường cho thuyết phục.",
+  is: ["src", "aud", "ctx", "goal"],
+  good: `Bạn là cố vấn pitching. Tôi có 5 phút trình bày ý tưởng app ôn từ vựng theo lịch cho sinh viên, trước ban giám khảo cuộc thi khởi nghiệp sinh viên (chấm: vấn đề có thật, giải pháp khác biệt, khả thi).
+Mục tiêu: ban giám khảo tin vấn đề có thật và muốn xem bản demo.
+Đề xuất dàn ý 7 slide. Số liệu thị trường CHỈ dùng những gì tôi dán dưới đây; thiếu thì ghi [CẦN NGUỒN], tuyệt đối không tự điền số.
+[dán số liệu]`,
+  why: "“Thêm số liệu cho thuyết phục” gần như mời AI bịa ra con số. Bị ban giám khảo hỏi nguồn là mất điểm ngay." },
+{ ctx: "Bạn muốn làm slide báo cáo kết quả học tập của lớp chủ nhiệm cho buổi họp phụ huynh.", bad: "Đây là bảng điểm lớp 7A: Nguyễn Văn An 4.5, Trần Thị Bình 8.0, Lê Minh Châu 3.2 … Làm slide báo cáo cho phụ huynh, nêu rõ em nào học yếu.",
+  is: ["privacy", "goal", "style"],
+  good: `Tôi là giáo viên chủ nhiệm lớp 7A, cần 6 slide cho buổi họp phụ huynh đầu năm (20 phút).
+Mục tiêu: phụ huynh nắm tình hình chung của lớp và cách phối hợp với giáo viên.
+Dữ liệu đã ẩn danh (HS01, HS02…): [dán]. Chỉ trình bày số liệu tổng hợp (phân bố điểm, tiến bộ so với kỳ trước), không nêu tên hay mã học sinh cụ thể trên slide.
+Giọng tích cực, tôn trọng, tập trung vào giải pháp.`,
+  why: "Dán họ tên kèm điểm vào AI là lộ dữ liệu cá nhân; nêu tên “em học yếu” trước cả phòng họp còn gây tổn thương cho học sinh." },
+{ ctx: "Bạn đã có dàn ý tốt và muốn file PowerPoint để chỉnh tiếp.", bad: "Xuất ra powerpoint.",
+  is: ["fmt", "style"],
+  good: `Từ bảng nội dung đã chốt ở trên, hãy tạo file .pptx:
+- 16:9, font Calibri, tiêu đề ≥ 32pt, nội dung ≥ 20pt; màu chính xanh dương đậm, màu nhấn cam.
+- Ghi chú thuyết trình đưa vào Notes của từng slide.
+- Slide 5 vẽ biểu đồ cột đúng số liệu trong bảng.
+- Chỗ cần hình: khung trống ghi “[Hình: mô tả]”.
+(Nếu công cụ không tạo được file, hãy đưa dàn ý .txt dùng cho Slides from Outline.)`,
+  why: "Không nói tỉ lệ, font, màu, chỗ đặt ghi chú… nên file ra có thể lệch hẳn với ý bạn, phải chỉnh lại từ đầu." },
+{ ctx: "Bạn tóm tắt một bài báo khoa học 20 trang thành 5 phút thuyết trình ở seminar.", bad: "Tóm tắt bài báo này thành slide. [đính kèm PDF]",
+  is: ["aud", "goal", "ctx", "fmt"],
+  good: `Bạn là trợ lý nghiên cứu. Tôi trình bày 5 phút ở seminar của lab (người nghe là sinh viên cùng ngành NLP, chưa đọc bài này) về bài báo đính kèm.
+Mục tiêu: mọi người hiểu bài giải quyết vấn đề gì, ý tưởng chính và kết quả nổi bật, để quyết định có nên đọc kỹ không.
+Đề xuất 5 slide: Vấn đề → Ý tưởng chính → Phương pháp (1 sơ đồ) → Kết quả chính → Hạn chế & câu hỏi thảo luận.
+Mỗi slide ≤ 4 dòng; ghi số trang nguồn cho mọi số liệu.`,
+  why: "“Tóm tắt thành slide” có thể ra 15 slide hoặc 3 slide; không biết người nghe đã biết gì nên AI không chọn được mức chi tiết." },
+{ ctx: "Bạn cần thuyết trình bằng tiếng Anh 7 phút trong lớp English Speaking về chủ đề sống xanh.", bad: "Make slides about green living in English please, many slides, a lot of text so I can read it.",
+  is: ["style", "aud", "ctx", "goal"],
+  good: `You are an English speaking coach. I will give a 7-minute talk to my English Speaking class (university students, B1–B2 level) about green living.
+Goal: classmates remember 3 easy habits they can start this week.
+Suggest an outline of 7 slides: short titles, max 3 bullet points of ≤ 6 words each. Put everything I will say in the speaker notes (simple B1 English, about 80 words per slide), not on the slides.`,
+  why: "Nhiều chữ trên slide để “đọc” làm bài nói đơn điệu; người nghe sẽ đọc slide thay vì nghe bạn. Lời nói nên nằm ở speaker notes." }
+];
+
+/* Quiz cuối bài: q, o (lựa chọn), a (chỉ số đúng), e (giải thích) */
+const QUIZ = {
+0: [
+ { q: "Việc nào KHÔNG nên giao hẳn cho AI khi làm slide?", o: ["Gợi ý dàn ý", "Rút gọn đoạn văn dài", "Quyết định số liệu nào là đúng", "Viết nháp ghi chú thuyết trình"], a: 2, e: "AI có thể bịa số liệu. Kiểm chứng và chịu trách nhiệm về số liệu là việc của bạn." },
+ { q: "Vì sao nên làm theo nhiều lượt (dàn ý → nội dung → file) thay vì một prompt khổng lồ?", o: ["Vì AI không đọc được prompt dài", "Vì duyệt dàn ý trước rẻ hơn nhiều so với sửa slide đã làm xong", "Vì như vậy tốn ít lượt chat hơn", "Vì AI chỉ nhớ được một câu"], a: 1, e: "Sửa một dòng dàn ý mất vài giây; sửa cả bộ slide đã làm xong mất cả buổi." },
+ { q: "Prompt “Làm slide về ô nhiễm nhựa” thiếu nhiều nhất thông tin gì?", o: ["Chủ đề", "Người nghe, thời lượng, mục tiêu", "Tên công cụ AI", "Lời chào"], a: 1, e: "Có chủ đề nhưng AI phải đoán mọi thứ còn lại, nên kết quả chung chung." },
+ { q: "Bước nào trong quy trình 5 bước nên làm ĐẦU TIÊN?", o: ["Chọn bảng màu", "Viết ghi chú thuyết trình", "Lập và duyệt dàn ý", "Tạo file .pptx"], a: 2, e: "Dàn ý quyết định phần lớn chất lượng; mọi bước sau đều dựa trên nó." }
+],
+1: [
+ { q: "“…để học sinh giải thích được vì sao lá cây có màu xanh” là mảnh nào?", o: ["Vai trò", "Mục tiêu", "Định dạng", "Phong cách"], a: 1, e: "Mục tiêu trả lời: sau buổi đó người nghe hiểu hoặc làm được gì." },
+ { q: "“Bảng: STT | Tiêu đề | 3 ý | Gợi ý hình” thuộc mảnh nào?", o: ["Bối cảnh", "Nguồn", "Định dạng", "Người nghe"], a: 2, e: "Định dạng quy định kết quả trả về trông như thế nào." },
+ { q: "Câu “Nếu cần thêm thông tin, hãy hỏi tôi trước” giúp gì?", o: ["Làm AI trả lời nhanh hơn", "AI hỏi lại thứ bạn quên cung cấp thay vì tự đoán", "Giúp prompt ngắn hơn", "Không có tác dụng"], a: 1, e: "Đây là “mảnh phụ” rất đáng giá: biến thông tin còn thiếu thành câu hỏi thay vì phỏng đoán." },
+ { q: "Ở lượt thứ 3 trong CÙNG cuộc trò chuyện, bạn có cần nhắc lại đủ 7 mảnh không?", o: ["Có, lúc nào cũng phải đủ 7 mảnh", "Không, chỉ cần nói phần thay đổi vì AI đã có bối cảnh", "Phải mở cuộc trò chuyện mới", "Chỉ cần ghi vai trò"], a: 1, e: "Trong cùng cuộc trò chuyện, bối cảnh đã có sẵn. Chỉ khi mở cuộc trò chuyện mới mới cần đưa lại." }
+],
+2: [
+ { q: "Thuyết trình 10 phút, khoảng 1–2 phút/slide nội dung. Số slide hợp lý nhất?", o: ["3–4", "7–9", "20–25", "30"], a: 1, e: "Khoảng 5–8 slide nội dung, cộng slide tiêu đề và slide kết." },
+ { q: "Khung câu chuyện hợp với báo cáo đồ án nhất?", o: ["Vấn đề → Phương pháp → Kết quả → Hạn chế", "Mở đầu → Luyện tập → Vận dụng", "Chỉ liệt kê định nghĩa", "Kể theo bảng chữ cái"], a: 0, e: "Giảng viên muốn thấy bạn giải quyết vấn đề gì, bằng cách nào và kết quả ra sao." },
+ { q: "Sau khi nhận dàn ý đầu tiên, nên làm gì?", o: ["Đồng ý ngay để tiết kiệm thời gian", "Nhờ AI tạo file luôn", "Duyệt lại: đúng mục tiêu chưa, có slide thừa không, vừa thời lượng không", "Xoá và hỏi lại y hệt"], a: 2, e: "Duyệt dàn ý là bước rẻ nhất để sửa hướng đi." },
+ { q: "Tiết dạy 45 phút có nhiều hoạt động cho học sinh thường cần…", o: ["Nhiều slide hơn thuyết trình 45 phút", "Ít slide hơn, vì phần lớn thời gian học sinh làm việc", "Đúng 45 slide", "Không cần slide"], a: 1, e: "Slide giảng bài chỉ hỗ trợ hoạt động; thời gian học sinh làm bài không cần nhiều slide." }
+],
+3: [
+ { q: "Tiêu đề nào là “câu kết luận”?", o: ["Kết quả khảo sát", "Phần 3", "70% sinh viên dùng túi nilon mỗi ngày", "Số liệu"], a: 2, e: "Câu kết luận cho người nghe biết ngay họ nên rút ra điều gì." },
+ { q: "Một slide có tiêu đề “Nguyên nhân và giải pháp” nên…", o: ["Giữ nguyên", "Tách thành 2 slide", "Thêm chữ cho đủ", "Bỏ tiêu đề"], a: 1, e: "Tiêu đề cần chữ “và” thường là dấu hiệu có 2 ý, nên tách thành 2 slide." },
+ { q: "Phần giải thích dài nên đặt ở đâu?", o: ["Trên slide, cỡ chữ nhỏ", "Trong ghi chú thuyết trình", "Ở slide cuối", "Không cần giải thích"], a: 1, e: "Slide để nhìn, lời giải thích để nói. Ghi chú thuyết trình là chỗ của nó." },
+ { q: "Cách đặt giới hạn tốt nhất để AI không viết dài?", o: ["“Viết ngắn thôi”", "“Tối đa 4 gạch đầu dòng, mỗi dòng ≤ 10 từ”", "“Đừng dài quá nhé”", "Không cần giới hạn"], a: 1, e: "Giới hạn có con số cụ thể thì AI làm theo được; “ngắn thôi” thì mỗi lần một kiểu." }
+],
+4: [
+ { q: "Trong file .txt dùng cho Slides from Outline, dòng KHÔNG thụt lề trở thành…", o: ["Gạch đầu dòng", "Tiêu đề slide mới", "Ghi chú", "Bị bỏ qua"], a: 1, e: "Dòng không thụt lề là tiêu đề slide; dòng thụt lề bằng Tab là gạch đầu dòng." },
+ { q: "Lệnh Slides from Outline nằm ở đâu?", o: ["File › Export", "Home › New Slide › Slides from Outline", "Design › Themes", "View › Notes"], a: 1, e: "Trang đầu (Home) › mũi tên Trang chiếu Mới (New Slide) › Trang chiếu từ Dàn bài." },
+ { q: "Khi nào python-pptx là lựa chọn tốt nhất?", o: ["Khi không biết lập trình", "Khi cần tạo lại nhiều lần hoặc tự động hoá, và bạn quen Python", "Khi chỉ cần 1 slide", "Khi muốn AI chọn màu"], a: 1, e: "Script cho phép sửa dữ liệu rồi chạy lại, rất hợp với người mạnh Python." },
+ { q: "Trường bắt buộc dùng template riêng. Cách nào hợp nhất?", o: ["Để AI tự thiết kế từ đầu", "Xin bảng nội dung rồi đổ vào template (hoặc đính kèm template để AI giữ nguyên master)", "Chụp màn hình slide", "Không dùng AI"], a: 1, e: "Giữ master của template, chỉ thay nội dung, để đúng quy định." }
+],
+5: [
+ { q: "Muốn cho thấy doanh số thay đổi qua 12 tháng, dùng biểu đồ…", o: ["Tròn", "Đường", "3D", "Bảng 12 cột chữ"], a: 1, e: "Biểu đồ đường thể hiện xu hướng theo thời gian rõ nhất." },
+ { q: "Tỉ lệ 9 nhóm chi tiêu khác nhau, biểu đồ tròn có hợp không?", o: ["Rất hợp", "Không hợp lắm, quá nhiều phần; nên dùng cột/thanh ngang", "Chỉ hợp khi dùng 3D", "Hợp nếu đủ màu"], a: 1, e: "Biểu đồ tròn dễ đọc khi có khoảng 5 phần trở xuống." },
+ { q: "Chưa có số liệu cho biểu đồ, nên yêu cầu AI…", o: ["Tự ước lượng cho hợp lý", "Đánh dấu [CẦN SỐ LIỆU] thay vì đoán", "Lấy số của năm khác", "Bỏ biểu đồ"], a: 1, e: "Không để AI tự “điền” số; đánh dấu để bạn đi tìm nguồn thật." },
+ { q: "Ảnh do AI tạo nên dùng thế nào trong báo cáo?", o: ["Làm bằng chứng cho kết quả", "Ghi rõ là ảnh minh hoạ", "Không cần ghi gì", "Thay cho biểu đồ số liệu"], a: 1, e: "Ảnh AI tạo chỉ để minh hoạ, không phải bằng chứng." }
+],
+6: [
+ { q: "Ghi chú thuyết trình tốt nên có…", o: ["Chép lại y nguyên chữ trên slide", "Câu mở, phần giải thích/ví dụ và câu chuyển ý", "Chỉ số trang", "Danh sách tài liệu tham khảo"], a: 1, e: "Ghi chú là lời nói: mở ý, giải thích, rồi dẫn sang slide sau." },
+ { q: "Để luyện trả lời câu hỏi, cách dùng AI hiệu quả là…", o: ["Nhờ AI viết sẵn mọi câu trả lời rồi học thuộc", "Cho AI đóng vai người nghe và hỏi từng câu một", "Không cần tập", "Hỏi AI câu hỏi dễ nhất"], a: 1, e: "Hỏi từng câu, bạn trả lời, AI góp ý: giống buổi tập thật." },
+ { q: "Nói khoảng 130 từ/phút, 10 slide mỗi slide 100 từ ghi chú thì mất khoảng…", o: ["3 phút", "Gần 8 phút", "20 phút", "1 phút"], a: 1, e: "1000 từ ÷ 130 ≈ 7,7 phút." },
+ { q: "Điều AI KHÔNG thay được trong bước này?", o: ["Viết nháp lời nói", "Ước lượng thời gian", "Tập nói thành tiếng và bấm giờ", "Đặt câu hỏi phản biện"], a: 2, e: "Chỉ tập thật mới cho bạn sự trôi chảy và tự tin." }
+],
+7: [
+ { q: "Câu sửa nào hiệu quả nhất?", o: ["“Làm lại hay hơn”", "“Ngắn lại”", "“Giữ slide 1–4; slide 5 đổi thành so sánh 2 cột, tiêu đề nêu kết luận”", "“Sai rồi”"], a: 2, e: "Nói rõ giữ gì, đổi gì, đổi thành gì." },
+ { q: "Cách giảm nguy cơ AI bịa số liệu?", o: ["Viết prompt dài hơn", "Đưa tài liệu nguồn, yêu cầu chỉ dùng nó và trích vị trí nguồn", "Dùng AI khác", "Hỏi AI có bịa không"], a: 1, e: "Giới hạn nguồn + yêu cầu trích dẫn + tự kiểm lại tài liệu gốc." },
+ { q: "Làm slide về kết quả học tập của học sinh, nên…", o: ["Dán nguyên bảng điểm có họ tên", "Thay tên bằng mã (HS01…) trước khi dán", "Chụp ảnh bảng điểm", "Gửi cho bạn bè xem trước"], a: 1, e: "Bảo vệ quyền riêng tư: ẩn danh dữ liệu trước khi đưa vào AI." },
+ { q: "Về liêm chính học thuật khi dùng AI làm slide báo cáo, điều đúng là…", o: ["Không cần quan tâm", "Làm theo quy định của môn/trường và ghi rõ phần có AI hỗ trợ khi được yêu cầu", "Luôn bị cấm", "Chỉ cần đổi vài chữ"], a: 1, e: "Quy định mỗi môn khác nhau; minh bạch là cách an toàn." }
+],
+8: [
+ { q: "Trong chuỗi 5 prompt của một tình huống, vì sao nên dùng CÙNG một cuộc trò chuyện?", o: ["Để AI nhớ bối cảnh và nội dung đã chốt", "Vì mỗi tài khoản chỉ có 1 cuộc", "Để tiết kiệm pin", "Không quan trọng"], a: 0, e: "Các prompt sau dựa trên dàn ý và nội dung đã chốt ở lượt trước." },
+ { q: "Slide giảng bài cho học sinh lớp 7 khác slide pitch chủ yếu ở…", o: ["Có nhiều hoạt động cho học sinh, chữ to, câu hỏi luyện tập", "Phải có biểu đồ thị trường", "Phải nền tối", "Không cần mục tiêu"], a: 0, e: "Slide giảng bài phục vụ hoạt động học, không phải để thuyết phục." },
+ { q: "Bài pitch 5 phút nên có mỗi slide…", o: ["Nhiều chữ để giám khảo đọc", "Một thông điệp lớn hoặc một con số lớn", "Toàn bộ kế hoạch kinh doanh", "Bảng 10 cột"], a: 1, e: "Ít chữ, thông điệp rõ; phần giải thích nằm trong lời nói." },
+ { q: "Báo cáo nhóm 4 người, điều nên thêm vào prompt dàn ý là…", o: ["Tên trường", "Chia phần trình bày cho từng người và thời lượng mỗi phần", "Màu áo nhóm", "Số trang báo cáo"], a: 1, e: "Chia phần giúp chuyển người nói mượt và đúng giờ." }
+]
+};
+
+/* 9 bài của khoá "Prompt tạo slide thuyết trình".
+   Trong HTML: <div class="pr" data-p="...">prompt</div> = khung prompt có nút Chép (placeholder [..] được tô màu)
+               <div class="wg" data-wg="anatomy|storyline|count|squeeze|route" data-x='JSON'></div> = widget */
+const LESSONS = [
+{ id: 0, icon: "🎯", t: "AI làm được gì cho slide của bạn?", s: "Chia việc người – máy, quy trình 5 bước",
+html: `
+<p class="lead">AI viết nhanh, gợi ý tốt và không biết mệt. Nhưng AI <b>không biết</b> người nghe của bạn là ai, thầy cô chấm theo tiêu chí gì, hay số liệu nào là thật. Prompt tốt chính là cách bạn đưa những điều đó cho AI.</p>
+<div class="grid2">
+<div class="card"><h4>🤖 Giao cho AI</h4><ul><li>Lập dàn ý, gợi ý cách sắp xếp câu chuyện</li><li>Rút gọn đoạn văn dài thành ý chính</li><li>Viết ghi chú thuyết trình (lời nói)</li><li>Gợi ý hình, biểu đồ, bố cục</li><li>Tạo file .pptx nháp, hoặc code python-pptx</li><li>Đóng vai người nghe để bạn tập trả lời câu hỏi</li></ul></div>
+<div class="card"><h4>🧑 Bạn phải giữ</h4><ul><li>Mục tiêu: người nghe cần hiểu hoặc làm gì sau buổi đó</li><li>Nội dung chuyên môn và <b>số liệu thật</b> (AI có thể bịa)</li><li>Tiêu chí chấm và yêu cầu của thầy cô</li><li>Phong cách nói của chính bạn</li><li>Quyết định cuối cùng: giữ, sửa hay bỏ</li><li>Trách nhiệm ghi nguồn và quy định dùng AI</li></ul></div>
+</div>
+<h3>Quy trình 5 bước (dùng cho mọi công cụ)</h3>
+<ol class="flow">
+<li><b>Dàn ý</b>: cho AI đủ bối cảnh rồi xin dàn ý trước. Duyệt xong mới làm tiếp. <span class="ref">Bài 2</span></li>
+<li><b>Nội dung từng slide</b>: mỗi slide một ý, tiêu đề là câu kết luận. <span class="ref">Bài 3</span></li>
+<li><b>Ra slide thật</b>: AI tạo file .pptx, hoặc dàn ý → PowerPoint, hoặc python-pptx. <span class="ref">Bài 4</span></li>
+<li><b>Hình ảnh và thiết kế</b>: biểu đồ đúng loại, bảng màu, hình minh hoạ. <span class="ref">Bài 5</span></li>
+<li><b>Ghi chú và tập dượt</b>: lời nói cho từng slide, AI đóng vai người hỏi. <span class="ref">Bài 6</span></li>
+</ol>
+<p class="tip">💡 Sai lầm phổ biến nhất là gõ một câu “làm cho tôi slide về X” rồi nhận về 15 slide đầy chữ chung chung. <b>Làm theo nhiều lượt</b> (dàn ý → nội dung → file) luôn cho kết quả tốt hơn một prompt khổng lồ.</p>
+<h3>Ví dụ: hai prompt cùng chủ đề</h3>
+<div class="grid2">
+<div class="card bad"><b>❌ Prompt một dòng</b><div class="pr" data-p="Làm slide về ô nhiễm rác thải nhựa."></div><small>Kết quả: dàn ý sách giáo khoa, không hợp người nghe, không rõ số slide, không có nguồn.</small></div>
+<div class="card good"><b>✅ Prompt đủ bối cảnh</b><div class="pr" data-p="Tôi cần thuyết trình 7 phút trước lớp (sinh viên năm 2, môn Môi trường) về ô nhiễm rác thải nhựa ở Việt Nam. Mục tiêu: các bạn nhớ 3 con số chính và đổi 1 thói quen. Hãy đề xuất dàn ý 6 slide (tiêu đề slide là một câu kết luận, mỗi slide 3 ý). Chưa viết nội dung chi tiết. Nếu cần thông tin gì thì hỏi tôi trước."></div><small>Kết quả: dàn ý đúng thời lượng, đúng người nghe, và bạn duyệt được trước khi đi tiếp.</small></div>
+</div>`},
+
+{ id: 1, icon: "🧩", t: "Công thức prompt 7 mảnh", s: "Vai trò, mục tiêu, người nghe, bối cảnh, nguồn, định dạng, phong cách",
+html: `
+<p class="lead">Không cần thuộc lòng một “câu thần chú” nào. Chỉ cần nhớ AI không đọc được suy nghĩ của bạn, nên những gì bạn biết mà AI không biết thì phải <b>viết ra</b>. Bảy mảnh dưới đây giúp bạn không quên thứ gì.</p>
+<div class="wg" data-wg="anatomy"></div>
+<table class="tbl">
+<tr><th>Mảnh</th><th>Trả lời câu hỏi</th><th>Ví dụ</th></tr>
+<tr><td><span class="pc c1">1 Vai trò</span></td><td>AI đóng vai ai?</td><td>“Bạn là giáo viên Sinh học THCS giàu kinh nghiệm thiết kế bài giảng.”</td></tr>
+<tr><td><span class="pc c2">2 Mục tiêu</span></td><td>Sau buổi đó người nghe cần hiểu hoặc làm gì?</td><td>“…để học sinh giải thích được vì sao lá cây có màu xanh.”</td></tr>
+<tr><td><span class="pc c3">3 Người nghe</span></td><td>Ai nghe, đã biết gì, quan tâm gì?</td><td>“Học sinh lớp 6, chưa học khái niệm diệp lục.”</td></tr>
+<tr><td><span class="pc c4">4 Bối cảnh</span></td><td>Bao lâu, bao nhiêu slide, ở đâu, chấm theo tiêu chí nào?</td><td>“Tiết 45 phút, phần trình chiếu khoảng 12 slide, có máy chiếu.”</td></tr>
+<tr><td><span class="pc c5">5 Nguồn</span></td><td>Lấy nội dung từ đâu?</td><td>“Chỉ dùng nội dung trong file SGK đính kèm, không thêm số liệu ngoài.”</td></tr>
+<tr><td><span class="pc c6">6 Định dạng</span></td><td>Kết quả trả về trông như thế nào?</td><td>“Bảng: STT | Tiêu đề | 3 ý | Gợi ý hình | Lời giáo viên.”</td></tr>
+<tr><td><span class="pc c7">7 Phong cách</span></td><td>Giọng văn và giới hạn?</td><td>“Câu ngắn, dễ hiểu, tối đa 25 chữ mỗi slide, có 1 câu hỏi gợi mở.”</td></tr>
+</table>
+<h3>Hai “mảnh phụ” rất đáng tiền</h3>
+<ul>
+<li><b>“Hỏi tôi trước nếu chưa rõ”</b>: AI sẽ hỏi lại những gì bạn quên cung cấp, thay vì tự đoán.</li>
+<li><b>“Chưa làm X, chỉ làm Y”</b>: khoá phạm vi từng lượt, ví dụ “chỉ đưa dàn ý, chưa viết nội dung”.</li>
+</ul>
+<p class="tip">💡 Không bắt buộc đủ cả 7 mảnh mọi lúc. Ở lượt sau trong cùng cuộc trò chuyện, AI đã nhớ bối cảnh; bạn chỉ cần nói phần thay đổi.</p>`},
+
+{ id: 2, icon: "🗺️", t: "Bước 1 · Dàn ý trước, slide sau", s: "Chọn khung câu chuyện, tính số slide, duyệt dàn ý",
+html: `
+<p class="lead">Dàn ý là phần quyết định 80% chất lượng. Sửa một dòng dàn ý mất 5 giây; sửa 12 slide đã thiết kế xong mất cả buổi.</p>
+<h3>Chọn khung câu chuyện theo tình huống</h3>
+<div class="wg" data-wg="storyline"></div>
+<h3>Bao nhiêu slide là vừa?</h3>
+<p>Quy tắc dễ nhớ: khoảng <b>1–2 phút cho mỗi slide nội dung</b>, cộng thêm slide tiêu đề và slide kết. Slide giảng bài có hoạt động cho học sinh thì ít slide hơn, vì phần lớn thời gian là học sinh làm.</p>
+<div class="wg" data-wg="count"></div>
+<h3>Prompt xin dàn ý</h3>
+<div class="pr" data-p="Bạn là [vai trò]. Tôi cần thuyết trình [thời lượng] phút cho [người nghe] về [chủ đề].
+Mục tiêu: sau buổi này người nghe [hiểu / nhớ / làm được gì].
+Hãy đề xuất dàn ý khoảng [số] slide theo khung [Vấn đề → Giải pháp → Kết quả → Kết luận].
+Mỗi slide ghi: tiêu đề (là một câu kết luận) + 2–3 ý chính + thời lượng nói gợi ý.
+Chỉ đưa dàn ý, chưa viết nội dung chi tiết. Nếu cần thêm thông tin, hãy hỏi tôi trước."></div>
+<h3>Duyệt dàn ý: hỏi lại chính AI</h3>
+<div class="pr" data-p="Hãy tự đánh giá dàn ý trên theo 4 tiêu chí: (1) có trả lời đúng mục tiêu không, (2) mạch có logic không, slide nào thừa hoặc trùng, (3) tổng thời lượng có vừa [thời lượng] phút không, (4) người nghe [mô tả] có hiểu được không. Đề xuất tối đa 3 thay đổi, giải thích ngắn gọn."></div>
+<p class="note">⚠️ Đừng đồng ý ngay với dàn ý đầu tiên. Hãy tự hỏi: “Nếu người nghe chỉ nhớ <b>một</b> điều, đó là điều gì, và nó nằm ở slide nào?”</p>`},
+
+{ id: 3, icon: "✍️", t: "Bước 2 · Nội dung từng slide", s: "Một slide một ý, tiêu đề là câu kết luận, ép chữ",
+html: `
+<p class="lead">Slide là thứ để <b>nhìn</b>, không phải để <b>đọc</b>. Người nghe không thể vừa đọc một đoạn dài vừa nghe bạn nói. AI lại rất thích viết dài, nên bạn phải đặt giới hạn rõ ràng.</p>
+<h3>4 quy tắc nội dung</h3>
+<ol>
+<li><b>Mỗi slide một ý</b>: nếu tiêu đề cần chữ “và”, nhiều khả năng đó là 2 slide.</li>
+<li><b>Tiêu đề là câu kết luận</b>, không chỉ là chủ đề. ❌ “Kết quả khảo sát” → ✅ “70% sinh viên dùng túi nilon mỗi ngày”.</li>
+<li><b>Tối đa khoảng 3–5 dòng, mỗi dòng ngắn</b>. Phần giải thích chuyển sang ghi chú thuyết trình.</li>
+<li><b>Số liệu → hình</b>: con số so sánh nên thành biểu đồ, quy trình nên thành sơ đồ.</li>
+</ol>
+<div class="wg" data-wg="squeeze"></div>
+<h3>Prompt viết nội dung từ dàn ý đã duyệt</h3>
+<div class="pr" data-p="Dàn ý đã ổn. Giờ hãy viết nội dung cho từng slide theo định dạng bảng:
+| STT | Tiêu đề (câu kết luận, ≤ 12 từ) | Nội dung trên slide (tối đa 4 gạch đầu dòng, mỗi dòng ≤ 10 từ) | Gợi ý hình/biểu đồ | Ghi chú thuyết trình (lời tôi nói, 60–100 từ) |
+Phần giải thích dài đặt vào cột Ghi chú, không đặt trên slide. Giữ giọng [thân thiện / trang trọng]."></div>
+<h3>Prompt “ép chữ” một slide đang quá dài</h3>
+<div class="pr" data-p="Slide [số] đang quá nhiều chữ: “[dán nội dung]”. Hãy rút còn tối đa 4 dòng, mỗi dòng ≤ 8 từ, giữ đúng ý chính. Phần bị cắt chuyển thành ghi chú thuyết trình. Đề xuất 1 hình hoặc biểu đồ có thể thay cho chữ."></div>`},
+
+{ id: 4, icon: "📤", t: "Bước 3 · Biến chữ thành slide thật", s: "4 đường: .pptx trực tiếp, dàn ý → PowerPoint, python-pptx, bảng",
+html: `
+<p class="lead">Có nội dung rồi, bạn có 4 cách đưa nó thành file PowerPoint. Trả lời vài câu hỏi bên dưới để chọn cách hợp nhất.</p>
+<div class="wg" data-wg="route"></div>
+<h3>A. Nhờ AI tạo thẳng file .pptx</h3>
+<p>Claude (claude.ai, ứng dụng máy tính) và ChatGPT hiện đều tạo được file PowerPoint ngay trong cuộc trò chuyện. Tuỳ gói tài khoản và cài đặt, tính năng có thể cần bật trước; tên gọi và vị trí nút có thể thay đổi theo phiên bản. File tải về mở bằng PowerPoint và sửa tiếp bình thường.</p>
+<div class="pr" data-p="Từ bảng nội dung đã chốt ở trên, hãy tạo file PowerPoint (.pptx) để tôi tải về:
+- Tỉ lệ 16:9, font [Arial / Calibri], cỡ chữ tiêu đề ≥ 32, nội dung ≥ 20.
+- Màu chủ đạo [xanh dương đậm + cam nhấn], nền sáng, nhất quán mọi slide.
+- Đưa cột “Ghi chú thuyết trình” vào phần Notes của từng slide.
+- Slide có số liệu thì vẽ biểu đồ [cột / tròn] đúng số liệu trong bảng, không thêm số liệu khác.
+- Chỗ cần hình mà chưa có ảnh: để khung trống ghi “[Hình: mô tả]”."></div>
+<p class="tip">💡 Bản AI tạo ra là <b>bản nháp tốt</b>, chưa phải bản cuối. Thường bạn vẫn sẽ chỉnh bố cục, thay ảnh và kiểm lại số liệu trong PowerPoint.</p>
+<h3>B. Dàn ý → PowerPoint “Slides from Outline” (không cần AI tạo file)</h3>
+<p>PowerPoint tự biến dàn ý thành slide: trong file <b>.txt</b>, dòng không thụt lề thành <b>tiêu đề slide</b>, dòng thụt lề (Tab) thành gạch đầu dòng. Trong <b>Word</b>, Heading 1 thành tiêu đề, Heading 2 thành gạch đầu dòng. Cách dùng: <b>Trang đầu (Home) › Trang chiếu Mới (New Slide) › Trang chiếu từ Dàn bài (Slides from Outline)</b> → chọn file.</p>
+<div class="pr" data-p="Hãy chuyển nội dung các slide ở trên thành dàn ý dạng văn bản thuần để tôi nhập vào PowerPoint bằng Slides from Outline:
+- Mỗi tiêu đề slide nằm trên một dòng, KHÔNG thụt lề.
+- Mỗi gạch đầu dòng nằm trên một dòng, thụt lề bằng đúng 1 ký tự Tab.
+- Không dùng ký hiệu markdown (#, *, -), không đánh số, không thêm dòng trống.
+Đặt toàn bộ trong một khối code để tôi chép nguyên văn."></div>
+<p class="more">📽️ Các bước này có trong <a href="../MOS/powerpoint/POWERPOINT/Hoc%20MOS%20PowerPoint/khoa.html#c2">Sổ tay MOS PowerPoint · Bài 2.2</a> (khoá học có mật khẩu).</p>
+<h3>C. python-pptx: tự động hoá bằng code</h3>
+<p>Bạn mạnh Python thì đây là cách kiểm soát tốt nhất: mỗi lần sửa nội dung chỉ cần chạy lại script. Cài bằng <code>pip install python-pptx</code>.</p>
+<div class="pr" data-p="Viết script Python dùng thư viện python-pptx để tạo file [ten_file].pptx từ danh sách slide sau (dán bảng/JSON).
+Yêu cầu: tách dữ liệu slide thành một list dict ở đầu file để tôi dễ sửa; slide tiêu đề dùng layout Title Slide, các slide khác dùng Title and Content; ghi chú vào notes_slide; tỉ lệ 16:9; font [tên font]; có hàm add_bar_chart() cho slide có số liệu.
+Chỉ dùng python-pptx, giải thích ngắn cách chạy."></div>
+<pre class="code">from pptx import Presentation
+from pptx.util import Inches, Pt
+
+SLIDES = [
+    {"title": "Rác nhựa đang tăng nhanh hơn ta nghĩ", "bullets": ["Ý 1", "Ý 2", "Ý 3"], "notes": "Lời nói…"},
+]
+prs = Presentation(); prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)  # 16:9
+for s in SLIDES:
+    sl = prs.slides.add_slide(prs.slide_layouts[1])
+    sl.shapes.title.text = s["title"]
+    body = sl.placeholders[1].text_frame; body.text = s["bullets"][0]
+    for b in s["bullets"][1:]: body.add_paragraph().text = b
+    sl.notes_slide.notes_text_frame.text = s["notes"]
+prs.save("bai_thuyet_trinh.pptx")</pre>
+<h3>D. Bảng → dán tay</h3>
+<p>Cách thủ công nhưng chắc chắn: xin bảng nội dung (bài 3), rồi tự chép vào template của trường hoặc nhóm. Hợp khi bắt buộc dùng mẫu slide có sẵn.</p>`},
+
+{ id: 5, icon: "🎨", t: "Bước 4 · Hình ảnh, biểu đồ & thiết kế", s: "Chọn đúng loại biểu đồ, bảng màu, hình minh hoạ",
+html: `
+<p class="lead">AI rất giỏi <b>gợi ý</b> cách trình bày: dữ liệu này nên vẽ biểu đồ gì, slide này nên có hình gì. Nhưng số liệu và hình ảnh cuối cùng phải do bạn kiểm tra.</p>
+<h3>Chọn biểu đồ theo câu hỏi bạn muốn trả lời</h3>
+<table class="tbl">
+<tr><th>Bạn muốn cho thấy</th><th>Dùng</th><th>Tránh</th></tr>
+<tr><td>So sánh giữa các nhóm</td><td>Biểu đồ cột / thanh ngang</td><td>3D, quá nhiều màu</td></tr>
+<tr><td>Thay đổi theo thời gian</td><td>Biểu đồ đường</td><td>Cột khi có quá nhiều mốc</td></tr>
+<tr><td>Tỉ lệ của một tổng (≤ 5 phần)</td><td>Biểu đồ tròn / donut</td><td>Tròn khi có 8–10 phần</td></tr>
+<tr><td>Một con số gây ấn tượng</td><td>Số thật to + 1 dòng giải thích</td><td>Biểu đồ cho chỉ 1 số</td></tr>
+<tr><td>Quy trình, các bước</td><td>Sơ đồ mũi tên (SmartArt)</td><td>Đoạn văn liệt kê</td></tr>
+</table>
+<div class="pr" data-p="Với số liệu sau: [dán bảng số liệu], tôi muốn người nghe thấy [thông điệp]. Hãy đề xuất loại biểu đồ phù hợp nhất và lý do, tiêu đề biểu đồ dạng câu kết luận, và cách tô màu để làm nổi đúng 1 điểm quan trọng. Không thay đổi số liệu."></div>
+<h3>Thiết kế nhất quán</h3>
+<div class="pr" data-p="Đề xuất phong cách thiết kế cho bài thuyết trình [chủ đề] dành cho [người nghe]: 1 bảng màu (mã HEX: 1 màu chính, 1 màu nhấn, 2 màu trung tính), cặp font tiêu đề/nội dung có sẵn trên Windows, 3 quy tắc bố cục dùng cho mọi slide. Giải thích ngắn vì sao hợp với người nghe."></div>
+<h3>Hình minh hoạ</h3>
+<ul>
+<li>Nhờ AI <b>mô tả</b> hình cần dùng cho từng slide, rồi tự tìm trên kho ảnh miễn phí hoặc chụp và vẽ.</li>
+<li>Ảnh lấy trên mạng: kiểm tra giấy phép và ghi nguồn. Ảnh do AI tạo: ghi rõ là ảnh minh hoạ, không dùng làm “bằng chứng”.</li>
+<li>Slide giảng bài cho học sinh: ưu tiên hình rõ, ít chi tiết, chữ trên hình đủ lớn để bàn cuối lớp vẫn đọc được.</li>
+</ul>
+<p class="note">⚠️ <b>Không để AI tự “điền” số liệu</b> cho biểu đồ. Nếu chưa có số liệu, hãy yêu cầu AI đánh dấu <code>[CẦN SỐ LIỆU]</code> thay vì đoán.</p>`},
+
+{ id: 6, icon: "🎤", t: "Bước 5 · Ghi chú thuyết trình & tập dượt", s: "Lời nói cho từng slide, AI đóng vai người hỏi",
+html: `
+<p class="lead">Slide gọn chỉ hiệu quả khi lời nói của bạn đầy đủ. Ghi chú thuyết trình (speaker notes) là chỗ để phần giải thích, ví dụ và câu chuyển ý.</p>
+<h3>Prompt viết ghi chú</h3>
+<div class="pr" data-p="Viết ghi chú thuyết trình cho từng slide, như lời tôi sẽ nói (văn nói, xưng “mình/các bạn”), mỗi slide khoảng [60–100] từ, tổng thời gian nói khoảng [thời lượng] phút.
+Mỗi ghi chú gồm: 1 câu mở, phần giải thích hoặc ví dụ, 1 câu chuyển sang slide tiếp theo.
+Đánh dấu [DỪNG] ở chỗ nên ngừng để người nghe suy nghĩ hoặc trả lời."></div>
+<h3>AI đóng vai người nghe để bạn tập</h3>
+<div class="grid3">
+<div class="card"><b>🎓 Giảng viên / hội đồng</b><div class="pr" data-p="Đóng vai giảng viên chấm bài báo cáo môn [tên môn], khó tính nhưng công bằng. Dựa trên nội dung slide của tôi, hãy hỏi tôi từng câu một (tổng 5 câu), từ dễ đến khó, tập trung vào điểm yếu. Sau mỗi câu trả lời của tôi, nhận xét ngắn và gợi ý cách trả lời tốt hơn."></div></div>
+<div class="card"><b>👧 Học sinh</b><div class="pr" data-p="Đóng vai học sinh lớp [lớp] đang nghe tôi giảng bài [tên bài]. Thỉnh thoảng hãy hỏi những câu học sinh thật hay hỏi (kể cả câu ngây ngô hoặc lạc đề). Sau buổi tập, liệt kê chỗ nào tôi giải thích còn khó hiểu với học sinh."></div></div>
+<div class="card"><b>💼 Nhà đầu tư / ban giám khảo</b><div class="pr" data-p="Đóng vai ban giám khảo cuộc thi ý tưởng [tên cuộc thi]. Nghe phần trình bày (tôi dán dưới đây), rồi đặt 5 câu hỏi khó nhất về tính khả thi, chi phí, đối thủ và tác động. Chấm thang 10 theo 4 tiêu chí: rõ ràng, thuyết phục, khả thi, sáng tạo."></div></div>
+</div>
+<h3>Canh thời gian</h3>
+<div class="pr" data-p="Đây là ghi chú của tôi cho [số] slide. Tôi có [thời lượng] phút. Hãy ước lượng thời gian nói từng slide, chỉ ra slide nào quá dài, và đề xuất cắt gì để vừa thời lượng mà không mất ý chính."></div>
+<p class="tip">💡 Tập nói thành tiếng ít nhất 2 lần và bấm giờ. AI giúp chuẩn bị lời nói, nhưng chỉ tập thật mới cho bạn sự tự tin.</p>`},
+
+{ id: 7, icon: "🔁", t: "Sửa, kiểm chứng & dùng AI có trách nhiệm", s: "Sửa từng phần, chống bịa số liệu, liêm chính học thuật",
+html: `
+<p class="lead">Lượt đầu hiếm khi hoàn hảo. Kỹ năng quan trọng là <b>sửa có mục tiêu</b>: nói rõ giữ gì, đổi gì, thay vì “làm lại hay hơn đi”.</p>
+<h3>Mẫu câu sửa hiệu quả</h3>
+<table class="tbl sm">
+<tr><td>❌ “Làm lại hay hơn”</td><td>✅ “Giữ nguyên slide 1–4. Slide 5 đổi thành so sánh trước–sau dạng 2 cột, tiêu đề nêu kết luận.”</td></tr>
+<tr><td>❌ “Ngắn lại”</td><td>✅ “Rút mỗi slide còn tối đa 3 dòng, mỗi dòng ≤ 8 từ; phần cắt đưa vào ghi chú.”</td></tr>
+<tr><td>❌ “Sinh động hơn”</td><td>✅ “Thêm 1 câu hỏi mở đầu cho slide 2 và 1 ví dụ đời thường ở slide 4.”</td></tr>
+<tr><td>❌ “Sai rồi”</td><td>✅ “Slide 3 nhầm năm: số liệu là của 2023, không phải 2025. Sửa lại và kiểm tra các slide khác có lỗi tương tự không.”</td></tr>
+</table>
+<h3>Nhờ AI tự soát theo checklist</h3>
+<div class="pr" data-p="Trước khi tôi dùng, hãy rà toàn bộ slide theo checklist: (1) mỗi slide một ý, (2) tiêu đề là câu kết luận, (3) không quá 5 dòng, (4) mọi số liệu đều có trong tài liệu tôi đưa, liệt kê số liệu nào KHÔNG có nguồn, (5) thuật ngữ khó đã được giải thích, (6) tổng thời lượng vừa [thời lượng] phút. Trả lời dạng bảng: Slide | Vấn đề | Cách sửa."></div>
+<h3>Chống bịa số liệu (hallucination)</h3>
+<ul>
+<li>Đưa <b>tài liệu nguồn</b> và yêu cầu: “chỉ dùng thông tin trong tài liệu; thiếu thì ghi [CẦN KIỂM TRA]”.</li>
+<li>Yêu cầu AI <b>trích đoạn nguồn</b> cho từng số liệu, rồi tự mở tài liệu gốc kiểm lại.</li>
+<li>Tên người, năm, số phần trăm, trích dẫn: <b>luôn</b> kiểm tra lại.</li>
+</ul>
+<h3>Dùng AI có trách nhiệm</h3>
+<ul>
+<li><b>Liêm chính học thuật</b>: làm theo quy định của môn học hoặc trường về việc dùng AI; khi cần thì ghi rõ phần nào có AI hỗ trợ.</li>
+<li><b>Quyền riêng tư</b>: không dán họ tên, điểm số, thông tin cá nhân của học sinh hay bạn bè vào AI; thay bằng mã hoặc tên giả.</li>
+<li><b>Giọng của bạn</b>: sửa lại lời thoại cho giống cách bạn nói, đừng đọc nguyên văn văn của AI.</li>
+</ul>`},
+
+{ id: 8, icon: "📦", t: "3 tình huống trọn vẹn", s: "Chuỗi prompt từ đầu đến cuối: báo cáo nhóm, giảng bài, trình bày ý tưởng",
+html: `
+<p class="lead">Ghép tất cả lại: mỗi tình huống là một chuỗi 5 prompt dùng nối tiếp <b>trong cùng một cuộc trò chuyện</b>. Thay phần trong [ngoặc vuông] bằng thông tin của bạn.</p>
+<div class="tabs" data-tabs>
+<button class="on" data-tab="t1">📊 Báo cáo nhóm môn học</button><button data-tab="t2">🧑‍🏫 Giảng bài cho học sinh</button><button data-tab="t3">💡 Trình bày ý tưởng</button>
+</div>
+<div class="tabp on" id="t1">
+<p><b>Bối cảnh mẫu:</b> nhóm 4 người, báo cáo 10 phút môn Xử lý ảnh về đề tài “Cảnh báo tư thế ngồi sai bằng pose estimation”, mỗi người nói một phần.</p>
+<div class="pr" data-p="① Bạn là trợ lý thiết kế bài báo cáo đồ án cho sinh viên CNTT. Nhóm tôi 4 người báo cáo 10 phút trước giảng viên môn [Xử lý ảnh] về đề tài [Cảnh báo tư thế ngồi sai bằng pose estimation]. Tiêu chí chấm: [rõ vấn đề, phương pháp, kết quả thực nghiệm, demo]. Đề xuất dàn ý 9–10 slide theo khung Vấn đề → Phương pháp → Kết quả → Hạn chế & hướng phát triển, chia phần nói cho 4 người (mỗi người ~2,5 phút). Chỉ dàn ý, hỏi tôi nếu thiếu thông tin."></div>
+<div class="pr" data-p="② Đây là báo cáo/tài liệu của nhóm: [dán hoặc đính kèm]. Viết nội dung từng slide dạng bảng: STT | Người trình bày | Tiêu đề (câu kết luận) | ≤ 4 gạch đầu dòng | Gợi ý hình/biểu đồ | Ghi chú lời nói. CHỈ dùng số liệu trong tài liệu; thiếu thì ghi [CẦN SỐ LIỆU]."></div>
+<div class="pr" data-p="③ Tạo file .pptx 16:9 từ bảng trên (hoặc: viết dàn ý .txt cho Slides from Outline / script python-pptx). Mỗi phần của từng người dùng một màu nhấn nhỏ ở góc để dễ chuyển người nói. Ghi chú đưa vào Notes."></div>
+<div class="pr" data-p="④ Slide kết quả thực nghiệm: đề xuất biểu đồ phù hợp cho bảng [accuracy theo từng tư thế] và cách làm nổi kết quả tốt nhất. Không đổi số liệu."></div>
+<div class="pr" data-p="⑤ Đóng vai giảng viên phản biện. Hỏi nhóm 5 câu khó nhất (mỗi lần 1 câu) về phương pháp, dữ liệu, độ chính xác và hạn chế. Sau mỗi câu trả lời, góp ý ngắn."></div>
+</div>
+<div class="tabp" id="t2">
+<p><b>Bối cảnh mẫu:</b> giảng một tiết 45 phút cho học sinh lớp 7 theo 4 hoạt động: Mở đầu → Hình thành kiến thức → Luyện tập → Vận dụng.</p>
+<div class="pr" data-p="① Bạn là giáo viên [môn] THCS giàu kinh nghiệm. Tôi dạy bài [tên bài] cho học sinh lớp [7], tiết 45 phút, lớp [40] em, có máy chiếu. Mục tiêu: sau tiết học, học sinh [nêu được… / giải thích được… / vận dụng…]. Đề xuất dàn ý slide theo 4 hoạt động: Mở đầu (khởi động) → Hình thành kiến thức mới → Luyện tập → Vận dụng, kèm thời gian từng hoạt động. Slide chỉ hỗ trợ hoạt động của học sinh, không thay lời giáo viên."></div>
+<div class="pr" data-p="② Dựa trên nội dung SGK sau [dán/đính kèm], viết nội dung từng slide: chữ to, câu ngắn, mỗi slide ≤ 25 chữ; có 1 câu hỏi khởi động gần gũi đời sống học sinh, 3 câu hỏi luyện tập từ dễ đến khó (kèm đáp án trong ghi chú), 1 nhiệm vụ vận dụng làm theo nhóm."></div>
+<div class="pr" data-p="③ Tạo file .pptx 16:9, phong cách tươi sáng nhưng không rối mắt, cỡ chữ nội dung ≥ 28 để bàn cuối đọc được. Đáp án luyện tập đặt ở slide riêng để tôi bấm hiện sau."></div>
+<div class="pr" data-p="④ Gợi ý 1 hình minh hoạ hoặc sơ đồ cho từng slide (mô tả để tôi tự tìm hoặc vẽ), ưu tiên sơ đồ đơn giản học sinh có thể chép vào vở."></div>
+<div class="pr" data-p="⑤ Đóng vai học sinh lớp [7] trong tiết học này. Hỏi tôi 5 câu học sinh hay thắc mắc hoặc hiểu sai về [khái niệm]. Sau đó chỉ ra chỗ tôi giải thích còn trừu tượng và gợi ý ví dụ cụ thể hơn."></div>
+</div>
+<div class="tabp" id="t3">
+<p><b>Bối cảnh mẫu:</b> trình bày 5 phút ý tưởng “ứng dụng ôn từ vựng theo lịch” trước ban giám khảo cuộc thi khởi nghiệp sinh viên.</p>
+<div class="pr" data-p="① Bạn là cố vấn pitching cho cuộc thi khởi nghiệp sinh viên. Tôi trình bày 5 phút về ý tưởng [ứng dụng ôn từ vựng theo lịch cho sinh viên]. Ban giám khảo chấm: vấn đề có thật, giải pháp khác biệt, mô hình khả thi, đội ngũ. Đề xuất dàn ý 7–8 slide theo khung Vấn đề → Giải pháp → Bằng chứng → Thị trường → Kế hoạch → Lời kêu gọi. Mở đầu bằng một câu chuyện hoặc con số gây chú ý."></div>
+<div class="pr" data-p="② Viết nội dung từng slide thật ngắn (mỗi slide ≤ 15 chữ trên màn hình, ưu tiên 1 con số lớn hoặc 1 hình), lời nói đặt trong ghi chú. Số liệu thị trường: chỉ dùng những gì tôi cung cấp [dán], thiếu thì ghi [CẦN NGUỒN]."></div>
+<div class="pr" data-p="③ Tạo file .pptx tối giản, nền tối chữ sáng, 1 màu nhấn [cam], mỗi slide một thông điệp lớn ở giữa."></div>
+<div class="pr" data-p="④ Viết câu mở đầu 20 giây và câu kết 15 giây thật dễ nhớ cho bài pitch này, đưa 3 phương án khác giọng (truyền cảm / số liệu / hài hước nhẹ)."></div>
+<div class="pr" data-p="⑤ Đóng vai ban giám khảo, hỏi 5 câu khó nhất về tính khả thi, chi phí, đối thủ cạnh tranh và cách kiếm tiền. Chấm điểm phần trả lời của tôi theo thang 10."></div>
+</div>
+<p class="tip">💡 Muốn tạo chuỗi prompt cho chủ đề của riêng bạn? Dùng <a href="#/builder">Bộ dựng prompt</a>: điền thông tin một lần là có đủ 3 prompt.</p>`}
+];
+
+</script>
+<script>
+"use strict";
+/* ================= tiện ích ================= */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const P = "ps:";
+const get = (k, d) => { try { const v = localStorage.getItem(P + k); return v === null ? d : (JSON.parse(v) ?? d); } catch (e) { return d; } };
+const put = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); }
+function confetti() {
+  if (RM) return; const c = document.createElement("canvas"); c.width = innerWidth; c.height = innerHeight; c.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:99"; document.body.appendChild(c);
+  const x = c.getContext("2d"), cols = ["#4f46e5", "#e8553e", "#15924a", "#7c3aed", "#f5b453"], ps = Array.from({ length: 110 }, () => ({ x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - .5) * 14, vy: Math.random() * -12 - 3, r: Math.random() * 6, s: 6 + Math.random() * 6, c: cols[Math.random() * 5 | 0] }));
+  let f = 0; (function t() { x.clearRect(0, 0, c.width, c.height); ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }); if (++f < 130) requestAnimationFrame(t); else c.remove(); })();
+}
+function copyText(t, btn) {
+  const ok = () => { put("copies", get("copies", 0) + 1); toast("Đã chép prompt"); if (btn) { const o = btn.textContent; btn.textContent = "✓ Đã chép"; btn.classList.add("okk"); setTimeout(() => { btn.textContent = o; btn.classList.remove("okk"); }, 1500); } };
+  const fb = () => { const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); ok(); } catch (e) { toast("Không chép được, hãy bôi đen để chép"); } a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+}
+/* Khung prompt: tô [chỗ cần điền] (trừ nhãn VIẾT HOA như [CẦN SỐ LIỆU]) */
+const hl = raw => esc(raw).replace(/\[[^\]\n]{1,70}\]/g, m => { const i = m.slice(1, -1); return i === i.toUpperCase() && /[A-ZĐ]/.test(i) ? m : `<span class="ph">${m}</span>`; });
+const prBox = (t, cls = "") => `<div class="pr ${cls}" data-p="${esc(t)}"></div>`;
+function mountPR(root) { $$(".pr[data-p]", root).forEach(el => { el.innerHTML = `<div class="prbar"><button data-act="copy">📋 Chép</button></div>${hl(el.dataset.p)}`; }); }
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+
+/* ================= trạng thái ================= */
+let QS = get("quiz", {}), FAV = get("fav", {}), FIX = get("fix", {});
+const passed = id => (QS[id] ?? -1) >= 70;
+const fixDone = j => !!(FIX[j] && FIX[j].s != null), nFix = () => FIXES.filter((_, j) => fixDone(j)).length;
+
+/* ================= chấm prompt theo 7 mảnh ================= */
+const GR = [
+  { k: "role", n: "Vai trò", c: "c1", re: /\b(ban la|dong vai|vai tro|voi tu cach|you are|act as)\b/, tip: "Thêm 1 câu “Bạn là …” để AI chọn đúng giọng và mức chuyên môn." },
+  { k: "goal", n: "Mục tiêu", c: "c2", re: /(muc tieu|sau (buoi|tiet|bai|khi nghe)|de (nguoi nghe|hoc sinh|cac ban|giang vien|ban giam khao|moi nguoi|phu huynh)|nham |goal|remember|so that|muon (nguoi nghe|ho|hoc sinh))/, tip: "Nói rõ sau buổi đó người nghe cần hiểu, nhớ hay làm được gì." },
+  { k: "aud", n: "Người nghe", c: "c3", re: /(nguoi nghe|hoc sinh|sinh vien|giang vien|lop \d|lop \w+ \d|ban giam khao|giam khao|nha dau tu|hoi dong|khan gia|dong nghiep|phu huynh|lanh dao|students|audience|classmates|khach hang)/, tip: "Ai nghe? Họ đã biết gì về chủ đề, quan tâm điều gì?" },
+  { k: "ctx", n: "Bối cảnh", c: "c4", re: /(\d+\s*(-|–)?\s*\d*\s*(phut|slide|trang chieu|minute|slides)|\btiet\b|thoi luong|tieu chi|may chieu|\bcham\b)/, tip: "Thêm thời lượng, số slide, nơi trình bày, tiêu chí chấm." },
+  { k: "src", n: "Nguồn", c: "c5", re: /(tai lieu|nguon|dinh kem|dan (duoi|sau|vao)|\bsgk\b|chi dung|chi dua tren|bao cao (cua|tren)|so lieu (tu|trong|chi)|source|\[can (so lieu|nguon|kiem tra)\])/, tip: "Nói AI lấy nội dung từ đâu, và dặn không tự bịa số liệu." },
+  { k: "fmt", n: "Định dạng", c: "c6", re: /(bang|dang bang|dinh dang|moi slide (gom|ghi|co)|gach dau dong|\bcot\b|\.pptx|powerpoint|outline|dan y|ghi chu|notes|json|tieu de)/, tip: "Mô tả kết quả trả về: bảng gì, cột nào, mỗi slide gồm những phần nào." },
+  { k: "style", n: "Phong cách", c: "c7", re: /(giong|phong cach|ngan gon|toi da|≤|<=|khong qua|than thien|trang trong|de hieu|\btone\b|font|\bmau\b|chu to|max \d|tu moi|chu moi)/, tip: "Đặt giới hạn có con số (≤ 4 dòng, ≤ 10 từ/dòng) và giọng văn." }
+];
+const GB = [
+  { k: "ask", n: "Cho AI hỏi lại", re: /(hoi (toi|lai)|neu (chua ro|can them|thieu))/, tip: "“Nếu cần thêm thông tin, hãy hỏi tôi trước.”" },
+  { k: "step", n: "Giới hạn từng lượt", re: /(chi (dua|lam|viet|de xuat)|chua (viet|lam|can)|truoc tien|luot sau|chi dan y)/, tip: "“Chỉ đưa dàn ý, chưa viết nội dung.”" }
+];
+function grade(text) { const t = norm(text), h = {}; GR.concat(GB).forEach(g => h[g.k] = g.re.test(t)); return { h, s: GR.filter(g => h[g.k]).length, w: text.trim() ? text.trim().split(/\s+/).length : 0 }; }
+function gradeHTML(r, brief) {
+  const s = r.s, msg = !r.w ? "Dán hoặc gõ prompt để chấm." : s >= 6 ? "Rất đầy đủ. AI có gần như mọi thứ nó cần." : s >= 4 ? "Khá ổn, bổ sung các mảnh còn thiếu sẽ tốt hơn nhiều." : "Còn thiếu nhiều bối cảnh, AI sẽ phải tự đoán.";
+  return `<div class="gscore"><div class="ring" style="--p:${s / 7 * 100}"><b>${s}/7</b></div><div><b>${msg}</b>${r.w && r.w < 25 ? `<br><small class="hint">Prompt mới ${r.w} từ, thường là quá ngắn cho một bài thuyết trình.</small>` : ""}</div></div>
+  ${brief ? "" : `<div class="glist">${GR.map((g, i) => `<div class="${r.h[g.k] ? "y" : "n"}" style="animation-delay:${i * .04}s"><span class="i">${r.h[g.k] ? "✅" : "➕"}</span><div><b>${i + 1}. ${g.n}</b>${r.h[g.k] ? "" : `<small>${g.tip}</small>`}</div></div>`).join("")}
+  ${GB.map(g => `<div class="${r.h[g.k] ? "y" : ""}"><span class="i">${r.h[g.k] ? "⭐" : "☆"}</span><div><b>Điểm cộng · ${g.n}</b>${r.h[g.k] ? "" : `<small>${g.tip}</small>`}</div></div>`).join("")}</div>
+  <p class="hint" style="margin-top:8px">Máy chấm chỉ dò từ khoá, không hiểu nghĩa. Hãy coi nó là checklist nhắc việc, không phải điểm tuyệt đối.</p>`}`;
+}
+
+/* ================= khung ================= */
+function renderSide(cur) {
+  const n = LESSONS.filter(l => passed(l.id)).length, fx = nFix();
+  $("#side").innerHTML = `<div class="mtools"><a class="btn sm ghost" href="#/">🏠 Trang chủ</a><button class="btn sm ghost" data-act="theme">${document.body.classList.contains("dark") ? "☀️ Sáng" : "🌙 Tối"}</button></div>
+  <div class="overall">Đã qua <b>${n}/${LESSONS.length}</b> bài (quiz ≥ 70%)<div class="bar"><i style="width:${n / LESSONS.length * 100}%"></i></div></div>
+  <h4>Bài học</h4>${LESSONS.map(l => `<a href="#/l/${l.id}" class="${passed(l.id) ? "done" : ""} ${cur === l.id ? "on" : ""}"><span class="num">${passed(l.id) ? "✓" : l.id + 1}</span><span>${l.t}</span>${QS[l.id] != null ? `<span class="sc">${QS[l.id]}%</span>` : ""}</a>`).join("")}
+  <h4>Công cụ</h4><a href="#/lib"><span class="num">📚</span>Thư viện mẫu prompt</a><a href="#/builder"><span class="num">🛠️</span>Bộ dựng prompt</a><a href="#/fix"><span class="num">🩹</span>Sửa prompt tệ → tốt<span class="sc">${fx}/${FIXES.length}</span></a><a href="#/grade"><span class="num">🔎</span>Chấm prompt của bạn</a>
+  <h4>Khoá liên quan</h4><a href="../MOS/powerpoint/POWERPOINT/Hoc%20MOS%20PowerPoint/khoa.html"><span class="num">📽️</span>MOS PowerPoint 🔒</a><a href="../lam_viec_voi_claude/lam_viec_voi_claude.html"><span class="num">🧭</span>Làm việc với Claude</a>`;
+}
+const setNav = r => $$(".nav a").forEach(a => a.classList.toggle("on", a.dataset.r === r));
+
+/* ================= trang chủ ================= */
+function renderHome() {
+  const n = LESSONS.filter(l => passed(l.id)).length, last = get("last", null), nx = LESSONS.find(l => !passed(l.id));
+  const go = last != null && !passed(last) ? last : nx ? nx.id : 0;
+  return `<div class="view"><section class="hero"><div><div class="kicker">Kỹ năng · Claude · ChatGPT · Gemini</div>
+  <h1>Viết <em>prompt</em> ra slide thuyết trình</h1>
+  <p class="lead">Từ một ý tưởng đến bộ slide có dàn ý rõ, chữ gọn, ghi chú để nói, và file .pptx sửa được, cho báo cáo nhóm, giảng bài và trình bày ý tưởng.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><a class="btn acc" href="#/l/${go}">${n ? "Học tiếp" : "Bắt đầu"} · Bài ${go + 1}</a><a class="btn ghost" href="#/builder">🛠️ Dựng prompt ngay</a></div>
+  <div class="overall" style="margin:18px 0 0">Đã qua <b>${n}/${LESSONS.length}</b> bài · sửa <b>${nFix()}/${FIXES.length}</b> prompt tệ · đã chép <b>${get("copies", 0)}</b> prompt<div class="bar"><i style="width:${n / LESSONS.length * 100}%"></i></div></div></div>
+  <div class="deck" aria-hidden="true"><div class="sl"><b>① Prompt</b><p>Bạn là cố vấn pitching. Tôi có 5 phút trình bày cho ban giám khảo…
+Chỉ đưa dàn ý, hỏi tôi nếu thiếu thông tin.</p></div><div class="sl"><b>② Dàn ý</b><p>1. Mỗi ngày sinh viên quên 70% từ mới
+2. Ôn đúng lúc thay vì ôn nhiều
+3. Thử nghiệm: 40 bạn, 4 tuần
+4. Kế hoạch & lời mời dùng thử</p></div><div class="sl"><b>③ Slide + ghi chú</b><p>“Ôn đúng lúc, nhớ gấp đôi”
+[biểu đồ cột: trước / sau]
+🗣 Notes: Các bạn còn nhớ…</p></div></div></section>
+  <h3>Công cụ</h3><div class="tools">
+  <a class="tool" href="#/lib"><div class="ic">📚</div><b>Thư viện mẫu</b><small>${TEMPLATES.length} prompt theo giai đoạn và tình huống, điền chỗ trống rồi chép</small></a>
+  <a class="tool" href="#/builder"><div class="ic">🛠️</div><b>Bộ dựng prompt</b><small>Điền form một lần → chuỗi 4 prompt hoàn chỉnh</small></a>
+  <a class="tool" href="#/fix"><div class="ic">🩹</div><b>Sửa prompt tệ</b><small>${FIXES.length} bài: tìm lỗi, viết lại, so với đáp án</small></a>
+  <a class="tool" href="#/grade"><div class="ic">🔎</div><b>Chấm prompt</b><small>Dán prompt của bạn, xem còn thiếu mảnh nào</small></a></div>
+  <h3>Bài học</h3><div class="lgrid">${LESSONS.map(l => `<a class="lcard ${passed(l.id) ? "done" : ""}" href="#/l/${l.id}"><span class="st">${passed(l.id) ? "✓ " + QS[l.id] + "%" : QS[l.id] != null ? QS[l.id] + "%" : "Bài " + (l.id + 1)}</span><div class="ic">${l.icon}</div><b>${l.t}</b><small>${l.s}</small></a>`).join("")}</div></div>`;
+}
+
+/* ================= bài học ================= */
+function renderLesson(id) {
+  const l = LESSONS[id]; put("last", id);
+  const pv = LESSONS[id - 1], nx = LESSONS[id + 1];
+  return `<div class="view"><div class="lhead"><div class="kicker">${l.icon} Bài ${id + 1}/${LESSONS.length}</div><h1>${l.t}</h1></div>${l.html}
+  <section class="qbox" id="qbox"></section>
+  <div class="pager">${pv ? `<a class="btn ghost" href="#/l/${pv.id}">← ${pv.t}</a>` : "<span></span>"}${nx ? `<a class="btn" href="#/l/${nx.id}">${nx.t} →</a>` : `<a class="btn acc" href="#/builder">🛠️ Sang Bộ dựng prompt</a>`}</div></div>`;
+}
+let QZ = null;
+function startQuiz(id) { QZ = { id, items: QUIZ[id].map(q => ({ ...q, ord: shuffle(q.o.map((_, i) => i)) })), ans: [] }; drawQuiz(); }
+function drawQuiz() {
+  const b = $("#qbox"); if (!b || !QZ) return; const { id, items, ans } = QZ, done = ans.filter(a => a != null).length;
+  const right = items.filter((q, i) => ans[i] === q.a).length, pct = Math.round(right / items.length * 100);
+  b.innerHTML = `<h3>📝 Kiểm tra nhanh · ${items.length} câu ${QS[id] != null ? `<small class="hint">(cao nhất: ${QS[id]}%)</small>` : ""}</h3>
+  ${items.map((q, i) => `<div class="card qitem"><div class="qtext">${i + 1}. ${esc(q.q)}</div><div class="opts">${q.ord.map((k, j) => { const cls = ans[i] == null ? "" : k === q.a ? "right" : k === ans[i] ? "wrong" : ""; return `<button class="opt ${cls}" data-q="${i}" data-o="${k}" ${ans[i] != null ? "disabled" : ""}><span class="k">${"ABCD"[j]}</span>${esc(q.o[k])}</button>`; }).join("")}</div>${ans[i] != null ? `<div class="expl">${ans[i] === q.a ? "✅ Đúng. " : "❌ Chưa đúng. "}${esc(q.e)}</div>` : ""}</div>`).join("")}
+  ${done === items.length ? `<div class="card qscore"><div class="big">${pct}%</div><p>${pct >= 70 ? "Đạt! Bài này đã được đánh dấu hoàn thành." : "Chưa đạt 70%. Đọc lại phần giải thích rồi làm lại nhé."}</p><button class="btn ghost" data-act="requiz">↺ Làm lại</button></div>` : ""}`;
+}
+function answer(i, k) {
+  if (!QZ || QZ.ans[i] != null) return; QZ.ans[i] = k; const y = window.scrollY; drawQuiz(); window.scrollTo(0, y);
+  if (QZ.ans.filter(a => a != null).length === QZ.items.length) {
+    const pct = Math.round(QZ.items.filter((q, j) => QZ.ans[j] === q.a).length / QZ.items.length * 100), was = passed(QZ.id);
+    if (pct > (QS[QZ.id] ?? -1)) { QS[QZ.id] = pct; put("quiz", QS); }
+    if (pct >= 70 && !was) confetti(); renderSide(QZ.id);
+  }
+}
+
+/* ================= widget trong bài ================= */
+function initWidgets(root) {
+  mountPR(root);
+  $$(".wg", root).forEach(el => { const f = WG[el.dataset.wg]; if (f) f(el); });
+}
+const ANAT = [
+  ["role", "Bạn là giáo viên Sinh học THCS giàu kinh nghiệm thiết kế bài giảng.", "giọng văn chung chung, không theo cách một giáo viên dẫn dắt"],
+  ["goal", "Mục tiêu: sau tiết học, học sinh giải thích được vì sao lá cây có màu xanh.", "AI không biết nhấn vào đâu nên nội dung dàn trải"],
+  ["aud", "Người học là học sinh lớp 6, chưa học khái niệm diệp lục.", "dễ dùng thuật ngữ quá khó (quang hợp, diệp lục…) mà không giải thích"],
+  ["ctx", "Tiết 45 phút, phần trình chiếu khoảng 12 slide, có máy chiếu.", "số slide tuỳ ý, có khi 25 slide cho 45 phút"],
+  ["src", "Chỉ dùng nội dung trong file SGK đính kèm, không thêm số liệu ngoài.", "có thể lẫn kiến thức ngoài chương trình hoặc số liệu không kiểm chứng"],
+  ["fmt", "Trả lời dạng bảng: STT | Tiêu đề | 3 ý | Gợi ý hình | Lời giáo viên.", "trả về đoạn văn dài, bạn phải tự tách ra từng slide"],
+  ["style", "Câu ngắn, dễ hiểu, tối đa 25 chữ mỗi slide.", "chữ dày đặc trên slide, học sinh bàn cuối không đọc nổi"]
+];
+const WG = {
+  anatomy(el) {
+    const on = new Set(ANAT.map(a => a[0]));
+    const draw = () => {
+      const miss = ANAT.filter(a => !on.has(a[0])), lv = miss.length === 0 ? 2 : miss.length <= 2 ? 1 : 0;
+      el.innerHTML = `<div class="wt">🧩 Bật / tắt từng mảnh, xem prompt thay đổi</div><div class="chips">${ANAT.map((a, i) => `<button class="${on.has(a[0]) ? "on" : ""}" data-an="${a[0]}"><span class="pc c${i + 1}">${i + 1}</span> ${GR[i].n}</button>`).join("")}</div>
+      <div class="meter">${ANAT.map(a => `<i class="${on.has(a[0]) ? "on" : ""}"></i>`).join("")}</div>
+      <div class="anat-out">${ANAT.map((a, i) => on.has(a[0]) ? `<span style="box-shadow:inset 0 -3px 0 var(--c${i + 1})">${a[1]}</span> ` : "").join("")}Hãy soạn slide cho bài “Vì sao lá cây có màu xanh”.</div>
+      <div class="anat-res lv${lv}">${lv === 2 ? "✅ Đủ 7 mảnh: AI biết dạy ai, dạy để làm gì, trong bao lâu, lấy nội dung từ đâu và trả về ra sao." : "<b>Có thể xảy ra:</b> " + miss.map(a => a[2]).join("; ") + "."}</div>`;
+    };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-an]"); if (!b) return; const k = b.dataset.an; on.has(k) ? on.delete(k) : on.add(k); draw(); });
+    draw();
+  },
+  storyline(el) {
+    const F = {
+      bc: ["📊 Báo cáo môn học", [["Vấn đề", "Vì sao đề tài đáng làm"], ["Phương pháp", "Làm thế nào, dữ liệu gì"], ["Kết quả", "Số liệu, biểu đồ, demo"], ["Hạn chế", "Điểm chưa làm được"], ["Hướng phát triển", "Bước tiếp theo"]]],
+      gb: ["🧑‍🏫 Giảng bài", [["Mở đầu", "Câu hỏi / tình huống khởi động"], ["Hình thành kiến thức", "Khái niệm, ví dụ, sơ đồ"], ["Luyện tập", "Câu hỏi dễ → khó"], ["Vận dụng", "Nhiệm vụ gắn đời sống"]]],
+      yt: ["💡 Trình bày ý tưởng", [["Vấn đề", "Câu chuyện / con số gây chú ý"], ["Giải pháp", "Ý tưởng của bạn khác gì"], ["Bằng chứng", "Thử nghiệm, phản hồi"], ["Kế hoạch", "Lộ trình, nguồn lực"], ["Lời kêu gọi", "Bạn cần người nghe làm gì"]]],
+      gt: ["🔬 Giải thích khái niệm", [["Câu hỏi", "Vì sao…? / Điều gì xảy ra nếu…?"], ["Trực giác", "Ví dụ đời thường"], ["Định nghĩa", "Nói chính xác"], ["Ví dụ & phản ví dụ", "Khi nào đúng, khi nào không"], ["Tóm tắt", "1 câu để nhớ"]]],
+      tt: ["🌱 Thuyết phục đổi thói quen", [["Hiện trạng", "Điều đang diễn ra"], ["Hậu quả", "Vì sao đáng lo"], ["Thay đổi nhỏ", "1 việc làm được ngay"], ["Lợi ích", "Người nghe được gì"], ["Lời mời", "Bắt đầu từ hôm nay"]]]
+    };
+    let k = "bc";
+    const draw = () => { el.innerHTML = `<div class="wt">🗺️ Chọn tình huống → khung câu chuyện</div><div class="chips">${Object.entries(F).map(([key, v]) => `<button class="${key === k ? "on" : ""}" data-sl="${key}">${v[0]}</button>`).join("")}</div>
+      <div class="story">${F[k][1].map((s, i) => `<div class="st" style="animation-delay:${i * .08}s"><b>${i + 1}. ${s[0]}</b><small>${s[1]}</small></div>`).join("")}</div>
+      <p class="hint" style="margin:10px 0 0">Đưa khung này vào prompt: “…dàn ý theo khung ${F[k][1].map(s => s[0]).join(" → ")}”.</p>`; };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-sl]"); if (b) { k = b.dataset.sl; draw(); } });
+    draw();
+  },
+  count(el) {
+    let m = 10, t = "bc";
+    const T = { bc: "Thuyết trình / báo cáo", gb: "Giảng bài có hoạt động", yt: "Pitch ngắn, ít chữ" };
+    const draw = () => { const n = suggestN(t, m);
+      el.innerHTML = `<div class="wt">🧮 Ước lượng số slide</div><div class="chips">${Object.entries(T).map(([k, v]) => `<button class="${k === t ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>
+      <div class="slider-row"><input type="range" min="3" max="60" value="${m}" id="ctm" aria-label="Thời lượng"><b><span id="ctv">${m}</span> phút</b></div>
+      <p style="margin:10px 0 0">Gợi ý: <span class="big">${n}</span> slide <span class="hint">(gồm slide tiêu đề và slide kết)</span></p>
+      <div class="slides-strip">${Array.from({ length: n }, (_, i) => `<i class="${i === 0 || i === n - 1 ? "t" : ""}" style="animation-delay:${i * .025}s"></i>`).join("")}</div>`;
+      $("#ctm", el).oninput = e => { m = +e.target.value; draw(); $("#ctm", el).focus(); };
+    };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-ct]"); if (b) { t = b.dataset.ct; draw(); } });
+    draw();
+  },
+  squeeze(el) {
+    let s = false;
+    const draw = () => { el.innerHTML = `<div class="wt">✂️ Trước / sau khi “ép chữ”</div>
+      <div class="mock">${s ? `<h5>70% sinh viên dùng túi nilon mỗi ngày</h5><ul><li>Trung bình 3 túi / người / ngày</li><li style="animation-delay:.1s">Phần lớn dùng một lần rồi bỏ</li><li style="animation-delay:.2s">Thay bằng túi vải: giảm ~90%</li></ul><div class="fig">📊<br>biểu đồ cột</div>`
+        : `<h5>Kết quả khảo sát</h5><div class="dense">Qua khảo sát 200 sinh viên trong trường, nhóm chúng em nhận thấy có khoảng 70% sinh viên sử dụng túi nilon hằng ngày, trung bình mỗi người dùng khoảng 3 túi mỗi ngày, chủ yếu khi mua đồ ăn sáng và đồ dùng học tập ở căng tin, phần lớn túi chỉ được sử dụng một lần rồi bỏ đi, trong khi nếu thay thế bằng túi vải thì lượng túi nilon có thể giảm đến khoảng 90% theo ước tính của nhóm dựa trên số liệu khảo sát…</div>`}</div>
+      ${s ? `<div class="notes-out">🗣 <b>Ghi chú:</b> “Nhóm mình khảo sát 200 bạn ở căng tin trường. Cứ 10 bạn thì có 7 bạn dùng túi nilon mỗi ngày…”</div>` : ""}
+      <div style="text-align:center;margin-top:12px"><button class="btn sm ${s ? "ghost" : "acc"}" data-sq>${s ? "↩ Xem bản gốc" : "✂️ Ép chữ"}</button></div>`; };
+    el.addEventListener("click", e => { if (e.target.closest("[data-sq]")) { s = !s; draw(); } });
+    draw();
+  },
+  route(el) {
+    const Q = [["tpl", "Bắt buộc dùng template (mẫu slide) của trường / nhóm?"], ["py", "Cần tạo lại nhiều lần / tự động hoá, và bạn quen Python?"], ["file", "Công cụ AI của bạn tạo được file .pptx ngay trong chat?"]];
+    const a = {};
+    const draw = () => {
+      let r = "";
+      if (Q.every(q => a[q[0]] != null)) {
+        r = a.tpl ? ["D", "Bảng → dán vào template", "Xin bảng nội dung rồi chép vào template. Nếu AI đọc được file, đính kèm template và dùng mẫu “Đổ nội dung vào template có sẵn” trong Thư viện."]
+          : a.py ? ["C", "python-pptx", "Viết script một lần, sau này sửa dữ liệu rồi chạy lại là có bộ slide mới."]
+          : a.file ? ["A", "Tạo thẳng file .pptx", "Nhanh nhất. Nhớ nêu tỉ lệ, font, màu, chỗ đặt ghi chú; rồi chỉnh tiếp trong PowerPoint."]
+          : ["B", "Dàn ý → Slides from Outline", "Không cần tính năng tạo file: xin dàn ý .txt đúng chuẩn thụt lề rồi nhập vào PowerPoint."];
+        r = `<div class="route-res">👉 Nên dùng <b>cách ${r[0]}: ${r[1]}</b><br>${r[2]}</div>`;
+      }
+      el.innerHTML = `<div class="wt">🧭 Chọn cách ra slide</div><div class="qs">${Q.map(q => `<div class="qq"><span>${q[1]}</span><div class="chips" style="margin:0"><button class="${a[q[0]] === true ? "on" : ""}" data-rt="${q[0]}" data-v="1">Có</button><button class="${a[q[0]] === false ? "on" : ""}" data-rt="${q[0]}" data-v="0">Không</button></div></div>`).join("")}</div>${r}`;
+    };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-rt]"); if (b) { a[b.dataset.rt] = b.dataset.v === "1"; draw(); } });
+    draw();
+  }
+};
+/* gợi ý số slide (dùng chung cho widget & bộ dựng) */
+function suggestN(t, m) {
+  m = Math.max(1, +m || 10);
+  const n = t === "gb" ? Math.round(m / 4) + 2 : t === "yt" ? Math.round(m * 1.2) + 1 : Math.round(m / 1.5) + 2;
+  return Math.max(3, Math.min(n, 30));
+}
+
+/* ================= thư viện ================= */
+let LF = { st: "", sit: "", q: "", fav: false };
+function renderLib(st) {
+  if (st && STAGES[st]) LF.st = st;
+  return `<div class="view"><div class="kicker">📚 Thư viện</div><h1 style="margin:.2em 0">Mẫu prompt làm slide</h1>
+  <p class="lead">${TEMPLATES.length} mẫu dùng được cho Claude, ChatGPT và Gemini. Phần tô vàng <span class="pr" style="display:inline;padding:0 4px;margin:0"><span class="ph">[như thế này]</span></span> là chỗ bạn điền; bấm <b>✏️ Điền</b> để điền ngay trên trang.</p>
+  <div class="chips scroll" id="fst"><button data-fst="" class="${!LF.st ? "on" : ""}">Mọi giai đoạn</button>${Object.entries(STAGES).map(([k, v]) => `<button data-fst="${k}" class="${LF.st === k ? "on" : ""}">${v[0]} ${v[1]}</button>`).join("")}</div>
+  <div class="chips scroll" id="fsit"><button data-fsit="" class="${!LF.sit ? "on" : ""}">Mọi tình huống</button>${Object.entries(SITS).map(([k, v]) => `<button data-fsit="${k}" class="${LF.sit === k ? "on" : ""}">${v[0]} ${v[1]}</button>`).join("")}<button data-ffav class="${LF.fav ? "on" : ""}">⭐ Đã lưu</button></div>
+  <input class="search" id="lq" placeholder="Tìm mẫu… (ví dụ: biểu đồ, học sinh, python)" value="${esc(LF.q)}">
+  <div class="lib" id="lib"></div></div>`;
+}
+function drawLib() {
+  const q = norm(LF.q.trim()), L = TEMPLATES.filter(t => (!LF.st || t.st === LF.st) && (!LF.sit || t.sit === LF.sit || (LF.sit && t.sit === "all")) && (!LF.fav || FAV[t.id]) && (!q || norm(t.t + " " + t.p).includes(q)));
+  $("#lib").innerHTML = L.length ? L.map(t => `<div class="card tpl" data-tpl="${t.id}"><div class="tg"><span>${STAGES[t.st].join(" ")}</span><span>${SITS[t.sit].join(" ")}</span></div>
+    <h4>${esc(t.t)}<button class="fav ${FAV[t.id] ? "on" : ""}" data-fav="${t.id}" title="Lưu mẫu">⭐</button></h4>${prBox(t.p)}
+    <div><button class="btn sm ghost" data-fill="${t.id}">✏️ Điền chỗ trống</button></div><div class="fill" hidden></div></div>`).join("") : `<div class="empty">Không có mẫu nào khớp bộ lọc.</div>`;
+  mountPR($("#lib"));
+}
+function phs(p) { return [...new Set((p.match(/\[[^\]\n]{1,70}\]/g) || []).filter(m => { const i = m.slice(1, -1); return !(i === i.toUpperCase() && /[A-ZĐ]/.test(i)); }))]; }
+function openFill(id) {
+  const card = $(`[data-tpl="${id}"]`), box = $(".fill", card), t = TEMPLATES.find(x => x.id === id);
+  if (!box.hidden) { box.hidden = true; return; }
+  const F = get("fillv", {}), ps = phs(t.p);
+  box.innerHTML = ps.length ? ps.map((p, i) => `<label>${esc(p)}<input data-ph="${i}" value="${esc(F[p] || "")}" placeholder="${esc(p.slice(1, -1))}"></label>`).join("") : `<small class="hint">Mẫu này không có chỗ trống.</small>`;
+  box.hidden = false; card.classList.add("open");
+  const upd = () => { let s = t.p; const vals = get("fillv", {}); $$("input", box).forEach(inp => { const p = ps[+inp.dataset.ph], v = inp.value.trim(); vals[p] = inp.value; if (v) s = s.split(p).join(v); }); put("fillv", vals); const pr = $(".pr", card); pr.dataset.p = s; mountPR(card); };
+  box.oninput = upd; upd(); const f = $("input", box); if (f) f.focus();
+}
+
+/* ================= bộ dựng ================= */
+const BDEF = { sit: "bc", topic: "", aud: "", goal: "", min: 10, n: "", crit: "", group: "", src: "paste", out: "pptx", tone: "than", lang: "vi", ask: true, notes: true, inter: false, img: true };
+let B = Object.assign({}, BDEF, get("builder", {}));
+const BEX = {
+  bc: { topic: "Cảnh báo tư thế ngồi sai bằng pose estimation", aud: "giảng viên và các bạn lớp Xử lý ảnh", goal: "giảng viên thấy rõ vấn đề, phương pháp và kết quả thực nghiệm của nhóm", min: 10, crit: "rõ vấn đề, phương pháp hợp lý, có kết quả thực nghiệm và demo", group: "4" },
+  gb: { topic: "bài “Lực ma sát”", aud: "học sinh lớp 6 (40 em)", goal: "học sinh nêu được ma sát là gì và kể được 2 ví dụ ma sát có lợi, 2 ví dụ có hại", min: 45, crit: "", group: "" },
+  yt: { topic: "ứng dụng ôn từ vựng theo lịch cho sinh viên", aud: "ban giám khảo cuộc thi khởi nghiệp sinh viên", goal: "ban giám khảo tin vấn đề có thật và muốn xem bản demo", min: 5, crit: "vấn đề có thật, giải pháp khác biệt, mô hình khả thi, đội ngũ", group: "" },
+  kh: { topic: "thói quen ngủ đủ giấc của sinh viên", aud: "các bạn sinh viên năm nhất", goal: "mỗi bạn chọn được 1 thói quen ngủ để thử trong tuần này", min: 7, crit: "", group: "" }
+};
+const BSIT = { bc: "📊 Báo cáo môn học / nhóm", gb: "🧑‍🏫 Giảng bài", yt: "💡 Ý tưởng / dự án", kh: "🎤 Khác" };
+function buildPrompts(b) {
+  const v = (x, d) => (String(x || "").trim() || d), n = String(b.n).trim() || suggestN(b.sit === "kh" ? "bc" : b.sit, b.min);
+  const ROLE = { bc: "trợ lý thiết kế bài báo cáo học thuật cho sinh viên", gb: "giáo viên giàu kinh nghiệm thiết kế bài giảng", yt: "cố vấn thuyết trình và pitching", kh: "chuyên gia thiết kế bài thuyết trình" }[b.sit];
+  const FRAME = { bc: "Vấn đề → Phương pháp → Kết quả → Hạn chế & hướng phát triển", gb: "Mở đầu (khởi động) → Hình thành kiến thức mới → Luyện tập → Vận dụng", yt: "Vấn đề → Giải pháp → Bằng chứng → Kế hoạch → Lời kêu gọi", kh: "Mở đầu → 3 ý chính → Kết luận & lời kêu gọi" }[b.sit];
+  const TONE = { than: "thân thiện, dễ hiểu", trang: "trang trọng, học thuật", truyen: "truyền cảm, nhiều hình ảnh so sánh" }[b.tone];
+  const g = String(b.group).trim(), en = b.lang === "en";
+  const p1 = [`Bạn là ${ROLE}.`,
+    b.sit === "gb" ? `Tôi dạy ${v(b.topic, "[tên bài]")} cho ${v(b.aud, "[lớp / học sinh]")}, thời lượng ${b.min} phút.` : `Tôi cần thuyết trình ${b.min} phút cho ${v(b.aud, "[người nghe]")} về ${v(b.topic, "[chủ đề]")}.`,
+    b.sit === "bc" && g ? `Nhóm tôi có ${g} người, mỗi người trình bày một phần.` : "",
+    `Mục tiêu: sau buổi này ${v(b.goal, "[người nghe hiểu / nhớ / làm được gì]")}.`,
+    String(b.crit).trim() ? `${b.sit === "yt" ? "Người nghe quan tâm nhất" : "Tiêu chí chấm"}: ${b.crit.trim()}.` : "",
+    `Hãy đề xuất dàn ý khoảng ${n} slide theo khung ${FRAME}.`,
+    `Mỗi slide ghi: tiêu đề (một câu kết luận) + 2–3 ý chính + thời lượng nói gợi ý${b.sit === "bc" && g ? " + người trình bày" : ""}.${b.sit === "gb" ? " Ghi thời gian từng hoạt động; slide chỉ hỗ trợ hoạt động của học sinh, không thay lời giáo viên." : ""}${b.sit === "yt" ? " Slide 1 mở bằng một câu chuyện hoặc con số gây chú ý." : ""}`,
+    en ? "Slide sẽ viết bằng tiếng Anh; dàn ý lượt này có thể viết bằng tiếng Việt." : "",
+    `Chỉ đưa dàn ý, chưa viết nội dung chi tiết.${b.ask ? " Nếu cần thêm thông tin, hãy hỏi tôi trước." : ""}`].filter(Boolean).join("\n");
+  const lim = b.sit === "gb" ? "≤ 25 chữ, câu ngắn, chữ to" : b.sit === "yt" ? "1 thông điệp ≤ 15 chữ hoặc 1 con số lớn" : "tối đa 4 gạch đầu dòng, mỗi dòng ≤ 10 từ";
+  const cols = ["STT", "Tiêu đề (câu kết luận, ≤ 12 từ)", `Nội dung trên slide (${lim})`].concat(b.img ? ["Gợi ý hình / biểu đồ"] : [], b.notes ? ["Ghi chú thuyết trình (60–100 từ)"] : []);
+  const SRC = { att: "Chỉ dùng nội dung trong tài liệu tôi đính kèm; chỗ nào tài liệu không có thì ghi [CẦN KIỂM TRA].", paste: "Chỉ dùng nội dung trong tài liệu tôi dán dưới đây; không thêm số liệu ngoài, thiếu thì ghi [CẦN SỐ LIỆU].", none: "Bạn có thể đề xuất ý, nhưng KHÔNG tự điền số liệu, tên người hay trích dẫn: chỗ cần thì ghi [CẦN NGUỒN] để tôi tự tìm." }[b.src];
+  const p2 = ["Dàn ý đã ổn. Hãy viết nội dung từng slide theo bảng:", "| " + cols.join(" | ") + " |",
+    b.notes ? "Phần giải thích dài đặt vào cột Ghi chú, không đặt trên slide." : "Giữ chữ trên slide thật gọn.", SRC,
+    b.inter ? (b.sit === "gb" ? "Thêm 1 câu hỏi khởi động gần gũi đời sống, 3 câu hỏi luyện tập từ dễ đến khó (đáp án để trong ghi chú) và 1 nhiệm vụ vận dụng làm theo nhóm." : "Thêm 1–2 câu hỏi tương tác với người nghe ở chỗ phù hợp.") : "",
+    `Giọng ${TONE}.${en ? " Toàn bộ chữ trên slide và ghi chú viết bằng tiếng Anh, mức độ phù hợp người nghe [B1/B2]." : ""}`,
+    b.src === "paste" ? "\n[dán tài liệu ở đây]" : ""].filter(Boolean).join("\n");
+  const fs = b.sit === "gb" ? 28 : 20;
+  const p3 = {
+    pptx: `Từ bảng nội dung đã chốt, hãy tạo file PowerPoint (.pptx) để tôi tải về:\n- Tỉ lệ 16:9, font [Calibri / Arial], tiêu đề ≥ 32pt, nội dung ≥ ${fs}pt.\n- ${b.sit === "yt" ? "Phong cách tối giản, mỗi slide một thông điệp lớn ở giữa, 1 màu nhấn [màu]." : b.sit === "gb" ? "Tươi sáng nhưng không rối mắt; đáp án luyện tập đặt ở slide riêng." : "Màu chủ đạo [màu], nền sáng, nhất quán mọi slide."}${b.sit === "bc" && g ? "\n- Phần của mỗi người có một dấu màu nhỏ ở góc để dễ chuyển người nói." : ""}${b.notes ? "\n- Ghi chú thuyết trình đưa vào phần Notes của từng slide." : ""}\n- Slide có số liệu: vẽ biểu đồ đúng số liệu trong bảng, không thêm số khác.\n- Chỗ cần hình mà chưa có ảnh: để khung trống ghi “[Hình: mô tả]”.\nNếu không tạo được file, hãy đưa dàn ý .txt dùng cho Slides from Outline.`,
+    outline: `Chuyển nội dung các slide ở trên thành dàn ý văn bản thuần để tôi nhập vào PowerPoint bằng Slides from Outline:\n- Mỗi tiêu đề slide nằm trên một dòng, KHÔNG thụt lề.\n- Mỗi gạch đầu dòng nằm trên một dòng, thụt lề bằng đúng 1 ký tự Tab.\n- Không dùng ký hiệu markdown (#, *, -), không đánh số, không dòng trống.\nĐặt toàn bộ trong một khối code để tôi chép nguyên văn.${b.notes ? "\nSau khối code, liệt kê riêng ghi chú thuyết trình theo số slide để tôi dán vào Notes." : ""}`,
+    py: `Viết script Python dùng python-pptx tạo file [ten_file].pptx từ bảng nội dung đã chốt.\nYêu cầu: dữ liệu slide là một list dict ở đầu file; slide đầu dùng layout Title Slide, còn lại Title and Content; tỉ lệ 16:9; font [tên font], nội dung ≥ ${fs}pt;${b.notes ? " ghi chú vào notes_slide;" : ""} có hàm add_bar_chart() cho slide có số liệu.\nChỉ dùng python-pptx, giải thích ngắn cách chạy.`,
+    table: `Xuất lại bảng nội dung cuối cùng thật gọn để tôi chép vào template của [trường / nhóm]: mỗi slide một hàng; tiêu đề, nội dung${b.notes ? ", ghi chú" : ""} tách cột riêng; không thêm định dạng màu mè.`
+  }[b.out];
+  const p4 = {
+    bc: `Đóng vai giảng viên phản biện môn này, khó tính nhưng công bằng. Hỏi ${g ? "nhóm" : "tôi"} từng câu một (tổng 5 câu), từ dễ đến khó, nhắm vào điểm yếu về phương pháp, dữ liệu và kết quả. Sau mỗi câu trả lời, nhận xét ngắn và gợi ý cách trả lời tốt hơn.`,
+    gb: `Đóng vai ${v(b.aud, "học sinh")} đang nghe tôi giảng ${v(b.topic, "bài này")}. Hỏi tôi 5 câu học sinh hay thắc mắc hoặc hiểu sai. Sau đó chỉ ra chỗ tôi giải thích còn trừu tượng và gợi ý ví dụ cụ thể hơn.`,
+    yt: `Đóng vai ${v(b.aud, "ban giám khảo")}. Hỏi tôi 5 câu khó nhất về tính khả thi, chi phí, đối thủ và tác động, mỗi lần 1 câu. Sau cùng chấm thang 10 theo: rõ ràng, thuyết phục, khả thi, sáng tạo, kèm 1 điều cần sửa ngay.`,
+    kh: `Đóng vai ${v(b.aud, "người nghe")} lần đầu nghe về chủ đề này. Hỏi tôi 5 câu họ nhiều khả năng sẽ hỏi, mỗi lần 1 câu, rồi góp ý cách trả lời. Cuối cùng ước lượng thời gian nói từng slide và chỉ ra chỗ cần cắt để vừa ${b.min} phút.`
+  }[b.sit];
+  return [p1, p2, p3, p4];
+}
+function renderBuilder() {
+  const opt = (name, list) => list.map(([k, t]) => `<option value="${k}" ${String(B[name]) === k ? "selected" : ""}>${t}</option>`).join("");
+  return `<div class="view" style="max-width:1180px"><div class="kicker">🛠️ Bộ dựng</div><h1 style="margin:.2em 0">Bộ dựng prompt</h1>
+  <p class="lead">Điền thông tin một lần, nhận <b>chuỗi 4 prompt</b> dùng nối tiếp trong cùng một cuộc trò chuyện: dàn ý → nội dung → ra file → tập dượt. Form được lưu tự động.</p>
+  <div class="bgrid"><form class="card f" id="bf" onsubmit="return false">
+    <label>Tình huống<select name="sit">${opt("sit", Object.entries(BSIT))}</select></label>
+    <label>${B.sit === "gb" ? "Tên bài dạy" : "Chủ đề"}<input name="topic" value="${esc(B.topic)}" placeholder="${B.sit === "gb" ? "bài “Lực ma sát”" : "Cảnh báo tư thế ngồi sai…"}"></label>
+    <label>Người nghe <small>ai, đã biết gì?</small><input name="aud" value="${esc(B.aud)}" placeholder="${B.sit === "gb" ? "học sinh lớp 6 (40 em)" : "giảng viên và các bạn trong lớp"}"></label>
+    <label>Mục tiêu <small>sau buổi đó người nghe…</small><input name="goal" value="${esc(B.goal)}" placeholder="hiểu / nhớ / làm được gì?"></label>
+    <div class="row"><label>Thời lượng (phút)<input name="min" type="number" min="1" max="180" value="${esc(B.min)}"></label>
+    <label>Số slide <small>để trống = tự tính</small><input name="n" type="number" min="1" max="60" value="${esc(B.n)}" placeholder="${suggestN(B.sit === "kh" ? "bc" : B.sit, B.min)}"></label></div>
+    <label>${B.sit === "yt" ? "Người nghe quan tâm nhất" : "Tiêu chí chấm"} <small>tuỳ chọn</small><input name="crit" value="${esc(B.crit)}" placeholder="rõ vấn đề, có kết quả, có demo…"></label>
+    ${B.sit === "bc" ? `<label>Số người trong nhóm <small>tuỳ chọn</small><input name="group" type="number" min="1" max="12" value="${esc(B.group)}"></label>` : ""}
+    <label>Nguồn nội dung<select name="src">${opt("src", [["paste", "Tôi sẽ dán tài liệu"], ["att", "Tôi đính kèm file"], ["none", "Chưa có, để AI gợi ý (cấm bịa số)"]])}</select></label>
+    <label>Cách ra slide<select name="out">${opt("out", [["pptx", "A · AI tạo thẳng file .pptx"], ["outline", "B · Dàn ý .txt → Slides from Outline"], ["py", "C · Script python-pptx"], ["table", "D · Bảng để dán vào template"]])}</select></label>
+    <div class="row"><label>Giọng văn<select name="tone">${opt("tone", [["than", "Thân thiện"], ["trang", "Trang trọng"], ["truyen", "Truyền cảm"]])}</select></label>
+    <label>Ngôn ngữ slide<select name="lang">${opt("lang", [["vi", "Tiếng Việt"], ["en", "English"]])}</select></label></div>
+    <div class="checks"><label><input type="checkbox" name="ask" ${B.ask ? "checked" : ""}> Cho AI hỏi lại nếu thiếu thông tin</label><label><input type="checkbox" name="notes" ${B.notes ? "checked" : ""}> Có ghi chú thuyết trình</label><label><input type="checkbox" name="img" ${B.img ? "checked" : ""}> Gợi ý hình / biểu đồ</label><label><input type="checkbox" name="inter" ${B.inter ? "checked" : ""}> Câu hỏi tương tác${B.sit === "gb" ? " / luyện tập" : ""}</label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm ghost" type="button" data-act="bex">✨ Điền ví dụ</button><button class="btn sm ghost" type="button" data-act="breset">↺ Xoá form</button></div>
+  </form><div class="bout" id="bout"></div></div></div>`;
+}
+function drawBuilder() {
+  const ps = buildPrompts(B), T = ["Dàn ý", "Nội dung từng slide", "Ra slide", "Tập dượt"], r = grade(ps[0] + "\n" + ps[1]);
+  $("#bout").innerHTML = `<div class="card">${gradeHTML(r, true)}<div style="margin-top:10px"><button class="btn sm acc" data-act="ball">📋 Chép cả 4 prompt</button></div>
+  ${ps.map((p, i) => `<h4><span class="n">${i + 1}</span>${T[i]}</h4>${prBox(p)}`).join("")}
+  <p class="hint">Gửi prompt ① trước, trả lời câu hỏi của AI (nếu có) và duyệt dàn ý, rồi mới gửi ②, ③, ④.</p></div>`;
+  mountPR($("#bout"));
+  const nn = $("#bf [name=n]"); if (nn) nn.placeholder = suggestN(B.sit === "kh" ? "bc" : B.sit, B.min);
+}
+function readForm() { const f = $("#bf"); if (!f) return; const fd = new FormData(f); ["sit", "topic", "aud", "goal", "min", "n", "crit", "group", "src", "out", "tone", "lang"].forEach(k => { if (fd.has(k)) B[k] = fd.get(k); }); ["ask", "notes", "img", "inter"].forEach(k => B[k] = fd.has(k)); B.min = Math.max(1, +B.min || 10); put("builder", B); }
+
+/* ================= sửa prompt ================= */
+function renderFix(i) {
+  i = Math.max(0, Math.min(FIXES.length - 1, +i || 0)); const x = FIXES[i], st = FIX[i];
+  return `<div class="view"><div class="kicker">🩹 Sửa prompt tệ → tốt</div><h1 style="margin:.2em 0">Bài ${i + 1}/${FIXES.length}</h1>
+  <div class="fixnav">${FIXES.map((_, j) => `<a href="#/fix/${j}" class="${j === i ? "on" : ""} ${fixDone(j) ? "done" : ""}">${j + 1}</a>`).join("")}</div>
+  <p><b>Bối cảnh:</b> ${esc(x.ctx)}</p><div class="badp">❌ ${esc(x.bad)}</div>
+  <div class="step"><h3>① Prompt này mắc những lỗi nào?</h3><div class="isl" id="isl">${Object.entries(FIXKEYS).map(([k, t]) => `<label data-k="${k}"><input type="checkbox" value="${k}"> ${t}</label>`).join("")}</div>
+  <button class="btn sm acc" data-act="fixcheck" data-i="${i}">Kiểm tra</button> <span id="fixres" class="hint"></span></div>
+  <div class="step fixbox"><h3>② Viết lại prompt của bạn</h3><textarea id="fixw" placeholder="Viết lại prompt tốt hơn ở đây…">${esc(st && st.w || "")}</textarea><div id="fixg"></div></div>
+  <div class="step"><button class="btn sm ghost" data-act="fixans">👀 Xem đáp án mẫu</button><div id="fixans" hidden><div class="card good" style="margin-top:12px"><b>✅ Một cách viết tốt</b>${prBox(x.good)}<small><b>Vì sao bản gốc tệ:</b> ${esc(x.why)}</small></div></div></div>
+  <div class="pager">${i > 0 ? `<a class="btn ghost" href="#/fix/${i - 1}">← Bài ${i}</a>` : "<span></span>"}${i < FIXES.length - 1 ? `<a class="btn" href="#/fix/${i + 1}">Bài ${i + 2} →</a>` : `<a class="btn acc" href="#/grade">🔎 Chấm prompt của bạn</a>`}</div></div>`;
+}
+function fixCheck(i) {
+  const x = FIXES[i], sel = new Set($$("#isl input:checked").map(c => c.value)); let hit = 0, fp = 0;
+  $$("#isl label").forEach(l => { const k = l.dataset.k, real = x.is.includes(k), ch = sel.has(k); l.classList.remove("hit", "miss", "fp"); if (real && ch) { l.classList.add("hit"); hit++; } else if (real) l.classList.add("miss"); else if (ch) { l.classList.add("fp"); fp++; } });
+  const pct = Math.max(0, Math.round((hit - fp) / x.is.length * 100));
+  $("#fixres").innerHTML = `Đúng <b>${hit}/${x.is.length}</b> lỗi${fp ? `, chọn nhầm ${fp}` : ""}. <span style="color:var(--ok)">Xanh</span> = bạn tìm đúng · <span style="color:var(--warn)">vàng</span> = còn sót · <span style="color:var(--bad)">đỏ</span> = không phải lỗi.`;
+  const was = fixDone(i); FIX[i] = Object.assign(FIX[i] || {}, { s: Math.max(pct, (FIX[i] || {}).s || 0) }); put("fix", FIX); renderSide(null);
+  $$(".fixnav a")[i].classList.add("done"); if (!was && nFix() === FIXES.length) confetti();
+}
+
+/* ================= chấm prompt ================= */
+const GEX = { bad: "Làm slide về trí tuệ nhân tạo cho tôi, càng nhiều càng tốt.", good: TEMPLATES[0].p.replace("[vai trò]", "trợ lý thiết kế bài thuyết trình cho sinh viên").replace("[thời lượng]", "7").replace("[người nghe]", "các bạn sinh viên năm nhất").replace("[chủ đề]", "AI trong học tập").replace("[hiểu / nhớ / làm được gì]", "biết 3 cách dùng AI hỗ trợ học mà không vi phạm quy định").replace("[số]", "7") + "\nNội dung chỉ dựa trên tài liệu tôi dán sau; thiếu thì ghi [CẦN NGUỒN]. Giọng thân thiện, tối đa 4 dòng mỗi slide." };
+function renderGrade() {
+  return `<div class="view"><div class="kicker">🔎 Chấm prompt</div><h1 style="margin:.2em 0">Prompt của bạn đủ “7 mảnh” chưa?</h1>
+  <p class="lead">Dán prompt bạn định gửi cho Claude, ChatGPT hay Gemini. Danh sách bên dưới cập nhật ngay khi bạn gõ.</p>
+  <div class="card gradebox"><textarea id="gtx" placeholder="Dán prompt ở đây…">${esc(get("gtx", ""))}</textarea>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm ghost" data-act="gex" data-k="bad">Thử prompt tệ</button><button class="btn sm ghost" data-act="gex" data-k="good">Thử prompt tốt</button><button class="btn sm ghost" data-act="gclr">Xoá</button></div><div id="gout"></div></div></div>`;
+}
+const drawGrade = () => { const t = $("#gtx").value; put("gtx", t); $("#gout").innerHTML = gradeHTML(grade(t)); };
+
+/* ================= điều hướng ================= */
+function route() {
+  QZ = null;
+  const parts = (location.hash || "#/").slice(2).split("/"), r = parts[0] || "", a = decodeURIComponent(parts[1] || "");
+  const v = $("#view"); $("#side").classList.remove("open"); setNav(r);
+  let cur = null, title = "Prompt tạo slide thuyết trình";
+  if (r === "l" && LESSONS.some(l => String(l.id) === a)) { cur = +a; v.innerHTML = renderLesson(cur); initWidgets(v); startQuiz(cur); title = `Bài ${cur + 1}. ${LESSONS[cur].t} – Prompt tạo slide`; }
+  else if (r === "lib") { v.innerHTML = renderLib(a); drawLib(); title = "Thư viện mẫu prompt – Prompt tạo slide"; }
+  else if (r === "builder") { v.innerHTML = renderBuilder(); drawBuilder(); title = "Bộ dựng prompt – Prompt tạo slide"; }
+  else if (r === "fix") { v.innerHTML = renderFix(a); mountPR(v); const w = $("#fixw"); if (w.value) $("#fixg").innerHTML = gradeHTML(grade(w.value), true); title = "Sửa prompt – Prompt tạo slide"; }
+  else if (r === "grade") { v.innerHTML = renderGrade(); drawGrade(); title = "Chấm prompt – Prompt tạo slide"; }
+  else { v.innerHTML = renderHome(); }
+  document.title = title; renderSide(cur);
+  window.scrollTo(0, 0);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-act]");
+  if (a) {
+    const act = a.dataset.act;
+    if (act === "menu") $("#side").classList.toggle("open");
+    if (act === "theme") setTheme(!document.body.classList.contains("dark"));
+    if (act === "copy") { const pr = a.closest(".pr"); copyText(pr.dataset.p, a); }
+    if (act === "requiz") { startQuiz(QZ.id); $("#qbox").scrollIntoView({ behavior: RM ? "auto" : "smooth" }); }
+    if (act === "bex") { Object.assign(B, BEX[B.sit]); B.n = ""; put("builder", B); const y = scrollY; route(); scrollTo(0, y); }
+    if (act === "breset") { B = Object.assign({}, BDEF, { sit: B.sit }); put("builder", B); const y = scrollY; route(); scrollTo(0, y); }
+    if (act === "ball") copyText(buildPrompts(B).map((p, i) => `===== Prompt ${i + 1} =====\n${p}`).join("\n\n"), a);
+    if (act === "fixcheck") fixCheck(+a.dataset.i);
+    if (act === "fixans") { const b = $("#fixans"); b.hidden = !b.hidden; }
+    if (act === "gex") { $("#gtx").value = GEX[a.dataset.k]; drawGrade(); }
+    if (act === "gclr") { $("#gtx").value = ""; drawGrade(); }
+    return;
+  }
+  const o = e.target.closest(".opt[data-q]"); if (o) return answer(+o.dataset.q, +o.dataset.o);
+  const tb = e.target.closest("[data-tab]"); if (tb) { const box = tb.closest("[data-tabs]"); $$("button", box).forEach(b => b.classList.toggle("on", b === tb)); let s = box.nextElementSibling; while (s && s.classList.contains("tabp")) { s.classList.toggle("on", s.id === tb.dataset.tab); s = s.nextElementSibling; } return; }
+  const fs = e.target.closest("[data-fst]"); if (fs) { LF.st = fs.dataset.fst; $$("[data-fst]").forEach(b => b.classList.toggle("on", b === fs)); drawLib(); return; }
+  const fi = e.target.closest("[data-fsit]"); if (fi) { LF.sit = fi.dataset.fsit; $$("[data-fsit]").forEach(b => b.classList.toggle("on", b === fi)); drawLib(); return; }
+  if (e.target.closest("[data-ffav]")) { LF.fav = !LF.fav; e.target.closest("[data-ffav]").classList.toggle("on", LF.fav); drawLib(); return; }
+  const fv = e.target.closest("[data-fav]"); if (fv) { const k = fv.dataset.fav; FAV[k] ? delete FAV[k] : FAV[k] = 1; put("fav", FAV); fv.classList.toggle("on", !!FAV[k]); toast(FAV[k] ? "Đã lưu mẫu ⭐" : "Đã bỏ lưu"); if (LF.fav) drawLib(); return; }
+  const fl = e.target.closest("[data-fill]"); if (fl) return openFill(fl.dataset.fill);
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "lq") { LF.q = e.target.value; drawLib(); }
+  if (e.target.id === "gtx") drawGrade();
+  if (e.target.id === "fixw") { const i = +((location.hash.split("/")[2]) || 0); FIX[i] = Object.assign(FIX[i] || {}, { w: e.target.value }); put("fix", FIX); $("#fixg").innerHTML = e.target.value.trim() ? gradeHTML(grade(e.target.value), true) : ""; }
+  if (e.target.closest("#bf")) { readForm(); drawBuilder(); }
+});
+document.addEventListener("change", e => { if (e.target.closest("#bf") && e.target.name === "sit") { readForm(); const y = scrollY; route(); scrollTo(0, y); } });
+function setTheme(d) { document.body.classList.toggle("dark", d); $("#themeBtn").textContent = d ? "☀️" : "🌙"; put("dark", d); const m = $(".side .mtools [data-act=theme]"); if (m) m.textContent = d ? "☀️ Sáng" : "🌙 Tối"; }
+setTheme(get("dark", false));
+window.addEventListener("hashchange", route);
+window.addEventListener("storage", e => { if (e.key && e.key.startsWith(P)) { QS = get("quiz", {}); FIX = get("fix", {}); FAV = get("fav", {}); } });
+route();
+
+</script>
+<!-- HUB-BACK START · nút về trang tổng Góc tự học (tạo bởi _src/finalize.py) -->
+<style id="hubback-style">
+#hubBack{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:inline-flex;align-items:center;gap:8px;padding:9px 15px 9px 12px;border-radius:999px;background:#1f1b14;color:#fff!important;font:700 14px/1 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-decoration:none!important;box-shadow:0 8px 22px -8px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);transition:transform .25s,opacity .25s,box-shadow .2s;animation:hubIn .5s cubic-bezier(.3,1.4,.5,1) .3s both}
+#hubBack:hover{transform:translateY(-2px);box-shadow:0 12px 26px -8px rgba(0,0,0,.6)}
+#hubBack:focus-visible{outline:3px solid #e2560b;outline-offset:3px}
+#hubBack .hb-arrow{display:inline-block;transition:transform .2s}
+#hubBack:hover .hb-arrow{transform:translateX(-3px)}
+#hubBack.hb-hide{animation:none;transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}
+@keyframes hubIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@media (prefers-color-scheme:dark){#hubBack{background:#f1ebdf;color:#1f1b14!important}}
+:root[data-theme="dark"] #hubBack,body.dark #hubBack{background:#f1ebdf;color:#1f1b14!important}
+:root[data-theme="light"] #hubBack{background:#1f1b14;color:#fff!important}
+@media (max-width:640px){#hubBack{left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:11px 14px}#hubBack .hb-text{display:none}}
+/* chừa chỗ cuối thanh bên để nút không che mục cuối */
+#side,#toc,.app>aside{padding-bottom:84px!important}
+@media print{#hubBack{display:none}}
+@media (prefers-reduced-motion:reduce){#hubBack{animation:none;transition:none}}
+</style>
+<a id="hubBack" href="../index.html" title="Về trang chủ Góc tự học" aria-label="Về trang chủ Góc tự học"><span class="hb-arrow">←</span><span aria-hidden="true">🏠</span><span class="hb-text">Trang chủ</span></a>
+<script>(function(){var b=document.getElementById("hubBack");if(!b)return;var mq=matchMedia("(max-width:640px)"),last=new WeakMap();
+document.addEventListener("scroll",function(e){if(!mq.matches){b.classList.remove("hb-hide");return}
+var el=e.target===document?(document.scrollingElement||document.documentElement):e.target;if(!el||el.scrollHeight-el.clientHeight<300)return;
+var y=el.scrollTop,p=last.has(el)?last.get(el):y,d=y-p;last.set(el,y);
+if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("hb-hide")},{capture:true,passive:true})})();</script>
+<!-- HUB-BACK END -->
+<!-- MOBILE-FIX START · chỉnh giao diện điện thoại (tạo bởi _src/finalize.py) -->
+<style id="mobilefix-style">
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:640px){
+  /* iPhone tự phóng to khi ô nhập có chữ < 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}
+}
+
+</style>
+<!-- MOBILE-FIX END -->
+</body>
+</html>

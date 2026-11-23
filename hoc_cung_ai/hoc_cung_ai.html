@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Học cùng AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f8f4f0;--paper:#fff;--ink:#1c1a2e;--muted:#676480;--line:#e8ddd2;--soft:#f0e9e2;
+  --acc:#c2410c;--acc-bg:#fde8dc;--hot:#e8553e;--hot-bg:#fde6e1;--ok:#15924a;--ok-bg:#d8f3e1;--bad:#d93025;--bad-bg:#fde2e0;--warn:#b45309;--warn-bg:#fdf0d5;
+  --c1:#c2410c;--c2:#e8553e;--c3:#0e7490;--c4:#b45309;--c5:#15924a;--c6:#7c3aed;--c7:#be185d;
+  --rad:16px;--shadow:0 1px 0 rgba(28,26,46,.04),0 8px 24px -12px rgba(28,26,46,.2);
+}
+body.dark{--bg:#16120f;--paper:#211b17;--ink:#eeedf7;--muted:#a3a0bb;--line:#3a3029;--soft:#2b241f;
+  --acc:#ff9a5c;--acc-bg:#3b2314;--hot:#ff8a73;--hot-bg:#3a201b;--ok:#5fd38c;--ok-bg:#143222;--bad:#ff7b72;--bad-bg:#3a1818;--warn:#f5b453;--warn-bg:#3a2a12;
+  --c1:#ff9a5c;--c2:#ff8a73;--c3:#5cc8dc;--c4:#f5b453;--c5:#5fd38c;--c6:#b79bff;--c7:#f472b6;--shadow:0 8px 24px -12px rgba(0,0,0,.6)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+a{color:var(--acc)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{letter-spacing:-.02em;line-height:1.2}
+h3{font-size:19px;margin:30px 0 10px}
+code{background:var(--soft);padding:1px 6px;border-radius:6px;font-size:.92em}
+/* ---------- thanh trên ---------- */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:800;font-size:19px;white-space:nowrap}
+.logo{position:relative;width:30px;height:22px;border-radius:5px;background:var(--acc);display:inline-block;overflow:hidden;flex:none}
+.logo::before,.logo::after{content:"";position:absolute;left:5px;height:3px;border-radius:2px;background:#fff;animation:type 2.6s ease-in-out infinite}
+.logo::before{top:6px;width:14px}.logo::after{top:12px;width:20px;animation-delay:.3s;opacity:.7}
+@keyframes type{0%{transform:scaleX(0);transform-origin:left}40%,80%{transform:scaleX(1);transform-origin:left}100%{transform:scaleX(0);transform-origin:right}}
+.nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{text-decoration:none;padding:7px 13px;border-radius:999px;font-size:14.5px;font-weight:600;color:var(--muted);white-space:nowrap;transition:.2s}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a.on{background:var(--ink);color:var(--bg)}
+.icon-btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:6px 10px;line-height:1}
+.menu-btn{display:none}
+/* ---------- bố cục ---------- */
+.wrap{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:calc(100vh - 57px)}
+.side{position:sticky;top:57px;height:calc(100vh - 57px);overflow:auto;padding:18px 14px 40px;border-right:1px solid var(--line)}
+.side h4{margin:14px 10px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.side a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;text-decoration:none;color:var(--ink);font-size:14.5px;line-height:1.35;transition:.15s}
+.side a:hover{background:var(--soft)}
+.side a.on{background:var(--paper);box-shadow:var(--shadow);font-weight:700}
+.side .num{flex:none;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--soft);font-size:13px;font-weight:700}
+.side a.done .num{background:var(--ok);color:#fff}
+.side .sc{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
+.side .mtools{display:none;gap:8px;margin:0 10px 10px}.side .mtools>*{flex:1;justify-content:center}
+.overall{margin:4px 10px 12px;padding:12px;border-radius:14px;background:var(--paper);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--c1),var(--c6),var(--c2));border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+main{min-width:0;padding:28px clamp(16px,4vw,52px) 90px}
+.view{max-width:980px;margin:0 auto;animation:viewIn .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* ---------- chung ---------- */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--rad);box-shadow:var(--shadow);padding:16px 18px}
+.card h4{margin:0 0 8px;font-size:16px}
+.card ul{margin:0;padding-left:20px}.card small{display:block;color:var(--muted);margin-top:6px;line-height:1.5}
+.card.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}.card.good{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;text-decoration:none;font-size:15px;transition:transform .15s,opacity .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn:disabled{opacity:.45;transform:none;cursor:default}
+.btn.acc{background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sm{padding:7px 13px;font-size:14px}
+.kicker{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.lead{font-size:17.5px;color:var(--muted)}
+.tip{background:var(--acc-bg);border-radius:12px;padding:12px 16px}
+.note{border-left:4px solid var(--hot);background:var(--hot-bg);border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0}
+.more{font-size:14.5px;color:var(--muted)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0;background:var(--paper);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--soft)}
+.tbl.sm td{font-size:14.5px}
+.tbl tr:last-child td{border-bottom:0}
+pre.code{background:#16152a;color:#e6e4ff;border-radius:14px;padding:14px 16px;overflow:auto;font-size:13.5px;line-height:1.55}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600;transition:.15s}
+.chips button:hover,.chips button.on{border-color:var(--acc);color:var(--acc)}
+.chips button.on{background:var(--acc-bg)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:14.5px;z-index:90;opacity:0;transition:.3s;pointer-events:none}
+.toast.on{transform:translate(-50%,0);opacity:1}
+/* màu 7 mảnh */
+.pc{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4)}.c5{background:var(--c5)}.c6{background:var(--c6)}.c7{background:var(--c7)}
+body.dark .pc{color:#121120}
+/* ---------- khung prompt ---------- */
+.pr{position:relative;margin:12px 0;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px;white-space:pre-wrap;font-size:14.5px;line-height:1.6;word-break:break-word}
+.pr .ph{background:var(--warn-bg);color:var(--warn);border-radius:5px;padding:0 3px;font-weight:600}
+.pr .prbar{float:right;display:flex;gap:6px;margin:-6px -8px 4px 10px;white-space:normal}
+.pr .prbar button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700}
+.pr .prbar button:hover{border-color:var(--acc);color:var(--acc)}
+.pr .prbar button.okk{border-color:var(--ok);color:var(--ok)}
+.flow{counter-reset:f;list-style:none;padding:0;display:grid;gap:8px}
+.flow li{counter-increment:f;position:relative;padding:10px 14px 10px 54px;background:var(--paper);border:1px solid var(--line);border-radius:14px;animation:slideIn .5s both}
+.flow li::before{content:counter(f);position:absolute;left:12px;top:9px;width:30px;height:30px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800}
+.flow li:nth-child(2){animation-delay:.08s}.flow li:nth-child(3){animation-delay:.16s}.flow li:nth-child(4){animation-delay:.24s}.flow li:nth-child(5){animation-delay:.32s}
+.flow .ref{float:right;font-size:12.5px;color:var(--muted);font-weight:600}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+/* ---------- widget ---------- */
+.wg{margin:18px 0;background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px 20px}
+.wg .wt{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--acc);margin-bottom:8px}
+.wg .hint{color:var(--muted);font-size:14px}
+.anat-out{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14.5px;min-height:90px;margin-top:10px}
+.anat-out span{border-radius:5px;padding:0 2px;transition:.3s;animation:pop .35s both}
+.anat-res{margin-top:10px;padding:10px 14px;border-radius:12px;font-size:14.5px;transition:.3s}
+.anat-res.lv0{background:var(--bad-bg)}.anat-res.lv1{background:var(--warn-bg)}.anat-res.lv2{background:var(--ok-bg)}
+.meter{display:flex;gap:4px;margin:8px 0}.meter i{flex:1;height:8px;border-radius:99px;background:var(--soft);transition:.3s}
+.meter i.on{background:var(--acc)}
+.story{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:12px}
+.story .st{flex:1 1 130px;background:var(--soft);border-radius:14px;padding:10px 12px;animation:pop .45s cubic-bezier(.3,1.4,.5,1) both;position:relative}
+.story .st b{display:block;color:var(--acc)}.story .st small{color:var(--muted);font-size:13px;line-height:1.45;display:block;margin-top:2px}
+@keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.slider-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.slider-row input[type=range]{flex:1;min-width:180px;accent-color:var(--acc)}
+.slides-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.slides-strip i{width:42px;height:26px;border-radius:5px;background:var(--acc-bg);border:1.5px solid var(--acc);animation:pop .3s both}
+.slides-strip i.t{background:var(--acc)}
+.big{font-size:30px;font-weight:800;color:var(--acc)}
+.mock{aspect-ratio:16/9;max-width:520px;margin:12px auto 0;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5% 6%;display:flex;flex-direction:column;overflow:hidden;font-size:clamp(9px,1.6vw,13px);line-height:1.45;position:relative}
+.mock h5{margin:0 0 6px;font-size:1.55em;line-height:1.2;color:var(--acc)}
+.mock .dense{color:var(--muted);text-align:justify}
+.mock ul{margin:4px 0 0;padding-left:1.2em;font-size:1.25em}.mock li{animation:pop .4s both}
+.mock .fig{position:absolute;right:6%;bottom:9%;width:28%;height:38%;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--muted);font-size:1.05em;text-align:center;animation:pop .5s .4s both}
+.notes-out{max-width:520px;margin:8px auto 0;font-size:13.5px;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 12px;animation:pop .4s .6s both}
+.qs{display:grid;gap:10px;margin:8px 0}
+.qs .qq{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qs .qq span{flex:1 1 220px;font-weight:600;font-size:15px}
+.route-res{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--acc-bg);animation:pop .4s both}
+.route-res b{color:var(--acc)}
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
+.tabs button{border:1.5px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14.5px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabp{display:none}.tabp.on{display:block;animation:viewIn .35s both}
+/* ---------- trang chủ ---------- */
+.hero{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:stretch}
+.hero h1{font-size:clamp(30px,4.4vw,44px);margin:.2em 0 .35em}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.deck{position:relative;aspect-ratio:16/10;align-self:center}
+.deck .sl{position:absolute;inset:4%;border-radius:14px;background:var(--paper);border:1.5px solid var(--line);box-shadow:var(--shadow);padding:14px 16px;animation:deck 9s infinite;opacity:0}
+.deck .sl:nth-child(2){animation-delay:3s}.deck .sl:nth-child(3){animation-delay:6s}
+.deck .sl b{display:block;color:var(--acc);font-size:15px;margin-bottom:6px}.deck .sl p{margin:0;font-size:13.5px;color:var(--muted);white-space:pre-line}
+@keyframes deck{0%{opacity:0;transform:translateY(14px) rotate(-1deg)}6%,30%{opacity:1;transform:none}36%,100%{opacity:0;transform:translateY(-14px) rotate(1deg)}}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+.tool{text-decoration:none;color:var(--ink);border-radius:16px;padding:16px;background:var(--paper);border:1px solid var(--line);transition:.2s}
+.tool:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tool .ic{font-size:26px}.tool b{display:block;margin-top:6px}.tool small{color:var(--muted);font-size:13px}
+.lgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.lcard{text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 16px;transition:.2s;position:relative}
+.lcard:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.lcard .ic{font-size:24px}.lcard b{display:block;margin:4px 0 2px;line-height:1.3}.lcard small{color:var(--muted);font-size:13px;line-height:1.4;display:block}
+.lcard .st{position:absolute;top:12px;right:12px;font-size:12px;font-weight:700;color:var(--muted)}
+.lcard.done .st{color:var(--ok)}
+/* ---------- bài học ---------- */
+.lhead .kicker{color:var(--acc)}
+.lhead h1{font-size:clamp(26px,3.6vw,36px);margin:.2em 0 .2em}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:34px;flex-wrap:wrap}
+/* ---------- quiz ---------- */
+.qbox{margin-top:36px}
+.qitem{margin:14px 0;padding:16px 18px}
+.qtext{font-size:17px;font-weight:600;margin-bottom:10px;line-height:1.55}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);display:flex;gap:12px;align-items:center;transition:.15s;font-size:15.5px}
+.opt:hover:not(:disabled){border-color:var(--ink);transform:translateX(3px)}
+.opt .k{flex:none;width:26px;height:26px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:13px}
+.opt.right{border-color:var(--ok);background:var(--ok-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg);animation:shake .4s}
+.opt:disabled{cursor:default}
+.expl{margin-top:10px;font-size:14.5px;padding:9px 12px;border-radius:10px;background:var(--soft);animation:pop .3s both}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.qscore{text-align:center;padding:20px}.qscore .big{font-size:44px}
+/* ---------- thư viện ---------- */
+.lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.tpl{display:flex;flex-direction:column;gap:6px}
+.tpl .tg{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted)}
+.tpl .tg span{background:var(--soft);border-radius:999px;padding:1px 8px}
+.tpl h4{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.tpl .fav{border:0;background:none;font-size:18px;line-height:1;padding:0 2px;opacity:.35;transition:.2s}
+.tpl .fav.on{opacity:1}
+.tpl .pr{margin:4px 0 0;max-height:180px;overflow:auto}
+.tpl.open .pr{max-height:none}
+.fill{display:grid;gap:8px;margin-top:6px}
+.fill label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--muted)}
+.fill input,.f input,.f select,.f textarea,.gradebox textarea,.fixbox textarea{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 11px;font-size:15px;width:100%}
+.fill input:focus,.f input:focus,.f select:focus,.f textarea:focus,.gradebox textarea:focus,.fixbox textarea:focus{outline:none;border-color:var(--acc)}
+.search{border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:9px 16px;width:100%;font-size:15px;margin-top:10px}
+.empty{color:var(--muted);text-align:center;padding:30px}
+/* ---------- bộ dựng ---------- */
+.bgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:4px;font-size:13.5px;font-weight:700}
+.f label small{font-weight:500;color:var(--muted)}
+.f .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f .checks{display:grid;gap:6px;font-weight:500;font-size:14.5px}
+.f .checks label{display:flex;gap:8px;align-items:center;font-weight:500;font-size:14.5px}
+.f .checks input{width:auto;accent-color:var(--acc)}
+.bout{position:sticky;top:76px}
+.bout .pr{max-height:none}
+.bout h4{margin:16px 0 0;display:flex;align-items:center;gap:8px}
+.bout h4 .n{width:26px;height:26px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:13px}
+/* ---------- chấm prompt ---------- */
+.gradebox textarea,.fixbox textarea{min-height:150px;resize:vertical;line-height:1.55}
+.glist{display:grid;gap:6px;margin-top:10px}
+.glist div{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:14.5px;animation:pop .3s both}
+.glist div.y{background:var(--ok-bg)}.glist div.n{background:var(--warn-bg)}
+.glist div .i{flex:none;font-size:16px}
+.glist div small{display:block;color:var(--muted);font-size:13px}
+.gscore{display:flex;align-items:center;gap:14px;margin-top:12px}
+.ring{--p:0;width:74px;height:74px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--soft) 0);display:grid;place-items:center;transition:--p .6s;flex:none}
+.ring b{width:56px;height:56px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font-size:17px}
+/* ---------- sửa prompt ---------- */
+.fixnav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.fixnav a{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;text-decoration:none;font-weight:800;background:var(--paper);border:1.5px solid var(--line);color:var(--ink)}
+.fixnav a.on{border-color:var(--acc);color:var(--acc)}.fixnav a.done{background:var(--ok);border-color:var(--ok);color:#fff}.fixnav a.on.done{box-shadow:0 0 0 3px var(--acc-bg),0 0 0 5px var(--acc)}
+.badp{font-size:17px;font-weight:600;padding:14px 16px;border-radius:14px;background:var(--bad-bg);border:1.5px dashed var(--bad);white-space:pre-wrap}
+.isl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.isl label{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);font-size:14.5px;cursor:pointer;transition:.15s}
+.isl label input{accent-color:var(--acc)}
+.isl label.hit{border-color:var(--ok);background:var(--ok-bg)}
+.isl label.miss{border-color:var(--warn);background:var(--warn-bg)}
+.isl label.fp{border-color:var(--bad);background:var(--bad-bg)}
+.step{margin-top:18px}
+
+/* ---------- widget khoá đề tài ---------- */
+.funnel{display:grid;gap:6px;margin-top:12px;justify-items:center}
+.funnel .fl{width:calc(100% - var(--i)*9%);background:color-mix(in srgb,var(--acc) calc(10% + var(--i)*14%),var(--paper));color:var(--ink);border-radius:12px;padding:8px 14px;text-align:center;animation:pop .45s cubic-bezier(.3,1.4,.5,1) both}
+.funnel .fl small{display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.75}
+.funnel .fl:last-child b{font-size:15.5px}
+.funnel .fl:nth-child(n+5){color:#fff}
+body.dark .funnel .fl:nth-child(n+5){color:#0f1514}
+.feas{display:grid;gap:6px;margin:6px 0 10px}
+.feas label{display:grid;grid-template-columns:150px 1fr 24px;gap:10px;align-items:center;font-size:14.5px;font-weight:600}
+.feas input{accent-color:var(--acc);width:100%}
+.rqs{display:grid;gap:8px;margin-top:8px}
+.rq{padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);font-size:15px;animation:pop .3s both}
+.rq.ok{border-color:var(--ok);background:var(--ok-bg)}.rq.no{border-color:var(--bad);background:var(--bad-bg)}
+.rq small{display:block;margin-top:6px;font-size:13.5px}
+.mat td.gp{background:var(--warn-bg);color:var(--warn);font-weight:700;animation:pop .4s both}
+.citeex{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:14.5px;margin:6px 0 10px}
+.steps{display:grid;gap:6px}
+.steps button{display:flex;gap:10px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 12px;font-size:14.5px;transition:.15s}
+.steps button span{flex:none;width:26px;height:26px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:13px}
+.steps button.on{border-color:var(--ok);background:var(--ok-bg)}.steps button.on span{background:var(--ok);color:#fff}
+.bigtask{font-size:17px;font-weight:700;text-align:center;padding:22px 14px;border:2px dashed var(--bad);background:var(--bad-bg);border-radius:14px;margin-top:8px}
+.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.tk{background:var(--soft);border-radius:12px;padding:9px 12px;animation:pop .4s both;font-size:14.5px}
+.tk small{display:block;color:var(--acc);font-weight:600;font-size:13px;margin-top:2px}
+/* ---------- lộ trình ---------- */
+.road-f .row3{display:grid;grid-template-columns:1fr 120px 1fr;gap:10px}
+.rsum{font-size:14.5px;color:var(--muted)}
+.road{display:grid;gap:12px;margin-top:14px;position:relative}
+.phase{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);transition:.2s}
+.phase.cur{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-bg),var(--shadow)}
+.phase.full{opacity:.8}
+.ph-h{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.ph-h small{display:block;color:var(--muted);font-size:13px}.ph-h em{font-style:normal;color:var(--acc);font-weight:700}.ph-h em.late{color:var(--warn)}
+.ph-n{flex:none;width:32px;height:32px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800}
+.phase.full .ph-n{background:var(--ok)}
+.task{border-top:1px dashed var(--line);padding:8px 2px}
+.task label{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}
+.task input{accent-color:var(--acc);width:18px;height:18px;margin-top:3px;flex:none}
+.task.done label span{text-decoration:line-through;color:var(--muted)}
+.tlinks{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0 28px}
+.tlinks a,.tlinks button{font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:2px 10px;text-decoration:none;color:var(--ink)}
+.tlinks a:hover,.tlinks button:hover{border-color:var(--acc);color:var(--acc)}
+.tpbox{margin:6px 0 0 28px}
+@media (max-width:640px){.tasks{grid-template-columns:1fr}.feas label{grid-template-columns:110px 1fr 20px;font-size:13.5px}.road-f .row3{grid-template-columns:1fr 1fr}.road-f .row3 label:first-child{grid-column:1/-1}.tlinks,.tpbox{margin-left:0}}
+
+/* ---------- widget khoá Học cùng AI ---------- */
+.chat{display:grid;gap:8px;margin-top:10px}
+.bub{max-width:85%;padding:9px 13px;border-radius:16px;font-size:15px;animation:pop .35s both}
+.bub.ai{background:var(--soft);border-bottom-left-radius:4px}
+.bub.me{background:var(--acc);color:#fff;justify-self:end;border-bottom-right-radius:4px}
+body.dark .bub.me{color:#16120f}
+.bub:nth-child(2){animation-delay:.15s}.bub:nth-child(3){animation-delay:.3s}.bub:nth-child(4){animation-delay:.45s}.bub:nth-child(5){animation-delay:.6s}
+.verdict{margin-top:4px;padding:9px 13px;border-radius:12px;font-size:14.5px;background:var(--warn-bg);animation:pop .4s .5s both}
+.verdict.good{background:var(--ok-bg)}.verdict.bad{background:var(--bad-bg)}
+svg.curve{width:100%;height:auto;display:block;margin-top:6px}
+svg.curve .ax{stroke:var(--line);stroke-width:2}svg.curve .lb{fill:var(--muted);font-size:12px}
+svg.curve .ln{fill:none;stroke:var(--acc);stroke-width:3;stroke-linejoin:round}
+svg.curve .dot{fill:var(--ok)}svg.curve .hit{cursor:pointer}
+.ladder{display:grid;gap:6px;margin-top:10px}
+.rung{border:1.5px dashed var(--line);border-radius:12px;padding:8px 12px;color:var(--muted);transition:.2s}
+.rung.open{border-style:solid;border-color:var(--acc);background:var(--acc-bg);color:var(--ink);animation:pop .35s both}
+.rung.last.open{border-color:var(--bad);background:var(--bad-bg)}
+.rung p{margin:4px 0 0}
+textarea.feyn{width:100%;min-height:110px;border:1.5px solid var(--line);background:var(--paper);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.55;resize:vertical}
+textarea.feyn:focus{outline:none;border-color:var(--acc)}
+.bloom{display:flex;flex-direction:column-reverse;gap:5px;margin:10px 0}
+.bloom .bl{width:calc(100% - var(--i)*7%);margin:0 auto;border:1.5px solid var(--line);background:color-mix(in srgb,var(--acc) calc(6% + var(--i)*7%),var(--paper));border-radius:10px;padding:6px 12px;text-align:left;display:flex;gap:10px;align-items:baseline;transition:.15s}
+.bloom .bl small{color:var(--muted);font-size:12.5px}
+.bloom .bl.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-bg)}
+.fbout{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:16px;margin-top:10px;animation:pop .3s both}
+.fbout s{color:var(--bad)}.fbout b{color:var(--ok)}.fbout sup{color:var(--bad);font-weight:800}
+.rub{display:grid;gap:10px;margin-top:8px}
+.rr>b{display:block;font-size:14.5px;margin-bottom:4px}
+.rb{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.rb button{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:6px 8px;font-size:12.5px;text-align:left;line-height:1.35;display:flex;gap:6px;align-items:flex-start}
+.rb button span{flex:none;font-weight:800;color:var(--muted)}
+.rb button.on{border-color:var(--acc);background:var(--acc-bg)}.rb button.on span{color:var(--acc)}
+/* ---------- nhật ký ---------- */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.stats>div{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center}
+.stats b{display:block;font-size:22px;color:var(--acc)}.stats small{color:var(--muted);font-size:12.5px;line-height:1.3;display:block}
+.stats .warn b{color:var(--warn)}
+.heat{display:grid;grid-template-columns:repeat(28,1fr);gap:3px;margin:6px 0 14px}
+.heat i{aspect-ratio:1;border-radius:3px;background:var(--soft)}
+.heat i.h1{background:color-mix(in srgb,var(--acc) 30%,var(--soft))}.heat i.h2{background:color-mix(in srgb,var(--acc) 55%,var(--soft))}.heat i.h3{background:color-mix(in srgb,var(--acc) 80%,var(--soft))}.heat i.h4{background:var(--acc)}
+.chips button.badc.on{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.openq{display:grid;gap:8px}
+.loglist{display:grid;gap:6px}
+.le{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14.5px}
+.le .ld{flex:none;width:78px;color:var(--muted);font-size:13px;font-weight:600}
+.le>div:nth-child(2){flex:1;min-width:0}
+.le .del{border:0;background:none;color:var(--muted);font-size:14px;padding:2px 6px;border-radius:8px}.le .del:hover{color:var(--bad);background:var(--bad-bg)}
+.tagai{display:inline-block;background:var(--soft);border-radius:999px;padding:0 8px;font-size:12px;margin:2px 0}
+.tagai.badc{background:var(--bad-bg);color:var(--bad)}
+/* ---------- kiểm tra lệ thuộc ---------- */
+.depq{display:grid;gap:8px;margin-top:10px}
+.dq{padding:12px 14px}.dq.ans{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.dqt{font-weight:600;font-size:15px}.dg{margin-right:6px}
+.dq .chips{margin:8px 0 0}
+.depres{margin-top:14px}
+.dephist{display:flex;gap:10px;align-items:flex-end;height:150px;margin-top:8px}
+.dephist div{flex:1;max-width:70px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}
+.dephist i{display:block;width:100%;background:var(--acc);border-radius:8px 8px 0 0;animation:grow .6s both}
+.dephist small{color:var(--muted)}
+@keyframes grow{from{transform:scaleY(0);transform-origin:bottom}to{transform:none}}
+@media (max-width:640px){.stats{grid-template-columns:repeat(3,1fr)}.stats>div:nth-child(n+4){grid-column:span 1}.rb{grid-template-columns:1fr 1fr}.heat{grid-template-columns:repeat(14,1fr)}.le .ld{width:62px}}
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr}
+  .side{position:fixed;inset:57px auto 0 0;width:285px;z-index:40;background:var(--bg);transform:translateX(-105%);transition:transform .3s;box-shadow:20px 0 40px -20px rgba(0,0,0,.35)}
+  .side.open{transform:none}
+  .menu-btn{display:inline-block}
+  .hero,.grid2,.bgrid{grid-template-columns:1fr}
+  .grid3,.lgrid{grid-template-columns:1fr 1fr}
+  .tools{grid-template-columns:1fr 1fr}
+  .lib{grid-template-columns:1fr}
+  .bout{position:static}
+}
+@media (max-width:640px){
+  .top{padding:8px 12px;gap:8px}
+  .nav{gap:2px}.nav a{padding:6px 9px;font-size:13.5px}.nav a[data-r=""],.nav .lg{display:none}
+  .top .brand,#themeBtn{display:none}.side .mtools{display:flex}
+  main{padding:18px 14px 110px}
+  .grid3,.lgrid,.isl,.f .row{grid-template-columns:1fr}
+  .tbl th,.tbl td{padding:8px 9px}
+  .tbl{font-size:14px}
+  .deck{max-width:420px;width:100%;justify-self:center}
+  .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}.chips.scroll button{flex:none}
+  .flow .ref{float:none;display:block}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.deck .sl{opacity:0}.deck .sl:first-child{opacity:1}}
+
+</style>
+<!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Góc tự học">
+<script>if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",function(){navigator.serviceWorker.register("../sw.js").catch(function(){})});</script>
+<!-- PWA END -->
+</head>
+<body>
+<header class="top">
+  <button class="icon-btn menu-btn" data-act="menu" aria-label="Mở danh sách bài">☰</button>
+  <a class="brand" href="#/"><span class="logo"></span>Học cùng AI</a>
+  <nav class="nav">
+    <a href="#/" data-r="">Trang chủ</a>
+    <a href="#/l/0" data-r="l">Bài học</a>
+    <a href="#/log" data-r="log">Nhật ký</a>
+    <a href="#/check" data-r="check">Lệ thuộc?</a>
+    <a href="#/lib" data-r="lib">Thư viện</a>
+    <a href="#/builder" data-r="builder">Bộ dựng</a>
+    <a href="#/fix" data-r="fix">Sửa<span class="lg"> prompt</span></a>
+    <a href="#/grade" data-r="grade">Chấm<span class="lg"> prompt</span></a>
+  </nav>
+  <button class="icon-btn" data-act="theme" id="themeBtn" title="Sáng / tối">🌙</button>
+</header>
+<div class="wrap">
+  <aside class="side" id="side"></aside>
+  <main id="view"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* ===== Dữ liệu khoá "Học cùng AI" ===== */
+const STAGES = { gs: ["🧑‍🏫", "Gia sư"], hieu: ["💡", "Hiểu khái niệm"], kt: ["🎯", "Tự kiểm tra"], tv: ["🔤", "Từ vựng & ngữ pháp"], viet: ["✍️", "Luyện viết & nói"], doc: ["📖", "Đọc tài liệu"], code: ["💻", "Lập trình"], kh: ["📅", "Kế hoạch & ôn"] };
+const SITS = { all: ["🧰", "Mọi môn"], en: ["🇬🇧", "Tiếng Anh"], cn: ["🖥️", "Chuyên ngành / CNTT"] };
+
+const TEMPLATES = [
+/* ---- Gia sư ---- */
+{ id: "g1", st: "gs", sit: "all", t: "Prompt gia sư (đầu buổi học)", p: `Bạn là gia sư [môn] kiên nhẫn. Tôi đang học [chủ đề], trình độ hiện tại: [đã biết gì / chưa biết gì]. Mục tiêu buổi này: [hiểu được / làm được gì].
+Cách dạy:
+- Hỏi 2–3 câu ngắn để kiểm tra tôi đã biết gì trước khi giải thích.
+- KHÔNG đưa đáp án hay lời giải hoàn chỉnh khi tôi chưa thử. Gợi ý từng bậc, từ nhẹ đến rõ.
+- Mỗi lần chỉ hỏi 1 câu, chờ tôi trả lời.
+- Khi tôi sai, chỉ ra chỗ sai và hỏi tiếp để tôi tự sửa.
+- Cuối buổi: yêu cầu tôi tóm tắt bằng lời của mình, rồi cho 3 câu hỏi tự kiểm tra.` },
+{ id: "g2", st: "gs", sit: "all", t: "Chẩn đoán trước khi học", p: `Trước khi dạy [chủ đề], hãy kiểm tra trình độ của tôi bằng 5 câu hỏi từ dễ đến khó, hỏi lần lượt từng câu. Dựa vào câu trả lời, cho tôi biết: phần nền nào tôi còn hổng, nên học lại phần nào trước, và kế hoạch cho 3 buổi tới.` },
+{ id: "g3", st: "gs", sit: "all", t: "Xin gợi ý theo bậc", p: `Tôi đang làm bài này: [đề bài]. Cách tôi đã thử: [ … ].
+Cho tôi gợi ý ở bậc [1: hướng nghĩ / 2: khái niệm cần dùng / 3: bước đầu tiên / 4: gần như lời giải]. Chỉ đưa đúng bậc đó, rồi chờ tôi thử tiếp.` },
+{ id: "g4", st: "gs", sit: "all", t: "Giải thích lại theo cách khác", p: `Tôi vẫn chưa hiểu phần [phần chưa hiểu]. Giải thích lại theo cách khác: một ví dụ đời thường, rồi một ví dụ trong [môn / chuyên ngành], rồi hỏi tôi 1 câu để kiểm tra xem tôi đã hiểu chưa.` },
+/* ---- Hiểu khái niệm ---- */
+{ id: "h1", st: "hieu", sit: "all", t: "Feynman: AI tìm lỗ hổng", p: `Tôi sẽ tự giải thích [khái niệm] như đang dạy bạn cùng lớp. Đừng khen chung chung. Hãy (1) chỉ chỗ SAI, (2) chỗ mơ hồ / dùng từ chưa chính xác, (3) ý quan trọng bị thiếu, (4) hỏi 1 câu nhắm vào phần yếu nhất. Chưa viết lại lời giải thích hoàn chỉnh.
+Lời giải thích của tôi: [dán]` },
+{ id: "h2", st: "hieu", sit: "all", t: "Ví dụ & phản ví dụ (tự phân loại)", p: `Với [khái niệm], đưa 3 ví dụ ĐÚNG và 3 trường hợp trông giống nhưng KHÔNG phải. Trộn 6 trường hợp, không ghi đáp án, để tôi tự phân loại rồi mới chấm.` },
+{ id: "h3", st: "hieu", sit: "all", t: "Giải thích 3 mức", p: `Giải thích [khái niệm] theo 3 mức, mỗi mức tối đa 5 câu: (1) cho học sinh cấp 2, (2) cho sinh viên năm nhất ngành [ngành], (3) chính xác như giáo trình, có thuật ngữ tiếng Anh. Sau đó hỏi tôi đang ở mức nào và cần lấp gì để lên mức tiếp theo.` },
+{ id: "h4", st: "hieu", sit: "cn", t: "So sánh hai khái niệm dễ nhầm", p: `Tôi hay nhầm [khái niệm A] và [khái niệm B]. Lập bảng so sánh: định nghĩa, khi nào dùng, ví dụ, lỗi hiểu sai phổ biến. Sau đó cho tôi 4 tình huống ngắn, tôi đoán là A hay B, rồi bạn mới chấm.` },
+{ id: "h5", st: "hieu", sit: "cn", t: "Hiểu công thức / thuật toán", p: `Giúp tôi hiểu [công thức / thuật toán]. Trình tự: (1) nó giải quyết vấn đề gì, (2) ý trực giác, (3) giải thích từng ký hiệu, (4) chạy tay một ví dụ số nhỏ, (5) hỏi tôi tự chạy tay một ví dụ khác và chờ tôi trả lời.` },
+/* ---- Tự kiểm tra ---- */
+{ id: "k1", st: "kt", sit: "all", t: "8 câu hỏi theo mức Bloom", p: `Dựa CHỈ trên tài liệu dưới đây, tạo 8 câu tự kiểm tra: 2 nhớ, 2 hiểu, 2 vận dụng, 2 phân tích / so sánh. Trộn thứ tự, KHÔNG kèm đáp án. Tôi trả lời xong sẽ gửi lại để bạn chấm và trích câu trong tài liệu làm căn cứ.
+[dán tài liệu / ghi chú]` },
+{ id: "k2", st: "kt", sit: "all", t: "Chấm câu trả lời của tôi", p: `Đây là câu trả lời của tôi: [dán]. Chấm từng câu: đúng / gần đúng / sai, giải thích ngắn. Câu sai: chưa đưa đáp án, cho 1 gợi ý để tôi tự sửa. Cuối cùng liệt kê 2–3 ý tôi cần ôn lại.` },
+{ id: "k3", st: "kt", sit: "all", t: "Flashcard một ý một thẻ", p: `Từ ghi chú sau, tạo [số] flashcard. Mặt trước là câu hỏi cụ thể (không chỉ một từ khoá), mặt sau là câu trả lời ≤ 25 từ, mỗi thẻ một ý. Trả về bảng Trước | Sau.
+[dán ghi chú]` },
+{ id: "k4", st: "kt", sit: "cn", t: "Bộ bài tập xen kẽ dạng", p: `Tạo 6 bài tập [môn] trộn lẫn các dạng: [dạng 1], [dạng 2], [dạng 3]. KHÔNG ghi tên dạng, không kèm đáp án. Với mỗi bài, tôi sẽ nói nên dùng cách nào trước khi giải; bạn chấm cả lựa chọn cách giải lẫn kết quả.` },
+{ id: "k5", st: "kt", sit: "all", t: "Thi thử không gợi ý", p: `Đóng vai giám khảo. Hỏi tôi [số] câu về [chủ đề], mỗi lần 1 câu, KHÔNG gợi ý, không nhận xét giữa chừng. Hết bài mới chấm tổng, chỉ ra phần yếu và đề xuất ôn gì trong 3 ngày tới.` },
+/* ---- Từ vựng & ngữ pháp ---- */
+{ id: "t1", st: "tv", sit: "en", t: "Học một từ cho “dùng được”", p: `Tôi học từ “[từ]” (trình độ [B1 / B2]). Cho: (1) nghĩa chính + 1 nghĩa phụ hay gặp, (2) 5 collocation thông dụng, (3) họ từ nếu có, (4) 2 câu ví dụ ngắn, (5) 1 lỗi người Việt hay mắc. Sau đó yêu cầu tôi tự đặt 3 câu và chờ tôi gửi.` },
+{ id: "t2", st: "tv", sit: "en", t: "Sửa câu bằng mã lỗi", p: `Đây là các câu tôi tự viết: [dán]. Đừng viết lại cả câu. Đánh dấu mỗi lỗi bằng mã [G] ngữ pháp, [V] chọn từ, [C] collocation, [S] chính tả, [P] dấu câu, kèm gợi ý ngắn. Tôi tự sửa xong gửi lại, bạn mới đưa bản đúng và giải thích quy tắc.` },
+{ id: "t3", st: "tv", sit: "en", t: "Phân biệt hai cấu trúc", p: `Tôi hay nhầm [cấu trúc A] và [cấu trúc B]. Cho 6 câu trộn lẫn có chỗ trống, KHÔNG kèm đáp án. Tôi điền xong bạn mới chấm và tóm quy tắc phân biệt bằng bảng ngắn.` },
+{ id: "t4", st: "tv", sit: "en", t: "Đoạn văn ôn từ vựng của tôi", p: `Viết một đoạn văn ~120 từ trình độ [B1 / B2] về [chủ đề], dùng các từ sau: [danh sách từ]. Sau đó xoá các từ đó thành chỗ trống (đánh số) và đưa tôi bản có chỗ trống trước; tôi điền xong mới đưa bản gốc.` },
+{ id: "t5", st: "tv", sit: "en", t: "Word family trong ngữ cảnh", p: `Với họ từ của “[từ gốc]”, viết 6 câu mỗi câu có một chỗ trống cần đúng dạng từ (danh / động / tính / trạng / phủ định). Cho từ gốc trong ngoặc cuối câu, không kèm đáp án. Chấm sau khi tôi trả lời và giải thích dựa vào vị trí trong câu.` },
+/* ---- Luyện viết & nói ---- */
+{ id: "v1", st: "viet", sit: "en", t: "Chấm đoạn văn theo rubric (không viết lại)", p: `Chấm đoạn văn tiếng Anh dưới đây theo 4 tiêu chí, mỗi tiêu chí 1–4 điểm: Nội dung & ý, Mạch lạc & liên kết, Từ vựng, Ngữ pháp. Mỗi tiêu chí: điểm + 1 điểm mạnh + 1 điều cần sửa, có trích câu cụ thể.
+Gắn mã lỗi [G] [V] [C] [S] [P] vào câu sai, KHÔNG viết lại đoạn văn.
+Tôi tự chấm: [điểm tự chấm 4 tiêu chí]. So sánh với chấm của bạn và nói vì sao lệch.
+Đề bài: [đề]
+Đoạn văn: [dán]` },
+{ id: "v2", st: "viet", sit: "en", t: "So sánh bản 1 và bản 2", p: `Đây là bản 1 và bản 2 sau khi tôi tự sửa. Chỉ ra lỗi đã sửa đúng, sửa chưa đúng, lỗi mới. Liệt kê 3 lỗi tôi lặp lại nhiều nhất để ghi sổ lỗi, mỗi lỗi kèm 1 câu luyện tập.
+Bản 1: [dán]
+Bản 2: [dán]` },
+{ id: "v3", st: "viet", sit: "en", t: "Lên ý trước khi viết", p: `Đề bài: [đề]. Đây là dàn ý tôi tự lên: [câu chủ đề + ý hỗ trợ]. Đừng viết đoạn văn. Hãy hỏi tôi 3 câu giúp ý của tôi cụ thể hơn (ví dụ, số liệu, trải nghiệm), và chỉ ra ý nào lạc đề.` },
+{ id: "v4", st: "viet", sit: "en", t: "Bạn luyện nói", p: `Hãy là bạn trò chuyện tiếng Anh trình độ [B1 / B2]. Hỏi tôi về [chủ đề], mỗi lần 1 câu, câu ngắn tự nhiên. Đừng sửa lỗi giữa chừng. Khi tôi gõ “end”, liệt kê 5 lỗi tôi mắc và cách nói tự nhiên hơn.` },
+/* ---- Đọc tài liệu ---- */
+{ id: "d1", st: "doc", sit: "all", t: "Đối chiếu tóm tắt của tôi", p: `Đây là tài liệu và bản tóm tắt tôi tự viết (không nhìn tài liệu). So sánh: ý nắm đúng, ý hiểu sai, ý quan trọng bị thiếu, trích câu làm bằng chứng. Đừng viết lại tóm tắt hộ tôi.
+Tài liệu: [dán]
+Tóm tắt của tôi: [dán]` },
+{ id: "d2", st: "doc", sit: "cn", t: "Bảng thuật ngữ từ tài liệu", p: `Từ đoạn tài liệu sau, lập bảng: Thuật ngữ tiếng Anh | Nghĩa tiếng Việt thường dùng | Giải thích 1 câu | Câu gốc. Chỉ lấy thuật ngữ có trong đoạn.
+[dán]` },
+{ id: "d3", st: "doc", sit: "all", t: "Câu hỏi trước khi đọc", p: `Tôi sắp đọc [chương / bài] về [chủ đề]. Mục lục: [dán]. Gợi ý 5 câu hỏi tôi nên tự đặt ra trước khi đọc để đọc có mục đích. Không trả lời các câu hỏi đó.` },
+{ id: "d4", st: "doc", sit: "en", t: "Đọc hiểu tiếng Anh có hướng dẫn", p: `Đây là đoạn văn tiếng Anh tôi đang đọc: [dán]. Đừng dịch cả đoạn. Hãy: (1) hỏi tôi 3 câu đọc hiểu, (2) sau khi tôi trả lời, giải thích những câu tôi hiểu sai, (3) liệt kê 5 từ / cụm đáng học kèm câu gốc.` },
+/* ---- Lập trình ---- */
+{ id: "c1", st: "code", sit: "cn", t: "Đang học: xin hướng, không xin code", p: `Tôi đang HỌC [chủ đề / thư viện]. Bài toán: [mô tả]. Tôi đã thử: [code / ý tưởng].
+Đừng viết lời giải. (1) Nhận xét hướng tôi đang đi, (2) gợi ý bước tiếp theo ở mức nhẹ nhất, (3) nêu tên khái niệm / hàm tôi nên tự tra.` },
+{ id: "c2", st: "code", sit: "cn", t: "Kiểm tra lời giải thích code của tôi", p: `Tôi giải thích đoạn code dưới đây như sau: [lời giải thích]. Kiểm tra đúng / sai / thiếu. Sau đó cho 2 bài tập biến thể nhỏ, không kèm lời giải.
+[dán code]` },
+{ id: "c3", st: "code", sit: "cn", t: "Đoán trước khi nghe giải thích", p: `Trước khi giải thích đoạn code này, hãy hỏi tôi nghĩ nó làm gì. Sau khi tôi trả lời, chỉ ra chỗ đoán đúng / sai rồi mới giải thích từng khối, cuối cùng cho 1 bài tập sửa code nhỏ.
+[dán code]` },
+{ id: "c4", st: "code", sit: "cn", t: "Đọc lỗi cùng AI", p: `Code của tôi báo lỗi: [traceback]. Đừng sửa ngay. Hãy dạy tôi đọc thông báo lỗi này: dòng nào quan trọng, nó nói gì, tôi nên in / kiểm tra gì để tự tìm nguyên nhân. Nếu tôi vẫn không tìm ra, tôi sẽ hỏi tiếp.` },
+/* ---- Kế hoạch & ôn ---- */
+{ id: "p1", st: "kh", sit: "all", t: "Kế hoạch học có ôn giãn cách", p: `Tôi muốn học [môn / kỹ năng] trong [số] tuần, [số] buổi / tuần, [số] phút / buổi. Trình độ: [ … ]. Mục tiêu: [ … ].
+Lập bảng Tuần | Nội dung mới | Ôn lại (nội dung 1 tuần và 3 tuần trước) | Tự kiểm tra không AI (mỗi 2 tuần).` },
+{ id: "p2", st: "kh", sit: "all", t: "Khởi động đầu buổi (truy xuất)", p: `Buổi trước tôi học [chủ đề]. Hỏi tôi 3 câu để tôi tự nhớ lại ý chính, mỗi lần 1 câu, không gợi ý. Sau đó nói tôi nhớ được bao nhiêu và phần nào cần ôn trước khi học tiếp.` },
+{ id: "p3", st: "kh", sit: "all", t: "Tổng kết cuối buổi", p: `Kết thúc buổi học hôm nay. Yêu cầu tôi: (1) tóm tắt 3 ý chính bằng lời của mình, (2) nêu 1 điều còn chưa chắc. Sau khi tôi trả lời, sửa chỗ sai và gợi ý tôi nên ôn lại vào ngày nào.` },
+{ id: "p4", st: "kh", sit: "all", t: "Giải thích thẻ ôn hay sai", p: `Đây là các thẻ / câu tôi hay trả lời sai khi ôn: [dán]. Với mỗi thẻ, giải thích vì sao dễ nhầm, đưa 1 mẹo nhớ hoặc liên tưởng, và 1 câu hỏi khác góc nhìn để tôi luyện.` }
+];
+
+const FIXKEYS = {
+  role: "Không giao vai gia sư", goal: "Không rõ mục tiêu buổi học", level: "Không nói trình độ hiện tại", method: "Không dặn cách dạy (gợi ý, không đưa đáp án)",
+  src: "Không đưa tài liệu / bài làm của mình", check: "Không có bước tự kiểm tra", ghost: "Để AI làm hộ phần phải tự làm", vague: "Yêu cầu mơ hồ", integ: "Vi phạm liêm chính / quy định"
+};
+const FIXES = [
+{ ctx: "Bạn mới học overfitting trong môn Machine Learning và muốn hiểu chắc.", bad: "Overfitting là gì?",
+  is: ["role", "level", "method", "check"],
+  good: `Bạn là gia sư Machine Learning kiên nhẫn. Tôi là sinh viên năm 3, đã biết hồi quy tuyến tính và chia train / test, nhưng chưa hiểu rõ overfitting.
+Mục tiêu: tôi tự giải thích được overfitting là gì, nhận ra nó qua đồ thị loss, và biết 3 cách giảm.
+Hỏi tôi 2 câu kiểm tra trước khi giải thích. Giải thích bằng ví dụ đời thường rồi ví dụ ML. Cuối buổi để tôi tự tóm tắt và cho 3 câu tự kiểm tra.`,
+  why: "Câu hỏi một dòng cho bạn một định nghĩa đọc xong là quên. Không có bước bạn phải tự nghĩ, tự nói lại." },
+{ ctx: "Bạn có bài tập về đệ quy cần nộp, nhưng mục tiêu là hiểu đệ quy.", bad: "Viết code đệ quy tính tổ hợp C(n, k) bằng Python cho tôi.",
+  is: ["ghost", "method", "src", "level"],
+  good: `Tôi đang HỌC đệ quy. Bài: viết hàm đệ quy tính C(n, k). Tôi đã thử:
+def C(n, k): return C(n-1, k-1) + C(n-1, k)
+nhưng bị lỗi RecursionError.
+Đừng viết lời giải. Hãy hỏi tôi: trường hợp cơ sở (base case) của bài này là gì? Gợi ý từng bậc nếu tôi bí. Khi tôi làm xong, cho 1 bài đệ quy tương tự để luyện.`,
+  why: "Nhờ viết hộ code của bài tập đang học: có code chạy được, nhưng bạn bỏ qua đúng phần cần học (nghĩ ra base case)." },
+{ ctx: "Bạn cần luyện viết đoạn văn tiếng Anh về chủ đề môi trường.", bad: "Write a paragraph about environmental protection for me, band 7.",
+  is: ["ghost", "src", "check", "integ"],
+  good: `Đây là đoạn văn tôi tự viết (đề: Should individuals or governments take more responsibility for protecting the environment?): [dán].
+Chấm theo 4 tiêu chí 1–4 điểm (Nội dung, Mạch lạc, Từ vựng, Ngữ pháp), gắn mã lỗi [G] [V] [C] [S] [P], KHÔNG viết lại đoạn văn. Tôi tự chấm: 3 / 2 / 2 / 2 — so sánh với chấm của bạn. Sau khi tôi sửa thành bản 2, tôi sẽ gửi lại.`,
+  why: "Đọc đoạn văn mẫu “band 7” không làm bạn viết được band 7. Kỹ năng viết đến từ tự viết, tự sửa." },
+{ ctx: "Bạn sắp thi giữa kỳ Cơ sở dữ liệu và có ghi chú bài giảng.", bad: "Tóm tắt toàn bộ môn Cơ sở dữ liệu cho tôi ôn thi.",
+  is: ["src", "check", "goal", "vague"],
+  good: `Tôi thi giữa kỳ Cơ sở dữ liệu sau 5 ngày, phạm vi chương 1–4 (mô hình ER, mô hình quan hệ, SQL cơ bản, chuẩn hoá đến 3NF). Đây là ghi chú của tôi: [dán].
+Dựa CHỈ trên ghi chú, tạo 10 câu tự kiểm tra trộn các chương (2 câu viết SQL, 2 câu chuẩn hoá), không kèm đáp án. Tôi trả lời xong bạn chấm và lập lịch ôn 5 ngày tập trung vào phần tôi sai nhiều.`,
+  why: "Đọc bản tóm tắt cả môn là kiểu “đọc lại” thụ động. Tự kiểm tra trên đúng phạm vi thi hiệu quả hơn nhiều." },
+{ ctx: "AI vừa giải thích xong thuật toán gradient descent, bạn đọc thấy dễ hiểu.", bad: "Ok hiểu rồi, sang bài tiếp theo.",
+  is: ["check"],
+  good: `Trước khi sang bài mới, kiểm tra tôi: tôi sẽ tự giải thích gradient descent bằng lời của mình (learning rate quá lớn / quá nhỏ thì sao, vì sao đi ngược gradient). Chỉ ra chỗ sai hoặc thiếu, rồi cho tôi chạy tay 2 bước cập nhật với một hàm số đơn giản.
+Lời giải thích của tôi: [dán]`,
+  why: "“Thấy dễ hiểu” khi đọc lời giải thích là cảm giác quen thuộc, chưa phải hiểu. Phải tự giải thích hoặc làm bài mới biết." },
+{ ctx: "Bạn học từ mới “mitigate” trong bài đọc.", bad: "Mitigate nghĩa là gì? Cho vài câu ví dụ.",
+  is: ["level", "method", "check"],
+  good: `Tôi học từ “mitigate” (trình độ B2) gặp trong bài đọc về biến đổi khí hậu. Cho: nghĩa chính, 5 collocation thông dụng, họ từ, 2 câu ví dụ ngắn, 1 lỗi người Việt hay mắc. Sau đó yêu cầu tôi tự đặt 3 câu (một câu về chủ đề công nghệ) và sửa bằng mã lỗi, chưa viết lại câu hộ tôi.`,
+  why: "Biết nghĩa + đọc ví dụ chưa đủ để dùng từ. Bạn cần tự tạo câu và được sửa." },
+{ ctx: "Đang làm bài kiểm tra online có tính điểm, không được dùng tài liệu.", bad: "Câu 5: [dán đề] — trả lời nhanh giúp mình.",
+  is: ["integ", "ghost"],
+  good: `(Không dùng AI trong bài kiểm tra có tính điểm khi quy định không cho phép.)
+Sau khi nộp bài, có thể hỏi: “Đây là câu 5 trong bài kiểm tra đã nộp và câu trả lời của tôi: [ … ]. Hãy giải thích tôi đúng / sai ở đâu và cho 2 bài tương tự để luyện.”`,
+  why: "Đây là gian lận, và cũng không giúp bạn học được gì. Dùng AI để học lại sau bài kiểm tra mới là cách đúng." },
+{ ctx: "Bạn đọc chương 3 giáo trình Mạng máy tính (tầng giao vận) và muốn học hiệu quả.", bad: "Đọc giúp tôi chương 3 rồi tóm tắt ngắn gọn.",
+  is: ["ghost", "check", "goal"],
+  good: `Tôi vừa đọc chương 3 (tầng giao vận: TCP, UDP, bắt tay 3 bước, điều khiển luồng). Đây là bản tóm tắt tôi tự viết không nhìn sách: [dán]. Đây là đoạn giáo trình: [dán].
+So sánh: ý tôi nắm đúng, hiểu sai, bỏ sót, trích câu làm bằng chứng. Không viết lại tóm tắt. Sau đó hỏi tôi 3 câu vận dụng (ví dụ: vì sao game online hay dùng UDP).`,
+  why: "AI đọc và tóm tắt hộ thì AI “học”, còn bạn chỉ đọc bản tóm tắt. Bạn tự tóm tắt trước, AI đối chiếu." }
+];
+
+const QUIZ = {
+0: [
+ { q: "Trong nghiên cứu luyện toán với AI (PNAS 2025), nhóm dùng giao diện giống ChatGPT thông thường làm bài kiểm tra KHÔNG có AI thế nào so với nhóm không dùng AI?", o: ["Tốt hơn 48%", "Kém hơn khoảng 17%", "Bằng nhau", "Tốt hơn 127%"], a: 1, e: "Họ làm tốt hơn khi luyện tập có AI, nhưng kém hơn 17% khi thi không có AI: AI đã làm thay phần học." },
+ { q: "Nhóm “GPT Tutor” (AI gợi ý từng bước, không đưa đáp án ngay) có kết quả thi thế nào?", o: ["Kém hơn hẳn", "Ngang nhóm không dùng AI", "Gấp đôi", "Không tham gia thi"], a: 1, e: "Thiết kế kiểu gia sư tránh được tác hại, dù trong nghiên cứu này chưa vượt nhóm đối chứng." },
+ { q: "Dấu hiệu AI đang là “nạng chống” thay vì gia sư?", o: ["Bạn tự thử trước rồi hỏi gợi ý", "Bạn hỏi là chép đáp án, không tự kiểm tra lại khi không có AI", "Bạn giải thích lại cho AI nghe", "AI hỏi ngược lại bạn"], a: 1, e: "Chép đáp án bỏ qua đúng phần suy nghĩ tạo ra việc học." },
+ { q: "Câu nào tóm đúng nguyên tắc của khoá?", o: ["AI càng làm nhiều càng tốt", "AI phải làm bạn suy nghĩ nhiều hơn, không phải ít đi", "Không bao giờ dùng AI", "Chỉ dùng AI để dịch"], a: 1, e: "Học xảy ra khi bạn tự nghĩ, tự nhớ, tự giải thích." }
+],
+1: [
+ { q: "Chiến lược nào thường hiệu quả hơn việc đọc lại?", o: ["Tô đậm nhiều hơn", "Tự kiểm tra / tự nhớ lại (retrieval practice)", "Đọc nhanh hơn", "Chép lại nguyên văn"], a: 1, e: "Hiệu ứng kiểm tra: tự nhớ lại giúp nhớ lâu hơn đọc lại." },
+ { q: "Trong thí nghiệm của Roediger & Karpicke (2006), sinh viên có đoán được việc tự kiểm tra giúp nhớ lâu hơn không?", o: ["Có, đoán rất đúng", "Không: đọc lại tạo cảm giác quen nên họ tưởng đã thuộc", "Không ai được hỏi", "Họ cho rằng cả hai như nhau và đúng như vậy"], a: 1, e: "Cảm giác “quen” khi đọc lại đánh lừa chúng ta." },
+ { q: "“Xen kẽ” (interleaving) nghĩa là…", o: ["Học nhiều môn cùng lúc trên nhiều tab", "Trộn các dạng bài để buộc mình chọn cách giải", "Nghỉ giải lao xen kẽ", "Đọc hai sách song song"], a: 1, e: "Khi dạng bài bị trộn, bạn phải nhận diện dạng, đúng như khi đi thi." },
+ { q: "Ôn giãn cách giúp gì?", o: ["Không giúp gì", "Làm chậm quá trình quên, mỗi lần ôn giữ kiến thức lâu hơn", "Thay thế việc học mới", "Chỉ dùng cho từ vựng"], a: 1, e: "Ôn rải rác hiệu quả hơn ôn dồn một lần." }
+],
+2: [
+ { q: "Mặc định chatbot thường…", o: ["Hỏi ngược lại bạn", "Trả lời / đưa đáp án ngay", "Từ chối trả lời", "Chỉ gợi ý"], a: 1, e: "Muốn AI dạy, bạn phải yêu cầu rõ cách dạy." },
+ { q: "Yêu cầu nào biến AI thành gia sư tốt?", o: ["“Giải nhanh giúp tôi”", "“Đừng đưa đáp án khi tôi chưa thử; gợi ý từng bậc; mỗi lần hỏi 1 câu”", "“Viết thật dài”", "“Trả lời bằng tiếng Anh”"], a: 1, e: "Đặt luật cho cách dạy, không chỉ nội dung." },
+ { q: "Thang gợi ý: nên xin bậc nào trước?", o: ["Lời giải đầy đủ", "Bậc nhẹ nhất (hướng nghĩ), rồi mới rõ dần", "Đáp số", "Không xin gì"], a: 1, e: "Xin vừa đủ để tự đi tiếp: phần còn lại là phần bạn học." },
+ { q: "Study mode / Guided Learning / Learning mode có điểm chung là…", o: ["Chỉ dành cho giáo viên", "Hướng dẫn từng bước, hỏi ngược lại thay vì đưa đáp án ngay", "Tự làm bài tập cho bạn", "Chỉ dịch tài liệu"], a: 1, e: "Đều là chế độ “dạy thay vì trả lời”; tên và vị trí có thể thay đổi." }
+],
+3: [
+ { q: "Kỹ thuật Feynman với AI: ai là người giải thích?", o: ["AI", "Bạn, còn AI tìm lỗ hổng", "Giảng viên", "Không ai"], a: 1, e: "Tự giải thích lộ ra chỗ mình chưa hiểu." },
+ { q: "Khi nhờ AI góp ý lời giải thích của bạn, nên dặn…", o: ["“Viết lại hoàn chỉnh giúp tôi”", "“Chỉ ra chỗ sai, mơ hồ, thiếu; chưa viết lại để tôi tự sửa”", "“Khen tôi”", "“Dịch sang tiếng Anh”"], a: 1, e: "Bạn tự sửa thì mới học; bản AI viết sẵn bạn chỉ đọc." },
+ { q: "Phản ví dụ giúp gì?", o: ["Làm rối", "Vạch rõ ranh giới khái niệm: cái gì KHÔNG phải", "Không có tác dụng", "Chỉ dùng trong toán"], a: 1, e: "Biết cái gì không phải giúp hiểu chính xác cái gì phải." },
+ { q: "Vì sao nên giữ thuật ngữ tiếng Anh khi học chuyên ngành?", o: ["Cho sang", "Vì tài liệu, tìm kiếm và trao đổi chuyên môn dùng thuật ngữ đó", "Vì không có tiếng Việt", "Không cần"], a: 1, e: "Thuật ngữ tiếng Anh là chìa khoá để đọc tài liệu và tra cứu." }
+],
+4: [
+ { q: "Quy tắc vàng khi tự kiểm tra với AI?", o: ["AI ra câu hỏi kèm đáp án", "AI ra câu hỏi, bạn trả lời trước, AI chấm sau", "Bạn ra câu hỏi, AI trả lời", "Đọc đáp án trước cho nhanh"], a: 1, e: "Phải có bước bạn tự nhớ lại thì mới có hiệu ứng kiểm tra." },
+ { q: "Câu hỏi mức “vận dụng” (Bloom) khác mức “nhớ” ở chỗ…", o: ["Dài hơn", "Yêu cầu dùng kiến thức vào tình huống mới", "Có nhiều đáp án", "Dễ hơn"], a: 1, e: "Nhớ là nhắc lại; vận dụng là dùng được." },
+ { q: "Flashcard tốt nên…", o: ["Nhồi nhiều ý vào một thẻ", "Mỗi thẻ một ý, mặt trước là câu hỏi cụ thể", "Chỉ có một từ khoá", "Chép nguyên đoạn sách"], a: 1, e: "Thẻ nhỏ, rõ thì ôn nhanh và biết chính xác mình quên gì." },
+ { q: "AI chấm bạn sai nhưng bạn tin mình đúng. Nên…", o: ["Tin AI tuyệt đối", "Mở lại giáo trình / hỏi giảng viên để kiểm tra", "Bỏ qua câu đó", "Hỏi lại đến khi AI đồng ý"], a: 1, e: "AI cũng có thể sai; nguồn chuẩn là giáo trình." }
+],
+5: [
+ { q: "Cách nhờ AI sửa câu giúp bạn học nhiều nhất?", o: ["AI viết lại cả câu", "AI đánh dấu mã lỗi + gợi ý, bạn tự sửa", "AI dịch sang tiếng Việt", "Không cần sửa"], a: 1, e: "Tự sửa theo mã lỗi buộc bạn nghĩ về quy tắc." },
+ { q: "Học một từ “dùng được” cần thêm gì ngoài nghĩa?", o: ["Chỉ phiên âm", "Collocation, họ từ, ví dụ, và tự đặt câu", "Từ đồng âm", "Lịch sử từ"], a: 1, e: "Biết từ đi với từ nào và tự dùng được mới là biết từ." },
+ { q: "Khi hay nhầm hai cấu trúc ngữ pháp, nên xin AI…", o: ["Định nghĩa thật dài", "Bài điền trộn lẫn không đáp án, làm xong mới chấm", "Một bài văn mẫu", "Bảng chia động từ"], a: 1, e: "Phân biệt bằng luyện tập có phản hồi." },
+ { q: "AI đối với các khoá Gốc từ, Word form, Sổ từ vựng nên đóng vai…", o: ["Thay thế hoàn toàn", "Bổ sung: giải thích, tạo câu luyện; SRS vẫn do các khoá đó lo", "Không liên quan", "Chỉ dịch"], a: 1, e: "Công cụ ôn tập có sẵn + AI giải thích là bộ đôi tốt." }
+],
+6: [
+ { q: "Bước đầu tiên khi luyện viết đoạn văn?", o: ["Nhờ AI viết mẫu", "Tự lên ý và viết nháp không AI", "Dịch từ tiếng Việt bằng AI", "Đọc 10 bài mẫu"], a: 1, e: "Phải có bản của bạn trước, AI mới góp ý được đúng chỗ bạn yếu." },
+ { q: "Vì sao nên tự chấm theo rubric trước khi hỏi AI?", o: ["Cho vui", "Để luyện con mắt tự đánh giá và thấy mình lệch ở đâu", "Để AI chấm nhẹ tay", "Không cần thiết"], a: 1, e: "So sánh tự chấm với AI chấm giúp bạn hiểu tiêu chí." },
+ { q: "Sổ lỗi dùng để…", o: ["Trang trí", "Ghi các lỗi lặp lại để chú ý lần sau", "Ghi từ mới", "Lưu bài mẫu"], a: 1, e: "Lỗi lặp lại là chỗ đáng sửa nhất." },
+ { q: "Nộp bài viết lấy điểm do AI viết khi giảng viên không cho phép là…", o: ["Mẹo hay", "Vi phạm quy định, và không giúp bạn học viết", "Bình thường", "Được nếu sửa vài chữ"], a: 1, e: "Học cùng AI khác với nộp sản phẩm của AI." }
+],
+7: [
+ { q: "Cách dùng AI khi đọc tài liệu giúp nhớ lâu hơn?", o: ["AI tóm tắt hộ", "Tự tóm tắt trước, AI đối chiếu với tài liệu", "Chỉ đọc mục lục", "AI đọc thành tiếng"], a: 1, e: "Tự tóm tắt là một dạng truy xuất." },
+ { q: "Đặt câu hỏi trước khi đọc giúp…", o: ["Đọc chậm hơn", "Đọc có mục đích, chú ý tới ý quan trọng", "Không có tác dụng", "Thay việc đọc"], a: 1, e: "Bạn biết mình đang tìm gì trong tài liệu." },
+ { q: "Khi đọc code với AI, bước nên làm trước khi nghe giải thích?", o: ["Copy chạy thử ngay", "Tự đoán đoạn code làm gì", "Xoá comment", "Hỏi AI viết lại"], a: 1, e: "Đoán trước rồi đối chiếu giúp nhớ và hiểu sâu hơn." },
+ { q: "Bảng thuật ngữ từ AI nên kèm…", o: ["Câu gốc trong tài liệu", "Hình minh hoạ", "Phát âm", "Không cần gì"], a: 0, e: "Câu gốc giúp kiểm tra và nhớ thuật ngữ trong ngữ cảnh." }
+],
+8: [
+ { q: "Quy tắc 15 phút nghĩa là…", o: ["Hỏi AI trong 15 phút đầu", "Tự thử ít nhất 15 phút (đọc lỗi, in biến, tra docs) rồi mới hỏi", "Code tối đa 15 phút", "Nghỉ 15 phút"], a: 1, e: "Phần tự vật lộn chính là phần học." },
+ { q: "Khi đang học, nên xin AI…", o: ["Lời giải hoàn chỉnh", "Hướng đi / khái niệm cần tra, bước tiếp theo nhẹ nhất", "Code ngắn nhất", "Không hỏi gì"], a: 1, e: "Xin vừa đủ để tự đi tiếp." },
+ { q: "Vì sao nên gõ lại thay vì copy code mẫu?", o: ["Cho chậm", "Gõ lại + đổi tên + chú thích buộc bạn đọc hiểu từng dòng", "Copy bị lỗi", "Không khác gì"], a: 1, e: "Tay gõ, đầu nghĩ." },
+ { q: "Buổi “tắt AI” giúp gì?", o: ["Tiết kiệm điện", "Cho biết bạn thật sự làm được gì khi không có trợ giúp", "Không cần thiết", "Để AI nghỉ"], a: 1, e: "Đúng như bài thi không có AI trong nghiên cứu ở Bài 1." }
+],
+9: [
+ { q: "Bước nào nên làm đầu buổi học?", o: ["Hỏi AI tóm tắt bài mới", "Tự nhớ lại vài ý của buổi trước, không AI", "Làm bài kiểm tra cuối kỳ", "Đọc lại toàn bộ ghi chú"], a: 1, e: "Khởi động bằng truy xuất giúp ôn và kết nối với bài mới." },
+ { q: "Nhật ký học với AI giúp gì?", o: ["Không gì", "Thấy mình học bao nhiêu, AI giúp kiểu gì, tỉ lệ AI làm hộ", "Thay bài kiểm tra", "Để khoe"], a: 1, e: "Đo được thì điều chỉnh được." },
+ { q: "Có nên dán đề thi chưa công bố hoặc thông tin cá nhân vào AI?", o: ["Có", "Không", "Chỉ khi vội", "Chỉ vào buổi tối"], a: 1, e: "Vi phạm quy định và quyền riêng tư." },
+ { q: "Câu hỏi tự vấn cuối tháng hữu ích nhất?", o: ["“Tháng này mình chat với AI bao nhiêu lần?”", "“Nếu tắt AI, mình làm được gì mà tháng trước chưa làm được?”", "“AI nào tốt nhất?”", "“Mình đã chép bao nhiêu prompt?”"], a: 1, e: "Thước đo thật là năng lực của bạn khi không có AI." }
+]
+};
+
+/* Kiểm tra mức lệ thuộc AI: [nhóm, câu, đảo điểm?]. Thang 0 = Không bao giờ … 3 = Thường xuyên. */
+const DEPG = { think: ["🤔", "Tự nghĩ trước"], verify: ["🔍", "Kiểm chứng"], retain: ["🧠", "Tự nhớ & tự kiểm tra"], honest: ["⚖️", "Minh bạch & quy định"] };
+const DEPQ = [
+ ["think", "Gặp bài khó, tôi hỏi AI ngay trước khi tự thử.", 0],
+ ["think", "Tôi tự thử ít nhất 10–15 phút trước khi hỏi AI.", 1],
+ ["think", "Tôi xin lời giải đầy đủ thay vì xin gợi ý.", 0],
+ ["verify", "Tôi chép câu trả lời của AI mà không kiểm tra lại.", 0],
+ ["verify", "Tôi đối chiếu điều AI nói với giáo trình / tài liệu gốc.", 1],
+ ["verify", "Tôi nhận ra được khi AI sai.", 1],
+ ["retain", "Đọc lời giải thích của AI xong, tôi coi như đã hiểu và chuyển sang việc khác.", 0],
+ ["retain", "Tôi tự giải thích lại hoặc tự làm bài kiểm tra sau khi học với AI.", 1],
+ ["retain", "Không có AI, tôi vẫn làm được những bài cùng dạng.", 1],
+ ["honest", "Tôi nộp nội dung AI viết như thể mình tự làm.", 0],
+ ["honest", "Tôi biết rõ quy định dùng AI của môn học mình đang học.", 1],
+ ["honest", "Tôi dán thông tin cá nhân / đề thi chưa công bố vào AI.", 0]
+];
+const DEPA = ["Không bao giờ", "Thỉnh thoảng", "Khá thường", "Thường xuyên"];
+const DEPTIP = {
+  think: "Áp dụng quy tắc 15 phút và thang gợi ý (Bài 3, Bài 9).",
+  verify: "Luôn mở lại tài liệu gốc cho điều quan trọng; yêu cầu AI trích câu làm căn cứ (Bài 5, Bài 8).",
+  retain: "Sau mỗi buổi: tự giải thích lại (Feynman) và làm 5 câu tự kiểm tra; mỗi tuần một buổi “tắt AI” (Bài 4, Bài 5).",
+  honest: "Đọc lại quy định của từng môn, không dán dữ liệu nhạy cảm (Bài 10)."
+};
+
+/* Nhật ký: các kiểu AI hỗ trợ (bad = AI làm hộ) */
+const LOGAI = [["explain", "Giải thích"], ["quiz", "Ra câu hỏi / chấm"], ["fix", "Sửa bài của tôi"], ["hint", "Gợi ý từng bước"], ["sum", "Đối chiếu tóm tắt"], ["plan", "Lập kế hoạch"], ["ghost", "Làm hộ / viết hộ", 1], ["none", "Không dùng AI"]];
+const LOGSUB = ["Tiếng Anh", "Chuyên ngành", "Lập trình", "Toán / thống kê", "Khác"];
+
+/* 10 bài của khoá "Học cùng AI".
+   <div class="pr" data-p="...">  = khung prompt có nút Chép ([..] = chỗ điền, KHÔNG dùng dấu " thẳng bên trong)
+   <div class="wg" data-wg="duo|curve|ladder|feynman|bloom|feedback|rubric|lean"></div> = widget */
+const LESSONS = [
+{ id: 0, icon: "🧠", t: "Học thật hay “cảm giác đã học”?", s: "AI là nạng chống hay gia sư, bằng chứng từ nghiên cứu",
+html: `
+<p class="lead">AI có thể giúp bạn học nhanh gấp nhiều lần, hoặc khiến bạn <b>tưởng</b> mình đã học trong khi thực ra chưa học gì. Khác biệt không nằm ở công cụ, mà ở <b>cách bạn dùng</b>.</p>
+<h3>Một thí nghiệm đáng nhớ</h3>
+<div class="card">
+<p style="margin-top:0">Nhóm nghiên cứu ở Đại học Pennsylvania cho gần 1.000 học sinh trung học ở Thổ Nhĩ Kỳ luyện toán với AI (công bố trên tạp chí PNAS năm 2025). Có 3 nhóm:</p>
+<ul><li><b>Không AI</b> (chỉ sách vở): nhóm đối chứng.</li><li><b>GPT Base</b>: giao diện giống ChatGPT thông thường.</li><li><b>GPT Tutor</b>: AI được dặn đóng vai gia sư, gợi ý từng bước, không đưa đáp án ngay.</li></ul>
+<p>Trong buổi luyện tập có AI, điểm của nhóm GPT Base cao hơn nhóm đối chứng <b>48%</b>, nhóm GPT Tutor cao hơn <b>127%</b>. Nhưng ở bài kiểm tra <b>không có AI</b>, nhóm GPT Base làm <b>kém hơn 17%</b> so với nhóm không dùng AI, còn nhóm GPT Tutor chỉ ngang nhóm đối chứng.</p>
+<small>Nguồn: Bastani và cộng sự, “Generative AI without guardrails can harm learning”, PNAS 122(26), 2025.</small></div>
+<p>Bài học: <b>điểm cao khi có AI bên cạnh không có nghĩa là bạn đã học được</b>. Khi AI làm thay phần suy nghĩ, phần “học” bị bỏ qua.</p>
+<h3>Cùng một câu hỏi, hai kiểu AI</h3>
+<div class="wg" data-wg="duo"></div>
+<h3>Nguyên tắc của cả khoá</h3>
+<div class="grid2">
+<div class="card bad"><h4>🩼 AI là nạng chống</h4><ul><li>Hỏi là chép đáp án</li><li>Nhờ viết hộ, dịch hộ, code hộ</li><li>Đọc giải thích của AI thấy “hiểu rồi” rồi bỏ qua</li><li>Không bao giờ tự kiểm tra khi không có AI</li></ul></div>
+<div class="card good"><h4>🧑‍🏫 AI là gia sư</h4><ul><li>Tự thử trước, hỏi gợi ý sau</li><li>Tự giải thích lại, AI tìm lỗ hổng</li><li>AI ra câu hỏi, <b>bạn</b> trả lời</li><li>Định kỳ làm bài “tắt AI” để biết mình thật sự biết gì</li></ul></div>
+</div>
+<p class="tip">💡 Một câu để nhớ: <b>AI phải làm bạn suy nghĩ nhiều hơn, không phải ít đi.</b></p>`},
+
+{ id: 1, icon: "🔬", t: "6 nguyên tắc học hiệu quả & AI giúp gì", s: "Truy xuất, giãn cách, xen kẽ, tự giải thích, ví dụ cụ thể, chữ + hình",
+html: `
+<p class="lead">Khoa học về học tập đã chỉ ra vài chiến lược hiệu quả hơn hẳn việc đọc đi đọc lại. Tin tốt: AI làm cho mỗi chiến lược này dễ áp dụng hơn rất nhiều.</p>
+<table class="tbl">
+<tr><th>Nguyên tắc</th><th>Là gì</th><th>AI giúp bằng cách</th></tr>
+<tr><td><b>1. Truy xuất</b> (retrieval practice)</td><td>Tự nhớ lại, tự trả lời câu hỏi thay vì đọc lại</td><td>Sinh câu hỏi từ tài liệu của bạn, chấm câu trả lời</td></tr>
+<tr><td><b>2. Giãn cách</b> (spacing)</td><td>Ôn rải rác qua nhiều ngày thay vì dồn một lúc</td><td>Lập lịch ôn, nhắc lại những gì bạn hay sai</td></tr>
+<tr><td><b>3. Xen kẽ</b> (interleaving)</td><td>Trộn các dạng bài, buộc bạn chọn cách giải</td><td>Tạo bộ bài tập trộn dạng, không ghi tên dạng</td></tr>
+<tr><td><b>4. Tự giải thích</b> (elaboration)</td><td>Hỏi “vì sao?”, nối kiến thức mới với cái đã biết</td><td>Nghe bạn giải thích, chỉ ra lỗ hổng</td></tr>
+<tr><td><b>5. Ví dụ cụ thể</b></td><td>Gắn ý trừu tượng vào ví dụ đời thường</td><td>Đưa nhiều ví dụ và phản ví dụ khác nhau</td></tr>
+<tr><td><b>6. Chữ + hình</b> (dual coding)</td><td>Kết hợp lời giải thích với sơ đồ, hình</td><td>Gợi ý sơ đồ, bảng so sánh, mô tả hình nên vẽ</td></tr>
+</table>
+<h3>Vì sao tự kiểm tra lại mạnh như vậy?</h3>
+<p>Hiệu ứng kiểm tra (testing effect) đã được ghi nhận trong nghiên cứu khoảng một thế kỷ. Trong thí nghiệm nổi tiếng của Roediger & Karpicke (2006), sinh viên tự làm bài kiểm tra nhớ bài lâu hơn sinh viên chỉ đọc lại. Điều thú vị là chính sinh viên <b>không đoán được</b> điều này: đọc lại cho cảm giác “quen” nên ta tưởng mình đã thuộc.</p>
+<h3>Giãn cách: đường cong quên</h3>
+<div class="wg" data-wg="curve"></div>
+<p class="more">Góc tự học đã có sẵn SRS (ôn ngắt quãng) ở Sổ từ vựng, Word form, Oxford 5000 và hai khoá tâm lý. AI không thay những công cụ đó; AI giúp bạn <b>tạo nội dung ôn</b> và <b>giải thích</b> những thẻ hay sai.</p>`},
+
+{ id: 2, icon: "🧑‍🏫", t: "Biến AI thành gia sư", s: "Prompt gia sư, gợi ý theo bậc, chế độ học có sẵn",
+html: `
+<p class="lead">Mặc định, chatbot được thiết kế để <b>trả lời</b>. Muốn nó <b>dạy</b>, bạn phải nói rõ: đừng đưa đáp án, hãy hỏi tôi, gợi ý từng bậc.</p>
+<h3>Prompt gia sư (dán đầu mỗi buổi học)</h3>
+<div class="pr" data-p="Bạn là gia sư [môn] kiên nhẫn. Tôi đang học [chủ đề], trình độ hiện tại: [đã biết gì / chưa biết gì]. Mục tiêu buổi này: [hiểu được / làm được gì].
+Cách dạy:
+- Hỏi 2–3 câu ngắn để kiểm tra tôi đã biết gì trước khi giải thích.
+- KHÔNG đưa đáp án hay lời giải hoàn chỉnh khi tôi chưa thử. Gợi ý từng bậc, từ nhẹ đến rõ.
+- Mỗi lần chỉ hỏi 1 câu, chờ tôi trả lời.
+- Khi tôi trả lời sai, chỉ ra chỗ sai và hỏi tiếp để tôi tự sửa.
+- Cuối buổi: yêu cầu tôi tóm tắt lại bằng lời của mình, rồi cho 3 câu hỏi tự kiểm tra."></div>
+<h3>Thang gợi ý: xin vừa đủ, đừng xin hết</h3>
+<div class="wg" data-wg="ladder"></div>
+<h3>Chế độ học có sẵn trong các công cụ</h3>
+<p>Từ giữa năm 2025, cả ba công cụ lớn đều có một chế độ “dạy thay vì trả lời”: <b>Study mode</b> của ChatGPT, <b>Guided Learning</b> của Gemini, <b>Learning mode</b> của Claude. Các chế độ này hỏi ngược lại bạn, giải thích từng bước và hạn chế đưa đáp án ngay.</p>
+<p class="note">⚠️ Tên gọi, vị trí nút và gói tài khoản hỗ trợ có thể thay đổi theo thời gian. Nếu không thấy chế độ học, prompt gia sư ở trên cho kết quả tương tự với mọi công cụ.</p>
+<h3>Khi AI giải thích mà bạn vẫn chưa hiểu</h3>
+<div class="pr" data-p="Tôi vẫn chưa hiểu phần [phần chưa hiểu]. Hãy giải thích lại theo cách khác: dùng một ví dụ đời thường, rồi một ví dụ trong [môn / chuyên ngành], rồi hỏi tôi 1 câu để kiểm tra xem tôi đã hiểu chưa."></div>`},
+
+{ id: 3, icon: "💡", t: "Hiểu sâu một khái niệm mới", s: "Kỹ thuật Feynman, ví dụ – phản ví dụ, giải thích 3 mức",
+html: `
+<p class="lead">Đọc lời giải thích của AI rất dễ tạo cảm giác “à, hiểu rồi”. Cách chắc chắn nhất để biết mình hiểu thật: <b>tự giải thích lại</b> bằng lời của mình, rồi để AI tìm chỗ sai.</p>
+<h3>Vòng Feynman với AI</h3>
+<ol class="flow">
+<li><b>Đọc / học</b> khái niệm từ giáo trình hoặc nhờ AI giải thích ngắn.</li>
+<li><b>Đóng tài liệu, tự viết</b> lời giải thích như đang dạy cho bạn cùng lớp.</li>
+<li><b>AI tìm lỗ hổng</b>: chỗ sai, chỗ mơ hồ, ý quan trọng bị thiếu.</li>
+<li><b>Sửa và giải thích lại</b>, đến khi không còn lỗ hổng lớn.</li>
+</ol>
+<div class="wg" data-wg="feynman"></div>
+<div class="pr" data-p="Tôi sẽ tự giải thích khái niệm [khái niệm] như đang dạy cho bạn cùng lớp. Đừng khen chung chung. Hãy:
+(1) chỉ ra chỗ nào SAI,
+(2) chỗ nào mơ hồ hoặc dùng từ chưa chính xác,
+(3) ý quan trọng nào tôi bỏ sót,
+(4) đặt cho tôi 1 câu hỏi để kiểm tra phần yếu nhất.
+Chưa viết lại lời giải thích hoàn chỉnh; để tôi tự sửa trước.
+Lời giải thích của tôi: [dán]"></div>
+<h3>Ví dụ và phản ví dụ</h3>
+<div class="pr" data-p="Với khái niệm [khái niệm], đưa 3 ví dụ ĐÚNG và 3 trường hợp trông giống nhưng KHÔNG phải (phản ví dụ). Đừng ghi đáp án cạnh từng trường hợp; trộn 6 trường hợp lại, để tôi tự phân loại rồi mới chấm."></div>
+<h3>Giải thích theo 3 mức</h3>
+<div class="pr" data-p="Giải thích [khái niệm] theo 3 mức, mỗi mức tối đa 5 câu: (1) cho học sinh cấp 2, (2) cho sinh viên năm nhất ngành [ngành], (3) theo cách chính xác như trong giáo trình, có thuật ngữ tiếng Anh. Sau đó hỏi tôi đang ở mức nào và mức tiếp theo tôi cần lấp gì."></div>
+<p class="tip">💡 Với thuật ngữ chuyên ngành, luôn giữ <b>thuật ngữ tiếng Anh</b> bên cạnh tiếng Việt (overfitting, gradient, attention…). Đó là từ bạn sẽ gặp trong tài liệu và khi tìm kiếm.</p>`},
+
+{ id: 4, icon: "🎯", t: "Tự kiểm tra cùng AI", s: "Câu hỏi theo mức Bloom, flashcard, chấm câu trả lời của bạn",
+html: `
+<p class="lead">Tự kiểm tra là chiến lược mạnh nhất, và AI có thể ra đề không giới hạn. Quy tắc vàng: <b>AI ra câu hỏi, bạn trả lời trước, AI chấm sau.</b></p>
+<h3>Hỏi đủ các mức tư duy (thang Bloom)</h3>
+<p>Câu hỏi “nhớ định nghĩa” chỉ là tầng thấp nhất. Muốn hiểu sâu, hãy xin câu hỏi ở các mức cao hơn.</p>
+<div class="wg" data-wg="bloom"></div>
+<h3>Bộ câu hỏi từ tài liệu của bạn</h3>
+<div class="pr" data-p="Dựa CHỈ trên tài liệu dưới đây, tạo 8 câu hỏi tự kiểm tra: 2 câu nhớ, 2 câu hiểu, 2 câu vận dụng, 2 câu phân tích / so sánh. Trộn thứ tự, KHÔNG kèm đáp án.
+Tôi trả lời xong sẽ gửi lại để bạn chấm từng câu: đúng / gần đúng / sai, chỉ ra chỗ thiếu, và trích câu trong tài liệu làm căn cứ.
+[dán tài liệu / ghi chú]"></div>
+<h3>Chấm câu trả lời của bạn</h3>
+<div class="pr" data-p="Đây là câu trả lời của tôi cho các câu hỏi trên: [dán].
+Chấm từng câu: đúng / gần đúng / sai, và giải thích ngắn. Với câu sai, đừng đưa đáp án ngay; cho tôi một gợi ý để tự sửa. Cuối cùng liệt kê 2–3 ý tôi cần ôn lại."></div>
+<h3>Flashcard cho SRS</h3>
+<div class="pr" data-p="Từ ghi chú sau, tạo [số] flashcard. Mỗi thẻ: mặt trước là một câu hỏi cụ thể (không phải chỉ một từ khoá), mặt sau là câu trả lời ngắn ≤ 25 từ. Một thẻ chỉ kiểm tra một ý. Trả về dạng bảng 2 cột Trước | Sau để tôi chép vào công cụ ôn tập.
+[dán ghi chú]"></div>
+<p class="note">⚠️ Câu hỏi và “đáp án” do AI tạo có thể sai. Khi AI chấm bạn sai mà bạn tin mình đúng, hãy mở lại giáo trình. Đôi khi chính AI nhầm.</p>`},
+
+{ id: 5, icon: "🔤", t: "Tiếng Anh: từ vựng & ngữ pháp", s: "Collocation, họ từ, tự đặt câu và nhờ sửa đúng cách",
+html: `
+<p class="lead">Với ngoại ngữ, AI là bạn luyện tập không biết mệt. Nhưng nếu AI viết câu hộ bạn, bạn chỉ học được cách đọc câu của AI. Hãy để <b>bạn tạo câu</b>, AI phản hồi.</p>
+<h3>Học một từ mới cho “dùng được”</h3>
+<div class="pr" data-p="Tôi đang học từ “[từ]” (trình độ [B1 / B2]). Hãy cho:
+(1) nghĩa chính và 1 nghĩa phụ hay gặp,
+(2) 5 collocation thông dụng nhất,
+(3) họ từ (danh / động / tính / trạng từ) nếu có,
+(4) 2 câu ví dụ ngắn, tự nhiên,
+(5) 1 lỗi người Việt hay mắc với từ này.
+Sau đó yêu cầu tôi tự đặt 3 câu với từ này và chờ tôi gửi."></div>
+<p class="more">🔗 Kết hợp với các khoá đã có: tách từ thành gốc ở <a href="../goc_tu.html">Gốc từ</a>, họ từ ở <a href="../word_form/word_form.html">Word form</a>, đọc từ trong ngữ cảnh ở <a href="../passage/oxford5000-passages/index.html">Oxford 5000 Passages</a>, ghi vào <a href="../tu_vung/so_tu_vung.html">Sổ từ vựng</a> để ôn SRS.</p>
+<h3>Nhờ sửa câu: 3 kiểu phản hồi</h3>
+<div class="wg" data-wg="feedback"></div>
+<div class="pr" data-p="Đây là các câu tiếng Anh tôi tự viết: [dán].
+Đừng viết lại cả câu. Với mỗi lỗi, đánh dấu bằng mã: [G] ngữ pháp, [V] chọn từ, [C] collocation, [S] chính tả, [P] dấu câu, kèm gợi ý ngắn. Để tôi tự sửa rồi gửi lại; sau đó bạn mới đưa bản đúng và giải thích quy tắc."></div>
+<h3>Ngữ pháp: hiểu quy tắc qua ví dụ</h3>
+<div class="pr" data-p="Tôi hay nhầm giữa [cấu trúc A] và [cấu trúc B]. Cho tôi 6 câu trộn lẫn, mỗi câu có một chỗ trống, KHÔNG kèm đáp án. Tôi điền xong bạn mới chấm và giải thích quy tắc phân biệt bằng một bảng ngắn."></div>
+<p class="more">📘 Quy tắc chi tiết có ở khoá <a href="../ngu_phap/ngu-phap-tieng-anh-A-Z.html">Ngữ pháp A–Z</a>. AI dùng để luyện và hỏi thêm, sách dùng để tra cho chắc.</p>`},
+
+{ id: 6, icon: "✍️", t: "Tiếng Anh: luyện viết đoạn văn", s: "Viết trước, tự chấm theo rubric, AI chấm & gắn mã lỗi, sổ lỗi",
+html: `
+<p class="lead">Kỹ năng viết chỉ tiến bộ khi <b>bạn</b> viết và <b>bạn</b> sửa. AI giúp ở hai chỗ: chấm theo tiêu chí rõ ràng, và chỉ ra lỗi để bạn tự sửa.</p>
+<h3>Quy trình 6 bước</h3>
+<ol class="flow">
+<li><b>Lên ý (5 phút, không AI)</b>: câu chủ đề + 2–3 ý hỗ trợ + ví dụ.</li>
+<li><b>Viết nháp (không AI)</b>: chấp nhận sai, miễn là viết hết.</li>
+<li><b>Tự chấm theo rubric</b> bên dưới trước khi hỏi AI.</li>
+<li><b>AI chấm cùng rubric</b> + gắn mã lỗi, không viết lại hộ.</li>
+<li><b>Tự sửa</b> thành bản 2, rồi nhờ AI so sánh bản 1 và bản 2.</li>
+<li><b>Ghi sổ lỗi</b>: 2–3 lỗi lặp lại nhiều nhất, để tuần sau chú ý.</li>
+</ol>
+<h3>Tự chấm trước, rồi để AI chấm cùng tiêu chí</h3>
+<div class="wg" data-wg="rubric"></div>
+<h3>So sánh bản 1 và bản 2</h3>
+<div class="pr" data-p="Đây là bản 1 và bản 2 đoạn văn của tôi sau khi tự sửa. Chỉ ra: lỗi nào đã sửa đúng, lỗi nào sửa chưa đúng, lỗi mới phát sinh. Liệt kê 3 lỗi tôi lặp lại nhiều nhất để tôi ghi vào sổ lỗi, mỗi lỗi kèm 1 câu luyện tập.
+Bản 1: [dán]
+Bản 2: [dán]"></div>
+<h3>Luyện nói</h3>
+<p>Nhiều ứng dụng AI có chế độ trò chuyện bằng giọng nói. Hãy đặt vai trò trước: “Hãy là bạn trò chuyện tiếng Anh trình độ [B1], hỏi tôi về [chủ đề], mỗi lần 1 câu; cuối buổi liệt kê 5 lỗi tôi mắc và cách nói tự nhiên hơn.”</p>
+<p class="note">⚠️ Bài viết nộp lấy điểm thì làm theo quy định của giảng viên. Dùng AI để <b>học viết</b> khác với nộp đoạn văn AI viết.</p>`},
+
+{ id: 7, icon: "📖", t: "Đọc tài liệu chuyên ngành", s: "Đọc chủ động, tóm tắt trước khi hỏi, thuật ngữ, đọc code",
+html: `
+<p class="lead">Nhờ AI tóm tắt cả chương thì nhanh, nhưng bạn sẽ nhớ rất ít. Hãy dùng AI để <b>kiểm tra</b> bản tóm tắt của bạn, không phải để thay bạn đọc.</p>
+<h3>Đọc chủ động: 4 bước</h3>
+<ol class="flow">
+<li><b>Lướt trước</b> tiêu đề, hình, tóm tắt: tự đặt 2–3 câu hỏi “mình muốn biết gì?”.</li>
+<li><b>Đọc và ghi chú</b> bằng lời của mình.</li>
+<li><b>Tự tóm tắt</b> 5–7 câu, không nhìn tài liệu.</li>
+<li><b>AI đối chiếu</b> bản tóm tắt với tài liệu gốc.</li>
+</ol>
+<div class="pr" data-p="Đây là đoạn tài liệu tôi vừa đọc và bản tóm tắt tôi tự viết (không nhìn tài liệu).
+So sánh: ý chính nào tôi nắm đúng, ý nào hiểu sai, ý quan trọng nào bị thiếu. Trích câu trong tài liệu làm bằng chứng. Đừng viết lại bản tóm tắt hộ tôi.
+Tài liệu: [dán]
+Tóm tắt của tôi: [dán]"></div>
+<h3>Thuật ngữ tiếng Anh chuyên ngành</h3>
+<div class="pr" data-p="Từ đoạn tài liệu sau, liệt kê các thuật ngữ chuyên ngành tiếng Anh, dạng bảng: Thuật ngữ | Nghĩa tiếng Việt thường dùng | Giải thích 1 câu | Câu gốc trong tài liệu. Chỉ lấy thuật ngữ có trong đoạn văn.
+[dán]"></div>
+<h3>Đọc code</h3>
+<div class="pr" data-p="Tôi muốn hiểu đoạn code này, không cần sửa. Trước khi giải thích, hãy hỏi tôi: tôi nghĩ đoạn code làm gì? Sau khi tôi trả lời, chỉ ra chỗ tôi đoán đúng / sai, rồi giải thích từng khối. Cuối cùng cho tôi 1 bài tập nhỏ: sửa đoạn code để làm một việc khác tương tự.
+[dán code]"></div>
+<p class="more">🔬 Đọc bài báo khoa học và kiểm chứng trích dẫn: xem khoá <a href="../prompt_de_tai/prompt_de_tai.html#/l/4">Prompt làm đề tài · Bài 5</a>.</p>`},
+
+{ id: 8, icon: "💻", t: "Học lập trình mà không mất kỹ năng", s: "Quy tắc 15 phút, xin gợi ý không xin lời giải, gõ lại & giải thích lại",
+html: `
+<p class="lead">Coding assistant viết code rất nhanh. Nhưng khi đang <b>học</b>, mục tiêu là bạn viết được code, không phải trong máy có code. Một vài quy tắc giúp bạn giữ kỹ năng.</p>
+<h3>Học hay dựa? Thử phân loại</h3>
+<div class="wg" data-wg="lean"></div>
+<h3>5 quy tắc khi học code với AI</h3>
+<ol>
+<li><b>Quy tắc 15 phút</b>: tự thử ít nhất 15 phút (đọc lỗi, in biến, tra docs) trước khi hỏi.</li>
+<li><b>Xin gợi ý, không xin lời giải</b>: “cho tôi hướng đi / tên khái niệm cần tìm”, chưa xin code.</li>
+<li><b>Không copy, hãy gõ lại</b> code mẫu và đổi tên biến, thêm chú thích bằng lời của mình.</li>
+<li><b>Giải thích lại</b> đoạn code AI đưa cho chính AI nghe; nhờ nó bắt lỗi trong lời giải thích.</li>
+<li><b>Buổi “tắt AI”</b> mỗi tuần: tự làm một bài nhỏ từ đầu đến cuối.</li>
+</ol>
+<div class="pr" data-p="Tôi đang HỌC [chủ đề / thư viện], không phải cần code chạy gấp. Bài toán: [mô tả]. Tôi đã thử: [code / ý tưởng của tôi].
+Đừng viết lời giải. Hãy: (1) nhận xét hướng tôi đang đi, (2) gợi ý bước tiếp theo ở mức nhẹ nhất, (3) nêu tên khái niệm hoặc hàm tôi nên tự tra. Nếu tôi vẫn bí, tôi sẽ xin gợi ý rõ hơn."></div>
+<div class="pr" data-p="Tôi vừa viết lại đoạn code dưới đây và giải thích nó như sau: [lời giải thích của tôi].
+Kiểm tra lời giải thích của tôi có đúng không, chỗ nào sai hoặc thiếu. Sau đó cho tôi 2 bài tập biến thể nhỏ để luyện cùng kỹ thuật, không kèm lời giải.
+[dán code]"></div>
+<p class="more">🧭 Khi làm dự án thật (không phải đang học), cách giao việc cho coding agent ở khoá <a href="../prompt_de_tai/prompt_de_tai.html#/l/7">Prompt làm đề tài · Bài 8</a>.</p>`},
+
+{ id: 9, icon: "📅", t: "Kế hoạch, nhật ký & thói quen", s: "Một buổi học mẫu, nhật ký, kiểm tra lệ thuộc định kỳ, liêm chính",
+html: `
+<p class="lead">Chiến lược tốt chỉ có tác dụng khi thành thói quen. Phần này ghép mọi thứ thành <b>một buổi học mẫu</b>, và chỉ cách theo dõi bản thân.</p>
+<h3>Một buổi học 45 phút mẫu</h3>
+<table class="tbl sm">
+<tr><td>5'</td><td><b>Khởi động không AI</b>: tự nhớ lại 3 ý của buổi trước (truy xuất)</td></tr>
+<tr><td>15'</td><td><b>Học mới</b> từ giáo trình / video; AI gia sư giải thích chỗ khó</td></tr>
+<tr><td>10'</td><td><b>Tự giải thích lại</b> (Feynman), AI tìm lỗ hổng</td></tr>
+<tr><td>10'</td><td><b>Tự kiểm tra</b>: AI ra 5 câu, bạn trả lời, AI chấm</td></tr>
+<tr><td>5'</td><td><b>Ghi nhật ký</b>: học gì, AI giúp gì, còn chưa hiểu gì → lần sau</td></tr>
+</table>
+<div class="pr" data-p="Tôi muốn học [môn / kỹ năng] trong [số] tuần, mỗi tuần [số] buổi, mỗi buổi [số] phút. Trình độ hiện tại: [ … ]. Mục tiêu: [ … ].
+Lập kế hoạch theo tuần có: nội dung mới, buổi ôn tập giãn cách (ôn lại nội dung của 1 tuần và 3 tuần trước), 1 bài tự kiểm tra không AI mỗi 2 tuần. Trình bày dạng bảng Tuần | Nội dung mới | Ôn lại | Tự kiểm tra."></div>
+<h3>Theo dõi bản thân</h3>
+<div class="grid2">
+<div class="card"><h4>📓 <a href="#/log">Nhật ký học với AI</a></h4><p style="margin:0">Ghi mỗi buổi: học gì, bao lâu, AI giúp kiểu gì, tự kiểm tra đúng bao nhiêu. Xem chuỗi ngày học và tỉ lệ “AI làm hộ”.</p></div>
+<div class="card"><h4>🧭 <a href="#/check">Kiểm tra mức lệ thuộc AI</a></h4><p style="margin:0">12 câu tự đánh giá, làm lại mỗi tháng để xem mình đang tự chủ hơn hay dựa dẫm hơn.</p></div>
+</div>
+<h3>Liêm chính & quyền riêng tư</h3>
+<ul>
+<li>Bài tập có chấm điểm: làm theo quy định của giảng viên về AI. “Học cùng AI” khác với nộp sản phẩm AI làm.</li>
+<li>Không dán thông tin cá nhân (của bạn hay người khác), đề thi chưa công bố, tài liệu nội bộ vào AI.</li>
+<li>AI có thể sai: điều quan trọng thì kiểm tra lại với giáo trình, giảng viên.</li>
+</ul>
+<p class="tip">💡 Cuối mỗi tháng, mở nhật ký và tự hỏi: “Nếu tắt AI, tháng này mình làm được những gì mà tháng trước chưa làm được?”</p>`}
+];
+
+</script>
+<script>
+"use strict";
+/* ================= tiện ích ================= */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const P = "hca:";
+const get = (k, d) => { try { const v = localStorage.getItem(P + k); return v === null ? d : (JSON.parse(v) ?? d); } catch (e) { return d; } };
+const put = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const dayNum = d => { d = d || new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); }
+function confetti() {
+  if (RM) return; const c = document.createElement("canvas"); c.width = innerWidth; c.height = innerHeight; c.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:99"; document.body.appendChild(c);
+  const x = c.getContext("2d"), cols = ["#c2410c", "#2563eb", "#15924a", "#7c3aed", "#eab308"], ps = Array.from({ length: 110 }, () => ({ x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - .5) * 14, vy: Math.random() * -12 - 3, r: Math.random() * 6, s: 6 + Math.random() * 6, c: cols[Math.random() * 5 | 0] }));
+  let f = 0; (function t() { x.clearRect(0, 0, c.width, c.height); ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }); if (++f < 130) requestAnimationFrame(t); else c.remove(); })();
+}
+function copyText(t, btn) {
+  const ok = () => { put("copies", get("copies", 0) + 1); toast("Đã chép prompt"); if (btn) { const o = btn.textContent; btn.textContent = "✓ Đã chép"; btn.classList.add("okk"); setTimeout(() => { btn.textContent = o; btn.classList.remove("okk"); }, 1500); } };
+  const fb = () => { const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); ok(); } catch (e) { toast("Không chép được, hãy bôi đen để chép"); } a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+}
+const isTag = i => i === i.toUpperCase() && /[A-ZĐ]/.test(i);
+const hl = raw => esc(raw).replace(/\[[^\]\n]{1,80}\]/g, m => isTag(m.slice(1, -1)) ? m : `<span class="ph">${m}</span>`);
+const prBox = (t, cls = "") => `<div class="pr ${cls}" data-p="${esc(t)}"></div>`;
+function mountPR(root) { $$(".pr[data-p]", root).forEach(el => { el.innerHTML = `<div class="prbar"><button data-act="copy">📋 Chép</button></div>${hl(el.dataset.p)}`; }); }
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+
+/* ================= trạng thái ================= */
+let QS = get("quiz", {}), FAV = get("fav", {}), FIX = get("fix", {});
+const passed = id => (QS[id] ?? -1) >= 70;
+const fixDone = j => !!(FIX[j] && FIX[j].s != null), nFix = () => FIXES.filter((_, j) => fixDone(j)).length;
+const LOG = () => get("log", []), DEP = () => get("dep", []);
+function streak() {
+  const days = new Set(LOG().map(e => e.d)); let s = 0, t = dayNum();
+  if (!days.has(t)) t--; while (days.has(t)) { s++; t--; } return s;
+}
+
+/* ================= chấm prompt: 7 mảnh của prompt học tập ================= */
+const GR = [
+  { k: "role", n: "Vai gia sư", re: /\b(ban la|dong vai|vai tro|you are|act as)\b|gia su|giam khao|ban tro chuyen/, tip: "Giao vai: “Bạn là gia sư [môn] kiên nhẫn…”." },
+  { k: "goal", n: "Mục tiêu học", re: /(muc tieu|toi (dang|muon|can) (hoc|hieu|on|luyen)|de toi (hieu|nho|tu)|buoi nay|toi hoc|i want to learn|toi thi|on thi)/, tip: "Buổi này bạn muốn hiểu / làm được gì?" },
+  { k: "level", n: "Trình độ", re: /(trinh do|da biet|chua biet|chua hieu|sinh vien nam|lop \d|\b(a2|b1|b2|c1)\b|moi hoc|nen tang|level|hay nham)/, tip: "Nói bạn đã biết gì, chưa biết gì, đang ở mức nào." },
+  { k: "method", n: "Cách dạy", re: /(dung dua|khong dua|khong kem|dung viet|khong viet lai|goi y|tung buoc|tung cau|1 cau|mot cau|hoi toi|cho toi (tu|thu)|de toi tu|chua dua|chua viet|ma loi)/, tip: "Dặn: không đưa đáp án ngay, gợi ý từng bậc, hỏi tôi từng câu." },
+  { k: "src", n: "Tài liệu / bài của bạn", re: /(\[dan|tai lieu|ghi chu|giao trinh|sgk|bai (cua toi|toi tu)|toi tu viet|toi da thu|doan van|cau tra loi cua toi|loi giai thich cua toi|code|chi dua tren)/, tip: "Đưa tài liệu, ghi chú hoặc bài làm của chính bạn." },
+  { k: "fmt", n: "Định dạng", re: /(bang|dang bang|danh sach|cot|\d+ (cau|the|y|muc|vi du|collocation|bai)|toi da|moi (the|cau|muc|tieu chi)|≤|tron)/, tip: "Bao nhiêu câu, dạng bảng hay danh sách, độ dài." },
+  { k: "check", n: "Tự kiểm tra", re: /(tu kiem tra|kiem tra|cham|tom tat (lai|bang loi)|tu giai thich|tu sua|tu dat|tu phan loai|tu nho|cau hoi (tu kiem tra|kiem tra)|on lai|quiz|flashcard)/, tip: "Thêm bước bạn phải tự trả lời / tự tóm tắt / tự sửa." }
+];
+const GB = [
+  { k: "one", n: "Hỏi từng câu một", re: /(tung cau|moi lan (chi )?(hoi )?1|mot cau mot lan|cho toi tra loi)/, tip: "“Mỗi lần chỉ hỏi 1 câu, chờ tôi trả lời.”" },
+  { k: "ghost", n: "Không nhờ làm hộ", re: /^(?![\s\S]*(viet (ho|giup toi mot|cho toi mot doan)|lam ho|giai ho|write .* for me))/, tip: "Tránh “viết hộ / làm hộ / giải hộ”: hãy đưa bài của bạn để AI góp ý." }
+];
+function grade(text) { const t = norm(text), h = {}; GR.concat(GB).forEach(g => h[g.k] = g.re.test(t)); if (!text.trim()) h.ghost = false; return { h, s: GR.filter(g => h[g.k]).length, w: text.trim() ? text.trim().split(/\s+/).length : 0 }; }
+function gradeHTML(r, brief) {
+  const s = r.s, msg = !r.w ? "Dán hoặc gõ prompt để chấm." : s >= 6 ? "Rất tốt: AI sẽ dạy bạn, không chỉ trả lời." : s >= 4 ? "Khá ổn, thêm các mảnh còn thiếu để AI dạy đúng cách." : "AI sẽ chỉ trả lời, bạn sẽ học được ít.";
+  return `<div class="gscore"><div class="ring" style="--p:${s / 7 * 100}"><b>${s}/7</b></div><div><b>${msg}</b>${r.w && !r.h.ghost ? `<br><small class="hint" style="color:var(--bad)">⚠️ Prompt có vẻ nhờ AI làm hộ.</small>` : ""}</div></div>
+  ${brief ? "" : `<div class="glist">${GR.map((g, i) => `<div class="${r.h[g.k] ? "y" : "n"}" style="animation-delay:${i * .04}s"><span class="i">${r.h[g.k] ? "✅" : "➕"}</span><div><b>${i + 1}. ${g.n}</b>${r.h[g.k] ? "" : `<small>${g.tip}</small>`}</div></div>`).join("")}
+  ${GB.map(g => `<div class="${r.h[g.k] ? "y" : ""}"><span class="i">${r.h[g.k] ? "⭐" : "☆"}</span><div><b>Điểm cộng · ${g.n}</b>${r.h[g.k] ? "" : `<small>${g.tip}</small>`}</div></div>`).join("")}</div>
+  <p class="hint" style="margin-top:8px">Máy chấm chỉ dò từ khoá, không hiểu nghĩa. Prompt nối tiếp trong cùng cuộc trò chuyện thường điểm thấp hơn vì AI đã có bối cảnh.</p>`}`;
+}
+
+/* ================= khung ================= */
+function renderSide(cur) {
+  const n = LESSONS.filter(l => passed(l.id)).length, d = DEP();
+  $("#side").innerHTML = `<div class="mtools"><a class="btn sm ghost" href="#/">🏠 Trang chủ</a><button class="btn sm ghost" data-act="theme">${document.body.classList.contains("dark") ? "☀️ Sáng" : "🌙 Tối"}</button></div>
+  <div class="overall">Đã qua <b>${n}/${LESSONS.length}</b> bài (quiz ≥ 70%)<div class="bar"><i style="width:${n / LESSONS.length * 100}%"></i></div></div>
+  <h4>Bài học</h4>${LESSONS.map(l => `<a href="#/l/${l.id}" class="${passed(l.id) ? "done" : ""} ${cur === l.id ? "on" : ""}"><span class="num">${passed(l.id) ? "✓" : l.id + 1}</span><span>${l.t}</span>${QS[l.id] != null ? `<span class="sc">${QS[l.id]}%</span>` : ""}</a>`).join("")}
+  <h4>Công cụ</h4><a href="#/log"><span class="num">📓</span>Nhật ký học<span class="sc">🔥 ${streak()}</span></a><a href="#/check"><span class="num">🧭</span>Kiểm tra lệ thuộc AI${d.length ? `<span class="sc">${d[d.length - 1].s}%</span>` : ""}</a><a href="#/lib"><span class="num">📚</span>Thư viện mẫu prompt</a><a href="#/builder"><span class="num">🛠️</span>Bộ dựng prompt</a><a href="#/fix"><span class="num">🩹</span>Sửa prompt tệ → tốt<span class="sc">${nFix()}/${FIXES.length}</span></a><a href="#/grade"><span class="num">🔎</span>Chấm prompt của bạn</a>
+  <h4>Khoá liên quan</h4><a href="../goc_tu.html"><span class="num">🧬</span>Gốc từ tiếng Anh</a><a href="../word_form/word_form.html"><span class="num">🔤</span>Word form</a><a href="../ngu_phap/ngu-phap-tieng-anh-A-Z.html"><span class="num">📘</span>Ngữ pháp A–Z</a><a href="../prompt_de_tai/prompt_de_tai.html"><span class="num">🔬</span>Prompt làm đề tài</a>`;
+}
+const setNav = r => $$(".nav a").forEach(a => a.classList.toggle("on", a.dataset.r === r));
+
+/* ================= trang chủ ================= */
+function renderHome() {
+  const n = LESSONS.filter(l => passed(l.id)).length, last = get("last", null), nx = LESSONS.find(l => !passed(l.id));
+  const go = last != null && !passed(last) ? last : nx ? nx.id : 0, L = LOG(), wk = L.filter(e => e.d > dayNum() - 7).reduce((s, e) => s + (+e.m || 0), 0);
+  return `<div class="view"><section class="hero"><div><div class="kicker">Kỹ năng · Tiếng Anh · Chuyên ngành · Lập trình</div>
+  <h1>Học <em>cùng</em> AI, không học <em>hộ</em></h1>
+  <p class="lead">Biến Claude, ChatGPT, Gemini thành gia sư: tự giải thích, tự kiểm tra, luyện viết tiếng Anh, học code mà vẫn giữ kỹ năng. Dựa trên những gì khoa học về học tập đã chứng minh.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><a class="btn acc" href="#/l/${go}">${n ? "Học tiếp" : "Bắt đầu"} · Bài ${go + 1}</a><a class="btn ghost" href="#/log">📓 Ghi nhật ký hôm nay</a></div>
+  <div class="overall" style="margin:18px 0 0">Đã qua <b>${n}/${LESSONS.length}</b> bài · 🔥 chuỗi <b>${streak()}</b> ngày · tuần này <b>${wk}</b> phút học<div class="bar"><i style="width:${n / LESSONS.length * 100}%"></i></div></div></div>
+  <div class="deck" aria-hidden="true"><div class="sl"><b>🩼 Hỏi kiểu nạng chống</b><p>“Overfitting là gì?”
+→ đọc định nghĩa, thấy hiểu, 2 ngày sau quên.</p></div><div class="sl"><b>🧑‍🏫 Hỏi kiểu gia sư</b><p>“Hỏi tôi 2 câu trước khi giải thích. Đừng đưa đáp án. Cuối buổi để tôi tự tóm tắt.”</p></div><div class="sl"><b>✍️ Luyện viết</b><p>Tự viết → tự chấm rubric
+AI gắn mã lỗi [G] [V] [C]
+Tự sửa → bản 2 → sổ lỗi</p></div></div></section>
+  <h3>Công cụ</h3><div class="tools">
+  <a class="tool" href="#/log"><div class="ic">📓</div><b>Nhật ký học</b><small>Ghi mỗi buổi, xem chuỗi ngày và tỉ lệ “AI làm hộ”</small></a>
+  <a class="tool" href="#/check"><div class="ic">🧭</div><b>Kiểm tra lệ thuộc AI</b><small>12 câu tự đánh giá, làm lại mỗi tháng</small></a>
+  <a class="tool" href="#/builder"><div class="ic">🛠️</div><b>Bộ dựng prompt</b><small>Chọn môn & kiểu học → chuỗi prompt cho 1 buổi học</small></a>
+  <a class="tool" href="#/lib"><div class="ic">📚</div><b>Thư viện mẫu</b><small>${TEMPLATES.length} prompt · <span style="text-decoration:underline">🩹 sửa prompt</span> · <span style="text-decoration:underline">🔎 chấm</span></small></a></div>
+  <h3>Bài học</h3><div class="lgrid">${LESSONS.map(l => `<a class="lcard ${passed(l.id) ? "done" : ""}" href="#/l/${l.id}"><span class="st">${passed(l.id) ? "✓ " + QS[l.id] + "%" : QS[l.id] != null ? QS[l.id] + "%" : "Bài " + (l.id + 1)}</span><div class="ic">${l.icon}</div><b>${l.t}</b><small>${l.s}</small></a>`).join("")}</div></div>`;
+}
+
+/* ================= bài học + quiz ================= */
+function renderLesson(id) {
+  const l = LESSONS[id]; put("last", id);
+  const pv = LESSONS[id - 1], nx = LESSONS[id + 1];
+  return `<div class="view"><div class="lhead"><div class="kicker">${l.icon} Bài ${id + 1}/${LESSONS.length}</div><h1>${l.t}</h1></div>${l.html}
+  <section class="qbox" id="qbox"></section>
+  <div class="pager">${pv ? `<a class="btn ghost" href="#/l/${pv.id}">← ${pv.t}</a>` : "<span></span>"}${nx ? `<a class="btn" href="#/l/${nx.id}">${nx.t} →</a>` : `<a class="btn acc" href="#/log">📓 Mở nhật ký học</a>`}</div></div>`;
+}
+let QZ = null;
+function startQuiz(id) { QZ = { id, items: QUIZ[id].map(q => ({ ...q, ord: shuffle(q.o.map((_, i) => i)) })), ans: [] }; drawQuiz(); }
+function drawQuiz() {
+  const b = $("#qbox"); if (!b || !QZ) return; const { id, items, ans } = QZ, done = ans.filter(a => a != null).length;
+  const right = items.filter((q, i) => ans[i] === q.a).length, pct = Math.round(right / items.length * 100);
+  b.innerHTML = `<h3>📝 Kiểm tra nhanh · ${items.length} câu ${QS[id] != null ? `<small class="hint">(cao nhất: ${QS[id]}%)</small>` : ""}</h3>
+  ${items.map((q, i) => `<div class="card qitem"><div class="qtext">${i + 1}. ${esc(q.q)}</div><div class="opts">${q.ord.map((k, j) => { const cls = ans[i] == null ? "" : k === q.a ? "right" : k === ans[i] ? "wrong" : ""; return `<button class="opt ${cls}" data-q="${i}" data-o="${k}" ${ans[i] != null ? "disabled" : ""}><span class="k">${"ABCD"[j]}</span>${esc(q.o[k])}</button>`; }).join("")}</div>${ans[i] != null ? `<div class="expl">${ans[i] === q.a ? "✅ Đúng. " : "❌ Chưa đúng. "}${esc(q.e)}</div>` : ""}</div>`).join("")}
+  ${done === items.length ? `<div class="card qscore"><div class="big">${pct}%</div><p>${pct >= 70 ? "Đạt! Bài này đã được đánh dấu hoàn thành." : "Chưa đạt 70%. Đọc lại phần giải thích rồi làm lại nhé."}</p><button class="btn ghost" data-act="requiz">↺ Làm lại</button></div>` : ""}`;
+}
+function answer(i, k) {
+  if (!QZ || QZ.ans[i] != null) return; QZ.ans[i] = k; const y = window.scrollY; drawQuiz(); window.scrollTo(0, y);
+  if (QZ.ans.filter(a => a != null).length === QZ.items.length) {
+    const pct = Math.round(QZ.items.filter((q, j) => QZ.ans[j] === q.a).length / QZ.items.length * 100), was = passed(QZ.id);
+    if (pct > (QS[QZ.id] ?? -1)) { QS[QZ.id] = pct; put("quiz", QS); }
+    if (pct >= 70 && !was) confetti(); renderSide(QZ.id);
+  }
+}
+
+/* ================= widget ================= */
+function initWidgets(root) { mountPR(root); $$(".wg", root).forEach(el => { const f = WG[el.dataset.wg]; if (f) f(el); }); }
+const LADDER = [["Hướng nghĩ", "Bài này giống dạng nào bạn từng gặp? Hãy nghĩ xem đại lượng nào không đổi."], ["Khái niệm cần dùng", "Bạn cần dùng công thức tổ hợp C(n, k) và quy tắc nhân."], ["Bước đầu tiên", "Trước hết chọn 2 bạn nữ từ 5 bạn nữ: có bao nhiêu cách?"], ["Gần như lời giải", "C(5,2) × C(4,1), rồi nhân lại. Bạn tự tính nhé."], ["Lời giải đầy đủ", "C(5,2) × C(4,1) = 10 × 4 = 40 cách."]];
+const FEYN = { name: "overfitting", need: [["Mô hình học tốt trên tập train nhưng kém trên dữ liệu mới / tập test", /(train|huan luyen).*(test|kiem tra|du lieu moi|chua thay)|(test|du lieu moi).*(kem|te|thap|sai)/], ["Mô hình “học thuộc” cả nhiễu / chi tiết ngẫu nhiên", /(hoc thuoc|nho|thuoc long|nhieu|noise|chi tiet ngau nhien)/], ["Thường do mô hình quá phức tạp so với lượng dữ liệu", /(phuc tap|qua nhieu tham so|it du lieu|du lieu it|qua lon)/], ["Phát hiện bằng tập validation / đường loss train – val tách nhau", /(validation|val\b|tap kiem dinh|loss|duong cong|do thi)/], ["Cách giảm: thêm dữ liệu, regularization, dropout, early stopping, mô hình đơn giản hơn", /(regulari|dropout|early stop|dung som|them du lieu|tang du lieu|augment|don gian hon|giam do phuc tap|l1|l2)/]] };
+const BLOOM = [["Nhớ", "Nêu lại thông tin", { gd: "Công thức cập nhật trọng số trong gradient descent là gì?", pp: "Thì hiện tại hoàn thành được cấu tạo thế nào?" }], ["Hiểu", "Giải thích bằng lời của mình", { gd: "Vì sao gradient descent đi ngược hướng gradient?", pp: "Vì sao “I have lost my keys” dùng hiện tại hoàn thành chứ không phải quá khứ đơn?" }], ["Vận dụng", "Dùng vào tình huống mới", { gd: "Với f(x) = x², x₀ = 3, learning rate 0.1: tính x sau 2 bước.", pp: "Viết 3 câu kể kinh nghiệm học tiếng Anh của bạn, dùng đúng hiện tại hoàn thành." }], ["Phân tích", "So sánh, tìm nguyên nhân", { gd: "Loss dao động mạnh và không giảm. Nguyên nhân có thể là gì?", pp: "So sánh: “I lived in Hue for 3 years” và “I have lived in Hue for 3 years”. Khác nghĩa thế nào?" }], ["Đánh giá", "Nhận xét, bảo vệ lựa chọn", { gd: "Bạn chọn learning rate cố định hay giảm dần cho bài toán này? Vì sao?", pp: "Đoạn văn này dùng thì có hợp lý không? Sửa và giải thích." }], ["Sáng tạo", "Tạo ra cái mới", { gd: "Thiết kế một thí nghiệm nhỏ cho thấy ảnh hưởng của learning rate.", pp: "Viết đoạn hội thoại 6 câu dùng tự nhiên cả hai thì." }]];
+const FB = [["rewrite", "🔁 Viết lại hộ", "Yesterday I went to the library and borrowed three books.", "Bạn chép câu đúng, nhưng chưa nghĩ vì sao sai. Lần sau dễ sai lại.", "bad"], ["explain", "📝 Sửa + giải thích", "Yesterday I <s>go</s> <b>went</b> to the library and <s>borrow</s> <b>borrowed</b> three <s>book</s> <b>books</b>.<br><small>“Yesterday” → quá khứ đơn; “three” → danh từ số nhiều.</small>", "Tốt hơn: thấy được quy tắc. Nhưng bạn vẫn chỉ đọc.", "mid"], ["code", "🏷️ Mã lỗi, tự sửa", "Yesterday I go<sup>[G]</sup> to the library and borrow<sup>[G]</sup> three book<sup>[G]</sup>.<br><small>[G] = lỗi ngữ pháp. Gợi ý: để ý từ chỉ thời gian và số lượng.</small>", "Học nhiều nhất: bạn phải tự tìm quy tắc và tự sửa.", "good"]];
+const RUB = [["Nội dung & ý", ["Lạc đề / thiếu ý", "Có ý nhưng sơ sài", "Ý rõ, có ví dụ", "Ý sâu, ví dụ thuyết phục"]], ["Mạch lạc & liên kết", ["Rời rạc", "Có thứ tự nhưng thiếu từ nối", "Mạch lạc, từ nối đúng", "Rất mạch lạc, liên kết tự nhiên"]], ["Từ vựng", ["Lặp từ, sai nhiều", "Đơn giản, vài lỗi", "Đa dạng, ít lỗi", "Chính xác, có collocation tốt"]], ["Ngữ pháp", ["Lỗi làm khó hiểu", "Nhiều lỗi nhưng hiểu được", "Ít lỗi, có câu phức", "Gần như không lỗi, câu đa dạng"]]];
+const LEAN = [["Gặp lỗi lạ, dán traceback và hỏi “sửa giúp”, rồi chép code AI đưa vào.", 0, "Dựa: bạn không biết lỗi do đâu. Thử: “dạy tôi đọc lỗi này, đừng sửa ngay”."], ["Tự thử 15 phút, rồi hỏi AI “tôi nên tra khái niệm gì?”.", 1, "Học: bạn đã tự vật lộn và chỉ xin hướng."], ["Nhờ AI viết cả hàm, rồi gõ lại từng dòng, đổi tên biến và tự giải thích cho AI nghe.", 1, "Chấp nhận được khi học: gõ lại + giải thích lại buộc bạn hiểu."], ["Dùng AI hoàn thành bài tập có chấm điểm khi giảng viên không cho phép.", 0, "Dựa và vi phạm quy định. Không học được gì."], ["Làm xong bài, nhờ AI review và hỏi “có cách nào tốt hơn không, vì sao?”.", 1, "Học: AI mở rộng góc nhìn sau khi bạn đã tự làm."], ["Không hiểu thuật toán nên nhờ AI code, chạy ra đúng kết quả là nộp.", 0, "Dựa: có kết quả nhưng không có hiểu biết. Hội đồng / bài thi sẽ lộ ra."]];
+const WG = {
+  duo(el) {
+    let m = "base";
+    const draw = () => { el.innerHTML = `<div class="wt">🎭 Hỏi: “Có 5 bạn nữ và 4 bạn nam. Chọn 2 nữ và 1 nam có bao nhiêu cách?”</div><div class="chips"><button class="${m === "base" ? "on" : ""}" data-duo="base">🩼 AI trả lời ngay</button><button class="${m === "tutor" ? "on" : ""}" data-duo="tutor">🧑‍🏫 AI gia sư</button></div>
+      <div class="chat">${m === "base" ? `<div class="bub ai">Số cách = C(5,2) × C(4,1) = 10 × 4 = <b>40 cách</b>.</div><div class="bub me">Ok cảm ơn 👍 <small>(chép vào vở)</small></div><div class="verdict bad">Bài tập xong trong 10 giây. Nhưng lần sau gặp dạng tương tự, bạn vẫn chưa biết bắt đầu từ đâu.</div>`
+        : `<div class="bub ai">Trước khi tính: bạn cần chọn mấy nhóm người? Việc chọn nữ và chọn nam có ảnh hưởng lẫn nhau không?</div><div class="bub me">Hai nhóm, độc lập với nhau.</div><div class="bub ai">Đúng! Vậy chọn 2 nữ từ 5 nữ: thứ tự có quan trọng không? Bạn dùng công thức nào?</div><div class="bub me">Không quan trọng thứ tự… C(5,2) = 10.</div><div class="bub ai">Chính xác. Giờ tự làm phần nam và ghép lại nhé.</div><div class="verdict good">Chậm hơn, nhưng bạn tự đi đến đáp án và hiểu vì sao dùng tổ hợp + quy tắc nhân.</div>`}</div>`; };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-duo]"); if (b) { m = b.dataset.duo; draw(); } });
+    draw();
+  },
+  curve(el) {
+    let rev = [1, 3, 7];
+    const draw = () => {
+      const W = 600, H = 190, D = 30, X = d => 30 + d / D * (W - 45), Y = r => 15 + (1 - r) * (H - 40);
+      let pts = [], s = 1.2, last = 0; const rs = rev.slice().sort((a, b) => a - b);
+      for (let d = 0; d <= D; d += .25) { const hit = rs.find(r => r > last && r <= d); if (hit) { last = hit; s *= 2.2; } pts.push([X(d), Y(Math.exp(-(d - last) / s))]); }
+      const end = Math.exp(-(D - last) / s);
+      el.innerHTML = `<div class="wt">📉 Đường cong quên (minh hoạ): bấm vào trục ngày để thêm / bỏ một lần ôn</div>
+      <svg viewBox="0 0 ${W} ${H}" class="curve" role="img" aria-label="Đường cong quên"><line x1="30" y1="${H - 25}" x2="${W - 15}" y2="${H - 25}" class="ax"/><line x1="30" y1="10" x2="30" y2="${H - 25}" class="ax"/>
+      <text x="34" y="20" class="lb">nhớ 100%</text><text x="${W - 60}" y="${H - 8}" class="lb">ngày ${D}</text>
+      <polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" class="ln"/>
+      ${rs.map(r => `<circle cx="${X(r)}" cy="${Y(1)}" r="6" class="dot"/><text x="${X(r) - 4}" y="${H - 10}" class="lb">${r}</text>`).join("")}
+      <rect x="30" y="${H - 40}" width="${W - 45}" height="40" fill="transparent" class="hit" data-cv/></svg>
+      <p class="hint" style="margin:4px 0 0">Ôn ${rs.length} lần (ngày ${rs.join(", ") || "—"}) → đến ngày ${D} còn nhớ khoảng <b>${Math.round(end * 100)}%</b>. Mỗi lần ôn, đường cong dốc chậm hơn: đó là lý do khoảng cách ôn có thể giãn dần.</p>
+      <div class="chips"><button data-cvp="0">Không ôn</button><button data-cvp="1">Ôn dồn (ngày 1, 2, 3)</button><button data-cvp="2">Ôn giãn cách (1, 3, 7, 16)</button></div>`;
+    };
+    el.addEventListener("click", e => {
+      const p = e.target.closest("[data-cvp]"); if (p) { rev = [[], [1, 2, 3], [1, 3, 7, 16]][+p.dataset.cvp]; draw(); return; }
+      const h = e.target.closest("[data-cv]"); if (h) { const svg = h.ownerSVGElement, pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const x = pt.matrixTransform(svg.getScreenCTM().inverse()).x, d = Math.max(1, Math.min(29, Math.round((x - 30) / (600 - 45) * 30))); rev = rev.includes(d) ? rev.filter(v => v !== d) : rev.concat(d); draw(); }
+    });
+    draw();
+  },
+  ladder(el) {
+    let lv = 0;
+    const draw = () => { el.innerHTML = `<div class="wt">🪜 Bài: “Có 5 bạn nữ và 4 bạn nam. Chọn 2 nữ và 1 nam có bao nhiêu cách?”</div>
+      <div class="ladder">${LADDER.map((s, i) => `<div class="rung ${i < lv ? "open" : ""} ${i === LADDER.length - 1 ? "last" : ""}"><b>Bậc ${i + 1} · ${s[0]}</b>${i < lv ? `<p>${s[1]}</p>` : ""}</div>`).join("")}</div>
+      <div style="text-align:center;margin-top:10px">${lv < LADDER.length ? `<button class="btn sm ${lv === LADDER.length - 1 ? "ghost" : "acc"}" data-ld>${lv === LADDER.length - 1 ? "Xem lời giải (chỉ khi đã thử hết)" : "Xin gợi ý bậc " + (lv + 1)}</button>` : `<button class="btn sm ghost" data-ld0>↺ Làm lại</button>`}</div>
+      <p class="hint" style="margin-top:8px">${lv === 0 ? "Mẹo: sau mỗi bậc, dừng lại và tự thử trước khi xin bậc tiếp." : lv < 4 ? `Bạn mới dùng ${lv}/5 bậc. Càng ít bậc, bạn càng tự làm được nhiều.` : lv === 4 ? "Bậc 4 gần như là lời giải rồi; nếu cần đến đây, hãy làm thêm 1 bài tương tự." : "Đã xem lời giải: hãy xin AI một bài tương tự và tự làm lại từ đầu."}</p>`; };
+    el.addEventListener("click", e => { if (e.target.closest("[data-ld]")) { lv++; draw(); } if (e.target.closest("[data-ld0]")) { lv = 0; draw(); } });
+    draw();
+  },
+  feynman(el) {
+    const draw = (t = get("feyn", "")) => { const n = norm(t), hits = FEYN.need.map(([, re]) => re.test(n)), k = hits.filter(Boolean).length;
+      return `<div class="wt">🗣️ Thử Feynman: giải thích “${FEYN.name}” bằng lời của bạn</div>
+      <textarea class="feyn" data-fy placeholder="Ví dụ: Overfitting là khi mô hình…">${esc(t)}</textarea>
+      <div class="meter">${hits.map(h => `<i class="${h ? "on" : ""}"></i>`).join("")}</div>
+      <div class="glist">${FEYN.need.map(([s], i) => `<div class="${hits[i] ? "y" : "n"}"><span class="i">${hits[i] ? "✅" : "⬜"}</span><div>${hits[i] ? s : `<small>Ý ${i + 1}: ${t.trim() ? "chưa thấy trong lời giải thích" : "…"}</small>`}</div></div>`).join("")}</div>
+      <p class="hint" style="margin-top:8px">${k === 5 ? "✅ Đủ 5 ý chính! Giờ dán lời giải thích vào prompt Feynman bên dưới để AI soát độ chính xác." : "Ô kiểm chỉ dò từ khoá để gợi ý ý còn thiếu (ý bị ẩn cho tới khi bạn viết ra). AI ở prompt bên dưới mới chấm được đúng / sai."}</p>`; };
+    el.innerHTML = draw();
+    el.addEventListener("input", e => { if (!e.target.matches("[data-fy]")) return; put("feyn", e.target.value); const pos = e.target.selectionStart; el.innerHTML = draw(e.target.value); const ta = $("[data-fy]", el); ta.focus(); ta.setSelectionRange(pos, pos); });
+  },
+  bloom(el) {
+    let tp = "gd", on = 0;
+    const draw = () => { el.innerHTML = `<div class="wt">🏔️ Thang Bloom: chọn chủ đề, bấm từng bậc</div><div class="chips"><button class="${tp === "gd" ? "on" : ""}" data-bt="gd">🖥️ Gradient descent</button><button class="${tp === "pp" ? "on" : ""}" data-bt="pp">🇬🇧 Present perfect</button></div>
+      <div class="bloom">${BLOOM.map((b, i) => `<button class="bl ${i === on ? "on" : ""}" style="--i:${i}" data-bl="${i}"><b>${i + 1}. ${b[0]}</b><small>${b[1]}</small></button>`).join("")}</div>
+      <div class="route-res"><b>${BLOOM[on][0]}:</b> ${BLOOM[on][2][tp]}</div>
+      <p class="hint" style="margin-top:6px">Khi xin AI câu hỏi, hãy nói rõ muốn bao nhiêu câu ở mỗi mức: đừng để chỉ toàn câu “Nhớ”.</p>`; };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-bt]"); if (b) { tp = b.dataset.bt; draw(); } const l = e.target.closest("[data-bl]"); if (l) { on = +l.dataset.bl; draw(); } });
+    draw();
+  },
+  feedback(el) {
+    let k = "code";
+    const draw = () => { const f = FB.find(x => x[0] === k); el.innerHTML = `<div class="wt">✏️ Câu của bạn: “Yesterday I go to the library and borrow three book.”</div>
+      <div class="chips">${FB.map(x => `<button class="${x[0] === k ? "on" : ""}" data-fb="${x[0]}">${x[1]}</button>`).join("")}</div>
+      <div class="fbout">${f[2]}</div><div class="verdict ${f[4] === "good" ? "good" : f[4] === "bad" ? "bad" : ""}">${f[3]}</div>`; };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-fb]"); if (b) { k = b.dataset.fb; draw(); } });
+    draw();
+  },
+  rubric(el) {
+    const sc = get("rub", [2, 2, 2, 2]);
+    const prompt = () => `Chấm đoạn văn tiếng Anh dưới đây theo 4 tiêu chí, thang 1–4:
+${RUB.map((r, i) => `- ${r[0]}: 1 = ${r[1][0]}; 2 = ${r[1][1]}; 3 = ${r[1][2]}; 4 = ${r[1][3]}.`).join("\n")}
+Mỗi tiêu chí: điểm + 1 điểm mạnh + 1 điều cần sửa, có trích câu cụ thể. Gắn mã lỗi [G] [V] [C] [S] [P] vào câu sai, KHÔNG viết lại đoạn văn.
+Tôi tự chấm: ${RUB.map((r, i) => r[0] + " " + sc[i]).join(", ")}. So sánh với chấm của bạn, tiêu chí nào lệch thì giải thích vì sao.
+Đề bài: [đề]
+Đoạn văn: [dán]`;
+    const draw = () => { el.innerHTML = `<div class="wt">📋 Tự chấm đoạn văn của bạn trước (1–4)</div>
+      <div class="rub">${RUB.map((r, i) => `<div class="rr"><b>${r[0]}</b><div class="rb">${r[1].map((d, j) => `<button class="${sc[i] === j + 1 ? "on" : ""}" data-rb="${i}" data-v="${j + 1}"><span>${j + 1}</span>${d}</button>`).join("")}</div></div>`).join("")}</div>
+      <p class="hint" style="margin:8px 0 4px">Tổng tự chấm: <b>${sc.reduce((a, b) => a + b, 0)}/16</b>. Prompt bên dưới đã kèm rubric và điểm tự chấm của bạn:</p>${prBox(prompt())}`; mountPR(el); };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-rb]"); if (b) { sc[+b.dataset.rb] = +b.dataset.v; put("rub", sc); draw(); } });
+    draw();
+  },
+  lean(el) {
+    const ans = {};
+    const draw = () => { const n = Object.keys(ans).length, ok = LEAN.filter((q, i) => ans[i] === q[1]).length;
+      el.innerHTML = `<div class="wt">⚖️ Đang học hay đang dựa?</div><div class="rqs">${LEAN.map((q, i) => `<div class="rq ${ans[i] == null ? "" : ans[i] === q[1] ? "ok" : "no"}"><div>${esc(q[0])}</div>${ans[i] == null ? `<div class="chips" style="margin:6px 0 0"><button data-ln="${i}" data-v="1">📈 Đang học</button><button data-ln="${i}" data-v="0">🩼 Đang dựa</button></div>` : `<small>${ans[i] === q[1] ? "✅" : "❌"} ${esc(q[2])}</small>`}</div>`).join("")}</div>
+      ${n === LEAN.length ? `<p class="tip" style="margin-top:10px">Bạn đúng <b>${ok}/${LEAN.length}</b>. Muốn biết thói quen thật của mình? Làm <a href="#/check">Kiểm tra mức lệ thuộc AI</a>.</p>` : ""}`; };
+    el.addEventListener("click", e => { const b = e.target.closest("[data-ln]"); if (b) { ans[+b.dataset.ln] = +b.dataset.v; draw(); } });
+    draw();
+  }
+};
+
+/* ================= thư viện ================= */
+let LF = { st: "", sit: "", q: "", fav: false };
+function renderLib(st) {
+  if (st && STAGES[st]) LF.st = st;
+  return `<div class="view"><div class="kicker">📚 Thư viện</div><h1 style="margin:.2em 0">Mẫu prompt để học</h1>
+  <p class="lead">${TEMPLATES.length} mẫu dùng được cho Claude, ChatGPT và Gemini, đều theo kiểu “AI dạy, bạn tự làm”. Phần tô vàng <span class="pr" style="display:inline;padding:0 4px;margin:0"><span class="ph">[như thế này]</span></span> là chỗ bạn điền; bấm <b>✏️ Điền</b> để điền ngay trên trang.</p>
+  <div class="chips scroll" id="fst"><button data-fst="" class="${!LF.st ? "on" : ""}">Mọi giai đoạn</button>${Object.entries(STAGES).map(([k, v]) => `<button data-fst="${k}" class="${LF.st === k ? "on" : ""}">${v[0]} ${v[1]}</button>`).join("")}</div>
+  <div class="chips scroll" id="fsit"><button data-fsit="" class="${!LF.sit ? "on" : ""}">Mọi môn</button>${Object.entries(SITS).map(([k, v]) => `<button data-fsit="${k}" class="${LF.sit === k ? "on" : ""}">${v[0]} ${v[1]}</button>`).join("")}<button data-ffav class="${LF.fav ? "on" : ""}">⭐ Đã lưu</button></div>
+  <input class="search" id="lq" placeholder="Tìm mẫu… (ví dụ: flashcard, collocation, đệ quy)" value="${esc(LF.q)}">
+  <div class="lib" id="lib"></div></div>`;
+}
+function drawLib() {
+  const q = norm(LF.q.trim()), L = TEMPLATES.filter(t => (!LF.st || t.st === LF.st) && (!LF.sit || t.sit === LF.sit || t.sit === "all") && (!LF.fav || FAV[t.id]) && (!q || norm(t.t + " " + t.p).includes(q)));
+  $("#lib").innerHTML = L.length ? L.map(t => `<div class="card tpl" data-tpl="${t.id}"><div class="tg"><span>${STAGES[t.st].join(" ")}</span><span>${SITS[t.sit].join(" ")}</span></div>
+    <h4>${esc(t.t)}<button class="fav ${FAV[t.id] ? "on" : ""}" data-fav="${t.id}" title="Lưu mẫu">⭐</button></h4>${prBox(t.p)}
+    <div><button class="btn sm ghost" data-fill="${t.id}">✏️ Điền chỗ trống</button></div><div class="fill" hidden></div></div>`).join("") : `<div class="empty">Không có mẫu nào khớp bộ lọc.</div>`;
+  mountPR($("#lib"));
+}
+const phs = p => [...new Set((p.match(/\[[^\]\n]{1,80}\]/g) || []).filter(m => !isTag(m.slice(1, -1))))];
+function openFill(id) {
+  const card = $(`[data-tpl="${id}"]`), box = $(".fill", card), t = TEMPLATES.find(x => x.id === id);
+  if (!box.hidden) { box.hidden = true; return; }
+  const F = get("fillv", {}), ps = phs(t.p);
+  box.innerHTML = ps.length ? ps.map((p, i) => `<label>${esc(p)}<input data-ph="${i}" value="${esc(F[p] || "")}" placeholder="${esc(p.slice(1, -1))}"></label>`).join("") : `<small class="hint">Mẫu này không có chỗ trống.</small>`;
+  box.hidden = false; card.classList.add("open");
+  const upd = () => { let s = t.p; const vals = get("fillv", {}); $$("input", box).forEach(inp => { const p = ps[+inp.dataset.ph], v = inp.value.trim(); vals[p] = inp.value; if (v) s = s.split(p).join(v); }); put("fillv", vals); $(".pr", card).dataset.p = s; mountPR(card); };
+  box.oninput = upd; upd(); const f = $("input", box); if (f) f.focus();
+}
+
+/* ================= bộ dựng ================= */
+const BDEF = { sub: "cn", topic: "", level: "", goal: "", min: 45, mode: "hieu", lang: "vi", src: "paste", one: true };
+let B = Object.assign({}, BDEF, get("builder", {}));
+const BEX = {
+  cn: { topic: "overfitting và regularization trong Machine Learning", level: "sinh viên năm 3, đã biết hồi quy tuyến tính và chia train / test", goal: "tự giải thích được overfitting và chọn được cách giảm phù hợp", min: 45, mode: "hieu" },
+  en: { topic: "viết đoạn văn nêu quan điểm về học trực tuyến", level: "B1, hay sai thì động từ và thiếu từ nối", goal: "viết đoạn 150 từ mạch lạc, ít lỗi ngữ pháp", min: 45, mode: "viet" },
+  code: { topic: "đệ quy trong Python", level: "biết vòng lặp, hàm; chưa hiểu base case", goal: "tự viết được hàm đệ quy tính giai thừa, Fibonacci, tổ hợp", min: 60, mode: "code" }
+};
+const BSUB = { cn: "🖥️ Chuyên ngành", en: "🇬🇧 Tiếng Anh", code: "💻 Lập trình", khac: "📚 Môn khác" };
+const BMODE = { hieu: "Hiểu khái niệm mới", on: "Ôn tập trước khi thi", viet: "Luyện viết tiếng Anh", tv: "Từ vựng & ngữ pháp", code: "Luyện code", doc: "Đọc tài liệu" };
+function buildPrompts(b) {
+  const v = (x, d) => (String(x || "").trim() || d), sub = { cn: "chuyên ngành", en: "tiếng Anh", code: "lập trình", khac: "môn học" }[b.sub];
+  const one = b.one ? "\n- Mỗi lần chỉ hỏi 1 câu, chờ tôi trả lời." : "";
+  const SRC = { paste: "Tài liệu / ghi chú của tôi sẽ dán bên dưới; chỉ dựa vào đó khi ra câu hỏi.\n[dán tài liệu]", att: "Tôi đính kèm tài liệu; chỉ dựa vào đó khi ra câu hỏi.", none: "Tôi chưa có tài liệu; nếu bạn đưa thông tin nào không chắc chắn, hãy nói rõ." }[b.src];
+  const p1 = `Bạn là gia sư ${sub} kiên nhẫn. Tôi học ${v(b.topic, "[chủ đề]")}, trình độ hiện tại: ${v(b.level, "[đã biết gì / chưa biết gì]")}. Mục tiêu buổi ${b.min} phút này: ${v(b.goal, "[hiểu được / làm được gì]")}.
+Cách dạy:
+- Hỏi 2–3 câu ngắn để kiểm tra tôi đã biết gì trước khi dạy.
+- KHÔNG đưa đáp án hay lời giải hoàn chỉnh khi tôi chưa thử; gợi ý từng bậc từ nhẹ đến rõ.${one}
+- Khi tôi sai, chỉ ra chỗ sai và hỏi tiếp để tôi tự sửa.${b.lang === "en" ? "\n- Dùng tiếng Anh đơn giản; từ khó thì giải thích thêm bằng tiếng Việt." : "\n- Giữ thuật ngữ tiếng Anh bên cạnh tiếng Việt."}
+${SRC}`;
+  const M = {
+    hieu: [`Giờ tôi sẽ tự giải thích lại phần vừa học như đang dạy bạn cùng lớp. Đừng khen chung chung: chỉ ra chỗ SAI, chỗ mơ hồ, ý quan trọng bị thiếu, rồi hỏi 1 câu vào phần yếu nhất. Chưa viết lại lời giải thích hộ tôi.\nLời giải thích của tôi: [dán]`, `Với khái niệm chính của buổi này, đưa 3 ví dụ đúng và 3 phản ví dụ, trộn lẫn, không ghi đáp án. Tôi tự phân loại xong bạn mới chấm.`],
+    on: [`Tạo 8 câu tự kiểm tra trộn các phần (2 nhớ, 2 hiểu, 2 vận dụng, 2 phân tích), không kèm đáp án. Tôi trả lời xong bạn chấm từng câu đúng / gần đúng / sai, câu sai chỉ gợi ý để tôi tự sửa.`, `Dựa trên các câu tôi sai, lập lịch ôn đến ngày thi (còn [số] ngày): mỗi ngày ôn gì, có 1 buổi tự kiểm tra không AI trước ngày thi.`],
+    viet: [`Đề bài: [đề]. Đây là dàn ý tôi tự lên: [dán]. Đừng viết đoạn văn. Hỏi tôi 3 câu giúp ý cụ thể hơn, chỉ ra ý lạc đề. Sau đó tôi tự viết.`, `Chấm đoạn văn tôi tự viết theo 4 tiêu chí 1–4 (Nội dung, Mạch lạc, Từ vựng, Ngữ pháp), mỗi tiêu chí 1 điểm mạnh + 1 điều cần sửa, gắn mã lỗi [G] [V] [C] [S] [P], KHÔNG viết lại. Tôi tự chấm: [điểm]. So sánh với chấm của bạn.\nĐoạn văn: [dán]`],
+    tv: [`Với các từ / cấu trúc hôm nay: [danh sách], cho collocation, họ từ, 1 lỗi người Việt hay mắc. Rồi yêu cầu tôi tự đặt mỗi từ 1 câu và sửa bằng mã lỗi, chưa viết lại hộ.`, `Tạo 8 câu điền chỗ trống trộn lẫn các từ / cấu trúc trên, không kèm đáp án. Tôi điền xong bạn mới chấm và giải thích câu sai.`],
+    code: [`Bài tập đầu tiên: [mô tả] (hoặc bạn ra 1 bài vừa sức). Tôi sẽ tự viết code. Đừng viết lời giải; khi tôi bí, cho gợi ý theo bậc: 1 hướng nghĩ, 2 khái niệm / hàm cần tra, 3 bước đầu tiên.`, `Đây là code tôi viết và lời giải thích của tôi: [dán]. Kiểm tra lời giải thích đúng / sai / thiếu, review code (lỗi, cách viết dễ đọc hơn), rồi cho 2 bài biến thể không kèm lời giải.`],
+    doc: [`Tôi vừa đọc đoạn tài liệu trên và tự tóm tắt (không nhìn tài liệu): [dán]. So sánh: ý đúng, ý hiểu sai, ý bị thiếu, trích câu làm bằng chứng. Không viết lại tóm tắt hộ tôi.`, `Lập bảng thuật ngữ tiếng Anh trong đoạn tài liệu (Thuật ngữ | Nghĩa | Giải thích 1 câu | Câu gốc), rồi hỏi tôi 3 câu vận dụng.`]
+  }[b.mode];
+  const p4 = `Kết thúc buổi học. Yêu cầu tôi: (1) tóm tắt 3 ý chính bằng lời của mình, (2) nêu 1 điều còn chưa chắc. Sau khi tôi trả lời, sửa chỗ sai, cho 3 câu hỏi để tôi tự ôn vào ngày mai và gợi ý ngày ôn lại tiếp theo.`;
+  return [p1, M[0], M[1], p4];
+}
+function renderBuilder() {
+  const opt = (name, list) => list.map(([k, t]) => `<option value="${k}" ${String(B[name]) === k ? "selected" : ""}>${t}</option>`).join("");
+  return `<div class="view" style="max-width:1180px"><div class="kicker">🛠️ Bộ dựng</div><h1 style="margin:.2em 0">Bộ dựng prompt cho một buổi học</h1>
+  <p class="lead">Chọn môn và kiểu học, nhận <b>4 prompt</b> dùng nối tiếp trong một cuộc trò chuyện: mở đầu gia sư → học & tự làm → tự kiểm tra → tổng kết. Form được lưu tự động.</p>
+  <div class="bgrid"><form class="card f" id="bf" onsubmit="return false">
+    <div class="row"><label>Môn<select name="sub">${opt("sub", Object.entries(BSUB))}</select></label><label>Kiểu học<select name="mode">${opt("mode", Object.entries(BMODE))}</select></label></div>
+    <label>Chủ đề buổi học<input name="topic" value="${esc(B.topic)}" placeholder="overfitting, thì hiện tại hoàn thành, đệ quy…"></label>
+    <label>Trình độ hiện tại <small>đã biết gì, hay sai gì</small><input name="level" value="${esc(B.level)}" placeholder="sinh viên năm 3, đã biết…"></label>
+    <label>Mục tiêu buổi này<input name="goal" value="${esc(B.goal)}" placeholder="tự giải thích được… / làm được…"></label>
+    <div class="row"><label>Thời lượng (phút)<input name="min" type="number" min="10" max="240" value="${esc(B.min)}"></label><label>Ngôn ngữ trao đổi<select name="lang">${opt("lang", [["vi", "Tiếng Việt"], ["en", "English (đơn giản)"]])}</select></label></div>
+    <label>Tài liệu<select name="src">${opt("src", [["paste", "Tôi sẽ dán tài liệu / ghi chú"], ["att", "Tôi đính kèm file"], ["none", "Chưa có tài liệu"]])}</select></label>
+    <div class="checks"><label><input type="checkbox" name="one" ${B.one ? "checked" : ""}> Mỗi lần chỉ hỏi 1 câu</label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm ghost" type="button" data-act="bex" data-k="cn">✨ Ví dụ ML</button><button class="btn sm ghost" type="button" data-act="bex" data-k="en">✨ Ví dụ viết tiếng Anh</button><button class="btn sm ghost" type="button" data-act="bex" data-k="code">✨ Ví dụ code</button><button class="btn sm ghost" type="button" data-act="breset">↺ Xoá</button></div>
+  </form><div class="bout" id="bout"></div></div></div>`;
+}
+function drawBuilder() {
+  const ps = buildPrompts(B), T = ["Mở đầu: gia sư chẩn đoán & dạy", "Học & tự làm", "Tự kiểm tra", "Tổng kết & hẹn ôn"], r = grade(ps[0] + "\n" + ps[1]);
+  $("#bout").innerHTML = `<div class="card">${gradeHTML(r, true)}<div style="margin-top:10px"><button class="btn sm acc" data-act="ball">📋 Chép cả 4 prompt</button> <a class="btn sm ghost" href="#/log">📓 Ghi nhật ký sau buổi học</a></div>
+  ${ps.map((p, i) => `<h4><span class="n">${i + 1}</span>${T[i]}</h4>${prBox(p)}`).join("")}
+  <p class="hint">Gửi ① và học cùng AI đến khi xong phần mới, rồi gửi ②, ③. Cuối buổi gửi ④.</p></div>`;
+  mountPR($("#bout"));
+}
+function readForm() { const f = $("#bf"); if (!f) return; const fd = new FormData(f); ["sub", "topic", "level", "goal", "min", "mode", "lang", "src"].forEach(k => { if (fd.has(k)) B[k] = fd.get(k); }); B.one = fd.has("one"); B.min = Math.max(10, +B.min || 45); put("builder", B); }
+
+/* ================= nhật ký ================= */
+const fmtDay = d => new Date(d * 86400000).toLocaleDateString("vi-VN", { weekday: "short", day: "numeric", month: "numeric" });
+function renderLog() {
+  const L = LOG(), t = dayNum(), wk = L.filter(e => e.d > t - 7), mins = wk.reduce((s, e) => s + (+e.m || 0), 0);
+  const ai = L.flatMap(e => e.ai || []), ghost = ai.filter(a => a === "ghost").length, used = ai.filter(a => a !== "none").length;
+  const ghostPct = used ? Math.round(ghost / used * 100) : 0, tq = L.reduce((s, e) => s + (+e.qt || 0), 0), tc = L.reduce((s, e) => s + (+e.qc || 0), 0);
+  const per = {}; L.forEach(e => per[e.d] = (per[e.d] || 0) + (+e.m || 0));
+  const open = L.filter(e => e.open && !e.closed).slice(-6).reverse();
+  const D = get("logdraft", { sub: LOGSUB[0], m: 30, what: "", ai: [], qt: "", qc: "", open: "" });
+  return `<div class="view"><div class="kicker">📓 Nhật ký</div><h1 style="margin:.2em 0">Nhật ký học với AI</h1>
+  <p class="lead">Ghi 1 phút sau mỗi buổi học. Lâu dần bạn sẽ thấy mình học đều không, AI giúp kiểu gì, và có đang để AI làm hộ quá nhiều không.</p>
+  <div class="stats"><div><b>🔥 ${streak()}</b><small>ngày liên tiếp</small></div><div><b>${mins}</b><small>phút trong 7 ngày</small></div><div><b>${L.length}</b><small>buổi đã ghi</small></div><div class="${ghostPct >= 25 ? "warn" : ""}"><b>${ghostPct}%</b><small>lần dùng AI là “làm hộ”</small></div><div><b>${tq ? Math.round(tc / tq * 100) + "%" : "—"}</b><small>tự kiểm tra đúng</small></div></div>
+  <div class="heat" title="8 tuần gần nhất">${Array.from({ length: 56 }, (_, i) => { const d = t - 55 + i, m = per[d] || 0; return `<i class="h${m ? m < 20 ? 1 : m < 45 ? 2 : m < 90 ? 3 : 4 : 0}" title="${fmtDay(d)}: ${m} phút"></i>`; }).join("")}</div>
+  ${ghostPct >= 25 && used >= 4 ? `<p class="note">⚠️ Khá nhiều lần bạn để AI làm hộ. Thử áp dụng thang gợi ý (<a href="#/l/2">Bài 3</a>) và quy tắc 15 phút (<a href="#/l/8">Bài 9</a>).</p>` : ""}
+  <form class="card f" id="lf" onsubmit="return false"><h3 style="margin:0">✍️ Buổi học hôm nay</h3>
+    <div class="row"><label>Môn<select name="sub">${LOGSUB.map(s => `<option ${D.sub === s ? "selected" : ""}>${s}</option>`).join("")}</select></label><label>Số phút<input name="m" type="number" min="1" max="600" value="${esc(D.m)}"></label></div>
+    <label>Đã học gì<input name="what" value="${esc(D.what)}" placeholder="ví dụ: overfitting, 10 từ Oxford bài 12…"></label>
+    <label>AI giúp kiểu gì <small>chọn nhiều</small></label><div class="chips" id="lai">${LOGAI.map(([k, t, bad]) => `<button type="button" class="${(D.ai || []).includes(k) ? "on" : ""} ${bad ? "badc" : ""}" data-lai="${k}">${t}</button>`).join("")}</div>
+    <div class="row"><label>Tự kiểm tra: số câu<input name="qt" type="number" min="0" value="${esc(D.qt)}"></label><label>Số câu đúng (không AI)<input name="qc" type="number" min="0" value="${esc(D.qc)}"></label></div>
+    <label>Điều còn chưa hiểu <small>sẽ hiện ở “Câu hỏi còn mở”</small><input name="open" value="${esc(D.open)}" placeholder="để trống nếu không có"></label>
+    <div><button class="btn acc sm" data-act="logsave">💾 Lưu buổi học</button></div></form>
+  ${open.length ? `<h3>❓ Câu hỏi còn mở</h3><div class="openq">${open.map(e => `<div class="card"><div><b>${esc(e.open)}</b><small class="hint"> · ${e.sub} · ${fmtDay(e.d)}</small></div><div class="tlinks" style="margin:6px 0 0"><button data-act="askopen" data-id="${e.id}">📋 Prompt hỏi gia sư</button><button data-act="closeopen" data-id="${e.id}">✓ Đã hiểu</button></div><div class="tpbox" data-open="${e.id}" hidden></div></div>`).join("")}</div>` : ""}
+  <h3>📜 Các buổi gần đây</h3>${L.length ? `<div class="loglist">${L.slice().reverse().slice(0, 30).map(e => `<div class="le"><div class="ld">${fmtDay(e.d)}</div><div><b>${esc(e.sub)}</b> · ${e.m} phút${e.what ? " · " + esc(e.what) : ""}<br><small>${(e.ai || []).map(a => { const x = LOGAI.find(y => y[0] === a); return x ? `<span class="tagai ${x[2] ? "badc" : ""}">${x[1]}</span>` : ""; }).join(" ")}${+e.qt ? ` · tự kiểm tra ${e.qc || 0}/${e.qt}` : ""}</small></div><button class="del" data-act="logdel" data-id="${e.id}" title="Xoá">✕</button></div>`).join("")}</div>` : `<div class="empty">Chưa có buổi nào. Ghi buổi đầu tiên ở form bên trên nhé.</div>`}</div>`;
+}
+function logDraft() { const f = $("#lf"); if (!f) return null; const fd = new FormData(f); const d = get("logdraft", {}); return Object.assign(d, { sub: fd.get("sub"), m: fd.get("m"), what: fd.get("what"), qt: fd.get("qt"), qc: fd.get("qc"), open: fd.get("open"), ai: $$("#lai .on").map(b => b.dataset.lai) }); }
+
+/* ================= kiểm tra lệ thuộc ================= */
+function renderCheck() {
+  const H = DEP(), A = get("depans", {}), done = DEPQ.every((_, i) => A[i] != null);
+  const res = done ? depScore(A) : null;
+  return `<div class="view"><div class="kicker">🧭 Tự đánh giá</div><h1 style="margin:.2em 0">Kiểm tra mức lệ thuộc AI</h1>
+  <p class="lead">12 câu về thói quen dùng AI khi học. Trả lời thật lòng theo <b>tháng vừa qua</b>. Làm lại mỗi tháng để xem mình thay đổi thế nào.</p>
+  <p class="more">Đây là bảng tự đánh giá để điều chỉnh thói quen, không phải thang đo khoa học chuẩn hoá. Điểm càng cao = càng tự chủ.</p>
+  <div class="depq">${DEPQ.map((q, i) => `<div class="card dq ${A[i] != null ? "ans" : ""}"><div class="dqt"><span class="dg">${DEPG[q[0]][0]}</span>${i + 1}. ${esc(q[1])}</div><div class="chips">${DEPA.map((a, j) => `<button class="${A[i] === j ? "on" : ""}" data-dq="${i}" data-v="${j}">${a}</button>`).join("")}</div></div>`).join("")}</div>
+  ${res ? `<div class="card depres"><div class="gscore"><div class="ring" style="--p:${res.s}"><b>${res.s}%</b></div><div><b>${res.lv[0]}</b><br><small class="hint">${res.lv[1]}</small></div></div>
+    <div class="glist">${Object.entries(DEPG).map(([k, g]) => `<div class="${res.g[k] >= 67 ? "y" : "n"}"><span class="i">${g[0]}</span><div><b>${g[1]}: ${res.g[k]}%</b>${res.g[k] < 67 ? `<small>${DEPTIP[k]}</small>` : ""}</div></div>`).join("")}</div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm acc" data-act="depsave">💾 Lưu kết quả tháng này</button><button class="btn sm ghost" data-act="depclear">↺ Làm lại</button></div></div>` : `<p class="hint">Còn ${DEPQ.filter((_, i) => A[i] == null).length} câu chưa trả lời.</p>`}
+  ${H.length ? `<h3>📈 Các lần trước</h3><div class="dephist">${H.slice(-8).map(h => `<div><i style="height:${Math.max(6, h.s)}%"></i><b>${h.s}%</b><small>${new Date(h.d * 86400000).toLocaleDateString("vi-VN", { month: "numeric", year: "2-digit" })}</small></div>`).join("")}</div>` : ""}</div>`;
+}
+function depScore(A) {
+  const pts = (q, i) => q[2] ? A[i] : 3 - A[i], g = {};
+  Object.keys(DEPG).forEach(k => { const qs = DEPQ.map((q, i) => [q, i]).filter(([q]) => q[0] === k); g[k] = Math.round(qs.reduce((s, [q, i]) => s + pts(q, i), 0) / (qs.length * 3) * 100); });
+  const s = Math.round(DEPQ.reduce((t, q, i) => t + pts(q, i), 0) / (DEPQ.length * 3) * 100);
+  const lv = s >= 80 ? ["🌳 Tự chủ", "Bạn dùng AI như một gia sư. Giữ thói quen này!"] : s >= 60 ? ["🌿 Cân bằng", "Nhìn chung ổn; xem nhóm nào dưới 67% để cải thiện."] : s >= 40 ? ["🌱 Bắt đầu dựa dẫm", "Một số thói quen đang để AI làm thay phần học. Chọn 1 nhóm để sửa trong tháng này."] : ["🍂 Lệ thuộc nhiều", "AI đang làm phần lớn việc học thay bạn. Bắt đầu từ quy tắc 15 phút và buổi “tắt AI” mỗi tuần."];
+  return { s, g, lv };
+}
+
+/* ================= sửa prompt ================= */
+function renderFix(i) {
+  i = Math.max(0, Math.min(FIXES.length - 1, +i || 0)); const x = FIXES[i], st = FIX[i];
+  return `<div class="view"><div class="kicker">🩹 Sửa prompt tệ → tốt</div><h1 style="margin:.2em 0">Bài ${i + 1}/${FIXES.length}</h1>
+  <div class="fixnav">${FIXES.map((_, j) => `<a href="#/fix/${j}" class="${j === i ? "on" : ""} ${fixDone(j) ? "done" : ""}">${j + 1}</a>`).join("")}</div>
+  <p><b>Bối cảnh:</b> ${esc(x.ctx)}</p><div class="badp">❌ ${esc(x.bad)}</div>
+  <div class="step"><h3>① Prompt này mắc những lỗi nào?</h3><div class="isl" id="isl">${Object.entries(FIXKEYS).map(([k, t]) => `<label data-k="${k}"><input type="checkbox" value="${k}"> ${t}</label>`).join("")}</div>
+  <button class="btn sm acc" data-act="fixcheck" data-i="${i}">Kiểm tra</button> <span id="fixres" class="hint"></span></div>
+  <div class="step fixbox"><h3>② Viết lại prompt của bạn</h3><textarea id="fixw" placeholder="Viết lại prompt tốt hơn ở đây…">${esc(st && st.w || "")}</textarea><div id="fixg"></div></div>
+  <div class="step"><button class="btn sm ghost" data-act="fixans">👀 Xem đáp án mẫu</button><div id="fixans" hidden><div class="card good" style="margin-top:12px"><b>✅ Một cách viết tốt</b>${prBox(x.good)}<small><b>Vì sao bản gốc tệ:</b> ${esc(x.why)}</small></div></div></div>
+  <div class="pager">${i > 0 ? `<a class="btn ghost" href="#/fix/${i - 1}">← Bài ${i}</a>` : "<span></span>"}${i < FIXES.length - 1 ? `<a class="btn" href="#/fix/${i + 1}">Bài ${i + 2} →</a>` : `<a class="btn acc" href="#/grade">🔎 Chấm prompt của bạn</a>`}</div></div>`;
+}
+function fixCheck(i) {
+  const x = FIXES[i], sel = new Set($$("#isl input:checked").map(c => c.value)); let hit = 0, fp = 0;
+  $$("#isl label").forEach(l => { const k = l.dataset.k, real = x.is.includes(k), ch = sel.has(k); l.classList.remove("hit", "miss", "fp"); if (real && ch) { l.classList.add("hit"); hit++; } else if (real) l.classList.add("miss"); else if (ch) { l.classList.add("fp"); fp++; } });
+  const pct = Math.max(0, Math.round((hit - fp) / x.is.length * 100));
+  $("#fixres").innerHTML = `Đúng <b>${hit}/${x.is.length}</b> lỗi${fp ? `, chọn nhầm ${fp}` : ""}. <span style="color:var(--ok)">Xanh</span> = tìm đúng · <span style="color:var(--warn)">vàng</span> = còn sót · <span style="color:var(--bad)">đỏ</span> = không phải lỗi.`;
+  const was = fixDone(i); FIX[i] = Object.assign(FIX[i] || {}, { s: Math.max(pct, (FIX[i] || {}).s || 0) }); put("fix", FIX); renderSide(null);
+  $$(".fixnav a")[i].classList.add("done"); if (!was && nFix() === FIXES.length) confetti();
+}
+
+/* ================= chấm prompt ================= */
+const GEX = { bad: "Giải thích overfitting cho tôi.", good: TEMPLATES[0].p.replace("[môn]", "Machine Learning").replace("[chủ đề]", "overfitting").replace("[đã biết gì / chưa biết gì]", "sinh viên năm 3, đã biết chia train / test, chưa hiểu overfitting").replace("[hiểu được / làm được gì]", "tự giải thích được overfitting và 3 cách giảm") + "\nTài liệu: slide bài giảng tôi dán bên dưới. [dán]" };
+function renderGrade() {
+  return `<div class="view"><div class="kicker">🔎 Chấm prompt</div><h1 style="margin:.2em 0">Prompt của bạn khiến AI dạy hay chỉ trả lời?</h1>
+  <p class="lead">Dán prompt bạn định dùng khi học. Danh sách bên dưới cập nhật ngay khi bạn gõ.</p>
+  <div class="card gradebox"><textarea id="gtx" placeholder="Dán prompt ở đây…">${esc(get("gtx", ""))}</textarea>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm ghost" data-act="gex" data-k="bad">Thử prompt tệ</button><button class="btn sm ghost" data-act="gex" data-k="good">Thử prompt tốt</button><button class="btn sm ghost" data-act="gclr">Xoá</button></div><div id="gout"></div></div></div>`;
+}
+const drawGrade = () => { const t = $("#gtx").value; put("gtx", t); $("#gout").innerHTML = gradeHTML(grade(t)); };
+
+/* ================= điều hướng ================= */
+function route() {
+  QZ = null;
+  const parts = (location.hash || "#/").slice(2).split("/"), r = parts[0] || "", a = decodeURIComponent(parts[1] || "");
+  const v = $("#view"); $("#side").classList.remove("open"); setNav(r);
+  let cur = null, title = "Học cùng AI";
+  if (r === "l" && LESSONS.some(l => String(l.id) === a)) { cur = +a; v.innerHTML = renderLesson(cur); initWidgets(v); startQuiz(cur); title = `Bài ${cur + 1}. ${LESSONS[cur].t} – Học cùng AI`; }
+  else if (r === "lib") { v.innerHTML = renderLib(a); drawLib(); title = "Thư viện mẫu – Học cùng AI"; }
+  else if (r === "builder") { v.innerHTML = renderBuilder(); drawBuilder(); title = "Bộ dựng prompt – Học cùng AI"; }
+  else if (r === "log") { v.innerHTML = renderLog(); title = "Nhật ký học – Học cùng AI"; }
+  else if (r === "check") { v.innerHTML = renderCheck(); title = "Kiểm tra lệ thuộc AI – Học cùng AI"; }
+  else if (r === "fix") { v.innerHTML = renderFix(a); mountPR(v); const w = $("#fixw"); if (w.value) $("#fixg").innerHTML = gradeHTML(grade(w.value), true); title = "Sửa prompt – Học cùng AI"; }
+  else if (r === "grade") { v.innerHTML = renderGrade(); drawGrade(); title = "Chấm prompt – Học cùng AI"; }
+  else { v.innerHTML = renderHome(); }
+  document.title = title; renderSide(cur);
+  window.scrollTo(0, 0);
+}
+const rerender = () => { const y = scrollY; route(); scrollTo(0, y); };
+function sure(b, label) { if (b.dataset.sure) return true; b.dataset.sure = 1; const o = b.textContent; b.textContent = label; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = o; } }, 3000); return false; }
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-act]");
+  if (a) {
+    const act = a.dataset.act;
+    if (act === "menu") $("#side").classList.toggle("open");
+    if (act === "theme") setTheme(!document.body.classList.contains("dark"));
+    if (act === "copy") copyText(a.closest(".pr").dataset.p, a);
+    if (act === "requiz") { startQuiz(QZ.id); $("#qbox").scrollIntoView({ behavior: RM ? "auto" : "smooth" }); }
+    if (act === "bex") { const k = a.dataset.k; Object.assign(B, BEX[k], { sub: k === "en" ? "en" : k === "code" ? "code" : "cn" }); put("builder", B); rerender(); }
+    if (act === "breset") { B = Object.assign({}, BDEF); put("builder", B); rerender(); }
+    if (act === "ball") copyText(buildPrompts(B).map((p, i) => `===== Prompt ${i + 1} =====\n${p}`).join("\n\n"), a);
+    if (act === "fixcheck") fixCheck(+a.dataset.i);
+    if (act === "fixans") { const b = $("#fixans"); b.hidden = !b.hidden; }
+    if (act === "gex") { $("#gtx").value = GEX[a.dataset.k]; drawGrade(); }
+    if (act === "gclr") { $("#gtx").value = ""; drawGrade(); }
+    if (act === "logsave") { const d = logDraft(); if (!(+d.m > 0)) { toast("Nhập số phút học"); return; } const L = LOG(); L.push({ id: Date.now().toString(36), d: dayNum(), sub: d.sub, m: +d.m, what: (d.what || "").trim(), ai: d.ai.length ? d.ai : ["none"], qt: +d.qt || 0, qc: Math.min(+d.qc || 0, +d.qt || 0), open: (d.open || "").trim() }); put("log", L); put("logdraft", { sub: d.sub, m: d.m, what: "", ai: [], qt: "", qc: "", open: "" }); const s = streak(); toast(`Đã lưu · 🔥 ${s} ngày`); if (s && s % 7 === 0) confetti(); rerender(); }
+    if (act === "logdel") { if (sure(a, "?")) { put("log", LOG().filter(e => e.id !== a.dataset.id)); rerender(); } }
+    if (act === "closeopen") { const L = LOG(); const e2 = L.find(x => x.id === a.dataset.id); if (e2) e2.closed = 1; put("log", L); toast("Tuyệt! Đã đánh dấu hiểu"); rerender(); }
+    if (act === "askopen") { const e2 = LOG().find(x => x.id === a.dataset.id), box = $(`[data-open="${a.dataset.id}"]`); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = prBox(`Bạn là gia sư ${e2.sub.toLowerCase()} kiên nhẫn. Lần trước tôi học ${e2.what || "[chủ đề]"} và còn chưa hiểu: “${e2.open}”.\nHỏi tôi 2 câu để xem tôi đang hiểu sai ở đâu, rồi giải thích theo cách khác (ví dụ đời thường + ví dụ trong môn). Đừng đưa toàn bộ lời giải ngay; cuối cùng để tôi tự giải thích lại và cho 2 câu tự kiểm tra.`); mountPR(box); box.hidden = false; }
+    if (act === "depsave") { const r = depScore(get("depans", {})), H = DEP(), t = dayNum(); if (H.length && H[H.length - 1].d === t) H.pop(); H.push({ d: t, s: r.s, g: r.g }); put("dep", H); toast("Đã lưu kết quả"); rerender(); }
+    if (act === "depclear") { put("depans", {}); rerender(); }
+    return;
+  }
+  const lai = e.target.closest("[data-lai]"); if (lai) { const k = lai.dataset.lai; if (k === "none") $$("#lai .on").forEach(b => b.classList.remove("on")); else { const n = $('#lai [data-lai="none"]'); if (n) n.classList.remove("on"); } lai.classList.toggle("on"); put("logdraft", logDraft()); return; }
+  const dq = e.target.closest("[data-dq]"); if (dq) { const A = get("depans", {}); A[dq.dataset.dq] = +dq.dataset.v; put("depans", A); rerender(); return; }
+  const o = e.target.closest(".opt[data-q]"); if (o) return answer(+o.dataset.q, +o.dataset.o);
+  const fs = e.target.closest("[data-fst]"); if (fs) { LF.st = fs.dataset.fst; $$("[data-fst]").forEach(b => b.classList.toggle("on", b === fs)); drawLib(); return; }
+  const fi = e.target.closest("[data-fsit]"); if (fi) { LF.sit = fi.dataset.fsit; $$("[data-fsit]").forEach(b => b.classList.toggle("on", b === fi)); drawLib(); return; }
+  if (e.target.closest("[data-ffav]")) { LF.fav = !LF.fav; e.target.closest("[data-ffav]").classList.toggle("on", LF.fav); drawLib(); return; }
+  const fv = e.target.closest("[data-fav]"); if (fv) { const k = fv.dataset.fav; FAV[k] ? delete FAV[k] : FAV[k] = 1; put("fav", FAV); fv.classList.toggle("on", !!FAV[k]); toast(FAV[k] ? "Đã lưu mẫu ⭐" : "Đã bỏ lưu"); if (LF.fav) drawLib(); return; }
+  const fl = e.target.closest("[data-fill]"); if (fl) return openFill(fl.dataset.fill);
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "lq") { LF.q = e.target.value; drawLib(); }
+  if (e.target.id === "gtx") drawGrade();
+  if (e.target.id === "fixw") { const i = +((location.hash.split("/")[2]) || 0); FIX[i] = Object.assign(FIX[i] || {}, { w: e.target.value }); put("fix", FIX); $("#fixg").innerHTML = e.target.value.trim() ? gradeHTML(grade(e.target.value), true) : ""; }
+  if (e.target.closest("#bf")) { readForm(); drawBuilder(); }
+  if (e.target.closest("#lf")) put("logdraft", logDraft());
+});
+document.addEventListener("change", e => { if (e.target.closest("#lf")) put("logdraft", logDraft()); });
+function setTheme(d) { document.body.classList.toggle("dark", d); $("#themeBtn").textContent = d ? "☀️" : "🌙"; put("dark", d); const m = $(".side .mtools [data-act=theme]"); if (m) m.textContent = d ? "☀️ Sáng" : "🌙 Tối"; }
+setTheme(get("dark", false));
+window.addEventListener("hashchange", route);
+window.addEventListener("storage", e => { if (e.key && e.key.startsWith(P)) { QS = get("quiz", {}); FIX = get("fix", {}); FAV = get("fav", {}); } });
+route();
+
+</script>
+<!-- HUB-BACK START · nút về trang tổng Góc tự học (tạo bởi _src/finalize.py) -->
+<style id="hubback-style">
+#hubBack{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:inline-flex;align-items:center;gap:8px;padding:9px 15px 9px 12px;border-radius:999px;background:#1f1b14;color:#fff!important;font:700 14px/1 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-decoration:none!important;box-shadow:0 8px 22px -8px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);transition:transform .25s,opacity .25s,box-shadow .2s;animation:hubIn .5s cubic-bezier(.3,1.4,.5,1) .3s both}
+#hubBack:hover{transform:translateY(-2px);box-shadow:0 12px 26px -8px rgba(0,0,0,.6)}
+#hubBack:focus-visible{outline:3px solid #e2560b;outline-offset:3px}
+#hubBack .hb-arrow{display:inline-block;transition:transform .2s}
+#hubBack:hover .hb-arrow{transform:translateX(-3px)}
+#hubBack.hb-hide{animation:none;transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}
+@keyframes hubIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@media (prefers-color-scheme:dark){#hubBack{background:#f1ebdf;color:#1f1b14!important}}
+:root[data-theme="dark"] #hubBack,body.dark #hubBack{background:#f1ebdf;color:#1f1b14!important}
+:root[data-theme="light"] #hubBack{background:#1f1b14;color:#fff!important}
+@media (max-width:640px){#hubBack{left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:11px 14px}#hubBack .hb-text{display:none}}
+/* chừa chỗ cuối thanh bên để nút không che mục cuối */
+#side,#toc,.app>aside{padding-bottom:84px!important}
+@media print{#hubBack{display:none}}
+@media (prefers-reduced-motion:reduce){#hubBack{animation:none;transition:none}}
+</style>
+<a id="hubBack" href="../index.html" title="Về trang chủ Góc tự học" aria-label="Về trang chủ Góc tự học"><span class="hb-arrow">←</span><span aria-hidden="true">🏠</span><span class="hb-text">Trang chủ</span></a>
+<script>(function(){var b=document.getElementById("hubBack");if(!b)return;var mq=matchMedia("(max-width:640px)"),last=new WeakMap();
+document.addEventListener("scroll",function(e){if(!mq.matches){b.classList.remove("hb-hide");return}
+var el=e.target===document?(document.scrollingElement||document.documentElement):e.target;if(!el||el.scrollHeight-el.clientHeight<300)return;
+var y=el.scrollTop,p=last.has(el)?last.get(el):y,d=y-p;last.set(el,y);
+if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("hb-hide")},{capture:true,passive:true})})();</script>
+<!-- HUB-BACK END -->
+<!-- MOBILE-FIX START · chỉnh giao diện điện thoại (tạo bởi _src/finalize.py) -->
+<style id="mobilefix-style">
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:640px){
+  /* iPhone tự phóng to khi ô nhập có chữ < 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}
+}
+
+</style>
+<!-- MOBILE-FIX END -->
+</body>
+</html>
