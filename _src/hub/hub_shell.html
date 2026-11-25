@@ -243,7 +243,12 @@ const COURSES = [
     file: "hoc_cung_ai/hoc_cung_ai.html", list: CH.hca, href: id => "hoc_cung_ai/hoc_cung_ai.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
     read() { const q = get("hca:quiz", {}), lg = get("hca:log", []) || [], dp = get("hca:dep", []) || [], done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("hca:last", null);
       const days = new Set(lg.map(e => e.d)); let st = 0, t = dayNum(); if (!days.has(t)) t--; while (days.has(t)) { st++; t--; }
-      return { done, last: l === null ? null : String(l), extra: ["Nhật ký: " + lg.length + " buổi · 🔥 " + st + " ngày", dp.length ? "Tự chủ khi dùng AI: " + dp[dp.length - 1].s + "%" : "Chưa làm kiểm tra lệ thuộc"] }; } }
+      return { done, last: l === null ? null : String(l), extra: ["Nhật ký: " + lg.length + " buổi · 🔥 " + st + " ngày", dp.length ? "Tự chủ khi dùng AI: " + dp[dp.length - 1].s + "%" : "Chưa làm kiểm tra lệ thuộc"] }; } },
+  { id: "ncc", group: "Kỹ năng", icon: "🎙️", c: "#be123c", name: "Nói chuyện cuốn hút",
+    desc: "Giải thích dễ hiểu, kể chuyện, giọng nói, giảng bài cuốn hút, trò chuyện hằng ngày · phòng luyện nói, phân tích bài nói, thử thách 30 ngày",
+    file: "noi_chuyen/noi_chuyen.html", list: CH.ncc, href: id => "noi_chuyen/noi_chuyen.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("ncc:quiz", {}), ch = get("ncc:ch", {}) || {}, rm = get("ncc:room", []) || [], done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("ncc:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Thử thách: " + Object.keys(ch.done || {}).length + "/30 ngày", "Phòng luyện nói: " + rm.length + " lượt"] }; } }
 ];
 function tlRead(P, quizTotal) {
   const srs = get(P + "srs", {}), t = dayNum(), notes = get(P + "notes", {});
@@ -346,7 +351,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {

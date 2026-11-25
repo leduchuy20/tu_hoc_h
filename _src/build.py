@@ -1,4 +1,4 @@
-"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|hub|all]
+"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|hub|all]
 - goc_tu : _src/goc_tu/{shell.html,style.css,data.js,app.js} -> goc_tu.html
 - word_form: _src/word_form/{shell.html,style.css,families.txt,nb.json,items.js,lessons.js,app.js} -> word_form/word_form.html
            (kiểm tra dữ liệu trước:  node _src/word_form/check_data.js)
@@ -6,6 +6,7 @@
 - prompt_de_tai: _src/prompt_de_tai/{shell.html,style.css,data.js,lessons.js,app.js} -> prompt_de_tai/prompt_de_tai.html
 - hoc_cung_ai: _src/hoc_cung_ai/{shell.html,style.css,data.js,lessons.js,app.js} -> hoc_cung_ai/hoc_cung_ai.html
 - ai_giao_vien: _src/ai_giao_vien/{shell.html,style.css,data.js,lessons.js,app.js} -> ai_giao_vien/ai_giao_vien.html
+- noi_chuyen: _src/noi_chuyen/{shell.html,style.css,data.js,lessons.js,app.js} -> noi_chuyen/noi_chuyen.html
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -44,6 +45,11 @@ def ai_giao_vien():
     s = rd("ai_giao_vien","shell.html").replace("/*CSS*/", rd("ai_giao_vien","style.css")).replace("/*APP*/", rd("ai_giao_vien","app.js")).replace("/*DATA*/", d)
     os.makedirs(os.path.join(R,"ai_giao_vien"), exist_ok=True)
     open(os.path.join(R,"ai_giao_vien","ai_giao_vien.html"),"w",encoding="utf8",newline="\n").write(s); print("ai_giao_vien/ai_giao_vien.html", len(s))
+def noi_chuyen():
+    d = rd("noi_chuyen","data.js") + "\n" + rd("noi_chuyen","lessons.js")
+    s = rd("noi_chuyen","shell.html").replace("/*CSS*/", rd("noi_chuyen","style.css")).replace("/*APP*/", rd("noi_chuyen","app.js")).replace("/*DATA*/", d)
+    os.makedirs(os.path.join(R,"noi_chuyen"), exist_ok=True)
+    open(os.path.join(R,"noi_chuyen","noi_chuyen.html"),"w",encoding="utf8",newline="\n").write(s); print("noi_chuyen/noi_chuyen.html", len(s))
 def hub():
     s = rd("hub","hub_shell.html").replace("/*CH*/", json.dumps(json.loads(rd("hub","ch.json")), ensure_ascii=False))
     open(os.path.join(R,"index.html"),"w",encoding="utf8").write(s); print("index.html", len(s))
@@ -58,6 +64,7 @@ if w in ("prompt_slide","all"): prompt_slide()
 if w in ("prompt_de_tai","all"): prompt_de_tai()
 if w in ("hoc_cung_ai","all"): hoc_cung_ai()
 if w in ("ai_giao_vien","all"): ai_giao_vien()
+if w in ("noi_chuyen","all"): noi_chuyen()
 if w in ("hub","all"): hub()
 import finalize  # cùng thư mục _src
 finalize.main()

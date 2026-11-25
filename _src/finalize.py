@@ -27,6 +27,7 @@ PAGES = [
     "prompt_de_tai/prompt_de_tai.html",
     "hoc_cung_ai/hoc_cung_ai.html",
     "ai_giao_vien/ai_giao_vien.html",
+    "noi_chuyen/noi_chuyen.html",
     "passage/oxford5000-passages/index.html",
     "MOS/word/WORD/Hoc MOS Word/So tay MOS Word (ban web offline).html",
     "MOS/excel/EXCEL/TuHoc_Excel/So_tay_MOS_Excel_2019.html",
