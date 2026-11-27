@@ -1,0 +1,39 @@
+icon: 🛡️
+t: Firmware hoàn chỉnh: chạy 24/7, chịu được mất mạng
+s: Vòng lặp không chặn, máy trạng thái kết nối, thử lại có chờ tăng dần, đệm khi mất mạng, watchdog, kiểm thử trên máy tính
+proj: firmware/main.py, firmware/net.py, host/world.py, tests/test_e2e.py
+nho: Một vòng lặp, nhiều đồng hồ | Đo mỗi 2 giây, gửi mỗi 10 giây, kiểm tra tin đến và nháy LED mỗi 20 ms, tất cả trong một vòng lặp, không sleep dài.
+nho: Máy trạng thái kết nối | offline → wifi → mqtt → online. Rớt ở đâu thì quay về offline, chờ rồi thử lại; trong lúc đó các việc khác vẫn chạy.
+nho: Chờ tăng dần + ngẫu nhiên | 1, 2, 4, 8… tối đa 60 giây, cộng thêm vài trăm ms ngẫu nhiên: không dồn dập vào broker và không để 100 thiết bị cùng nối lại một lúc.
+nho: Store and forward | Mất mạng thì đệm tin trong RAM (có giới hạn), có mạng lại thì gửi bù từng ít một, đánh dấu late.
+nho: Watchdog | Phần cứng tự reset chip nếu vòng lặp không “báo sống” kịp: lưới an toàn cuối cùng cho mọi lỗi treo chưa lường trước.
+q: Mất Wi-Fi 5 phút. Trong firmware dự án, quạt có còn bật / tắt theo nhiệt độ không? || Không, chờ có mạng || *Có: điều khiển quạt nằm trong vòng lặp tại thiết bị, không phụ thuộc kết nối || Chỉ khi bấm nút || Quạt tự tắt để an toàn || Phần sống còn không được phụ thuộc mạng.
+q: Broker sập, 500 thiết bị cùng mất kết nối. Vì sao thêm thời gian chờ ngẫu nhiên khi thử lại? || Cho đẹp log || *Để 500 thiết bị không cùng ùa vào broker đúng một thời điểm khi nó vừa sống lại, làm nó sập tiếp || Để tiết kiệm pin || Vì MQTT bắt buộc || Hiện tượng “đàn trâu giẫm đạp” (thundering herd).
+q: Bộ đệm khi mất mạng nên có giới hạn vì sao? || Không cần giới hạn || *RAM của chip rất ít; mất mạng lâu mà đệm vô hạn sẽ hết bộ nhớ và treo; bỏ tin cũ nhất khi đầy || Vì broker chỉ nhận 60 tin || Vì JSON có giới hạn độ dài || Dự án giữ tối đa 60 tin (10 phút), đếm số tin bị bỏ.
+q: Watchdog đặt 15 giây. Điều gì làm chip bị reset? || Mất Wi-Fi 15 giây || *Vòng lặp chính bị kẹt quá 15 giây không gọi wdt.feed() || Nhiệt độ trên 30 °C || Gửi MQTT lỗi || Watchdog không quan tâm mạng; nó chỉ cần chương trình còn chạy vòng lặp.
+q: Chạy firmware trên máy tính với phần cứng giả KHÔNG kiểm tra được điều gì? || Logic nối lại khi mất mạng || Định dạng tin MQTT || *Thời gian thực, giới hạn bộ nhớ và ngắt phần cứng của chip thật || Quy tắc điều khiển quạt || Đó là việc của Wokwi và board thật.
+---
+<p class="lead">Ghép các mảnh từ Bài 4–13 thành một firmware chạy liên tục nhiều tháng. Khó khăn không nằm ở đọc cảm biến hay gửi MQTT, mà ở chỗ <b>mọi thứ đều có thể hỏng bất cứ lúc nào</b>: Wi-Fi rớt, broker khởi động lại, cảm biến lỗi, chương trình treo.</p>
+<h3>1. Vòng lặp chính</h3>
+<pre class="code">{{SRC:firmware/main.py:157-183}}</pre>
+<p>Không có dòng nào chờ lâu. Mỗi vòng (khoảng 20 ms): cho watchdog ăn, cho lớp mạng chạy một bước, xử lý nút nhấn, đến giờ thì đo, đến giờ thì gửi, gửi bù nếu đang có mạng, cập nhật LED. Thêm một việc mới chỉ là thêm một “đồng hồ” nữa.</p>
+<h3>2. Máy trạng thái kết nối</h3>
+<div class="wg" data-wg="statem"></div>
+<pre class="code">{{SRC:firmware/net.py:28-46}}</pre>
+<p><code>step()</code> không bao giờ chờ Wi-Fi: nó ra lệnh nối, rồi các vòng sau kiểm tra kết quả. Thất bại thì hẹn giờ thử lại:</p>
+<pre class="code">{{SRC:firmware/net.py:89-94}}</pre>
+<h3>3. Mất mạng thì đệm, có mạng thì gửi bù</h3>
+<pre class="code">{{SRC:firmware/main.py:86-102}}</pre>
+<ul><li>Bộ đệm có giới hạn (<code>BUFFER_MAX = 60</code>): đầy thì bỏ tin <b>cũ nhất</b> và đếm lại. Mất mạng lâu hơn 10 phút thì chấp nhận mất dữ liệu cũ thay vì treo vì hết RAM.</li>
+<li>Gửi bù tối đa 5 tin mỗi vòng, đánh dấu <code>"late": 1</code>, không làm nghẽn vòng lặp.</li>
+<li>Mỗi tin có <code>seq</code>, <code>boot</code>, và <code>ts</code> (giờ đo thật, nếu đã đồng bộ NTP): server xếp đúng thời điểm và biết tin nào thiếu.</li>
+<li>Tin trong RAM mất khi chip reset. Muốn bền hơn thì ghi ra flash, nhưng flash có giới hạn số lần ghi: chỉ làm khi thật cần.</li></ul>
+<h3>4. Kết quả chạy thật</h3>
+<p>Firmware được chạy trên <b>MicroPython 1.30 bản cho máy tính (unix port)</b>, với thư viện <code>umqtt.simple</code> thật, phần cứng giả trong <code>host/</code>, và broker MQTT thật. Kịch bản <code>mat_mang</code>: cứ 60 giây mất Wi-Fi 25 giây.</p>
+<pre class="code out">{{OUT:mpy_mat_mang}}</pre>
+<p>Server nhận đủ <b>31/31</b> bản tin (theo số thứ tự, không mất tin nào), trong đó <b>8</b> bản được gửi bù từ bộ đệm; dashboard hiện “mất kết nối” nhờ di chúc rồi “đang kết nối” lại.</p>
+<h3>5. Watchdog</h3>
+<p><code>machine.WDT(timeout=15000)</code>: nếu vòng lặp không gọi <code>wdt.feed()</code> trong 15 giây (treo ở đâu đó chưa lường trước, ví dụ một lệnh mạng chờ mãi), phần cứng tự reset chip. Không thể tắt watchdog sau khi bật; khi đang phát triển hay nạp code thì để <code>WDT_MS = 0</code>. Bản giả trong <code>host/</code> không reset mà in cảnh báo nếu vòng lặp bị kẹt.</p>
+<h3>6. Kiểm thử trên máy tính</h3>
+<pre class="code out">{{OUT:pytest}}</pre>
+<p><code>test_filters.py</code> kiểm tra logic thuần của firmware (trung vị, trễ) bằng pytest. <code>test_e2e.py</code> làm trọn vòng: bật một broker nhỏ (amqtt), chạy firmware với phần cứng giả, chạy cầu nối của server, kiểm tra telemetry tới đủ, lệnh “bật quạt” được xác nhận, rồi “rút điện” thiết bị và chờ broker phát di chúc. Chạy mất khoảng 8 giây.</p>

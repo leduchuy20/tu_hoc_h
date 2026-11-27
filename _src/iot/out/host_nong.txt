@@ -1,0 +1,9 @@
+$ TRAM_KICH_BAN=nong python host/chay_tren_may.py
+[host] chạy firmware/main.py · kịch bản nong
+[tram] khởi động tram-a17f3a firmware 1.0.0
+[net] đang nối Wi-Fi Wokwi-GUEST
+[net] online: 127.0.0.1 topic gth-iot/test/tram-a17f3a/#
+[tram] đã đồng bộ giờ
+[tram] áp dụng cấu hình {'fan_on': 31.0, 'fan_off': 29.0, 'interval': 6}
+[tram] sự kiện {'on': True, 'mode': 'auto', 't': 31.7, 'kind': 'fan', 'ts': 1795802301.3948672}
+[tram] sự kiện {'on': False, 'mode': 'auto', 't': 28.8, 'kind': 'fan', 'ts': 1795802353.489479}

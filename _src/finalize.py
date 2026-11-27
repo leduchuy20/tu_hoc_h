@@ -31,6 +31,8 @@ PAGES = [
     "agent_tu_dong/agent_tu_dong.html",
     "train_model/train_model.html",
     "ml_co_ban/ml_co_ban.html",
+    "trien_khai/trien_khai.html",
+    "iot/iot.html",
     "passage/oxford5000-passages/index.html",
     "MOS/word/WORD/Hoc MOS Word/So tay MOS Word (ban web offline).html",
     "MOS/excel/EXCEL/TuHoc_Excel/So_tay_MOS_Excel_2019.html",

@@ -1,0 +1,31 @@
+icon: 🚨
+t: Cảnh báo: ngưỡng có trễ, im lặng, thiết bị mất tích
+s: Báo đúng lúc, không báo dồn dập, và phát hiện cả khi thiết bị không còn nói gì
+proj: server/rules.py, server/bridge.py
+nho: Hai ngưỡng cho cảnh báo | Mở khi ≥ ngưỡng bật, đóng khi ≤ ngưỡng tắt thấp hơn. Cùng ý tưởng hysteresis của quạt.
+nho: Thời gian im lặng | Cùng một cảnh báo đã nhắn trong 5 phút qua thì ghi nhận nhưng không nhắn lại: một sự cố, một tin nhắn.
+nho: Im lặng cũng là tín hiệu | Thiết bị mất tích được phát hiện theo hai đường: di chúc LWT từ broker, và quá lâu không nhận tin (phòng khi broker khởi động lại mất di chúc).
+nho: Cảnh báo về sức khoẻ thiết bị | Cảm biến không trả số nhiều lần liền, số tin mất tăng, pin yếu: cũng đáng báo như nhiệt độ cao.
+q: CO₂ dao động 1190–1210 quanh ngưỡng 1200 suốt 1 giờ. Chỉ một ngưỡng, không im lặng: bao nhiêu tin nhắn? || 1 || *Có thể hàng chục: mỗi lần vượt lên lại báo || 0 || Đúng 2 || Người nhận sẽ tắt thông báo và bỏ lỡ sự cố thật.
+q: Broker khởi động lại, mất trạng thái kết nối cũ; thiết bị chết đúng lúc đó nên không có LWT. Server phát hiện thế nào? || Không phát hiện được || *Đồng hồ kiểm tra định kỳ: quá OFFLINE_AFTER_S giây không nhận tin thì coi là mất kết nối || Hỏi người dùng || Chờ thiết bị báo lại || Dự án dùng cả hai đường: LWT và đếm thời gian im lặng.
+q: Ngưỡng nóng: mở ≥ 32 °C, đóng ≤ 30,5 °C. Nhiệt độ 31 °C khi cảnh báo đang mở. Kết quả? || Đóng cảnh báo || *Cảnh báo vẫn mở || Mở cảnh báo mới || Báo lỗi || Chưa xuống tới 30,5 °C.
+q: Cảnh báo “phòng nóng” vừa đóng, 1 phút sau lại nóng. Trong dự án điều gì xảy ra? || Nhắn tin ngay || *Cảnh báo được mở lại và lưu, nhưng không nhắn tin vì vừa nhắn trong 5 phút qua || Bỏ qua hoàn toàn || Server khởi động lại || Vẫn hiện trên dashboard, chỉ bớt tin nhắn.
+q: Vì sao cảnh báo chạy ở server chứ không chỉ ở thiết bị? || Thiết bị không so sánh được số || *Server thấy được nhiều thiết bị, lịch sử, sự im lặng của thiết bị, và gửi được tin nhắn cho người || Vì MicroPython chậm || Vì thiết bị không có Wi-Fi || Thiết bị không thể tự báo rằng mình đã chết.
+---
+<p class="lead">Không ai ngồi nhìn dashboard cả ngày. Hệ thống phải <b>tự báo</b> khi có chuyện: phòng quá nóng, CO₂ cao, thiết bị mất kết nối. Khó không phải là so sánh với ngưỡng, mà là báo <b>đúng lúc và đúng mức</b>: báo quá nhiều thì người ta tắt thông báo, và lần báo quan trọng bị bỏ qua.</p>
+<h3>1. Quy tắc của dự án</h3>
+<pre class="code">{{SRC:server/rules.py:5-11}}</pre>
+<p>Mỗi quy tắc có <b>ngưỡng mở</b> và <b>ngưỡng đóng</b> khác nhau, đúng ý tưởng hysteresis của Bài 10. Ngưỡng CO₂ là gợi ý thông dụng cho lớp học (khoảng 1000 ppm trở lên thường được coi là nên tăng thông gió), không phải tiêu chuẩn pháp lý; chỉnh theo nhu cầu.</p>
+<div class="wg" data-wg="alerts"></div>
+<h3>2. Mở, đóng, im lặng</h3>
+<pre class="code">{{SRC:server/rules.py:23-57}}</pre>
+<ul><li><b>Mở</b> một cảnh báo chỉ khi nó chưa mở. <b>Đóng</b> khi giá trị xuống dưới ngưỡng đóng.</li>
+<li><b>Thời gian im lặng</b> (<code>quiet_s</code> = 5 phút): mở lại trong vòng 5 phút sau lần nhắn trước thì vẫn lưu và hiện trên dashboard, nhưng không gửi tin nhắn nữa.</li>
+<li><b>Cảm biến hỏng</b>: nhiệt độ trống 3 bản tin liền → cảnh báo “DHT22 không trả số liệu”.</li></ul>
+<h3>3. Khi thiết bị im lặng</h3>
+<pre class="code">{{SRC:server/rules.py:59-73}}</pre>
+<p>Hai đường phát hiện: (1) broker đăng di chúc <code>{"online": false}</code> → mở cảnh báo ngay; (2) một luồng kiểm tra mỗi 5 giây: quá <code>OFFLINE_AFTER_S</code> (mặc định 45 giây, khoảng 4 nhịp gửi) không nhận tin → mở cảnh báo. Đường (2) bắt được cả trường hợp broker khởi động lại hay thiết bị treo mà vẫn giữ kết nối TCP.</p>
+<pre class="code out">{{OUT:alerts}}</pre>
+<h3>4. Gửi tin nhắn</h3>
+<p><code>Bridge.notify()</code> in cảnh báo ra màn hình, và nếu <code>server/.env</code> có <code>TELEGRAM_TOKEN</code> + <code>TELEGRAM_CHAT</code> thì gửi qua bot Telegram (tạo bot bằng BotFather, lấy chat id của bạn). Phần gửi Telegram chưa được chạy thử trong môi trường soạn khoá; nếu lỗi, server chỉ in lỗi và chạy tiếp. Cùng chỗ đó có thể thay bằng email, Discord, Zalo… miễn là có API.</p>
+<p class="tip">Nguyên tắc chọn cảnh báo: mỗi cảnh báo phải dẫn tới <b>một hành động cụ thể</b> (“mở cửa thông gió”, “kiểm tra dây cảm biến”). Cảnh báo không ai cần làm gì là tiếng ồn.</p>

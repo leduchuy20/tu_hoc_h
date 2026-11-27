@@ -1,0 +1,15 @@
+# Không đưa vào image: thứ chỉ dùng lúc phát triển, dữ liệu, log, cache
+.git
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+scripts/
+logs/
+*.jsonl
+models/*.pre.onnx
+samples/web_lines/
+.venv/
+venv/
+.env
+*.ipynb

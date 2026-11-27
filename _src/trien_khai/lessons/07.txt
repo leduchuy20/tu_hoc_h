@@ -1,0 +1,32 @@
+icon: 🧪
+t: Kiểm thử trước khi phát hành
+s: Kiểm thử hợp đồng tiền xử lý, đề vàng, API với đầu vào xấu; chạy được trong vài giây, không cần mạng
+proj: tests/test_engine.py, tests/test_api.py
+nho: Kiểm thử hợp đồng | Khoá chặt hành vi tiền xử lý bằng giá trị cụ thể (ảnh trắng → +1, cao 32, giữ tỉ lệ); lệch nhỏ vô hại với CER vẫn bị bắt.
+nho: Đề vàng | Một bộ ảnh có nhãn cố định và ngưỡng CER của phiên bản đang chạy; bản mới tệ hơn thì không phát hành.
+nho: Kiểm thử đầu vào xấu | File rỗng, không phải ảnh, quá nhỏ, quá lớn: mỗi loại một mã lỗi cố định.
+nho: Kiểm thử không thay giám sát | Test bảo vệ code; hết quota, mạng lỗi, dữ liệu đổi thì cần giám sát (Bài 11–12).
+q: Đổi chuẩn hoá sang [0, 1] không làm CER trên đề vàng đổi đáng kể. Test nào bắt được lỗi này? || test_golden_lines || *test_preprocess_matches_training_contract, vì nó kiểm tra ảnh trắng phải ra đúng +1 || Không test nào || test_page_split || Test theo kết quả cuối không nhạy với mọi lệch; cần thêm test khoá chặt chính hợp đồng.
+q: Đề vàng (golden test) là gì? || Bộ test chạy lâu nhất || *Bộ đầu vào cố định có đáp án, kèm ngưỡng chất lượng mà phiên bản mới không được tệ hơn || Test do khách hàng viết || Test kiểm tra giao diện || Mỗi lần đổi mô hình hay code, chạy lại để chắc không thụt lùi.
+q: Vì sao test API dùng "with TestClient(app) as c"? || Cho đẹp code || *Để chạy hàm lifespan: nạp mô hình một lần cho cả nhóm test || Để mở cổng mạng thật || Để chạy song song || Không có with, lifespan không chạy và STATE không có engine.
+q: Gom batch làm vài dòng đổi một hai ký tự so với đọc từng dòng. Test hợp lý nên kiểm tra gì? || Mọi dòng phải giống hệt || *CER tổng không đổi đáng kể và không dòng nào bị trả nhầm chỗ || Bỏ qua, không kiểm tra || Tắt gom batch || BiLSTM chiều ngược nhìn thấy phần đệm nên khác chút là có thật; test kiểm tra điều quan trọng chứ không đòi giống tuyệt đối.
+q: Lỗi nào kiểm thử tự động KHÔNG bắt được? || Đổi chuẩn hoá || Quên giới hạn kích thước file || *Nền tảng deploy dừng dịch vụ vì hết giờ miễn phí trong tháng || Charset lệch với mô hình || Đây là lỗi vận hành, cần giám sát và cảnh báo.
+---
+<p class="lead">Mỗi lần đổi mô hình, nâng phiên bản thư viện hay sửa một dòng code, câu hỏi là: <b>có gì vừa hỏng không?</b> Kiểm thử tự động trả lời trong vài giây thay vì để người dùng phát hiện.</p>
+<h3>1. Bốn loại kiểm thử trong dự án</h3>
+<ul><li><b>Hợp đồng tiền xử lý</b>: ảnh trắng 300×60 phải thành mảng 1×32×160 toàn giá trị +1. Kiểm tra trực tiếp hợp đồng của Bài 2.</li>
+<li><b>Đề vàng</b>: 90 dòng ảnh có nhãn, CER phải dưới 4,5% (bản 1.0.0 đạt 3,71%).</li>
+<li><b>Hành vi đặc biệt</b>: ảnh trắng không được cho kết quả “chắc chắn”; gom batch không được làm đổi chất lượng hay đảo thứ tự; trang mẫu phải tách đúng 9 dòng.</li>
+<li><b>API</b>: đường đi đúng và từng loại đầu vào xấu với mã lỗi cố định.</li></ul>
+<pre class="code">{{SRC:tests/test_engine.py:37-43}}</pre>
+<pre class="code">{{SRC:tests/test_api.py:37-50}}</pre>
+<pre class="code out">{{OUT:pytest}}</pre>
+<h3>2. Lỗi nào bị test nào bắt?</h3>
+<div class="wg" data-wg="bugs"></div>
+<h3>3. Test cũng ghi lại điều bạn đã học</h3>
+<p>Hai test trong dự án được viết lại sau khi chạy thật cho kết quả khác dự đoán ban đầu:</p>
+<ul><li>Ban đầu test đòi ảnh trắng phải ra chuỗi rỗng. Thực tế mô hình “bịa” ra <code>l)</code> nhưng với độ tin cậy 0,45. Test được sửa thành: ảnh trắng phải ra rỗng <b>hoặc</b> có độ tin cậy dưới 0,8, và model card ghi lại hành vi này.</li>
+<li>Ban đầu test đòi đọc từng dòng và đọc theo batch phải giống hệt. Thực tế vài dòng khác một hai ký tự (BiLSTM chiều ngược nhìn thấy phần đệm), nhưng CER tổng không đổi. Test được sửa để kiểm tra điều thật sự quan trọng.</li></ul>
+<p>Đừng sửa test cho “xanh” một cách mù quáng; sửa khi đã hiểu vì sao kết quả khác và chấp nhận được.</p>
+<h3>4. Chạy khi nào?</h3>
+<p>Trước mỗi lần deploy, và lý tưởng là tự động mỗi lần đẩy code lên GitHub (GitHub Actions chạy <code>pytest</code> trên máy ảo miễn phí). Bộ test này không cần mạng, không cần GPU, chạy dưới 3 giây.</p>

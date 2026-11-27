@@ -1,0 +1,8 @@
+$ python scripts/benchmark.py --torch-run …/runs/cpu_demo_s42 --torch-src …/du_an_ocr/src
+mô hình                luồng  1 dòng p50     p95  8 dòng/lần  32 dòng/lần  (ms; 2 cột cuối là ms cho MỖI dòng)
+ocr_crnn.onnx              1        3.50    3.62        3.60         4.28
+ocr_crnn.onnx              2        2.50    2.60        1.96         2.33
+ocr_crnn.int8.onnx         1        3.05    3.17        3.10         3.62
+ocr_crnn.int8.onnx         2        2.40    2.52        1.91         2.16
+PyTorch (best.pt)          1        6.31    6.53        5.05         5.36
+PyTorch (best.pt)          2        5.95   10.66        3.94         3.90

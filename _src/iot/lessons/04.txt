@@ -1,0 +1,37 @@
+icon: 🐍
+t: MicroPython và Wokwi: chương trình đầu tiên
+s: Chạy Python trên chip, nháy LED, và vì sao không được dùng sleep trong vòng lặp chính
+proj: firmware/buoc/b04_blink.py, firmware_cpp/blink_va_nut.ino, host/chay_tren_may.py
+nho: boot.py rồi main.py | Bật điện: MicroPython chạy boot.py (nếu có) rồi main.py. Ctrl+C trong cửa sổ Serial dừng chương trình và vào REPL.
+nho: Không chặn | Vòng lặp chính không “ngủ” lâu: kiểm tra đồng hồ ticks_ms, đến giờ mới làm. Nhờ vậy cùng lúc đọc nút, đo cảm biến, giữ kết nối.
+nho: ticks_diff | Bộ đếm ms có thể quay vòng về 0; luôn so thời gian bằng time.ticks_diff(mới, cũ), không trừ trực tiếp.
+nho: Phần cứng giả | Firmware chỉ chạm phần cứng qua machine, network, dht… Thay các module đó bằng bản giả là chạy được logic thật trên máy tính.
+q: Đoạn code dùng time.sleep(5) trong vòng lặp chính, người dùng nhấn nút lúc chương trình đang ngủ. Chuyện gì xảy ra? || Nút được xử lý ngay || *Lần nhấn có thể bị bỏ lỡ (nếu chỉ hỏi vòng) hoặc phản hồi chậm tới 5 giây || Chip tự thức dậy || MicroPython báo lỗi || Trong lúc sleep, vòng lặp không chạy dòng nào khác.
+q: Vì sao dùng time.ticks_diff(now, last) thay vì now - last? || Cho ngắn hơn || *Vì bộ đếm ticks_ms có giới hạn và quay vòng; ticks_diff tính đúng cả khi đã quay vòng || Vì phép trừ không có trong MicroPython || Để chính xác tới micro giây || Phép trừ thường cho kết quả âm khổng lồ ngay sau lúc quay vòng.
+q: Muốn thử nhanh một lệnh như Pin(18, Pin.OUT).on() mà không sửa file. Dùng gì? || boot.py || *REPL: dấu nhắc >>> gõ lệnh trực tiếp trên chip || Wokwi diagram.json || pip install || REPL là Python tương tác chạy ngay trên vi điều khiển.
+q: Vì sao trên Wokwi phải dùng Wi-Fi tên “Wokwi-GUEST”? || Vì đó là tên mạng nhà bạn || *Vì Wokwi giả lập một điểm truy cập Wi-Fi ảo, mở, có Internet, với đúng tên đó || Vì ESP32 chỉ nối được mạng không mật khẩu || Vì MicroPython bắt buộc || Board thật thì dùng tên và mật khẩu Wi-Fi 2,4 GHz thật.
+q: host/chay_tren_may.py giúp gì cho người chưa có board? || Nạp firmware lên ESP32 || *Chạy chính firmware/main.py trên máy tính với cảm biến, Wi-Fi, chân GPIO giả, nhưng MQTT thật || Thay thế Wokwi hoàn toàn về mặt thời gian thực || Biên dịch sang C++ || Logic, giao thức, xử lý lỗi kiểm tra được; thời gian thực, bộ nhớ, ngắt thật thì không.
+---
+<p class="lead"><b>MicroPython</b> là Python 3 thu gọn để chạy trên vi điều khiển: cùng cú pháp, có <code>machine</code> để điều khiển chân, <code>network</code> cho Wi-Fi, nhưng ít thư viện hơn và RAM chỉ vài trăm KB. Với nền Python sẵn có, bạn bắt đầu được ngay.</p>
+<h3>1. Ba cách chạy code trong khoá</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Cách</th><th>Cần gì</th><th>Hợp để</th></tr>
+<tr><td><b>Wokwi</b> (wokwi.com)</td><td>trình duyệt</td><td>ESP32 ảo, linh kiện ảo kéo thả, Wi-Fi ảo ra Internet</td></tr>
+<tr><td><b>Phần cứng giả trên máy</b> (<code>host/</code>)</td><td>Python + <code>paho-mqtt</code></td><td>chạy chính firmware, thử kịch bản nóng / mất mạng / cảm biến lỗi, kiểm thử tự động</td></tr>
+<tr><td><b>Board thật</b></td><td>ESP32 + cáp USB + Thonny hoặc mpremote</td><td>khi muốn làm thật (trang <a href="#/linh-kien">Linh kiện</a>)</td></tr></table></div>
+<h3>2. Wokwi từng bước</h3>
+<ol><li>wokwi.com → <b>New Project</b> → <b>MicroPython on ESP32</b>.</li>
+<li>Tab <code>diagram.json</code>: dán file <code>wokwi/diagram.json</code> của dự án (mạch đủ cho cả khoá). Nếu dòng <code>"env"</code> của project mới khác, giữ dòng của Wokwi.</li>
+<li>Tab <code>main.py</code>: dán chương trình, bấm ▶. Cửa sổ dưới cùng là Serial: <code>print</code> hiện ở đây; Ctrl+C để dừng và vào REPL.</li></ol>
+<p>Khi bật điện, MicroPython chạy <code>boot.py</code> (nếu có) rồi <code>main.py</code>. Các file khác (<code>config.py</code>, <code>sensors.py</code>…) nằm cùng chỗ và được <code>import</code> như Python thường.</p>
+<h3>3. Nháy LED, hai cách</h3>
+<pre class="code">{{SRC:firmware/buoc/b04_blink.py}}</pre>
+<p>Cách 1 dễ hiểu nhưng có vấn đề: trong 0,5 giây <code>sleep</code>, chip không làm gì khác. Thêm một nút nhấn thì lần nhấn rơi vào lúc ngủ có thể bị bỏ lỡ. Cách 2 là nền móng của mọi firmware trong khoá: vòng lặp chạy liên tục, mỗi việc có “đồng hồ hẹn giờ” riêng.</p>
+<div class="wg" data-wg="nonblock"></div>
+<p><code>time.ticks_ms()</code> là bộ đếm mili giây kể từ lúc bật, có giới hạn và <b>quay vòng</b> về 0. Vì vậy luôn so bằng <code>time.ticks_diff(mới, cũ)</code>: nó tính đúng cả khi bộ đếm vừa quay vòng.</p>
+<h3>4. Cùng bài bằng Arduino C++</h3>
+<pre class="code" data-lang="⚙️ C++ (Arduino)">{{SRC:firmware_cpp/blink_va_nut.ino}}</pre>
+<p>Ý tưởng y hệt: <code>millis()</code> thay cho <code>ticks_ms()</code>, <code>setup()</code> chạy một lần, <code>loop()</code> chạy lặp mãi. Phép trừ <b>số không dấu</b> <code>millis() - last</code> trong C++ tự đúng khi quay vòng; Python không có kiểu không dấu nên MicroPython cần <code>ticks_diff</code>. C++ chạy nhanh hơn và phổ biến trong công nghiệp; MicroPython viết nhanh, sửa nhanh, có REPL. Khoá dùng MicroPython làm chính, bản C++ để bạn đọc được code Arduino trên mạng.</p>
+<h3>5. Chạy firmware trên máy tính</h3>
+<pre class="code" data-lang="💻 Terminal">pip install paho-mqtt
+python host/chay_tren_may.py firmware/buoc/b04_blink.py</pre>
+<p>Firmware chỉ chạm phần cứng qua vài module: <code>machine</code>, <code>network</code>, <code>dht</code>, <code>umqtt</code>. Thư mục <code>host/</code> có bản giả của các module đó, nối với một “căn phòng mô phỏng” (nhiệt độ thay đổi, quạt làm mát, CO₂ lên xuống theo số người). Script còn bổ sung <code>ticks_ms</code>, <code>sleep_ms</code> mà Python thường không có. Thứ không kiểm tra được ở đây: thời gian thực của chip, bộ nhớ, ngắt phần cứng. Bộ giả này cũng được dùng trong kiểm thử tự động (Bài 14).</p>

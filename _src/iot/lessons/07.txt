@@ -1,0 +1,35 @@
+icon: 🌗
+t: PWM: “nửa bật nửa tắt” để chỉnh độ sáng, tốc độ, góc quay
+s: Tần số, duty cycle, vì sao mắt thấy đèn mờ chứ không thấy nhấp nháy, và điều khiển servo
+proj: firmware/buoc/b07_pwm.py
+nho: PWM | Bật / tắt chân thật nhanh; tỉ lệ thời gian bật (duty) quyết định công suất trung bình: LED sáng mờ, động cơ quay chậm.
+nho: Tần số | Đủ cao để mắt / động cơ không nhận ra nhấp nháy: LED ≥ vài trăm Hz, quạt DC thường vài kHz đến 25 kHz, servo đúng 50 Hz.
+nho: duty_u16 | MicroPython: duty từ 0 đến 65535 cho mọi chip. 50 % = 32768.
+nho: Độ sáng cảm nhận không tuyến tính | Mắt nhạy với thay đổi ở vùng tối; tăng duty theo hàm mũ (bình phương) cho cảm giác sáng đều.
+q: PWM 1000 Hz, duty 25 %. Trong mỗi chu kỳ chân ở mức 1 bao lâu? || 25 ms || *0,25 ms || 2,5 ms || 1 ms || Chu kỳ 1/1000 s = 1 ms; 25 % của 1 ms là 0,25 ms.
+q: duty_u16(32768) tương ứng khoảng bao nhiêu phần trăm? || 25 % || *50 % || 75 % || 100 % || 32768 / 65535 ≈ 50 %.
+q: Đặt PWM cho LED ở 5 Hz thì thấy gì? || LED sáng mờ đều || *LED nhấp nháy rõ, vì tần số quá thấp so với mắt || LED không sáng || LED cháy || Mắt hoà trộn được khi tần số đủ cao (thường vài trăm Hz trở lên).
+q: Servo SG90 thông dụng được điều khiển bằng gì? || Điện áp analog 0–3,3 V || *Xung PWM 50 Hz, độ rộng xung khoảng 0,5–2,5 ms quyết định góc || Giao tiếp I2C || Duty cycle bất kỳ ở 5 kHz || Vị trí servo do độ rộng xung quyết định, không phải công suất trung bình.
+q: Vì sao trên ESP32 không nên đặt quá nhiều tần số PWM khác nhau cùng lúc? || Vì PWM làm hỏng Wi-Fi || *Vì bộ PWM (LEDC) có số bộ định thời giới hạn: nhiều kênh nhưng chỉ vài tần số khác nhau || Vì mỗi chân chỉ có một tần số cố định || Vì MicroPython không hỗ trợ || Tài liệu MicroPython: 16 kênh nhưng chỉ 8 tần số khác nhau trên ESP32.
+---
+<p class="lead">Chân GPIO chỉ có hai mức: 0 V hoặc 3,3 V. Muốn đèn sáng 30 %? Bật nó 30 % thời gian, tắt 70 %, lặp lại hàng nghìn lần mỗi giây. Mắt (và quán tính của động cơ) chỉ “thấy” mức trung bình. Đó là <b>PWM</b> (Pulse Width Modulation, điều chế độ rộng xung).</p>
+<h3>1. Hai thông số</h3>
+<ul><li><b>Tần số</b>: bao nhiêu chu kỳ bật-tắt mỗi giây (Hz).</li>
+<li><b>Duty cycle</b>: phần trăm thời gian ở mức 1 trong mỗi chu kỳ.</li></ul>
+<div class="wg" data-wg="pwm"></div>
+<h3>2. Code</h3>
+<pre class="code">{{SRC:firmware/buoc/b07_pwm.py}}</pre>
+<pre class="code out">{{OUT:b07_pwm}}</pre>
+<p>Phần cuối đổi % độ sáng mong muốn thành duty theo bình phương: mắt người nhạy với thay đổi ở vùng tối hơn vùng sáng, nên tăng duty đều tay nhìn như đèn “sáng vọt” lúc đầu rồi gần như đứng yên. Đây là ý tưởng của hiệu chỉnh gamma.</p>
+<h3>3. PWM ở đâu trong IoT</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Thiết bị</th><th>Tần số thường dùng</th><th>Điều gì quyết định kết quả</th></tr>
+<tr><td>LED (qua điện trở hoặc MOSFET)</td><td>~1 kHz</td><td>duty → độ sáng</td></tr>
+<tr><td>Quạt / động cơ DC (qua MOSFET hoặc mạch cầu H)</td><td>vài kHz – 25 kHz (cao hơn tai nghe được thì không kêu rít)</td><td>duty → tốc độ</td></tr>
+<tr><td>Servo</td><td>50 Hz</td><td><b>độ rộng xung</b> ~0,5–2,5 ms → góc 0–180° (tuỳ loại servo)</td></tr>
+<tr><td>Còi thụ động (buzzer)</td><td>tần số = nốt nhạc</td><td>tần số → cao độ, duty → âm lượng</td></tr></table></div>
+<p>Với servo, MicroPython có <code>duty_ns()</code> đặt thẳng độ rộng xung: <code>PWM(Pin(13), freq=50).duty_ns(1500000)</code> là 1,5 ms, thường là vị trí giữa.</p>
+<h3>4. Lưu ý trên ESP32</h3>
+<ul><li>PWM chạy được ở mọi chân xuất (không ở 34–39). Bộ PWM của ESP32 có nhiều kênh nhưng ít bộ định thời: theo tài liệu MicroPython, 16 kênh nhưng chỉ 8 tần số khác nhau.</li>
+<li>Tần số càng cao thì độ phân giải duty càng giảm (bộ đếm có giới hạn): đủ dùng cho LED, quạt; không cần lo ở mức khoá này.</li>
+<li>PWM <b>không</b> tạo ra điện áp analog thật. Muốn điện áp phẳng cần lọc RC; ESP32 có DAC thật ở GPIO 25, 26.</li></ul>
+<p class="tip">Quạt trong dự án dùng relay nên chỉ bật / tắt. Muốn chỉnh tốc độ quạt DC, thay relay bằng MOSFET và dùng PWM vài kHz (Bài 10).</p>

@@ -1,0 +1,25 @@
+/* ===== Dữ liệu khoá "Triển khai mô hình" ===== */
+const PARTS = [
+  { n: "I", t: "Chuẩn bị mô hình để chạy ngoài notebook", a: 0, b: 3, d: "Bức tranh từ notebook tới sản phẩm, hợp đồng tiền xử lý, xuất ONNX, đo và tối ưu tốc độ." },
+  { n: "II", t: "Đóng gói thành dịch vụ", a: 4, b: 7, d: "API với FastAPI, giao diện demo, kiểm thử trước khi phát hành, Docker." },
+  { n: "III", t: "Đưa lên mạng và vận hành", a: 8, b: 11, d: "Chọn nơi deploy, chịu tải, giám sát, phát hiện lệch dữ liệu và cập nhật mô hình." }
+];
+const REPO = "https://github.com/leduchuy20/tu_hoc_h", PROJ_PATH = "trien_khai/app_ocr";
+const PROJ_STEPS = [
+  { t: "Chạy thử dịch vụ có sẵn trên máy bạn", cmd: "cd trien_khai/app_ocr\npip install -r requirements-dev.txt\npython -m pytest -q\nuvicorn app:app --port 7860        # mở http://localhost:7860 và /docs", why: "Trước khi thay mô hình của bạn vào, chắc chắn bộ khung chạy được: 12 kiểm thử xanh, trang web đọc được ảnh mẫu.", l: 0 },
+  { t: "Xuất mô hình của bạn sang ONNX", cmd: "# ở nơi đã train (Colab), trong thư mục app_ocr\npython scripts/export_onnx.py --run ../../train_model/du_an_ocr/runs/crnn_base_s42 \\\n    --src ../../train_model/du_an_ocr/src --version 1.1.0", why: "Server không cần torch. Script tự so logits ONNX với PyTorch; lệch quá 1e-3 là dừng.", l: 2 },
+  { t: "Đo tốc độ, thử lượng tử hoá", cmd: "python scripts/benchmark.py\npython scripts/quantize.py", why: "Biết mỗi dòng tốn bao nhiêu ms, bản int8 có thật sự nhanh hơn và có giữ CER không, trước khi chọn máy chủ.", l: 3 },
+  { t: "Kiểm tra hợp đồng tiền xử lý", cmd: "python scripts/skew_check.py\npython -m pytest -q tests/test_engine.py", why: "Lỗi tiền xử lý không làm chương trình báo lỗi, chỉ làm mô hình đọc sai: phải chủ động đo.", l: 1 },
+  { t: "Chạy API + giao diện, thử bằng curl và trình duyệt", cmd: "uvicorn app:app --port 7860\ncurl -F \"file=@samples/trang_mau.png\" http://localhost:7860/v1/ocr/page\npython app_gradio.py              # giao diện Gradio (cổng 7860, tắt uvicorn trước)", why: "Thử cả đường đi đúng lẫn đầu vào xấu (file rỗng, không phải ảnh, ảnh khổng lồ) và xem mã lỗi trả về.", l: 4 },
+  { t: "Cập nhật bộ kiểm thử cho mô hình mới", cmd: "# sửa ngưỡng CER trong tests/test_engine.py::test_golden_lines theo kết quả bản mới\npython -m pytest -q", why: "“Đề vàng” cố định: phiên bản sau không được đọc tệ hơn phiên bản đang chạy.", l: 6 },
+  { t: "Build và chạy Docker image", cmd: "docker build -t ocr-vi .\ndocker run --rm -p 7860:7860 ocr-vi\n# máy không có Docker: bỏ qua, Render sẽ build giúp ở bước sau", why: "Image chạy giống nhau ở mọi nơi: máy bạn, Render, máy của người khác.", l: 7 },
+  { t: "Deploy lên Render (hoặc Hugging Face Spaces)", cmd: "# Render → New → Web Service → chọn repo GitHub\n# Root Directory: trien_khai/app_ocr · Runtime: Docker · Instance: Free · Health Check Path: /health\n# Hugging Face: tạo Space kiểu Gradio, phần cứng ZeroGPU, đẩy nội dung app_ocr lên", why: "Có một đường link thật để người khác dùng thử, kèm kiểm tra sống /health.", l: 8 },
+  { t: "Bắn tải và xem số liệu vận hành", cmd: "python scripts/load_test.py --url https://<tên-dịch-vụ>.onrender.com --users 1,2,4 --seconds 20\ncurl https://<tên-dịch-vụ>.onrender.com/metrics", why: "Máy chủ miễn phí 0,1 CPU chậm hơn máy bạn nhiều lần: biết trước nó chịu được bao nhiêu người.", l: 9 },
+  { t: "Giám sát lệch dữ liệu, cập nhật model card", cmd: "OCR_LOG=logs/requests.jsonl uvicorn app:app --port 7860\npython scripts/simulate_traffic.py\npython scripts/drift_report.py logs/requests.jsonl --split-id w2-\n# sửa MODEL_CARD.md: phiên bản, kết quả, lỗi đã biết", why: "Khi chạy thật không có đáp án để tính CER; độ tin cậy và đặc điểm ảnh đầu vào là tín hiệu cảnh báo sớm.", l: 11 }
+];
+const CHECKLIST = [
+  ["Mô hình", [["Xuất ONNX và kiểm tra khớp PyTorch (sai khác nhỏ, cùng CER)", 2], ["Lưu kèm charset, cấu hình tiền xử lý, phiên bản trong meta.json", 1], ["Tiền xử lý lúc chạy giống hệt lúc train, có test bảo vệ", 1], ["Đo tốc độ đúng cách (warm-up, trung vị, p95) trên máy giống máy chủ", 3]]],
+  ["Dịch vụ", [["Nạp mô hình một lần lúc khởi động, có warm-up", 4], ["Kiểm tra đầu vào: kích thước file, loại file, số pixel; trả mã lỗi rõ ràng", 4], ["Endpoint tính toán nặng chạy ngoài vòng lặp sự kiện (def, không async def)", 4], ["Có /health, /v1/info (phiên bản mô hình), /metrics", 10], ["Không lưu ảnh người dùng; log chỉ chứa số liệu tóm tắt", 10]]],
+  ["Phát hành", [["Kiểm thử tự động xanh: đơn vị, API, đề vàng", 6], ["Ghim phiên bản thư viện trong requirements.txt", 7], ["Docker image không chạy bằng root, không chứa dữ liệu / test / secret", 7], ["Cấu hình qua biến môi trường, không sửa code khi đổi môi trường", 8], ["Model card: làm được gì, không làm được gì, kết quả, lỗi đã biết", 11]]],
+  ["Vận hành", [["Biết dịch vụ chịu được bao nhiêu request/giây và p95 khi đó", 9], ["Theo dõi độ tin cậy, tỉ lệ dòng tin cậy thấp, tỉ lệ lỗi theo thời gian", 10], ["Có ngưỡng cảnh báo lệch dữ liệu và quy trình lấy mẫu – gán nhãn – train lại", 11], ["Biết cách quay về phiên bản cũ (rollback) khi bản mới tệ hơn", 11]]]
+];

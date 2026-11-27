@@ -1,0 +1,42 @@
+icon: 🌐
+t: API với FastAPI
+s: Biến mô hình thành một "hợp đồng" HTTP: đường dẫn, đầu vào, đầu ra, mã lỗi, tài liệu tự sinh
+proj: ocr_service/api.py, ocr_service/config.py, app.py
+nho: Nạp mô hình một lần | Nạp lúc khởi động (lifespan), dùng lại cho mọi request; nạp lại mỗi request vừa chậm vừa tốn RAM.
+nho: def cho việc nặng CPU | Endpoint làm việc nặng viết bằng def thường: FastAPI chạy nó trong threadpool. async def mà tính toán nặng sẽ chặn mọi request khác.
+nho: Kiểm tra đầu vào trước, trả lỗi rõ ràng | 400 dữ liệu sai, 413 quá lớn, 415 không phải ảnh; kiểm tra rẻ làm trước, chặn file lớn trước khi đọc hết vào RAM.
+nho: Cấu hình qua biến môi trường | Đường dẫn mô hình, giới hạn, số luồng, file log: đổi môi trường không phải sửa code.
+q: Vì sao mô hình được nạp trong hàm lifespan chứ không trong từng endpoint? || Vì FastAPI bắt buộc || *Nạp mô hình tốn thời gian và RAM; nạp một lần lúc khởi động rồi dùng lại cho mọi request || Để mô hình tự cập nhật || Để dễ viết test hơn || Nạp lại mỗi request làm mỗi request chậm thêm và có thể hết bộ nhớ khi nhiều request cùng lúc.
+q: Endpoint OCR tính toán nặng trên CPU. Viết bằng async def thì sao? || Nhanh hơn || *Việc tính toán chạy ngay trên vòng lặp sự kiện, chặn mọi request khác cho tới khi xong || Không chạy được || Tự chạy song song trên nhiều nhân || async chỉ giúp khi chờ I/O; với việc nặng CPU, dùng def để FastAPI đẩy sang threadpool.
+q: Người dùng gửi file văn bản .txt thay vì ảnh. Mã HTTP hợp lý? || 200 với kết quả rỗng || 500 || *415 Unsupported Media Type kèm thông báo nên gửi PNG / JPEG / WebP || 404 || Lỗi do phía gửi thì dùng mã 4xx và nói rõ cần sửa gì; 500 dành cho lỗi của chính máy chủ.
+q: Vì sao kiểm tra số pixel của ảnh TRƯỚC khi gọi img.load()? || Để tiết kiệm băng thông || *Một file nén nhỏ có thể giải nén ra hàng chục triệu pixel và làm hết RAM ("bom giải nén") || Vì Pillow bắt buộc || Để ảnh đẹp hơn || Image.open chỉ đọc phần đầu file nên biết kích thước mà chưa giải nén.
+q: Trang /docs của FastAPI có từ đâu? || Phải tự viết HTML || *FastAPI tự sinh từ khai báo đường dẫn, kiểu dữ liệu (Pydantic) và mô tả trong code || Từ README || Từ Swagger trên mạng || Khai báo kiểu đầu ra (response_model) vừa kiểm tra dữ liệu trả về vừa sinh tài liệu.
+---
+<p class="lead">API là một hợp đồng giữa mô hình của bạn và mọi chương trình khác: gửi gì tới đâu, nhận lại gì, lỗi thì báo thế nào. Một hợp đồng rõ ràng giúp người khác dùng mô hình mà không cần biết nó là CRNN hay Transformer.</p>
+<h3>1. Thiết kế</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Đường dẫn</th><th>Làm gì</th></tr>
+<tr><td><code>POST /v1/ocr/line</code></td><td>Đọc ảnh một dòng đã cắt sẵn</td></tr>
+<tr><td><code>POST /v1/ocr/page</code></td><td>Đọc cả trang: tự tách dòng rồi đọc</td></tr>
+<tr><td><code>GET /health</code></td><td>Còn sống không? (cho Docker và nền tảng deploy)</td></tr>
+<tr><td><code>GET /v1/info</code></td><td>Đang chạy mô hình nào, phiên bản nào</td></tr>
+<tr><td><code>GET /metrics</code></td><td>Số request, lỗi, độ trễ, độ tin cậy gần đây (Bài 11)</td></tr></table></div>
+<p><code>/v1/</code> trong đường dẫn là phiên bản của API: sau này đổi định dạng trả về thì mở <code>/v2/</code>, chương trình cũ gọi <code>/v1/</code> vẫn chạy.</p>
+<h3>2. Nạp mô hình một lần</h3>
+<pre class="code">{{SRC:ocr_service/api.py:35-46}}</pre>
+<p>Hàm <code>lifespan</code> chạy một lần khi dịch vụ khởi động: tạo phiên ONNX Runtime, chạy warm-up, rồi mới nhận request. Nếu file mô hình hỏng hay charset không khớp, dịch vụ không khởi động được, và nền tảng deploy báo lỗi ngay.</p>
+<h3>3. Kiểm tra đầu vào</h3>
+<pre class="code">{{SRC:ocr_service/api.py:64-79}}</pre>
+<p>Thứ tự có chủ ý: kiểm tra rẻ trước (file rỗng, dung lượng), rồi mới mở ảnh. Endpoint chỉ đọc tối đa <code>max_bytes + 1</code> byte, nên file 40 MB không bao giờ nằm trọn trong RAM. Thử gửi các loại file khác nhau:</p>
+<div class="wg" data-wg="apisim"></div>
+<h3>4. Endpoint: def, không async def</h3>
+<pre class="code">{{SRC:ocr_service/api.py:100-108}}</pre>
+<p>FastAPI chạy hàm <code>def</code> thường trong một nhóm luồng riêng (threadpool), nên trong lúc một ảnh đang được đọc, request khác vẫn được nhận. Nếu viết <code>async def</code> mà bên trong tính toán nặng, vòng lặp sự kiện bị chặn: mọi request khác, kể cả <code>/health</code>, phải chờ. <code>async def</code> chỉ có lợi khi hàm chủ yếu chờ mạng / đĩa.</p>
+<h3>5. Chạy thử</h3>
+<pre class="code" data-lang="💻 Terminal">uvicorn app:app --port 7860
+curl -F "file=@samples/trang_mau.png" http://localhost:7860/v1/ocr/page</pre>
+<pre class="code out">{{OUT:curl_page}}</pre>
+<pre class="code out">{{OUT:curl_errors}}</pre>
+<p>Mỗi phản hồi có <code>request_id</code> và <code>model</code>: khi người dùng báo “nó đọc sai”, bạn tra được đúng dòng log và biết phiên bản mô hình nào đã trả lời. Mở <code>http://localhost:7860/docs</code> để thấy tài liệu API FastAPI tự sinh từ code, có nút thử gửi file ngay trên trình duyệt.</p>
+<h3>6. Cấu hình qua biến môi trường</h3>
+<pre class="code">{{SRC:ocr_service/config.py:17-26}}</pre>
+<p>Trên máy bạn, trong Docker hay trên Render, cùng một code; chỉ đổi biến môi trường (<code>OCR_MODEL</code>, <code>OCR_THREADS</code>, <code>OCR_LOG</code>…). Mật khẩu, khoá API (nếu có) cũng đi qua biến môi trường, không bao giờ nằm trong code hay trong Git.</p>

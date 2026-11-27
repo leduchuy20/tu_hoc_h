@@ -1,0 +1,274 @@
+{
+ "version": 1,
+ "author": "Góc tự học · khoá IoT",
+ "editor": "wokwi",
+ "parts": [
+  {
+   "type": "board-esp32-devkit-c-v4",
+   "id": "esp",
+   "top": 0,
+   "left": 0,
+   "attrs": {
+    "env": "micropython-20231227-v1.22.0"
+   }
+  },
+  {
+   "type": "wokwi-dht22",
+   "id": "dht",
+   "top": -105.3,
+   "left": -139.8,
+   "attrs": {
+    "temperature": "27",
+    "humidity": "62"
+   }
+  },
+  {
+   "type": "wokwi-photoresistor-sensor",
+   "id": "ldr",
+   "top": -140,
+   "left": 180,
+   "attrs": {
+    "lux": "350"
+   }
+  },
+  {
+   "type": "wokwi-potentiometer",
+   "id": "co2",
+   "top": -110,
+   "left": 380,
+   "attrs": {
+    "value": "25"
+   }
+  },
+  {
+   "type": "wokwi-relay-module",
+   "id": "relay",
+   "top": 220,
+   "left": 200,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-led",
+   "id": "led",
+   "top": 40,
+   "left": -200,
+   "attrs": {
+    "color": "green",
+    "label": "trạng thái"
+   }
+  },
+  {
+   "type": "wokwi-resistor",
+   "id": "r1",
+   "top": 100,
+   "left": -160,
+   "rotate": 90,
+   "attrs": {
+    "value": "220"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "btn",
+   "top": 220,
+   "left": -200,
+   "attrs": {
+    "color": "blue",
+    "label": "chế độ quạt"
+   }
+  },
+  {
+   "type": "board-ssd1306",
+   "id": "oled",
+   "top": 230,
+   "left": -20,
+   "attrs": {
+    "i2cAddress": "0x3c"
+   }
+  },
+  {
+   "type": "wokwi-led",
+   "id": "fanled",
+   "top": 330,
+   "left": 420,
+   "attrs": {
+    "color": "blue",
+    "label": "quạt"
+   }
+  },
+  {
+   "type": "wokwi-resistor",
+   "id": "r2",
+   "top": 300,
+   "left": 360,
+   "attrs": {
+    "value": "220"
+   }
+  }
+ ],
+ "connections": [
+  [
+   "esp:TX",
+   "$serialMonitor:RX",
+   "",
+   []
+  ],
+  [
+   "esp:RX",
+   "$serialMonitor:TX",
+   "",
+   []
+  ],
+  [
+   "dht:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "dht:GND",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "dht:SDA",
+   "esp:27",
+   "green",
+   []
+  ],
+  [
+   "ldr:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "ldr:GND",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "ldr:AO",
+   "esp:34",
+   "orange",
+   []
+  ],
+  [
+   "co2:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "co2:GND",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "co2:SIG",
+   "esp:35",
+   "violet",
+   []
+  ],
+  [
+   "relay:VCC",
+   "esp:5V",
+   "red",
+   []
+  ],
+  [
+   "relay:GND",
+   "esp:GND.3",
+   "black",
+   []
+  ],
+  [
+   "relay:IN",
+   "esp:26",
+   "blue",
+   []
+  ],
+  [
+   "esp:18",
+   "r1:1",
+   "green",
+   []
+  ],
+  [
+   "r1:2",
+   "led:A",
+   "green",
+   []
+  ],
+  [
+   "led:C",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "btn:1.l",
+   "esp:4",
+   "blue",
+   []
+  ],
+  [
+   "btn:2.l",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "oled:VCC",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "oled:GND",
+   "esp:GND.3",
+   "black",
+   []
+  ],
+  [
+   "oled:SDA",
+   "esp:21",
+   "cyan",
+   []
+  ],
+  [
+   "oled:SCL",
+   "esp:22",
+   "yellow",
+   []
+  ],
+  [
+   "relay:COM",
+   "esp:3V3",
+   "red",
+   []
+  ],
+  [
+   "relay:NO",
+   "r2:1",
+   "blue",
+   []
+  ],
+  [
+   "r2:2",
+   "fanled:A",
+   "blue",
+   []
+  ],
+  [
+   "fanled:C",
+   "esp:GND.3",
+   "black",
+   []
+  ]
+ ],
+ "dependencies": {}
+}

@@ -1,0 +1,14 @@
+# Blueprint cho Render (https://render.com). Dùng khi bạn tách thư mục app_ocr thành MỘT repo riêng:
+# Render → New → Blueprint → chọn repo. Nếu để chung repo lớn, tạo Web Service bằng giao diện và đặt
+# Root Directory = trien_khai/app_ocr, Runtime = Docker, Instance type = Free, Health Check Path = /health.
+services:
+  - type: web
+    name: ocr-vi
+    runtime: docker
+    plan: free                 # 512 MB RAM, 0,1 CPU; ngủ sau 15 phút không có request, thức dậy mất ~1 phút
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: OCR_THREADS
+        value: "1"

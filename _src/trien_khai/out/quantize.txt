@@ -1,0 +1,9 @@
+$ python scripts/quantize.py --ops all      # lượng tử hoá cả Conv
+bản          MB      CER   ms/dòng
+fp32       3.15    3.71%      3.73
+int8       0.78    3.63%     14.91
+
+$ python scripts/quantize.py                # mặc định: chỉ LSTM / MatMul / Gemm
+bản          MB      CER   ms/dòng
+fp32       3.15    3.71%      3.16
+int8       1.72    3.71%      2.82

@@ -1,0 +1,12 @@
+$ micropython      # MicroPython 1.30 (unix), máy chủ HTTP cục bộ phục vụ manifest.json + file mới
+>>> ota.check(".../manifest.json", current="1.0.0", reboot=False)
+[ota] đã cập nhật 1.0.0 → 1.1.0
+'1.1.0'
+>>> ota.check(".../manifest.json", current="1.1.0", reboot=False)      # không có gì mới
+None
+>>> ota.check(".../bad.json", current="1.1.0", reboot=False)           # file bị sửa / tải hỏng
+ValueError: sai mã băm: main.py                                        ← file đang chạy không bị đụng tới
+>>> os.listdir()
+['extra.py', 'main.py', 'main.py.bak', 'version.json']
+>>> ota.rollback()
+[ota] đã quay lại bản trước

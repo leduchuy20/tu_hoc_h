@@ -1,0 +1,16 @@
+$ curl http://localhost:7860/metrics
+{
+ "requests": 1384,
+ "errors": 2,
+ "lines": 12438,
+ "low_conf_lines": 0,
+ "uptime_s": 51,
+ "latency_ms": {
+  "p50": 97.8,
+  "p95": 233.46,
+  "p99": 280.74,
+  "n": 1000
+ },
+ "mean_confidence_recent": 0.9646,
+ "low_conf_rate": 0.0
+}

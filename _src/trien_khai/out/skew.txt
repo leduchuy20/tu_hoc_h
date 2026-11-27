@@ -1,0 +1,9 @@
+$ python scripts/skew_check.py
+đúng như lúc train                         CER   3.73%   ví dụ: 'Hoá đơn bán lê số .004821'
+chuẩn hoá về [0, 1] thay vì [-1, 1]        CER   3.53%   ví dụ: 'Hoá đơn bán lê số 004821'
+quên chuẩn hoá (pixel 0–255)               CER  17.61%   ví dụ: 'Huá đơn bán lễ số 0004l'
+bóp ảnh về đúng 32×256 (không giữ tỉ lệ)   CER  32.72%   ví dụ: 'Hoá đơn bán lê số 0o04821'
+đảo màu (chữ trắng nền đen)                CER   5.53%   ví dụ: 'Hoá đơn bán lè số Q00-321'
+thu nhỏ bằng NEAREST thay vì BILINEAR      CER   5.23%   ví dụ: 'Hoá đon bán lê số 004821'
+chiều cao 48 thay vì 32                    LỖI  InvalidArgument: [ONNXRuntimeError] : 2 : INVALID_ARGUMENT : Got invalid dimensions for
+(đáp án ví dụ)                                          'Hoá đơn bán lẻ số 0004821'

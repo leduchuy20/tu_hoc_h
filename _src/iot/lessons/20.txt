@@ -1,0 +1,44 @@
+icon: 🚀
+t: Cập nhật từ xa, nhiều thiết bị, và đi xa hơn
+s: OTA có quay lui, quản lý phiên bản, chịu tải nhiều trạm, các công nghệ kết nối khác Wi-Fi, nền tảng IoT có sẵn
+proj: firmware/ota.py, server/sim_device.py
+nho: OTA an toàn | Tải về chỗ tạm → kiểm tra băm / chữ ký → mới thay → giữ bản cũ để quay lui. Lỗi giữa chừng không được làm hỏng bản đang chạy.
+nho: Phát hành từng đợt | Cập nhật vài thiết bị trước, theo dõi, rồi mới cập nhật hết. Thiết bị báo phiên bản firmware trong tin status.
+nho: Chọn công nghệ kết nối theo bài toán | Wi-Fi: nhanh, tốn điện, tầm nhà. BLE: gần, rất ít điện. LoRa: vài km, cực ít dữ liệu. NB-IoT / LTE-M: dùng sóng di động, cần SIM. Zigbee / Thread: mạng lưới trong nhà.
+nho: Đừng tự làm mọi thứ | Home Assistant, Node-RED, ThingsBoard, dịch vụ IoT đám mây có sẵn dashboard, quy tắc, quản lý thiết bị. Tự làm để hiểu; dùng thật thì cân nhắc.
+q: Đang ghi đè main.py bằng bản mới thì mất điện. Thiết kế OTA nào tránh được thiết bị “chết”? || Ghi đè trực tiếp cho nhanh || *Tải hết về file tạm, kiểm tra xong mới đổi tên; giữ bản cũ để quay lui || Tải từng dòng và chạy ngay || Không cập nhật nữa || Đổi tên file nhanh và gần như nguyên tử; ghi đè giữa chừng thì không.
+q: Cảm biến trong vườn cách nhà 2 km, gửi vài chục byte mỗi 15 phút, chạy pin cả năm. Công nghệ hợp nhất? || Wi-Fi || Bluetooth Low Energy || *LoRa / LoRaWAN || Ethernet || LoRa đổi tốc độ rất thấp lấy tầm xa và mức tiêu thụ điện cực thấp.
+q: 50 trạm giả gửi 25 tin / giây vào server dự án. Theo số đo, server dùng khoảng bao nhiêu CPU? || Gần 100 % một nhân || *Khoảng 2 % một nhân || 50 % || Không chạy nổi || Đo thật: 0,38 giây CPU trong 20 giây. Với quy mô lớp học, cổ chai không phải là server.
+q: Firmware đầy đủ (cả MicroPython) cập nhật bằng esp32.Partition cần điều kiện gì? || Không cần gì || *Bảng phân vùng có hai vùng ứng dụng (bản firmware OTA), và gọi mark_app_valid_cancel_rollback() khi bản mới chạy ổn để không bị quay lui || Phải dùng C++ || Phải rút USB || Bootloader tự quay về bản cũ nếu bản mới không được xác nhận.
+q: Vì sao status của dự án có trường fw? || Cho đẹp || *Để biết thiết bị nào đang chạy phiên bản nào: cần cho phát hành từng đợt và tìm lỗi theo phiên bản || Vì MQTT bắt buộc || Để mã hoá || Không biết phiên bản thì không quản lý được một đàn thiết bị.
+---
+<p class="lead">Một thiết bị trên bàn thì cắm USB nạp lại là xong. Hai mươi thiết bị rải khắp trường thì không. Bài cuối nói về việc <b>vận hành cả một đàn thiết bị</b> và những hướng đi tiếp sau khoá.</p>
+<h3>1. Cập nhật từ xa (OTA)</h3>
+<p>Có hai mức:</p>
+<ul><li><b>Cập nhật file .py</b>: MicroPython chạy mã nguồn từ hệ thống file, nên chỉ cần tải file mới về. Dự án có <code>ota.py</code> làm việc này an toàn.</li>
+<li><b>Cập nhật cả firmware</b> (MicroPython hoặc chương trình C++): cần bảng phân vùng có hai vùng ứng dụng, ghi bản mới vào vùng không chạy, rồi đổi vùng khởi động. MicroPython có bản firmware ESP32 kiểu “OTA” và lớp <code>esp32.Partition</code>; bản mới phải gọi <code>Partition.mark_app_valid_cancel_rollback()</code> khi chạy ổn, nếu không bootloader tự quay về bản cũ ở lần khởi động sau.</li></ul>
+<pre class="code">{{SRC:firmware/ota.py:34-67}}</pre>
+<pre class="code out">{{OUT:ota}}</pre>
+<p>Ba nguyên tắc: <b>tải về chỗ tạm</b> rồi mới thay; <b>kiểm tra</b> trước khi thay; <b>giữ bản cũ</b> để quay lui. Mã băm SHA-256 chỉ chống file hỏng; muốn chống file giả mạo cần tải qua HTTPS và kiểm tra <b>chữ ký số</b> của bản kê (Bài 19).</p>
+<h3>2. Quản lý nhiều thiết bị</h3>
+<ul><li><b>Danh tính</b>: mỗi thiết bị một id ổn định (dự án lấy từ mã chip), một tài khoản MQTT riêng.</li>
+<li><b>Cài đặt ban đầu</b> (provisioning): thiết bị mới chưa biết Wi-Fi nhà bạn. Cách phổ biến: lần đầu nó tự phát Wi-Fi (chế độ AP) hoặc Bluetooth, điện thoại kết nối vào để nhập thông tin.</li>
+<li><b>Phiên bản</b>: thiết bị báo <code>fw</code> trong tin status (retained). Server biết ngay ai đang chạy bản nào.</li>
+<li><b>Phát hành từng đợt</b>: cập nhật 5 % thiết bị, theo dõi tỉ lệ lỗi / mất kết nối, ổn rồi mới cập nhật tiếp.</li>
+<li><b>Cấu hình mong muốn</b> qua tin retained (Bài 16) thay vì gửi lệnh tới từng cái.</li></ul>
+<h3>3. Server chịu bao nhiêu trạm?</h3>
+<pre class="code out">{{OUT:tai50}}</pre>
+<p>Với vài chục trạm, server Python + SQLite chỉ tốn vài phần trăm CPU. Khi lên hàng nghìn thiết bị: broker chuyên dụng (EMQX, HiveMQ, Mosquitto được tinh chỉnh), nhiều tiến trình server chia nhau tin bằng <b>shared subscription</b> (<code>$share/nhom/gth-iot/+/telemetry</code>), cơ sở dữ liệu chuỗi thời gian. Đo trước khi tối ưu.</p>
+<h3>4. Không chỉ có Wi-Fi</h3>
+<div class="wg" data-wg="proto"></div>
+<h3>5. Nền tảng có sẵn</h3>
+<ul><li><b>Home Assistant</b>: trung tâm nhà thông minh mã nguồn mở, nói MQTT, tự nhận thiết bị nếu thiết bị gửi tin “discovery” đúng chuẩn.</li>
+<li><b>Node-RED</b>: kéo thả luồng xử lý (nhận MQTT → lọc → cảnh báo), hợp để thử ý tưởng nhanh.</li>
+<li><b>ThingsBoard</b> và các dịch vụ IoT đám mây: quản lý thiết bị, dashboard, quy tắc, OTA làm sẵn; đổi lại phụ thuộc nền tảng và chi phí.</li>
+<li><b>ESPHome</b>: cấu hình thiết bị ESP32 bằng file YAML, không viết code, gắn chặt với Home Assistant.</li></ul>
+<h3>6. Đi tiếp từ đây</h3>
+<ul><li>Mua linh kiện (trang <a href="#/linh-kien">Linh kiện</a>) và chạy trạm thật trong phòng; so số đo với một nhiệt kế.</li>
+<li>Thay biến trở bằng cảm biến CO₂ thật SCD40 (I2C) và viết lớp đọc cho nó.</li>
+<li>Thêm mô hình học máy nhỏ chạy ngay trên ESP32 (TinyML) hoặc trên server để dự báo nhiệt độ: nối với khoá <a href="../train_model/train_model.html">Train model</a>.</li>
+<li>Làm một phiên bản chạy pin với ngủ sâu và đo thời lượng pin thật.</li></ul>
+<p class="tip">Xem lại <a href="#/checklist">Checklist</a> trước mỗi dự án IoT mới. Hầu hết lỗi ngoài đời rơi vào đúng những mục trong đó: nguồn điện, chân sai, mất mạng, không có cảnh báo, mật khẩu trong code.</p>

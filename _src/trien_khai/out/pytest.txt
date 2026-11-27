@@ -1,0 +1,14 @@
+$ python -m pytest -v
+tests/test_api.py::test_health_and_info PASSED
+tests/test_api.py::test_page_ok PASSED
+tests/test_api.py::test_bad_inputs[file-rong] PASSED
+tests/test_api.py::test_bad_inputs[khong-phai-anh] PASSED
+tests/test_api.py::test_bad_inputs[anh-qua-nho] PASSED
+tests/test_api.py::test_too_large PASSED
+tests/test_api.py::test_metrics_count_errors PASSED
+tests/test_engine.py::test_preprocess_matches_training_contract PASSED
+tests/test_engine.py::test_golden_lines PASSED
+tests/test_engine.py::test_confidence_and_empty PASSED
+tests/test_engine.py::test_batching_keeps_order_and_quality PASSED
+tests/test_engine.py::test_page_split PASSED
+============================== 12 passed in 1.94s ==============================

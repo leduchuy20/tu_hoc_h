@@ -1,0 +1,2 @@
+$ micropython b08_i2c.py
+Thiết bị I2C: ['0x3c']

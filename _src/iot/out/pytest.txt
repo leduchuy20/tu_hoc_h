@@ -1,0 +1,14 @@
+tests/test_e2e.py::test_firmware_server_qua_broker_that PASSED          
+tests/test_filters.py::test_median_khong_bi_gia_tri_hong_keo_lech PASSED
+tests/test_filters.py::test_valid_loai_nan_va_ngoai_dai PASSED          
+tests/test_filters.py::test_window_giu_n_mau_moi_nhat PASSED            
+tests/test_filters.py::test_ema_muot_dan PASSED                         
+tests/test_filters.py::test_hysteresis_khong_bat_tat_lien_tuc PASSED    
+tests/test_filters.py::test_hysteresis_kiem_tra_nguong PASSED           
+tests/test_server.py::test_store_bo_ban_trung_va_dem_ban_mat PASSED     
+tests/test_server.py::test_store_gio_thiet_bi_sai_thi_dung_gio_server PASSED
+tests/test_server.py::test_series_gop_theo_khung PASSED                 
+tests/test_server.py::test_rules_co_tre_va_khong_bao_lap PASSED         
+tests/test_server.py::test_rules_offline_bang_lwt_va_bang_im_lang PASSED
+tests/test_server.py::test_rules_cam_bien_im_3_lan PASSED               
+============================== 13 passed in 7.89s ==============================

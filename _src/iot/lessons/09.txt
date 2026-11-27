@@ -1,0 +1,36 @@
+icon: 🌡️
+t: Đọc cảm biến cho tin cậy: DHT22, lỗi, nhiễu, lọc
+s: Cảm biến thật hay lỗi và hay có số vô lý. Bốn lớp phòng thủ: giới hạn tốc độ, bắt lỗi, kiểm tra dải, lọc trung vị
+proj: firmware/sensors.py, firmware/filters.py, firmware/buoc/b09_dht22.py
+nho: DHT22 | -40…80 °C (±0,5 °C), 0…100 % độ ẩm (±2–5 %), đo tối đa 1 lần / 2 giây, đọc bằng dht.DHT22(Pin(n)).measure().
+nho: Bốn lớp phòng thủ | (1) không đọc nhanh hơn cảm biến cho phép, (2) bắt OSError, (3) loại giá trị ngoài dải vật lý, (4) gửi trung vị nhiều mẫu.
+nho: Trung vị thắng trung bình | Một số hỏng 85 °C trong 5 mẫu kéo trung bình lên 36 °C, còn trung vị vẫn đúng.
+nho: Ghi lại lỗi | Đếm số lần đọc lỗi và gửi kèm dữ liệu: tăng đột ngột là dấu hiệu dây lỏng hay cảm biến sắp hỏng.
+q: Năm lần đọc: 24,1 · 24,2 · 85,0 · 24,0 · 24,3. Giá trị nên gửi đi? || 36,3 (trung bình) || *24,2 (trung vị) || 85,0 (mới nhất) || 24,0 (nhỏ nhất) || Trung vị bỏ qua được một giá trị hỏng; trung bình thì không.
+q: Gọi measure() của DHT22 mỗi 0,5 giây thì sao? || Đo nhanh hơn, chính xác hơn || *Cảm biến chưa kịp đo: trả lại số cũ hoặc báo lỗi; DHT22 chỉ đo được 1 lần / 2 giây || Cảm biến nóng lên và hỏng ngay || Không ảnh hưởng gì || Firmware dự án tự trả lại kết quả cũ nếu gọi sớm hơn 2 giây.
+q: measure() thỉnh thoảng ném OSError. Cách xử lý đúng? || Để chương trình dừng để biết lỗi || *Bắt lỗi, bỏ qua lần đo đó, đếm số lỗi, đo lại ở lượt sau || Khởi động lại chip mỗi lần lỗi || Gửi 0 °C lên server || Gửi 0 °C sẽ làm biểu đồ và cảnh báo sai; thiếu một mẫu thì không sao.
+q: EMA với α nhỏ (0,1) so với α lớn (0,8)? || α nhỏ phản ứng nhanh hơn || *α nhỏ mượt hơn nhưng phản ứng chậm hơn với thay đổi thật || Như nhau || α nhỏ loại được giá trị hỏng tốt hơn trung vị || Lọc nào cũng đổi độ mượt lấy độ trễ.
+q: Vì sao đặt DHT22 cách xa ESP32 và nguồn một chút? || Để Wi-Fi mạnh hơn || *Vì chip và mạch ổn áp toả nhiệt, làm cảm biến đo cao hơn nhiệt độ phòng thật || Vì DHT22 gây nhiễu Wi-Fi || Không cần thiết || Đặt sai chỗ là sai số hệ thống, không lọc nào sửa được.
+---
+<p class="lead">Ví dụ trên mạng thường là <code>measure()</code> rồi in ra. Ngoài đời, cảm biến <b>thỉnh thoảng không trả lời</b>, <b>thỉnh thoảng trả số vô lý</b>, và luôn có <b>nhiễu</b>. Một trạm chạy 24/7 phải sống được với cả ba.</p>
+<h3>1. DHT22</h3>
+<ul><li>Đo nhiệt độ -40…80 °C (sai số ±0,5 °C) và độ ẩm 0…100 % (±2 %, tối đa ±5 %), độ phân giải 0,1.</li>
+<li>Tối đa <b>một lần đo mỗi 2 giây</b>.</li>
+<li>Giao tiếp một dây riêng của hãng: ESP32 phải đo chính xác độ dài từng xung. Nếu chip đang bận (ngắt Wi-Fi chẳng hạn) thì lần đọc có thể sai checksum hoặc hết thời gian chờ: MicroPython ném <code>OSError</code>.</li></ul>
+<pre class="code">{{SRC:firmware/buoc/b09_dht22.py}}</pre>
+<pre class="code out">{{OUT:b09_dht22}}</pre>
+<h3>2. Bốn lớp phòng thủ</h3>
+<pre class="code">{{SRC:firmware/sensors.py:8-33}}</pre>
+<ol><li><b>Giới hạn tốc độ</b>: gọi sớm hơn 2 giây thì trả lại kết quả cũ, không làm phiền cảm biến.</li>
+<li><b>Bắt lỗi</b>: <code>OSError</code> → trả <code>None</code>, đếm lỗi. Thiếu một mẫu không sao; gửi 0 °C lên mới là tai hoạ.</li>
+<li><b>Kiểm tra dải vật lý</b>: DHT22 không thể đo 85 °C trong phòng học; ngoài dải -40…80 là bỏ. Hàm <code>valid()</code> còn bắt cả <code>NaN</code>.</li>
+<li><b>Lọc</b>: mỗi 2 giây lấy một mẫu, mỗi 10 giây gửi <b>trung vị</b> của khoảng 5 mẫu.</li></ol>
+<h3>3. Chọn bộ lọc</h3>
+<div class="wg" data-wg="filter"></div>
+<pre class="code">{{SRC:firmware/filters.py:5-18}}</pre>
+<p><b>Trung vị</b> miễn nhiễm với vài giá trị hỏng đơn lẻ. <b>EMA</b> (trung bình trượt mũ) mượt, tốn ít bộ nhớ (chỉ nhớ một số), nhưng một giá trị hỏng vẫn kéo lệch nó một lúc. Dự án dùng trung vị cho số gửi đi; nếu cần mượt thêm thì EMA sau trung vị.</p>
+<h3>4. Những sai số không lọc nào sửa được</h3>
+<ul><li><b>Chỗ đặt</b>: sát ESP32 hoặc mạch ổn áp thì nóng hơn phòng 1–3 °C; dưới nắng hay gần điều hoà thì đo “vi khí hậu” chứ không phải cả phòng.</li>
+<li><b>Sai số riêng từng cảm biến</b>: hai DHT22 cạnh nhau có thể lệch nhau vài phần mười độ. Muốn so nhiều trạm, đặt chung một chỗ một lúc để biết độ lệch rồi bù.</li>
+<li><b>Lão hoá</b>: cảm biến độ ẩm trôi dần theo thời gian.</li></ul>
+<p class="tip">Firmware gửi kèm <code>dht_err</code> (số lần đọc lỗi tích luỹ). Ở phía server, nếu nhiệt độ trống 3 lần liền, quy tắc cảnh báo “cảm biến không trả số liệu” sẽ bật (Bài 17). Dữ liệu về <i>sức khoẻ của chính thiết bị</i> quan trọng không kém số đo.</p>

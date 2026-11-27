@@ -1,0 +1,32 @@
+icon: ⚡
+t: Điện vừa đủ dùng: điện áp, dòng điện, Ohm
+s: Tính điện trở cho LED, hiểu mức 3,3 V, và vài quy tắc để không làm hỏng chip
+nho: V = I · R | Điện áp (V) đẩy dòng điện (A) qua điện trở (Ω). Biết hai đại lượng là tính được đại lượng thứ ba.
+nho: LED luôn cần điện trở | R = (V nguồn − V LED) / I. Từ chân 3,3 V, LED đỏ ~2 V, 6–10 mA → khoảng 130–220 Ω.
+nho: ESP32 là chip 3,3 V | Không đưa quá 3,6 V vào bất kỳ chân nào; tín hiệu 5 V phải hạ xuống bằng cầu chia áp hoặc mạch chuyển mức.
+nho: Mỗi chân GPIO chỉ cấp được dòng nhỏ | Mặc định MicroPython đặt chân an toàn tới 20 mA. Quạt, động cơ, dải LED phải đi qua relay / transistor / MOSFET.
+nho: Chung GND | Mọi linh kiện và mọi nguồn trong mạch phải nối chung GND, nếu không “mức 1” của bên này không có nghĩa với bên kia.
+q: Nguồn 3,3 V, LED đỏ sụt áp 2,0 V, muốn dòng 10 mA. Điện trở cần khoảng bao nhiêu? || 33 Ω || *130 Ω || 330 Ω || 2 kΩ || R = (3,3 − 2,0) / 0,010 = 130 Ω. Chọn giá trị chuẩn lớn hơn gần nhất (150 Ω) cho an toàn.
+q: Nối LED thẳng vào chân 3,3 V không qua điện trở thì sao? || LED sáng đẹp hơn || *Dòng chỉ bị giới hạn bởi điện trở rất nhỏ của dây và chân chip, có thể làm hỏng LED hoặc chân GPIO || Không có gì vì 3,3 V là điện áp thấp || LED không sáng || LED gần như không tự hạn dòng; điện trở là thứ quyết định dòng.
+q: Cảm biến xuất tín hiệu 5 V, nối thẳng vào chân ESP32 có ổn không? || Ổn, ESP32 chịu được 5 V || *Không: vượt mức tối đa 3,6 V của chân; cần cầu chia áp hoặc mạch chuyển mức || Ổn nếu dùng chân 34 || Chỉ cần thêm điện trở 220 Ω || ESP32 không chịu được 5 V ở chân tín hiệu theo thông số của hãng.
+q: Vì sao không cấp điện cho quạt 5 V trực tiếp từ một chân GPIO? || Vì quạt cần 220 V || *Vì quạt cần dòng hàng trăm mA, vượt xa dòng một chân GPIO cấp được; phải dùng relay hoặc transistor || Vì GPIO chỉ xuất được tín hiệu analog || Vì quạt sẽ quay ngược || Chân GPIO là tín hiệu điều khiển, không phải nguồn công suất.
+q: Cầu chia áp 10 kΩ (trên) và 20 kΩ (dưới) từ 5 V cho điện áp ở giữa bằng bao nhiêu? || 1,67 V || 2,5 V || *3,33 V || 5 V || V ra = 5 × 20 / (10 + 20) = 3,33 V: vừa đủ để đưa tín hiệu 5 V vào chân 3,3 V.
+---
+<p class="lead">Bạn không cần thành kỹ sư điện để làm IoT, nhưng cần đủ hiểu để <b>không làm cháy linh kiện</b> và để đọc được vì sao mạch không chạy. Bài này là phần điện tối thiểu.</p>
+<h3>1. Ba đại lượng</h3>
+<p>Hình dung dòng nước trong ống: <b>điện áp</b> (V, vôn) như chênh lệch độ cao đẩy nước chảy; <b>dòng điện</b> (A, ampe; thường dùng mA = 1/1000 A) như lượng nước chảy qua mỗi giây; <b>điện trở</b> (Ω, ôm) như chỗ ống bị bóp hẹp. Liên hệ giữa ba thứ là <b>định luật Ohm</b>:</p>
+<pre class="code sm" data-lang="📐 Công thức">V = I × R        I = V / R        R = V / I
+công suất tỏa nhiệt:  P = V × I = I² × R</pre>
+<p>Mọi mạch đều cần một vòng kín: từ cực dương của nguồn, qua linh kiện, về <b>GND</b> (mass, mốc 0 V). Dây nối thẳng từ nguồn về GND mà không qua gì là <b>chập mạch</b>: dòng cực lớn, nóng, có thể hỏng bo mạch hoặc cổng USB.</p>
+<h3>2. LED và điện trở hạn dòng</h3>
+<p>LED có một <b>sụt áp</b> gần như cố định khi sáng (đỏ ~1,8–2,2 V; xanh lá / xanh dương / trắng ~2,8–3,3 V, tuỳ loại) và gần như không tự giới hạn dòng. Phần điện áp còn lại phải “rơi” trên một điện trở, và chính điện trở này quyết định dòng:</p>
+<div class="wg" data-wg="ohm"></div>
+<p>Hai điều rút ra: LED trắng / xanh dương sụt áp gần 3,3 V nên từ chân 3,3 V chỉ sáng mờ; và một LED báo hiệu chỉ cần vài mA là đủ nhìn rõ.</p>
+<h3>3. Mức logic 3,3 V</h3>
+<ul><li>ESP32 làm việc ở <b>3,3 V</b>: chân xuất “1” là khoảng 3,3 V, “0” là 0 V. Khi đọc, điện áp gần 3,3 V hiểu là 1, gần 0 là 0; ở giữa thì không chắc.</li>
+<li>Không đưa quá <b>3,6 V</b> vào chân nào (mức tối đa tuyệt đối theo thông số). Arduino Uno và nhiều module cũ làm việc ở 5 V: khi ghép với ESP32, tín hiệu từ module 5 V đi vào ESP32 phải được hạ xuống, ví dụ bằng <b>cầu chia áp</b> hai điện trở (Bài 6 dùng lại đúng mạch này để đọc quang trở).</li>
+<li>Bo DevKit có chân <b>5V</b> (lấy thẳng từ USB) và <b>3V3</b> (qua mạch ổn áp). Cảm biến 3,3 V cấp từ 3V3; module relay 5 V cấp từ 5V nhưng chân điều khiển IN vẫn nối GPIO 3,3 V.</li></ul>
+<h3>4. Chân GPIO không phải nguồn điện</h3>
+<p>Một chân GPIO của ESP32 cấp được dòng nhỏ: MicroPython mặc định đặt mức an toàn 20 mA (có thể chỉnh từ 5 đến 40 mA). Đủ cho LED, tín hiệu điều khiển, không đủ cho quạt, động cơ, dải LED. Những tải đó lấy điện từ nguồn riêng, và GPIO chỉ “bấm công tắc” qua <b>relay</b>, <b>transistor</b> hoặc <b>MOSFET</b> (Bài 10).</p>
+<h3>5. Năm thói quen an toàn</h3>
+<ol><li>Rút USB trước khi cắm hoặc gỡ dây.</li><li>LED nào cũng có điện trở.</li><li>Kiểm tra 3V3 / 5V không chạm GND trước khi cắm điện.</li><li>Mọi nguồn trong mạch nối chung GND.</li><li>Khoá học chỉ dùng điện một chiều nhỏ từ USB. <b>Không tự đấu điện lưới 220 V</b>: điện lưới gây chết người; relay trong khoá chỉ đóng ngắt mạch 3,3 V / 5 V.</li></ol>

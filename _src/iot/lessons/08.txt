@@ -1,0 +1,31 @@
+icon: 🔌
+t: Nói chuyện với linh kiện: UART, I2C, SPI, 1 dây
+s: Bốn cách chip trao đổi dữ liệu với cảm biến, màn hình, module; dò thiết bị I2C và viết lên màn OLED
+proj: firmware/buoc/b08_i2c.py, firmware/ssd1306.py
+nho: I2C | 2 dây SDA + SCL dùng chung cho nhiều thiết bị, mỗi thiết bị một địa chỉ 7 bit (OLED 0x3C). Cần điện trở kéo lên (module thường có sẵn).
+nho: SPI | 4 dây (SCK, MOSI, MISO, CS), nhanh, mỗi thiết bị một chân CS riêng: màn TFT, thẻ nhớ.
+nho: UART | 2 dây TX → RX bắt chéo, đúng hai thiết bị, hai bên cùng tốc độ baud: GPS, module SIM, cổng nối máy tính.
+nho: 1 dây | Một dây dữ liệu: DS18B20 (chuẩn 1-Wire, nhiều cảm biến một dây), DHT22 (giao thức riêng, mỗi cảm biến một chân).
+nho: i2c.scan() trước tiên | Không thấy địa chỉ = dây, nguồn, hoặc địa chỉ sai. Gỡ lỗi I2C luôn bắt đầu bằng scan.
+q: Bạn muốn gắn 3 cảm biến I2C vào ESP32. Cần bao nhiêu dây tín hiệu? || 6 || 3 || *2 (SDA, SCL dùng chung) || 9 || Mọi thiết bị I2C chung hai dây; chip gọi từng cái bằng địa chỉ.
+q: Hai module I2C cùng địa chỉ 0x3C trên một bus thì sao? || Chạy bình thường || *Xung đột: cả hai cùng trả lời; phải đổi địa chỉ (nếu module cho phép) hoặc dùng bus I2C thứ hai || Chip tự đổi địa chỉ || Module sau bị hỏng || ESP32 có 2 bộ I2C; nhiều module có chân / cầu hàn để đổi địa chỉ.
+q: Nối UART giữa ESP32 và module GPS: TX của ESP32 nối với chân nào của GPS? || TX || *RX || SDA || GND || Bên này truyền (TX) thì bên kia nhận (RX); nhớ nối chung GND.
+q: i2c.scan() trả về danh sách rỗng. Việc nên kiểm tra đầu tiên? || Đổi tốc độ Wi-Fi || *Dây SDA / SCL có đúng chân, nguồn và GND của module, điện trở kéo lên || Cài lại MicroPython || Đổi sang SPI || Danh sách rỗng gần như luôn là lỗi nối dây hoặc nguồn.
+q: Vì sao màn hình TFT màu thường dùng SPI chứ không phải I2C? || SPI ít dây hơn || *SPI nhanh hơn nhiều (hàng chục MHz), cần cho lượng điểm ảnh lớn || I2C không hỗ trợ màu || SPI không cần GND || I2C phổ biến ở 100–400 kHz; màn hình màu cần đẩy rất nhiều dữ liệu.
+---
+<p class="lead">Cảm biến hiện đại ít khi xuất điện áp analog: chúng có chip riêng bên trong, đo, tính toán, rồi <b>gửi con số</b> qua một chuẩn giao tiếp. Biết bốn chuẩn dưới đây là đọc được gần như mọi datasheet module.</p>
+<h3>1. Bốn chuẩn</h3>
+<div class="wg" data-wg="bus"></div>
+<h3>2. I2C kỹ hơn</h3>
+<ul><li>Hai dây: <b>SDA</b> (dữ liệu) và <b>SCL</b> (xung nhịp do chip chủ phát). Cả hai cần <b>điện trở kéo lên</b> (thường 4,7–10 kΩ); module bán sẵn hầu hết đã có.</li>
+<li>Mỗi lần nói chuyện, chip chủ gửi <b>địa chỉ 7 bit</b> của thiết bị cần gọi; chỉ thiết bị đó trả lời “có” (ACK). <code>i2c.scan()</code> gọi lần lượt mọi địa chỉ và trả về những địa chỉ có trả lời.</li>
+<li>Địa chỉ hay gặp: màn OLED SSD1306 <code>0x3C</code> (hoặc <code>0x3D</code>), cảm biến CO₂ SCD40 <code>0x62</code>, cảm biến ánh sáng BH1750 <code>0x23</code>, ADC rời ADS1115 <code>0x48</code>.</li>
+<li>Tốc độ thường 100 kHz hoặc 400 kHz; dây dài quá vài chục cm dễ lỗi.</li></ul>
+<pre class="code">{{SRC:firmware/buoc/b08_i2c.py}}</pre>
+<pre class="code out">{{OUT:b08_i2c}}</pre>
+<p>Thư viện <code>ssd1306.py</code> (lấy nguyên từ micropython-lib, giấy phép MIT) gửi lệnh và điểm ảnh qua I2C; bạn chỉ gọi <code>text()</code>, <code>rect()</code>, <code>show()</code>. Font có sẵn không có dấu tiếng Việt, nên màn OLED trong dự án hiện chữ không dấu.</p>
+<h3>3. UART và SPI trong thực tế</h3>
+<ul><li><b>UART</b> là cổng nối máy tính của chính ESP32 (GPIO 1, 3): <code>print</code> đi ra đây. Module GPS, module SIM 4G, cảm biến bụi PMS5003 cũng nói UART. MicroPython: <code>UART(1, baudrate=9600, tx=17, rx=16)</code>.</li>
+<li><b>SPI</b> dùng cho thứ cần nhanh: màn hình màu, thẻ microSD, module LoRa SX127x.</li></ul>
+<h3>4. Giao thức 1 dây</h3>
+<p><b>1-Wire</b> của DS18B20 cho phép nhiều cảm biến nhiệt độ chung một dây, mỗi cái có mã 64 bit riêng (MicroPython có sẵn <code>onewire</code>, <code>ds18x20</code>). <b>DHT22</b> cũng dùng một dây nhưng là giao thức riêng của hãng, mỗi cảm biến cần một chân; chip đo độ dài từng xung để giải mã 40 bit dữ liệu. Đó là lý do DHT hay lỗi khi chip đang bận: Bài 9 xử lý chuyện này.</p>

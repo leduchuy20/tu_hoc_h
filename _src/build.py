@@ -1,4 +1,4 @@
-"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|hub|all]
+"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|hub|all]
 - goc_tu : _src/goc_tu/{shell.html,style.css,data.js,app.js} -> goc_tu.html
 - word_form: _src/word_form/{shell.html,style.css,families.txt,nb.json,items.js,lessons.js,app.js} -> word_form/word_form.html
            (kiểm tra dữ liệu trước:  node _src/word_form/check_data.js)
@@ -9,6 +9,8 @@
 - noi_chuyen: _src/noi_chuyen/{shell.html,style.css,data.js,lessons.js,app.js} -> noi_chuyen/noi_chuyen.html
 - agent_tu_dong: _src/agent_tu_dong/{shell.html,style.css,data.js,lessons.js,app.js} -> agent_tu_dong/agent_tu_dong.html
 - train_model: _src/train_model/{shell.html,style.css,data.js,lessons.js,app.js} -> train_model/train_model.html
+- trien_khai: _src/trien_khai/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> trien_khai/trien_khai.html + app_ocr.zip
+- iot: _src/iot/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> iot/iot.html + tram_moi_truong.zip
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -93,6 +95,44 @@ def ml_co_ban():
     s = rd("ml_co_ban","shell.html").replace("/*CSS*/", rd("ml_co_ban","style.css")).replace("/*APP*/", app).replace("/*DATA*/", d)
     os.makedirs(os.path.join(R,"ml_co_ban"), exist_ok=True)
     open(os.path.join(R,"ml_co_ban","ml_co_ban.html"),"w",encoding="utf8",newline="\n").write(s); print("ml_co_ban/ml_co_ban.html", len(s))
+def trien_khai():
+    import importlib.util, zipfile
+    spec = importlib.util.spec_from_file_location("tkm_lessons", os.path.join(R, "_src", "trien_khai", "build_lessons.py"))
+    bl = importlib.util.module_from_spec(spec); spec.loader.exec_module(bl)
+    d = rd("trien_khai","data.js") + "\n" + bl.js()
+    app = rd("trien_khai","app.js").replace("/*WIDGETS*/", rd("trien_khai","widgets.js"))
+    s = rd("trien_khai","shell.html").replace("/*CSS*/", rd("trien_khai","style.css")).replace("/*APP*/", app).replace("/*DATA*/", d)
+    os.makedirs(os.path.join(R,"trien_khai"), exist_ok=True)
+    open(os.path.join(R,"trien_khai","trien_khai.html"),"w",encoding="utf8",newline="\n").write(s); print("trien_khai/trien_khai.html", len(s))
+    proj = os.path.join(R, "trien_khai", "app_ocr"); files = []
+    for dd, ds, fs in os.walk(proj):
+        ds[:] = sorted(x for x in ds if x not in ("__pycache__", ".pytest_cache"))
+        files += [os.path.join(dd, f) for f in sorted(fs) if not f.endswith((".pyc", ".jsonl", ".pre.onnx")) and f != "desktop.ini"]
+    with zipfile.ZipFile(os.path.join(R, "trien_khai", "app_ocr.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            zi = zipfile.ZipInfo(os.path.join("app_ocr", os.path.relpath(f, proj)).replace(os.sep, "/"), (2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED; zi.external_attr = 0o644 << 16
+            z.writestr(zi, open(f, "rb").read())
+    print("trien_khai/app_ocr.zip", len(files), "file")
+def iot():
+    import importlib.util, zipfile
+    spec = importlib.util.spec_from_file_location("iot_lessons", os.path.join(R, "_src", "iot", "build_lessons.py"))
+    bl = importlib.util.module_from_spec(spec); spec.loader.exec_module(bl)
+    d = rd("iot","data.js") + "\n" + bl.js()
+    app = rd("iot","app.js").replace("/*WIDGETS*/", rd("iot","widgets.js"))
+    s = rd("iot","shell.html").replace("/*CSS*/", rd("iot","style.css")).replace("/*APP*/", app).replace("/*DATA*/", d)
+    os.makedirs(os.path.join(R,"iot"), exist_ok=True)
+    open(os.path.join(R,"iot","iot.html"),"w",encoding="utf8",newline="\n").write(s); print("iot/iot.html", len(s))
+    proj = os.path.join(R, "iot", "tram_moi_truong"); files = []
+    for dd, ds, fs in os.walk(proj):
+        ds[:] = sorted(x for x in ds if x not in ("__pycache__", ".pytest_cache", "data"))
+        files += [os.path.join(dd, f) for f in sorted(fs) if not f.endswith((".pyc", ".jsonl", ".db", ".db-wal", ".db-shm")) and f not in ("desktop.ini", ".env")]
+    with zipfile.ZipFile(os.path.join(R, "iot", "tram_moi_truong.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            zi = zipfile.ZipInfo(os.path.join("tram_moi_truong", os.path.relpath(f, proj)).replace(os.sep, "/"), (2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED; zi.external_attr = 0o644 << 16
+            z.writestr(zi, open(f, "rb").read())
+    print("iot/tram_moi_truong.zip", len(files), "file")
 def hub():
     s = rd("hub","hub_shell.html").replace("/*CH*/", json.dumps(json.loads(rd("hub","ch.json")), ensure_ascii=False))
     open(os.path.join(R,"index.html"),"w",encoding="utf8").write(s); print("index.html", len(s))
@@ -111,6 +151,8 @@ if w in ("noi_chuyen","all"): noi_chuyen()
 if w in ("agent_tu_dong","all"): agent_tu_dong()
 if w in ("train_model","all"): train_model()
 if w in ("ml_co_ban","all"): ml_co_ban()
+if w in ("trien_khai","all"): trien_khai()
+if w in ("iot","all"): iot()
 if w in ("hub","all"): hub()
 import finalize  # cùng thư mục _src
 finalize.main()

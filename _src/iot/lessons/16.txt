@@ -1,0 +1,33 @@
+icon: 📊
+t: Dashboard thời gian thực và điều khiển ngược
+s: Đẩy dữ liệu xuống trình duyệt bằng SSE, gửi lệnh qua MQTT và chờ thiết bị xác nhận, cấu hình giữ lại
+proj: server/app.py, server/static/index.html, server/bridge.py
+nho: Đẩy thay vì hỏi | Trình duyệt mở một kết nối SSE; server đẩy sự kiện xuống ngay khi có tin MQTT. Không tải lại trang, không hỏi mỗi giây.
+nho: Lệnh phải có xác nhận | Gửi lệnh kèm id, chờ ack mang đúng id. Hết giờ chờ thì báo người dùng “không chắc đã làm” thay vì giả vờ thành công.
+nho: Lệnh và cấu hình khác nhau | Lệnh (bật quạt bây giờ) cần thiết bị đang online. Cấu hình (ngưỡng quạt) gửi retained: thiết bị nhận khi nào nối là khi đó.
+nho: Kiểm tra ở API | Ràng buộc giá trị (chế độ chỉ auto / on / off, ngưỡng tắt < ngưỡng bật) ngay ở server trước khi gửi xuống thiết bị.
+q: Dashboard bấm “Bật quạt”, thiết bị đang mất Wi-Fi. API dự án trả gì? || 200 OK || *504: thiết bị không xác nhận trong 5 giây || 404 || Không trả gì, treo mãi || Trung thực với người dùng: không có ack thì không biết lệnh đã chạy hay chưa.
+q: Vì sao dùng SSE / WebSocket thay vì để trình duyệt gọi API mỗi giây? || Vì SSE không cần server || *Một kết nối giữ mở, dữ liệu tới ngay khi có, không tốn hàng nghìn yêu cầu thừa || Vì trình duyệt không gọi được API || Vì SSE mã hoá dữ liệu || Cùng ý tưởng “đẩy” như MQTT, nhưng giữa server và trình duyệt.
+q: Đặt ngưỡng quạt lúc thiết bị đang tắt nguồn. Làm sao thiết bị nhận được khi bật lại? || Không thể || *Server publish cấu hình với cờ retained; thiết bị subscribe lúc nối và nhận ngay || Server gửi lại mỗi phút || Người dùng phải bấm lại || Đúng điều Bài 13 nói về retained.
+q: Hàm emit() được gọi từ luồng của paho nhưng hàng đợi thuộc vòng lặp asyncio của web server. Cách an toàn? || Gọi thẳng q.put_nowait() || *loop.call_soon_threadsafe(q.put_nowait, ev) || Dùng global lock || Không thể làm được || Đối tượng asyncio không an toàn khi gọi từ luồng khác.
+q: Người dùng gửi {"fan": "turbo"}. Nên chặn ở đâu? || Để thiết bị tự báo lỗi || *Ở API server (kiểm tra kiểu / mẫu giá trị), và thiết bị vẫn kiểm tra lại || Không cần chặn || Ở broker || Kiểm tra sớm cho phản hồi nhanh; thiết bị vẫn tự bảo vệ vì không chỉ server gửi được lệnh.
+---
+<p class="lead">Dữ liệu đã nằm trong SQLite. Giờ cần hai chiều: <b>lên</b> màn hình người dùng ngay khi có số mới, và <b>xuống</b> thiết bị khi người dùng bấm nút.</p>
+<h3>1. Đẩy dữ liệu xuống trình duyệt</h3>
+<p>Dashboard (<code>server/static/index.html</code>, HTML + JavaScript thuần, không thư viện) mở <b>một</b> kết nối <code>EventSource("/api/stream")</code>. Mỗi khi cầu nối MQTT nhận tin, server đẩy một sự kiện JSON xuống mọi trình duyệt đang mở.</p>
+<pre class="code">{{SRC:server/app.py:28-34}}</pre>
+<pre class="code">{{SRC:server/app.py:135-152}}</pre>
+<ul><li>Cầu nối MQTT chạy ở luồng của paho; web server chạy trong vòng lặp asyncio. <code>call_soon_threadsafe</code> là cách đúng để chuyển dữ liệu giữa hai thế giới đó.</li>
+<li>Mỗi 15 giây không có gì thì gửi một dòng chú thích <code>: ping</code> để proxy / trình duyệt không tự cắt kết nối. Rớt thì trình duyệt tự nối lại sau 3 giây (<code>retry</code>).</li>
+<li><b>SSE</b> (Server-Sent Events) chỉ một chiều server → trình duyệt, chạy trên HTTP thường. Cần hai chiều liên tục thì dùng WebSocket; ở đây chiều ngược đi qua API bình thường là đủ.</li></ul>
+<h3>2. Gửi lệnh và chờ xác nhận</h3>
+<div class="wg" data-wg="cmdack"></div>
+<pre class="code">{{SRC:server/bridge.py:112-124}}</pre>
+<p>Thiết bị trả lời trên topic <code>ack</code> với cùng <code>id</code> và trạng thái mới. Cầu nối khớp id, đánh thức yêu cầu đang chờ. Không có ack sau 5 giây thì API trả <b>504</b>: thiết bị đang mất mạng, đang ngủ, hoặc sai tên. Người dùng được biết sự thật.</p>
+<pre class="code out">{{OUT:curl_cmd}}</pre>
+<h3>3. Cấu hình mong muốn</h3>
+<pre class="code">{{SRC:server/bridge.py:125-128}}</pre>
+<p>Cấu hình (ngưỡng quạt, nhịp gửi) đi bằng tin <b>retained</b>. Thiết bị online thì nhận ngay; thiết bị đang tắt thì nhận khi khởi động và subscribe. Đây là mẫu “trạng thái mong muốn” (desired state) mà các nền tảng IoT lớn gọi là device shadow / device twin.</p>
+<h3>4. Dashboard</h3>
+<p>Thẻ số liệu hiện tại, biểu đồ (dải nhỏ nhất – lớn nhất + đường trung bình), nút điều khiển quạt, đặt nhịp gửi, ngưỡng quạt, danh sách cảnh báo, nhật ký thiết bị, tải CSV. Mở <code>http://localhost:8000</code> sau khi chạy <code>python server/app.py</code>; ảnh chụp thật nằm ở <code>docs/dashboard.png</code> trong dự án.</p>
+<p class="tip">Dashboard này không có đăng nhập: chỉ chạy trên máy bạn (<code>127.0.0.1</code>). Đưa lên Internet mà không có xác thực là ai cũng bật tắt được quạt của bạn (Bài 19).</p>

@@ -1,0 +1,25 @@
+icon: 🖼️
+t: Giao diện demo: trang web nhỏ và Gradio
+s: Cho người không biết lập trình dùng thử, và cho thấy mô hình đang chắc chắn tới đâu
+proj: ocr_service/static/index.html, app_gradio.py, ocr_service/engine.py
+nho: Một lõi, nhiều mặt tiền | API, trang web và Gradio cùng gọi một OcrEngine: sửa logic một chỗ, mọi giao diện đều đúng.
+nho: Cho thấy độ không chắc chắn | Tô vàng dòng tin cậy thấp để người dùng biết chỗ cần kiểm tra lại; đừng trình bày kết quả của mô hình như sự thật.
+nho: Độ tin cậy của dòng có thể đánh lừa | Một ký tự sai trong 40 ký tự đúng gần như không kéo trung bình xuống; xem thêm ký tự kém chắc chắn nhất.
+q: Vì sao trang web, API và Gradio đều gọi cùng lớp OcrEngine? || Cho file ngắn hơn || *Để tiền xử lý và giải mã chỉ viết một lần: sửa một chỗ, mọi giao diện cùng đúng, không lệch nhau || Vì Gradio bắt buộc || Để chạy nhanh hơn || Hai bản code tiền xử lý là hai cơ hội lệch nhau (Bài 2).
+q: Trên trang mẫu, cả 9 dòng có độ tin cậy trung bình trên 0,94, kể cả dòng đọc sai. Vì sao? || Mô hình bị lỗi || *Trung bình trên khoảng 40 ký tự: một ký tự sai, kém chắc chắn, bị pha loãng bởi các ký tự đúng rất chắc chắn || Độ tin cậy tính sai || Ảnh quá rõ || Vì vậy dịch vụ gắn cờ thêm theo ký tự kém chắc chắn nhất (min_char_conf).
+q: Mô hình đọc "30" thành "3o" với độ tin cậy cao. Điều này cho thấy gì? || Độ tin cậy vô dụng || *Độ tin cậy là tín hiệu hỗ trợ, không bảo đảm: mô hình vẫn có thể sai mà rất tự tin, nhất là với kiểu chữ chưa thấy khi train || Nên tắt hiển thị độ tin cậy || Cần thêm Gradio || Kiểu chữ của trang mẫu dùng chữ số kiểu cổ (số 0 thấp, giống chữ o), loại mô hình ít gặp khi train; model card ghi rõ lỗi này.
+q: Trang index.html của dự án không dùng React hay framework nào. Lợi ích chính? || Đẹp hơn || *Không cần build, không thêm phụ thuộc, nằm gọn trong image và tải nhanh || Bảo mật hơn tuyệt đối || Bắt buộc với FastAPI || Một trang nhỏ, một mục đích: tải ảnh lên, xem kết quả. Thêm framework là thêm thứ phải bảo trì.
+q: Khi nào nên dùng Gradio thay vì tự viết trang web? || Không bao giờ || *Khi cần demo nhanh, chia sẻ cho người khác thử, hoặc đưa lên Hugging Face Spaces kiểu Gradio || Khi cần API REST tuỳ ý || Khi máy chủ chỉ có 512 MB RAM và muốn nhẹ nhất || Gradio nhanh để làm, nhưng tiến trình nặng hơn (khoảng 245 MB so với 131 MB của API trong số đo của dự án).
+---
+<p class="lead">API dành cho chương trình. Người thì cần một chỗ để kéo ảnh vào và xem kết quả. Dự án có hai giao diện, cùng gọi một lõi <code>OcrEngine</code>.</p>
+<h3>1. Trang web nhỏ đi kèm API</h3>
+<p><code>ocr_service/static/index.html</code> là một file HTML duy nhất (khoảng 60 dòng JavaScript, không framework): chọn / kéo thả / dán ảnh, chọn “cả trang” hay “một dòng”, gửi tới <code>/v1/ocr/page</code>, vẽ khung các dòng tìm được lên ảnh và liệt kê từng dòng kèm độ tin cậy. Mở <code>http://localhost:7860</code> sau khi chạy uvicorn. Trang này được phục vụ bởi chính FastAPI nên không cần máy chủ thứ hai.</p>
+<h3>2. Giao diện Gradio</h3>
+<pre class="code">{{SRC:app_gradio.py:22-30}}</pre>
+<p>Gradio dựng giao diện từ vài dòng Python: ô ảnh, nút bấm, ảnh có khung, bảng kết quả. Nó cũng tự sinh API riêng (gọi bằng <code>gradio_client</code>) và là cách đưa lên Hugging Face Spaces kiểu Gradio (Bài 9). Đổi lại, tiến trình Gradio nặng hơn: đo trên máy soạn khoá khoảng 245 MB RAM, so với 131 MB của API FastAPI, đáng kể khi máy chủ miễn phí chỉ có 512 MB.</p>
+<h3>3. Cho người dùng thấy chỗ đáng ngờ</h3>
+<p>Một giao diện tốt không trình bày kết quả của mô hình như sự thật. Mỗi dòng có độ tin cậy; dòng đáng ngờ được tô vàng. Nhưng tô theo tiêu chí nào? Đây là kết quả thật khi đọc trang mẫu <code>samples/trang_mau.png</code> (chụp từ trình duyệt, kiểu chữ khác dữ liệu train):</p>
+<div class="wg" data-wg="conf"></div>
+<p>Độ tin cậy của một ký tự là xác suất cao nhất của nó qua các bước thời gian; độ tin cậy của dòng là trung bình các ký tự:</p>
+<pre class="code">{{SRC:ocr_service/engine.py:57-66}}</pre>
+<p>Vì vậy API gắn cờ <code>low_confidence</code> khi <b>hoặc</b> trung bình dưới 0,8, <b>hoặc</b> ký tự kém chắc chắn nhất dưới 0,6 (hai ngưỡng chỉnh bằng biến môi trường). Ngưỡng này chọn trên một trang mẫu; với dữ liệu của bạn, chọn lại bằng cách đo trên ảnh có nhãn (Bài 12).</p>

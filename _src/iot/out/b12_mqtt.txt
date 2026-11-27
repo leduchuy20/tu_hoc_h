@@ -1,0 +1,6 @@
+$ micropython b12_mqtt.py        # một máy khác gửi "on" rồi "off" vào topic …/led
+Đã nối broker. Gửi 'on' / 'off' vào gth-iot/doi-ten-nay/demo/led
+gửi {"h": 60.9, "t": 26.9}
+nhận b'gth-iot/doi-ten-nay/demo/led' b'on'
+gửi {"h": 61.3, "t": 27.2}
+nhận b'gth-iot/doi-ten-nay/demo/led' b'off'

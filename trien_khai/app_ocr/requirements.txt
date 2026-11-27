@@ -1,0 +1,8 @@
+# Thư viện để CHẠY dịch vụ (không có torch: mô hình đã ở dạng ONNX). Ghim đúng phiên bản đã kiểm thử
+# để lần build sau không bất ngờ đổi hành vi. Nâng cấp = sửa số ở đây + chạy lại pytest.
+onnxruntime==1.29.0
+numpy==2.5.3
+pillow==12.3.0
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trạm môi trường</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2933;--mut:#64748b;--line:#e2e8f0;--acc:#0f766e;--warn:#b45309;--bad:#b91c1c;--ok:#15803d}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 18px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 auto 0 0}select,button,input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button{cursor:pointer}button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card small{color:var(--mut);display:block}.cards .card b{font-size:28px}.card>b,.card .row>b{font-size:16px}.card .u{font-size:14px;color:var(--mut)}
+.badge{padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}.b-on{background:#dcfce7;color:var(--ok)}.b-off{background:#fee2e2;color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}canvas{width:100%;height:260px;display:block}
+ul{list-style:none;margin:0;padding:0}li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+li .t{color:var(--mut);font-size:12px;margin-right:6px}.warn{color:var(--warn)}.crit{color:var(--bad);font-weight:600}.info{color:var(--acc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.msg{font-size:13px;color:var(--mut);min-height:1.4em}
+</style></head><body>
+<header><h1>🌡️ Trạm môi trường</h1><select id="dev" aria-label="Thiết bị"></select><span id="st" class="badge">…</span><span id="conn" class="msg"></span></header>
+<main>
+  <div class="cards">
+    <div class="card"><small>Nhiệt độ</small><b id="c-t">--</b> <span class="u">°C</span></div>
+    <div class="card"><small>Độ ẩm</small><b id="c-h">--</b> <span class="u">%</span></div>
+    <div class="card"><small>CO₂ (giả lập)</small><b id="c-co2">--</b> <span class="u">ppm</span></div>
+    <div class="card"><small>Ánh sáng</small><b id="c-lux">--</b> <span class="u">lux</span></div>
+    <div class="card"><small>Quạt</small><b id="c-fan">--</b> <span class="u" id="c-mode"></span></div>
+  </div>
+  <div class="card">
+    <div class="row"><b>Biểu đồ</b>
+      <select id="metric" aria-label="Chỉ số"><option value="t">Nhiệt độ</option><option value="h">Độ ẩm</option><option value="co2">CO₂</option><option value="lux">Ánh sáng</option></select>
+      <select id="mins" aria-label="Khoảng thời gian"><option value="15">15 phút</option><option value="60" selected>1 giờ</option><option value="360">6 giờ</option><option value="1440">24 giờ</option></select>
+      <span class="msg" id="q"></span></div>
+    <canvas id="cv" width="1000" height="260"></canvas>
+  </div>
+  <div class="grid2">
+    <div class="card"><b>Điều khiển quạt</b>
+      <div class="row" style="margin:8px 0"><button data-fan="auto">Tự động</button><button data-fan="on">Bật</button><button data-fan="off">Tắt</button></div>
+      <div class="row"><label>Gửi mỗi <select id="iv"><option>5</option><option selected>10</option><option>30</option><option>60</option></select> giây</label><button id="iv-go">Áp dụng</button></div>
+      <div class="row" style="margin-top:8px"><label>Bật quạt từ <input id="fon" type="number" step="0.5" value="30" style="width:80px"> °C</label><label>tắt khi ≤ <input id="foff" type="number" step="0.5" value="28.5" style="width:80px"> °C</label><button id="cfg-go">Lưu cấu hình</button></div>
+      <p class="msg" id="cmsg"></p>
+    </div>
+    <div class="card"><b>Cảnh báo</b><ul id="alerts"></ul></div>
+  </div>
+  <div class="card"><b>Nhật ký thiết bị</b><ul id="events"></ul><p class="msg"><a id="csv" href="#">Tải CSV</a></p></div>
+</main>
+<script>
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = ts => new Date(ts * 1000).toLocaleTimeString("vi-VN");
+let DEV = null, DEVS = [], SER = [];
+async function api(u, o) { const r = await fetch(u, o); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; }
+async function loadDevices() {
+  DEVS = await api("/api/devices");
+  const s = $("#dev"), cur = DEV;
+  s.innerHTML = DEVS.length ? DEVS.map(d => `<option>${esc(d.device)}</option>`).join("") : "<option value=''>(chưa có thiết bị nào gửi dữ liệu)</option>";
+  DEV = cur && DEVS.some(d => d.device === cur) ? cur : (DEVS[0] || {}).device || null; if (DEV) s.value = DEV;
+  showDevice();
+}
+function showDevice() {
+  const d = DEVS.find(x => x.device === DEV); if (!d) return;
+  $("#st").className = "badge " + (d.online ? "b-on" : "b-off"); $("#st").textContent = d.online ? "● đang kết nối" : "● mất kết nối";
+  const l = d.last || {}; for (const k of ["t", "h", "co2", "lux"]) $("#c-" + k).textContent = l[k] ?? "--";
+  $("#c-fan").textContent = d.fan ? "BẬT" : "tắt"; $("#c-mode").textContent = d.mode ? "(" + ({auto:"tự động",on:"ép bật",off:"ép tắt"}[d.mode] || d.mode) + ")" : "";
+  document.querySelectorAll("[data-fan]").forEach(b => b.classList.toggle("on", b.dataset.fan === d.mode));
+  $("#csv").href = "/api/export.csv?device=" + encodeURIComponent(DEV);
+}
+async function loadSeries() {
+  if (!DEV) return draw();
+  const m = +$("#mins").value; SER = await api(`/api/series?device=${encodeURIComponent(DEV)}&metric=${$("#metric").value}&minutes=${m}&bucket=${Math.max(5, Math.round(m * 60 / 120))}`);
+  const q = await api("/api/quality?device=" + encodeURIComponent(DEV)); $("#q").textContent = `nhận ${q.received} bản tin · mất ${q.lost} (theo số thứ tự)`;
+  draw();
+}
+function draw() {
+  const c = $("#cv"), x = c.getContext("2d"), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
+  x.font = "13px system-ui"; x.fillStyle = "#64748b";
+  if (SER.length < 2) { x.fillText("Chưa đủ dữ liệu để vẽ.", 20, 30); return; }
+  const lo = Math.min(...SER.map(p => p.min)), hi = Math.max(...SER.map(p => p.max)), pad = (hi - lo) * .1 || 1;
+  const t0 = SER[0].ts, t1 = SER[SER.length - 1].ts, X = t => 50 + (t - t0) / ((t1 - t0) || 1) * (W - 70), Y = v => 10 + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - 40);
+  x.strokeStyle = "#e2e8f0"; for (let i = 0; i <= 4; i++) { const v = lo - pad + (hi - lo + 2 * pad) * i / 4; x.beginPath(); x.moveTo(50, Y(v)); x.lineTo(W - 20, Y(v)); x.stroke(); x.fillText(v.toFixed(1), 4, Y(v) + 4); }
+  x.fillStyle = "rgba(15,118,110,.12)"; x.beginPath(); SER.forEach((p, i) => i ? x.lineTo(X(p.ts), Y(p.max)) : x.moveTo(X(p.ts), Y(p.max))); [...SER].reverse().forEach(p => x.lineTo(X(p.ts), Y(p.min))); x.fill();
+  x.strokeStyle = "#0f766e"; x.lineWidth = 2; x.beginPath(); SER.forEach((p, i) => i ? x.lineTo(X(p.ts), Y(p.avg)) : x.moveTo(X(p.ts), Y(p.avg))); x.stroke(); x.lineWidth = 1;
+  x.fillStyle = "#64748b"; x.fillText(fmt(t0), 50, H - 6); x.fillText(fmt(t1), W - 90, H - 6);
+}
+async function loadLists() {
+  const a = await api("/api/alerts");
+  $("#alerts").innerHTML = a.length ? a.slice(0, 12).map(r => `<li class="${r.level}"><span class="t">${fmt(r.ts)}</span>${r.cleared ? "✓ " : "⚠️ "}${esc(r.device)}: ${esc(r.msg)}${r.cleared ? ` <span class="t">(hết lúc ${fmt(r.cleared)})</span>` : ""}</li>`).join("") : "<li>Không có cảnh báo.</li>";
+  if (!DEV) return;
+  const e = await api("/api/events?device=" + encodeURIComponent(DEV));
+  $("#events").innerHTML = e.map(r => `<li><span class="t">${fmt(r.ts)}</span><b>${esc(r.kind)}</b> ${esc(r.data)}</li>`).join("") || "<li>Chưa có.</li>";
+}
+async function send(body, method = "POST", url = "/api/cmd") {
+  $("#cmsg").textContent = "Đang gửi, chờ thiết bị xác nhận…";
+  try { const r = await api(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device: DEV, ...body }) }); $("#cmsg").textContent = "✓ " + JSON.stringify(r); loadDevices(); loadLists(); }
+  catch (e) { $("#cmsg").textContent = "✗ " + e.message; }
+}
+document.querySelectorAll("[data-fan]").forEach(b => b.onclick = () => send({ fan: b.dataset.fan }));
+$("#iv-go").onclick = () => send({ interval: +$("#iv").value });
+$("#cfg-go").onclick = () => send({ fan_on: +$("#fon").value, fan_off: +$("#foff").value, interval: +$("#iv").value }, "PUT", "/api/config");
+$("#dev").onchange = e => { DEV = e.target.value; showDevice(); loadSeries(); loadLists(); };
+$("#metric").onchange = loadSeries; $("#mins").onchange = loadSeries;
+const es = new EventSource("/api/stream");
+es.onopen = () => $("#conn").textContent = "luồng trực tiếp: đã nối";
+es.onerror = () => $("#conn").textContent = "luồng trực tiếp: đang nối lại…";
+es.onmessage = e => { const ev = JSON.parse(e.data);
+  if (ev.type === "reading" || ev.type === "status" || ev.type === "ack") { loadDevices(); if (ev.device === DEV && ev.type === "reading") loadSeries(); }
+  if (ev.type === "alert" || ev.type === "event" || ev.type === "status") loadLists(); };
+loadDevices().then(() => { loadSeries(); loadLists(); }); setInterval(loadDevices, 30000);
+</script></body></html>

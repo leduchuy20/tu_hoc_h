@@ -1,0 +1,31 @@
+icon: 🔘
+t: Đọc nút nhấn: pull-up, chống dội, ngắt
+s: Chân vào “lơ lửng”, tiếp điểm rung, và hai cách bắt sự kiện: hỏi vòng hoặc ngắt
+proj: firmware/buoc/b05_nut_nhan.py, firmware/actuators.py
+nho: Không để chân lơ lửng | Chân vào không nối gì đọc ra 0 / 1 ngẫu nhiên. Dùng pull-up (kéo lên 1) hoặc pull-down (kéo xuống 0).
+nho: Nút nối GND + pull-up | Thả = 1, nhấn = 0 (“tích cực mức thấp”). Kiểu nối phổ biến nhất vì ESP32 có pull-up sẵn trong chip.
+nho: Chống dội | Tiếp điểm rung tạo nhiều xung trong vài ms. Bỏ qua mọi thay đổi trong khoảng 20–50 ms sau thay đổi trước.
+nho: Hàm ngắt phải thật ngắn | Chỉ ghi cờ / đếm, không print, không gửi mạng, không cấp phát nhiều; vòng lặp chính mới xử lý.
+q: Nút nối giữa GPIO 4 và GND, bật PULL_UP. Khi nhấn, pin.value() trả về gì? || 1 || *0 || Ngẫu nhiên || Lỗi || Nhấn nối chân xuống GND nên đọc 0; thả ra, điện trở kéo lên đưa về 1.
+q: Nhấn nút một lần mà chương trình đếm 4 lần. Nguyên nhân thường gặp nhất? || Chip quá nhanh || *Dội phím: tiếp điểm cơ khí rung tạo nhiều xung, cần chống dội || Thiếu điện trở 220 Ω || Wi-Fi gây nhiễu || Đây là hiện tượng vật lý của mọi nút cơ khí.
+q: Vì sao không đặt pull-up bằng phần mềm cho nút nối GPIO 36? || Vì GPIO 36 là chân ADC || *Vì GPIO 34–39 không có điện trở pull-up / pull-down trong chip; phải thêm điện trở ngoài || Vì GPIO 36 là chân 5 V || Vì nút phải nối 3,3 V || Chọn chân khác hoặc lắp điện trở 10 kΩ bên ngoài.
+q: Trong hàm xử lý ngắt nên làm gì? || Gửi MQTT báo đã nhấn || In ra màn hình rồi đọc cảm biến || *Ghi lại thời điểm / tăng bộ đếm rồi thoát ngay || Chờ 50 ms để chống dội || Hàm ngắt chen ngang chương trình chính; làm việc nặng ở đó gây lỗi khó tìm.
+q: So với hỏi vòng (polling), ngắt có lợi gì? || Không cần chống dội || *Không bỏ lỡ sự kiện ngắn kể cả khi vòng lặp đang bận, và không tốn CPU hỏi liên tục || Không cần pull-up || Chạy được trên mọi chân kể cả 6–11 || Ngắt vẫn cần chống dội: tiếp điểm vẫn rung.
+---
+<p class="lead">Nút nhấn là đầu vào đơn giản nhất: nhấn hay không. Nhưng để đọc đúng, cần hiểu ba hiện tượng: chân lơ lửng, dội phím, và chuyện bắt sự kiện khi chương trình đang bận.</p>
+<h3>1. Chân lơ lửng và điện trở kéo</h3>
+<p>Một chân vào không nối với gì là <b>lơ lửng</b> (floating): nó bắt nhiễu từ tay người, dây dẫn, và đọc ra 0 / 1 lung tung. Cách chữa: một <b>điện trở kéo</b> giữ chân ở mức xác định khi không ai tác động:</p>
+<ul><li><b>Pull-up</b>: kéo lên 3,3 V. Nút nối chân với GND. Thả → 1; nhấn → 0.</li><li><b>Pull-down</b>: kéo xuống GND. Nút nối chân với 3,3 V. Thả → 0; nhấn → 1.</li></ul>
+<p>ESP32 có sẵn điện trở kéo bên trong (khoảng vài chục kΩ) ở hầu hết chân, bật bằng <code>Pin(4, Pin.IN, Pin.PULL_UP)</code>. Riêng 34–39 không có.</p>
+<h3>2. Dội phím</h3>
+<p>Khi nhấn, hai miếng kim loại chạm nhau, nảy ra, chạm lại vài lần trong vài mili giây. Chip đủ nhanh để thấy từng lần nảy. Kéo thanh trượt để xem tín hiệu và số lần đếm:</p>
+<div class="wg" data-wg="debounce"></div>
+<h3>3. Hai cách bắt sự kiện</h3>
+<pre class="code">{{SRC:firmware/buoc/b05_nut_nhan.py:9-24}}</pre>
+<p><b>Hỏi vòng</b> (polling): mỗi vòng lặp đọc chân một lần, so với trạng thái ổn định trước đó. Đơn giản, nhưng nếu vòng lặp đang bận (đang nối Wi-Fi chẳng hạn) thì một lần nhấn ngắn có thể lọt qua.</p>
+<pre class="code">{{SRC:firmware/buoc/b05_nut_nhan.py:26-39}}</pre>
+<p><b>Ngắt</b> (interrupt, IRQ): phần cứng theo dõi chân và gọi hàm ngay khi mức đổi từ 1 xuống 0 (<code>IRQ_FALLING</code>). Hàm ngắt chen ngang bất cứ dòng nào đang chạy, nên phải cực ngắn: chỉ đếm và ghi thời điểm.</p>
+<h3>4. Trong firmware hoàn chỉnh</h3>
+<pre class="code">{{SRC:firmware/actuators.py:53-72}}</pre>
+<p>Ngắt chỉ tăng <code>pressed</code>; vòng lặp chính gọi <code>take()</code> để lấy số lần nhấn rồi đổi chế độ quạt (tự động → bật → tắt → tự động). Cách chia “ngắt ghi nhận, vòng lặp xử lý” dùng được cho mọi sự kiện phần cứng.</p>
+<p class="tip">Trên Wokwi, bấm chuột vào nút là nhấn. Nút ảo của Wokwi có mô phỏng dội phím (có thể tắt bằng thuộc tính <code>"bounce": "0"</code>), nên bạn thấy được tác dụng của chống dội ngay trên mô phỏng.</p>

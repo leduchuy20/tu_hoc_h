@@ -1,0 +1,36 @@
+icon: 📨
+t: MQTT căn bản: broker, topic, publish, subscribe
+s: Giao thức “bưu điện” của IoT: ai gửi không cần biết ai nhận, và tại sao nó hợp với thiết bị nhỏ
+proj: firmware/buoc/b12_mqtt.py, firmware/net.py
+nho: Publish / subscribe | Thiết bị publish tin vào một topic; ai subscribe topic khớp thì broker chuyển cho. Người gửi và người nhận không cần biết nhau.
+nho: Topic | Chuỗi phân cấp bằng dấu /: gth-iot/tram-01/telemetry. Không bắt đầu bằng /, không dấu cách, không dấu tiếng Việt.
+nho: Ký tự đại diện | + khớp đúng một tầng (gth-iot/+/telemetry), # khớp mọi tầng còn lại và phải đứng cuối (gth-iot/#). Chỉ dùng khi subscribe.
+nho: Broker công khai | broker.hivemq.com, test.mosquitto.org: miễn phí, không mật khẩu, ai cũng đọc / ghi mọi topic. Chỉ để học, dùng tiền tố topic riêng khó đoán.
+q: Thiết bị publish vào gth-iot/tram-01/telemetry. Bộ lọc nào KHÔNG nhận được tin này? || gth-iot/# || gth-iot/+/telemetry || gth-iot/tram-01/+ || *gth-iot/+ || + chỉ khớp một tầng: gth-iot/+ khớp gth-iot/tram-01 chứ không khớp 3 tầng.
+q: Ai quyết định tin publish được chuyển tới đâu? || Thiết bị gửi || *Broker, dựa vào các subscription đang có || Router Wi-Fi || Người nhận gửi yêu cầu lấy tin || Đó là điểm mấu chốt: bên gửi không cần biết bên nhận.
+q: Vì sao MQTT hợp với thiết bị sau router hơn HTTP cho chiều server → thiết bị? || Vì MQTT nhanh hơn ánh sáng || *Vì thiết bị chủ động mở và giữ một kết nối ra broker; tin cho nó được đẩy xuống qua kết nối đó, không cần mở cổng router || Vì MQTT không cần Internet || Vì HTTP không chạy trên ESP32 || Kết nối luôn đi từ trong ra ngoài, nên vượt được NAT / router.
+q: Hai người cùng học khoá, cùng để TOPIC_PREFIX mặc định trên broker công khai. Chuyện gì xảy ra? || Không sao, broker tách riêng || *Dữ liệu lẫn vào nhau và người này bấm nút điều khiển được quạt của người kia || Broker từ chối người thứ hai || Wi-Fi bị xung đột || Luôn đổi tiền tố thành chuỗi riêng, khó đoán.
+q: Gửi cùng lúc nhiệt độ, độ ẩm, ánh sáng: nên làm thế nào? || Mỗi số một kết nối MQTT riêng || *Một tin JSON {"t":…,"h":…,"lux":…} vào topic telemetry (hoặc mỗi số một topic con, nhất quán là được) || Gửi qua HTTP || Gửi tên biến làm topic, giá trị rỗng || JSON gọn, một tin một thời điểm; dự án chọn cách này.
+---
+<p class="lead"><b>MQTT</b> là giao thức nhẹ, ra đời cho thiết bị yếu trên mạng chập chờn. Ý tưởng như một <b>bưu điện</b>: thiết bị gửi thư vào hộp có tên (topic), ai đăng ký nhận hộp đó thì bưu điện (broker) chuyển cho. Người gửi không cần biết ai nhận, bao nhiêu người nhận, hay họ có đang mở máy không.</p>
+<h3>1. Bốn khái niệm</h3>
+<ul><li><b>Broker</b>: máy chủ trung gian (Mosquitto, HiveMQ, EMQX…). Mọi bên đều nối tới broker, không nối thẳng với nhau.</li>
+<li><b>Client</b>: bất kỳ ai nối tới broker: ESP32, server Python, ứng dụng điện thoại, công cụ MQTT Explorer.</li>
+<li><b>Topic</b>: tên hộp thư, phân cấp bằng dấu <code>/</code>.</li>
+<li><b>Publish / subscribe</b>: gửi tin vào topic / đăng ký nhận tin từ các topic khớp một bộ lọc.</li></ul>
+<h3>2. Thử: broker mini ngay trong trang</h3>
+<div class="wg" data-wg="mqttsim"></div>
+<h3>3. Topic và ký tự đại diện</h3>
+<ul><li><code>+</code> khớp <b>đúng một</b> tầng: <code>gth-iot/+/telemetry</code> nhận telemetry của mọi thiết bị. Server của dự án subscribe đúng kiểu này.</li>
+<li><code>#</code> khớp <b>mọi tầng còn lại</b>, phải đứng cuối: <code>gth-iot/huy-7f3a/#</code> nhận tất cả mọi thứ của bạn. Dùng để gỡ lỗi.</li>
+<li>Ký tự đại diện chỉ dùng khi <b>subscribe</b>; publish phải là topic cụ thể.</li>
+<li>Quy ước tốt: <code>&lt;dự án&gt;/&lt;thiết bị&gt;/&lt;loại tin&gt;</code>. Dữ liệu cụ thể (số đo) để trong nội dung tin (payload), thường là JSON.</li></ul>
+<h3>4. Code tối giản</h3>
+<pre class="code">{{SRC:firmware/buoc/b12_mqtt.py}}</pre>
+<pre class="code out">{{OUT:b12_mqtt}}</pre>
+<ul><li><code>umqtt.simple</code> có sẵn trong MicroPython cho ESP32.</li>
+<li><code>check_msg()</code> <b>không chặn</b>: có tin thì gọi hàm callback, không có thì trả về ngay. Gọi nó mỗi vòng lặp. (<code>wait_msg()</code> thì chặn cho tới khi có tin: không dùng trong vòng lặp chính.)</li>
+<li>Client id phải <b>không trùng</b>: hai client cùng id thì broker đá client cũ ra. Thêm số ngẫu nhiên vào id.</li></ul>
+<h3>5. Xem tin bằng công cụ</h3>
+<p>Cài <b>MQTT Explorer</b> (miễn phí, Windows / Mac / Linux) hoặc mở trang web client của HiveMQ, nối <code>broker.hivemq.com</code> cổng 1883, subscribe <code>gth-iot/&lt;tên-bạn&gt;/#</code>. Bạn thấy từng tin thô thiết bị gửi, và tự publish lệnh bằng tay. Đây là cách gỡ lỗi IoT quan trọng nhất: khi dashboard không hiện gì, nhìn broker để biết lỗi ở phía thiết bị hay phía server.</p>
+<p class="tip">Broker công khai là chung cho cả thế giới, <b>không có mật khẩu</b>. Ai biết tên topic của bạn đều đọc được dữ liệu và gửi được lệnh. Dùng để học thì được, với tiền tố topic riêng khó đoán; dữ liệu thật thì chạy broker riêng có xác thực (Bài 19).</p>

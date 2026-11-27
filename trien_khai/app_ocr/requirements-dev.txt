@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest
+httpx            # TestClient của FastAPI cần httpx
+gradio==6.32.0   # giao diện demo / Hugging Face Spaces (không cần cho Docker API)

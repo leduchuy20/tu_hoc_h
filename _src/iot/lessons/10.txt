@@ -1,0 +1,37 @@
+icon: 🌀
+t: Cơ cấu chấp hành: relay, transistor, điều khiển có trễ
+s: Bật quạt an toàn từ một chân 3,3 V, và vì sao bộ điều khiển cần hai ngưỡng chứ không phải một
+proj: firmware/actuators.py, firmware/filters.py, firmware/buoc/b10_quat.py
+nho: Relay | Công tắc điện từ: dòng nhỏ qua cuộn hút đóng / ngắt tiếp điểm, cách ly hoàn toàn mạch điều khiển và mạch tải. COM–NO đóng khi relay hút.
+nho: MOSFET / transistor | Công tắc bán dẫn cho tải một chiều: êm, nhanh, chạy được PWM. Tải cảm (động cơ, cuộn hút) cần diode chống ngược.
+nho: Hysteresis | Bật khi ≥ 30 °C, chỉ tắt khi ≤ 28,5 °C. Vùng giữa giữ nguyên trạng thái → không bật tắt liên tục.
+nho: Trạng thái an toàn | Khởi động với tải TẮT; mất số đo thì giữ nguyên trạng thái; ép bật / tắt bằng tay luôn có quyền cao hơn chế độ tự động.
+q: Điều khiển quạt chỉ với một ngưỡng 30 °C, nhiệt độ dao động 29,9 ↔ 30,1. Chuyện gì xảy ra? || Quạt chạy ổn định || *Quạt bật tắt liên tục, relay mòn nhanh, ồn || Quạt không bao giờ bật || Chip bị reset || Đây là lý do cần hai ngưỡng.
+q: Với ngưỡng bật 30 °C và tắt 28,5 °C, quạt đang BẬT và nhiệt độ là 29,2 °C. Trạng thái tiếp theo? || Tắt || *Vẫn bật (chưa xuống tới 28,5) || Không xác định || Bật rồi tắt || Vùng giữa hai ngưỡng: giữ nguyên trạng thái trước.
+q: Vì sao không nối động cơ DC thẳng vào GPIO? || Vì động cơ cần điện xoay chiều || *Vì động cơ cần dòng lớn hơn nhiều so với chân GPIO cấp được, và sinh xung điện áp ngược khi ngắt || Vì GPIO chỉ xuất PWM || Vì động cơ cần I2C || Dùng MOSFET + diode chống ngược, hoặc module điều khiển động cơ.
+q: Module relay của bạn bật khi IN = 0 (kích mức thấp) thay vì IN = 1. Sửa ở đâu trong dự án? || Đổi chân sang GPIO khác || *Đặt FAN_ACTIVE_HIGH = False trong config.py || Đảo dây VCC và GND || Không dùng được module này || Firmware đã tách mức kích hoạt thành một tuỳ chọn cấu hình.
+q: Cảm biến DHT22 lỗi, firmware không có số nhiệt độ. Quạt ở chế độ tự động nên làm gì? || Bật ngay cho an toàn || Tắt ngay || *Giữ nguyên trạng thái hiện tại, đồng thời báo lỗi cảm biến lên server || Bật tắt luân phiên || Không có thông tin thì không tự ý đổi; vấn đề được đẩy cho con người qua cảnh báo.
+---
+<p class="lead">Cảm biến cho chip “mắt”. <b>Cơ cấu chấp hành</b> (actuator) cho chip “tay”: quạt, đèn, bơm, khoá cửa, động cơ. Hầu hết cần nhiều điện hơn chân GPIO cấp được, nên chip chỉ bấm công tắc, còn điện cho tải đi đường riêng.</p>
+<h3>1. Ba loại công tắc điện tử</h3>
+<div class="xkwrap"><table class="tbl"><tr><th></th><th>Relay</th><th>Transistor / MOSFET</th><th>Module có sẵn (driver)</th></tr>
+<tr><td>Đóng ngắt</td><td>tiếp điểm cơ khí</td><td>bán dẫn</td><td>bán dẫn, có mạch bảo vệ</td></tr>
+<tr><td>Tải</td><td>một chiều hoặc xoay chiều, cách ly hoàn toàn</td><td>một chiều</td><td>động cơ DC, động cơ bước, dải LED</td></tr>
+<tr><td>Tốc độ</td><td>chậm, kêu “tạch”, mòn dần</td><td>rất nhanh, chạy được PWM</td><td>có PWM, đảo chiều</td></tr>
+<tr><td>Ví dụ</td><td>module relay 5 V</td><td>MOSFET logic-level (vd IRLZ44N, AO3400)</td><td>L298N, TB6612, DRV8833</td></tr></table></div>
+<ul><li>Module relay có sẵn transistor kéo cuộn hút và <b>diode chống ngược</b>: cuộn dây khi bị ngắt dòng sinh xung điện áp ngược có thể giết transistor; diode “hấp thụ” xung đó. Tự lắp MOSFET cho động cơ thì phải tự thêm diode.</li>
+<li>Ba chân tải: <b>COM</b> (chung), <b>NO</b> (thường hở: nối với COM khi relay hút), <b>NC</b> (thường đóng). Trên mạch Wokwi của dự án, LED xanh dương “quạt” được cấp điện qua COM–NO: relay hút thì LED sáng.</li>
+<li>Có module kích <b>mức cao</b> (IN = 1 thì hút), có module kích <b>mức thấp</b>. Đừng đoán: thử và quan sát. Dự án có tuỳ chọn <code>FAN_ACTIVE_HIGH</code>.</li></ul>
+<p class="tip">An toàn: relay trong khoá chỉ đóng ngắt mạch điện nhỏ. Đấu relay vào <b>điện lưới 220 V</b> cần người có chuyên môn, hộp cách điện, cầu chì: sai một dây có thể gây điện giật chết người hoặc cháy.</p>
+<h3>2. Điều khiển có trễ</h3>
+<p>Ý tưởng tự nhiên: “nóng hơn 30 °C thì bật quạt, không thì tắt”. Vấn đề: nhiệt độ thật luôn dao động một chút quanh ngưỡng (cộng thêm nhiễu cảm biến), và quạt sẽ bật tắt liên tục. Lời giải là <b>hai ngưỡng</b>:</p>
+<div class="wg" data-wg="hyst"></div>
+<pre class="code">{{SRC:firmware/filters.py:54-72}}</pre>
+<h3>3. Trong firmware</h3>
+<pre class="code">{{SRC:firmware/actuators.py:7-37}}</pre>
+<ul><li><b>Khởi động với quạt TẮT</b> (<code>value=0</code> ngay khi tạo chân): chip vừa reset không được làm tải chạy bất ngờ.</li>
+<li><b>Ba chế độ</b>: <code>auto</code> theo nhiệt độ, <code>on</code> / <code>off</code> ép bằng tay (nút nhấn hoặc lệnh từ dashboard). Người luôn có quyền cao hơn máy.</li>
+<li><b>Mất số đo thì giữ nguyên</b>: <code>Hysteresis.update(None)</code> trả lại trạng thái cũ.</li>
+<li>Quạt điều khiển <b>trong vòng lặp của ESP32</b>, không chờ server: mất mạng phòng vẫn được làm mát.</li></ul>
+<pre class="code out">{{OUT:host_nong}}</pre>
+<p>Kết quả chạy firmware trên máy với kịch bản trời nóng dần. Để ý dòng “áp dụng cấu hình”: ngưỡng đã được đổi thành 31 / 29 °C từ dashboard ở một lần chạy trước, và broker giữ lại cấu hình đó (Bài 13). Quạt bật lúc 31,7 °C, tắt lúc 28,8 °C.</p>

@@ -1,0 +1,4 @@
+# Wokwi đọc file này để cài thư viện Arduino
+PubSubClient
+DHT sensor library for ESPx
+ArduinoJson

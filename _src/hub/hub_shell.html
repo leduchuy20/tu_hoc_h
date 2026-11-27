@@ -263,7 +263,17 @@ const COURSES = [
     desc: "Khoá đồng hành cuốn sách của Vũ Hữu Tiệp (29 chương): toán nền tảng, KNN, K-means, Naive Bayes, gradient descent, logistic/softmax, MLP, hệ gợi ý, SVD/PCA/LDA, tối ưu lồi, SVM · mỗi bài có widget tương tác, code NumPy/scikit-learn đã chạy, quiz và số trang cần đọc",
     file: "ml_co_ban/ml_co_ban.html", list: CH.mlcb, href: id => "ml_co_ban/ml_co_ban.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
     read() { const q = get("mlcb:quiz", {}) || {}, rd = get("mlcb:read", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("mlcb:last", null);
-      return { done, last: l === null ? null : String(l), extra: ["Đã đọc sách: " + Object.values(rd).filter(Boolean).length + "/29 chương"] }; } }
+      return { done, last: l === null ? null : String(l), extra: ["Đã đọc sách: " + Object.values(rd).filter(Boolean).length + "/29 chương"] }; } },
+  { id: "tkm", group: "Kỹ năng", icon: "🚀", c: "#4338ca", name: "Triển khai mô hình",
+    desc: "Nối tiếp Train model: đưa mô hình OCR tiếng Việt vào dùng thật (12 bài) · ONNX, đo tốc độ, lượng tử hoá, FastAPI, Gradio, kiểm thử, Docker, deploy Render / Hugging Face, chịu tải, giám sát, lệch dữ liệu · kèm App OCR chạy được, số liệu đo thật",
+    file: "trien_khai/trien_khai.html", list: CH.tkm, href: id => "trien_khai/trien_khai.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("tkm:quiz", {}) || {}, pj = get("tkm:proj", {}) || {}, ck = get("tkm:check", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("tkm:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Dự án App OCR: " + Object.values(pj).filter(Boolean).length + "/10 bước", "Checklist triển khai: " + Object.values(ck).filter(Boolean).length + "/18 mục"] }; } },
+  { id: "iot", group: "Kỹ năng", icon: "📡", c: "#c2410c", name: "IoT từ số 0",
+    desc: "20 bài từ định luật Ohm, chân GPIO tới hệ thống hoàn chỉnh: ESP32 + MicroPython (có bản C++), cảm biến, relay, Wi-Fi, MQTT, server Python + SQLite, dashboard thời gian thực, cảnh báo, ngủ sâu, bảo mật, OTA · dự án trạm môi trường chạy trên Wokwi hoặc ngay trên máy, không cần mua phần cứng",
+    file: "iot/iot.html", list: CH.iot, href: id => "iot/iot.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("iot:quiz", {}) || {}, pj = get("iot:proj", {}) || {}, ck = get("iot:check", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("iot:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Dự án trạm môi trường: " + Object.values(pj).filter(Boolean).length + "/12 bước", "Checklist IoT: " + Object.values(ck).filter(Boolean).length + "/26 mục"] }; } }
 ];
 function tlRead(P, quizTotal) {
   const srs = get(P + "srs", {}), t = dayNum(), notes = get(P + "notes", {});
@@ -366,7 +376,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {

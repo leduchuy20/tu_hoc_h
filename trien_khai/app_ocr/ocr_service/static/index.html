@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OCR dòng chữ tiếng Việt</title>
+<style>
+:root{--ink:#1c2230;--muted:#667085;--line:#e3e6ec;--acc:#0f766e;--bg:#f6f7f9;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:860px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.on{border-color:var(--acc);background:#ecfdf5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+label.m{display:flex;gap:6px;align-items:center}button{font:inherit;padding:9px 16px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}.wrap{position:relative;display:inline-block;max-width:100%}.wrap img{max-width:100%;display:block;border-radius:8px}
+.box{position:absolute;border:2px solid var(--acc);border-radius:3px}.box.low{border-color:var(--warn)}
+ol{padding-left:22px}li{margin:6px 0}li.low{color:var(--warn)}.c{color:var(--muted);font-size:13px}
+pre{background:#111827;color:#e5e7eb;padding:12px;border-radius:10px;overflow:auto;font-size:13px}.err{color:#b91c1c;font-weight:600}
+</style></head><body><main>
+<h1>🔠 OCR dòng chữ in tiếng Việt</h1>
+<p class="sub">Mô hình CRNN + CTC từ khoá <i>Train model</i>, chạy bằng ONNX Runtime trên CPU. Ảnh <b>không được lưu</b> trên máy chủ.</p>
+<div class="card">
+  <div class="drop" id="drop">Bấm để chọn ảnh, hoặc kéo thả / dán (Ctrl+V) ảnh vào đây<input type="file" id="f" accept="image/*" hidden></div>
+  <div class="row"><label class="m"><input type="radio" name="k" value="page" checked> Cả trang (tự tách dòng)</label><label class="m"><input type="radio" name="k" value="line"> Một dòng đã cắt sẵn</label>
+  <button id="go" disabled>Đọc chữ</button><button id="demo" type="button" style="background:#475467">Dùng ảnh mẫu</button></div>
+</div>
+<div class="card" id="out" hidden><div class="wrap" id="wrap"></div><h3 style="margin:14px 0 4px">Kết quả <span class="c" id="meta"></span></h3><ol id="lines"></ol>
+<details><summary>JSON trả về</summary><pre id="json"></pre></details></div>
+<div class="card"><b>Gọi bằng code</b><pre>curl -F "file=@trang.png" <span id="origin"></span>/v1/ocr/page</pre><p class="c">Tài liệu API: <a href="docs">/docs</a> · tình trạng: <a href="health">/health</a> · số liệu: <a href="metrics">/metrics</a></p></div>
+</main><script>
+const $ = s => document.querySelector(s); let file = null;
+$("#origin").textContent = location.origin + location.pathname.replace(/\/$/, "");
+const pick = f => { if (!f) return; file = f; $("#drop").textContent = "Đã chọn: " + (f.name || "ảnh dán") + " (" + Math.round(f.size / 1024) + " KB)"; $("#go").disabled = false; };
+$("#drop").onclick = () => $("#f").click(); $("#f").onchange = e => pick(e.target.files[0]);
+["dragover", "dragenter"].forEach(t => $("#drop").addEventListener(t, e => { e.preventDefault(); $("#drop").classList.add("on"); }));
+["dragleave", "drop"].forEach(t => $("#drop").addEventListener(t, e => { e.preventDefault(); $("#drop").classList.remove("on"); if (t === "drop") pick(e.dataTransfer.files[0]); }));
+addEventListener("paste", e => { const it = [...e.clipboardData.items].find(i => i.type.startsWith("image/")); if (it) pick(it.getAsFile()); });
+$("#demo").onclick = async () => { const r = await fetch("static/trang_mau.png"); pick(new File([await r.blob()], "trang_mau.png", { type: "image/png" })); document.querySelector("input[value=page]").checked = true; };
+$("#go").onclick = async () => {
+  const kind = document.querySelector("input[name=k]:checked").value, fd = new FormData(); fd.append("file", file);
+  $("#go").disabled = true; $("#go").textContent = "Đang đọc…";
+  try {
+    const r = await fetch("v1/ocr/" + kind, { method: "POST", body: fd }), j = await r.json();
+    $("#out").hidden = false; $("#json").textContent = JSON.stringify(j, null, 1);
+    if (!r.ok) { $("#lines").innerHTML = `<li class="err">Lỗi ${r.status}: ${j.detail}</li>`; $("#wrap").innerHTML = ""; return; }
+    const url = URL.createObjectURL(file); $("#wrap").innerHTML = `<img id="im" src="${url}" alt="">`;
+    $("#im").onload = () => { const im = $("#im"), k = im.clientWidth / im.naturalWidth;
+      j.lines.forEach(l => { if (!l.box) return; const d = document.createElement("div"); d.className = "box" + (l.low_confidence ? " low" : "");
+        Object.assign(d.style, { left: l.box[0] * k + "px", top: l.box[1] * k + "px", width: (l.box[2] - l.box[0]) * k + "px", height: (l.box[3] - l.box[1]) * k + "px" }); $("#wrap").appendChild(d); }); };
+    $("#meta").textContent = `· ${j.lines.length} dòng · ${j.ms} ms · ${j.model}`;
+    $("#lines").innerHTML = j.lines.map(l => `<li class="${l.low_confidence ? "low" : ""}">${l.text.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])) || "<i>(không đọc được)</i>"} <span class="c">tin cậy ${(l.confidence * 100).toFixed(0)}%${l.low_confidence ? " · nên kiểm tra lại" : ""}</span></li>`).join("");
+  } catch (e) { $("#out").hidden = false; $("#lines").innerHTML = `<li class="err">Không gọi được máy chủ: ${e}</li>`; }
+  finally { $("#go").disabled = false; $("#go").textContent = "Đọc chữ"; }
+};
+</script></body></html>

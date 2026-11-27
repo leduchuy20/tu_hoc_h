@@ -1,0 +1,8 @@
+$ curl -X POST localhost:8000/api/cmd -d '{"device":"tram-01","fan":"on"}'
+{"id":"f6a09a1b","ok":true,"err":null,"fan":1,"mode":"on","interval":3}
+
+$ curl -X POST localhost:8000/api/cmd -d '{"device":"tram-99","fan":"on"}'      # thiết bị không tồn tại / đang mất mạng
+{"detail":"Thiết bị không xác nhận trong 5 giây (mất mạng, đang ngủ hoặc sai tên)"}   ← HTTP 504
+
+$ curl -X PUT localhost:8000/api/config -d '{"device":"tram-01","fan_on":28,"fan_off":29}'
+{"detail":"Ngưỡng tắt phải nhỏ hơn ngưỡng bật"}   ← HTTP 400

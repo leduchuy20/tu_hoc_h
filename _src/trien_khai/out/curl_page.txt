@@ -1,0 +1,11 @@
+$ curl -F "file=@samples/trang_mau.png" http://localhost:7860/v1/ocr/page
+{
+ "lines": [
+  {"text": "Thông báo lịch họp phụ huynh học kỳ !", "confidence": 0.9519, "min_char_conf": 0.4629, "box": [36, 35, 388, 64], "low_confidence": true},
+  {"text": "Thời gian: 7 giờ 3o sáng Chủ nhật, ngày 15/12/2024", "confidence": 0.9888, "min_char_conf": 0.8635, "box": [36, 82, 500, 111], "low_confidence": false},
+  {"text": "Địa điểm: phòng 204, nhà B, trường THC5 Lê Lợi", "confidence": 0.9577, "min_char_conf": 0.5515, "box": [37, 129, 480, 158], "low_confidence": true},
+  … (còn 6 dòng nữa)
+ ],
+ "text": "Thông báo lịch họp phụ huynh học kỳ !\nThời gian: 7 giờ 3o …",
+ "ms": 46.92, "model": "ocr-crnn-vi@1.0.0", "request_id": "c583d2ff6548"
+}

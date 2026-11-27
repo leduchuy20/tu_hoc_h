@@ -1,0 +1,4 @@
+$ micropython b06_anh_sang.py
+raw=18950  V=0.954  lux=360
+raw=19046  V=0.959  lux=357
+raw=18928  V=0.953  lux=361

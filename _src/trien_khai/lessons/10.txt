@@ -1,0 +1,37 @@
+icon: 🚦
+t: Chịu tải: hàng đợi, workers, giới hạn
+s: Vì sao độ trễ tăng vọt khi đông người, bắn tải để đo sức chứa, và làm gì khi quá tải
+proj: scripts/load_test.py, Dockerfile
+nho: Sức chứa | Số request xử lý được mỗi giây ≈ số nhân CPU thật ÷ thời gian xử lý một request. Vượt quá thì request xếp hàng, độ trễ tăng không giới hạn.
+nho: Đừng chạy CPU sát 100% | Khi gần đầy, chỉ cần thêm chút request là hàng đợi dài ra rất nhanh; nên giữ mức bận trung bình dưới khoảng 70%.
+nho: Workers tốn RAM | Mỗi worker uvicorn là một tiến trình, nạp riêng một bản mô hình. Nhiều worker hơn số nhân không làm nhanh hơn, chỉ tốn RAM.
+nho: Bắn tải trước khi người dùng làm | Đo req/giây và p95 khi tăng dần số người dùng đồng thời, trên đúng loại máy sẽ chạy.
+q: Một trang mất khoảng 47 ms, máy có 2 nhân thật. Sức chứa tối đa xấp xỉ? || 2 trang / giây || *Khoảng 40 trang / giây || 470 trang / giây || Không giới hạn || 2 × 1000 ÷ 47 ≈ 42; bắn tải thật đo được khoảng 41 req/giây.
+q: Tăng từ 4 lên 8 người dùng gửi liên tục, số req/giây gần như không đổi (41 → 39) nhưng p95 tăng gấp đôi. Vì sao? || Mạng chậm || *CPU đã bận hết; thêm người chỉ làm hàng đợi dài hơn, mỗi người chờ lâu hơn || Mô hình bị lỗi || load_test sai || Khi đã chạm sức chứa, thông lượng không tăng nữa; chỉ có độ trễ tăng.
+q: Máy chủ 0,1 CPU, 512 MB RAM. Đặt uvicorn --workers 4 có giúp không? || Có, nhanh gấp 4 || *Không: CPU vẫn chỉ 0,1, còn RAM phải chứa 4 bản mô hình và thư viện, dễ bị dừng vì hết bộ nhớ || Có, vì mỗi worker có CPU riêng || Không ảnh hưởng gì || Worker giúp khi có nhiều nhân thật; ở đây nút thắt là CPU.
+q: Khi quá tải, cách xử lý nào tốt hơn cho người dùng? || Nhận mọi request và để chúng chờ vài phút || *Từ chối nhanh phần vượt quá (mã 429 / 503) để client thử lại sau, giữ độ trễ ổn cho phần còn lại || Tắt kiểm tra đầu vào cho nhanh || Tăng giới hạn kích thước ảnh || Request chờ quá lâu thì client cũng đã bỏ đi; từ chối sớm giúp hệ thống không sụp.
+q: Vì sao số đo bắn tải trên laptop không dùng thẳng được cho Render gói Free? || Vì Render dùng Windows || *Vì Render Free chỉ có 0,1 CPU, ít hơn laptop rất nhiều; phải bắn tải lại trên chính dịch vụ đã deploy || Vì laptop không chạy được Docker || Vì Render không có /health || Số đo chỉ đúng trên máy đã đo.
+---
+<p class="lead">Một người dùng: 48 ms mỗi trang. Tám người dùng cùng lúc: 191 ms, có khi 333 ms. Mô hình không chậm đi; request phải <b>xếp hàng</b>.</p>
+<h3>1. Hàng đợi</h3>
+<p>Mỗi nhân CPU xử lý một request tại một thời điểm. Request đến lúc tất cả đều bận thì phải chờ. Khi lượng request gần tới sức chứa, hàng đợi dài ra rất nhanh, như quầy thu ngân siêu thị giờ cao điểm:</p>
+<div class="wg" data-wg="queue"></div>
+<h3>2. Bắn tải thật</h3>
+<p><code>scripts/load_test.py</code> tạo N “người dùng” ảo, mỗi người gửi trang mẫu liên tục trong một khoảng thời gian, rồi báo req/giây, các phân vị độ trễ và số lỗi:</p>
+<pre class="code">{{SRC:scripts/load_test.py:18-26}}</pre>
+<pre class="code out">{{OUT:load_test}}</pre>
+<p>Đọc bảng: từ 1 lên 2 người, thông lượng gần gấp đôi (máy có 2 nhân). Từ 4 lên 8 người, thông lượng đứng yên khoảng 40 req/giây, khớp với ước tính 2 nhân × 1000 ÷ 47 ms; chỉ có độ trễ tăng. Đó là sức chứa của máy này.</p>
+<h3>3. Các nút vặn</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Nút</th><th>Tác dụng</th><th>Khi nào dùng</th></tr>
+<tr><td><code>OCR_THREADS</code></td><td>số luồng ONNX Runtime dùng cho một request</td><td>1 trên máy ít CPU; nhiều hơn khi ít request nhưng muốn từng request nhanh</td></tr>
+<tr><td><code>--workers</code></td><td>số tiến trình uvicorn, mỗi tiến trình một bản mô hình</td><td>khi có nhiều nhân thật và đủ RAM (mỗi worker ~130 MB)</td></tr>
+<tr><td>threadpool của FastAPI</td><td>số request <code>def</code> chạy cùng lúc trong một worker</td><td>mặc định đủ; ONNX Runtime nhả GIL khi tính toán nên các luồng chạy song song thật</td></tr>
+<tr><td>giới hạn đầu vào</td><td><code>OCR_MAX_BYTES</code>, <code>OCR_MAX_LINES</code></td><td>chặn một request khổng lồ chiếm CPU của mọi người</td></tr></table></div>
+<p>Trong dự án: 1 worker, <code>OCR_THREADS=1</code>. Lý do: Render Free có 0,1 CPU, mọi cấu hình “song song” đều tranh nhau đúng phần CPU nhỏ đó, và RAM 512 MB không đủ cho nhiều bản mô hình.</p>
+<h3>4. Ước lượng cho Render Free</h3>
+<p>Ước lượng thô (chưa đo): 0,1 CPU so với 2 nhân là ít hơn khoảng 20 lần, nên mỗi trang có thể mất khoảng một giây, và sức chứa chỉ cỡ 1–2 trang mỗi giây. Đủ cho một demo, vài người dùng; không đủ cho cả trường cùng dùng. Đo thật bằng <code>load_test.py --url</code> sau khi deploy (Bài 9), với ít người dùng và thời gian ngắn.</p>
+<h3>5. Khi quá tải</h3>
+<ul><li><b>Từ chối sớm</b> phần vượt quá (mã 429 Too Many Requests hoặc 503) thay vì để request chờ hàng phút. Client thử lại sau.</li>
+<li><b>Chạy theo lô</b> những việc không cần ngay (Bài 1): người dùng tải 500 trang thì nhận thông báo “xong sẽ gửi”, xử lý dần.</li>
+<li><b>Tối ưu từng request</b>: ảnh nhỏ lại trước khi gửi, mô hình nhẹ hơn (Bài 4).</li>
+<li><b>Thêm máy</b>: cách đắt nhất, dùng sau cùng.</li></ul>

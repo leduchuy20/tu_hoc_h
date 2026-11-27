@@ -1,0 +1,25 @@
+{
+ "name": "ocr-crnn-vi",
+ "version": "1.0.0",
+ "created": "2026-11-28",
+ "source_run": "cpu_demo_s42",
+ "params": 754061,
+ "input": {
+  "height": 32,
+  "max_width": 640,
+  "channels": 1,
+  "normalize": "(pixel/255 - 0.5) / 0.5",
+  "pad": "bên phải, bằng màu nền",
+  "downsample": 4
+ },
+ "output": {
+  "blank": 0,
+  "decode": "greedy CTC"
+ },
+ "metrics_cer": {
+  "val": 0.0211,
+  "test": 0.0659,
+  "web_lines": 0.0371
+ },
+ "license_note": "Mô hình minh hoạ, train trên dữ liệu tổng hợp; xem MODEL_CARD.md"
+}

@@ -1,0 +1,7 @@
+$ curl localhost:8000/api/alerts
+{"device": "sim-01", "code": "offline", "level": "crit", "msg": "Thiết bị mất kết nối (broker báo di chúc LWT)"} · đang bật
+{"device": "sim-02", "code": "offline", "level": "crit", "msg": "Thiết bị mất kết nối (broker báo di chúc LWT)"} · đang bật
+{"device": "sim-03", "code": "offline", "level": "crit", "msg": "Thiết bị mất kết nối (broker báo di chúc LWT)"} · đang bật
+{"device": "tram-01", "code": "nong", "level": "warn", "msg": "Phòng nóng (32.2 °C)"} · đã hết
+{"device": "tram-01", "code": "co2_cao", "level": "warn", "msg": "CO₂ cao (1238 ppm): nên mở cửa thông gió"} · đang bật
+{"device": "tram-mpy", "code": "offline", "level": "crit", "msg": "Thiết bị mất kết nối (broker báo di chúc LWT)"} · đang bật

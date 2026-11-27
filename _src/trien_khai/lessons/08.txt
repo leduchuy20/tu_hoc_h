@@ -1,0 +1,36 @@
+icon: 🐳
+t: Đóng gói bằng Docker
+s: Một image chứa đúng phiên bản Python, thư viện, mô hình và lệnh chạy: chạy ở máy nào cũng giống nhau
+proj: Dockerfile, .dockerignore, requirements.txt
+nho: Image và container | Image là bản đóng gói chỉ đọc (như file cài đặt); container là một lần chạy image đó. Một image chạy được nhiều container.
+nho: Thứ tự lớp quyết định tốc độ build | Thứ ít đổi (Python, thư viện) đặt trước, thứ hay đổi (code) đặt sau: sửa code chỉ phải build lại vài lớp cuối.
+nho: Ghim phiên bản | requirements.txt ghi rõ ==phiên bản; không ghim thì mỗi lần build có thể kéo về thư viện mới và hỏng mà không đổi dòng code nào.
+nho: Image gọn và an toàn | Base slim, không torch, không cache pip, .dockerignore bỏ dữ liệu / log / notebook, chạy bằng người dùng thường thay vì root.
+q: Vì sao COPY requirements.txt và pip install được đặt TRƯỚC COPY code? || Vì Docker bắt buộc || *Sửa code chỉ làm mất cache của các lớp sau đó; lớp cài thư viện (chậm nhất) được dùng lại || Để image nhỏ hơn || Để chạy nhanh hơn khi container khởi động || Docker build từng lớp theo thứ tự; một lớp đổi thì mọi lớp sau phải build lại.
+q: requirements.txt ghi "fastapi" thay vì "fastapi==0.165.0". Rủi ro? || Không có || *Mỗi lần build có thể cài một phiên bản khác, có khi không tương thích, dù code không đổi || Image to hơn || pip không cài được || Ghim phiên bản làm build lặp lại được (reproducible).
+q: Vì sao image của dự án không cài torch? || Vì torch không chạy trong Docker || *Lúc chạy chỉ cần ONNX Runtime; torch chỉ dùng để xuất mô hình, thêm vào làm image nặng thêm hơn 1 GB || Vì Hugging Face cấm torch || Vì torch cần GPU || Phụ thuộc lúc phát triển (torch, pytest, gradio) để trong requirements-dev.txt.
+q: Dòng CMD dùng "sh -c ... --port ${PORT}" thay vì ghi cứng cổng. Vì sao? || Cho đẹp || *Nền tảng như Render truyền cổng qua biến PORT; sh -c cho phép thay biến lúc chạy, mặc định vẫn là 7860 || Vì uvicorn không nhận số || Để chạy nhiều cổng cùng lúc || CMD dạng mảng JSON không tự thay biến môi trường; cần một shell làm việc đó.
+q: HEALTHCHECK trong Dockerfile dùng để làm gì? || Kiểm tra code có lỗi chính tả || *Docker định kỳ gọi /health; nhiều lần liền thất bại thì container bị đánh dấu unhealthy để khởi động lại hoặc cảnh báo || Đo tốc độ mô hình || Kiểm tra image có virus || Tiến trình còn chạy chưa chắc còn trả lời được; health check kiểm tra đúng điều người dùng cần.
+---
+<p class="lead">“Máy em chạy được mà” là câu quen thuộc. Máy chủ có Python khác phiên bản, thiếu một thư viện hệ thống, numpy mới hơn… Docker gói tất cả những thứ đó vào một <b>image</b>, để máy nào chạy cũng như nhau.</p>
+<h3>1. Dockerfile của dự án</h3>
+<pre class="code" data-lang="🐳 Dockerfile">{{SRC:Dockerfile}}</pre>
+<p>Từng quyết định và lý do:</p>
+<ul><li><code>python:3.12-slim</code>: bản Debian rút gọn có sẵn Python. Đủ dùng vì onnxruntime, numpy, pillow đều có wheel dựng sẵn cho Linux, không phải biên dịch.</li>
+<li><b>Không có torch</b>: lúc chạy chỉ cần ONNX Runtime (Bài 3). Thư viện chạy thật trong <code>requirements.txt</code>, thư viện phát triển (torch, pytest, gradio) trong <code>requirements-dev.txt</code>. Trên máy soạn khoá, một môi trường chỉ cài requirements.txt nặng khoảng 195 MB.</li>
+<li><b>Người dùng thường, uid 1000</b>: nếu kẻ xấu lợi dụng được lỗi trong dịch vụ, họ không có quyền root trong container. Hugging Face Spaces cũng yêu cầu uid 1000.</li>
+<li><code>PYTHONUNBUFFERED=1</code>: log in ra ngay, không bị giữ trong bộ đệm rồi mất khi container dừng.</li>
+<li><code>OCR_THREADS=1</code>: máy chủ miễn phí có rất ít CPU (Bài 4).</li></ul>
+<h3>2. Lớp và cache</h3>
+<p>Mỗi lệnh trong Dockerfile tạo một lớp. Khi build lại, Docker dùng lại các lớp không đổi, nhưng một lớp đổi thì mọi lớp phía sau phải làm lại. Thử đổi thứ tự:</p>
+<div class="wg" data-wg="layers"></div>
+<h3>3. Giữ image gọn: .dockerignore</h3>
+<pre class="code" data-lang="📄 .dockerignore">{{SRC:.dockerignore}}</pre>
+<p>Trước khi build, Docker gửi cả thư mục (build context) cho trình build. <code>.dockerignore</code> loại bỏ những thứ không cần: log, cache, môi trường ảo, test, ảnh mẫu, notebook, file bí mật <code>.env</code>. Dockerfile cũng chỉ <code>COPY</code> đúng ba thứ cần chạy (<code>ocr_service</code>, <code>models</code>, <code>app.py</code>) chứ không <code>COPY . .</code>: thêm một lớp phòng vệ để image không vô tình chứa thứ không nên có.</p>
+<h3>4. Build và chạy</h3>
+<pre class="code" data-lang="💻 Terminal">docker build -t ocr-vi .
+docker run --rm -p 7860:7860 ocr-vi
+# máy khác, cổng khác, ghi log ra file:
+docker run --rm -p 8000:8000 -e PORT=8000 -e OCR_LOG=/tmp/req.jsonl ocr-vi
+docker ps          # cột STATUS hiện (healthy) sau khoảng 20 giây</pre>
+<p class="tip">Lưu ý trung thực: Dockerfile này chưa được build trong môi trường soạn khoá (không tải được image <code>python:3.12-slim</code>). Đã kiểm tra thay thế: mọi thư viện ghim trong requirements.txt đều có wheel cho Python 3.12 Linux, và một môi trường ảo sạch chỉ cài requirements.txt chạy được đúng lệnh <code>CMD</code> lẫn lệnh <code>HEALTHCHECK</code>. Nếu bạn build gặp lỗi, đọc kỹ dòng lỗi đầu tiên: thường là tên file trong <code>COPY</code> hoặc phiên bản thư viện.</p>

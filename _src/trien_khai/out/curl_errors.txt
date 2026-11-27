@@ -1,0 +1,6 @@
+$ curl -F "file=@x.txt" …/v1/ocr/line
+{"detail":"Không đọc được ảnh. Hãy gửi PNG, JPEG hoặc WebP."}   ← HTTP 415
+$ curl -F "file=@big.png" …/v1/ocr/line
+{"detail":"Ảnh quá lớn (5000×4000 pixel)."}   ← HTTP 413
+$ curl …/health
+{"status":"ok","version":"1.0.0"}   ← HTTP 200

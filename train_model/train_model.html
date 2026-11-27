@@ -3370,7 +3370,8 @@ function renderOcr() {
   <h3>Khung báo cáo một trang</h3><div id="ocreport"></div>
   <h3>Đi tiếp</h3>
   <div class="grid2"><div class="card"><h4>🔬 Bài tập mở rộng</h4><ul><li><code>--set text.file=van_ban_cua_ban.txt</code>: trộn văn bản thật đúng lĩnh vực của bạn (hoá đơn, sách giáo khoa…) vào dữ liệu train.</li><li>Tăng chiều cao ảnh lên 48: dấu có bớt nhầm không, tốn thêm bao nhiêu thời gian?</li><li>Thay giải mã tham lam bằng beam search + danh sách từ tiếng Việt.</li><li>Fine-tune mô hình đã train trên vài trăm dòng thật (<code>data/real</code>) với learning rate nhỏ.</li></ul></div>
-  <div class="card"><h4>⚠️ Giới hạn cần nói rõ</h4><ul><li>Chỉ chữ in, một dòng, chữ ngang. Chữ viết tay cần dữ liệu viết tay thật.</li><li>Tách dòng bằng chiếu ngang chỉ hợp với trang thẳng, một cột.</li><li>Dữ liệu tổng hợp không thay được ảnh thật: luôn báo cáo kết quả trên ảnh không do mình vẽ.</li></ul></div></div></div>`;
+  <div class="card"><h4>⚠️ Giới hạn cần nói rõ</h4><ul><li>Chỉ chữ in, một dòng, chữ ngang. Chữ viết tay cần dữ liệu viết tay thật.</li><li>Tách dòng bằng chiếu ngang chỉ hợp với trang thẳng, một cột.</li><li>Dữ liệu tổng hợp không thay được ảnh thật: luôn báo cáo kết quả trên ảnh không do mình vẽ.</li></ul></div></div>
+  <div class="card" style="margin-top:16px;border-left:4px solid #4338ca"><b>🚀 Bước tiếp theo: đưa mô hình này vào dùng thật.</b> Khoá <a href="../trien_khai/trien_khai.html">Triển khai mô hình</a> (12 bài) lấy đúng mô hình của dự án này, xuất ONNX, dựng API FastAPI và giao diện Gradio, viết test, đóng gói Docker, deploy Render / Hugging Face, đo tải và giám sát lệch dữ liệu.</div></div>`;
 }
 function drawOcSteps() {
   const o = $("#ocsteps"); if (!o) return;

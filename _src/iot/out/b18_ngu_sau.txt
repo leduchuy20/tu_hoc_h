@@ -1,0 +1,4 @@
+$ micropython b18_ngu_sau.py
+Khởi động lần đầu (cắm điện / bấm reset)
+Thức 300 ms. Ngủ 60 giây…
+[machine giả] deepsleep(60000): chip thật ngủ, rồi chạy lại từ đầu boot.py/main.py

@@ -1,0 +1,33 @@
+icon: ⏱️
+t: Đo tốc độ đúng cách và tối ưu
+s: Warm-up, trung vị, p95; ONNX nhanh hơn PyTorch bao nhiêu; lượng tử hoá int8 có thật sự nhanh hơn không
+proj: scripts/benchmark.py, scripts/quantize.py
+nho: Đo đúng cách | Chạy thử vài lần trước (warm-up), lặp lại nhiều lần, báo trung vị (p50) và p95; đo trên máy giống máy chủ thật, với đầu vào giống dữ liệu thật.
+nho: p95 thay vì trung bình | 95% request nhanh hơn p95. Người dùng nhớ lần chậm, nên cam kết tốc độ thường viết theo p95 / p99.
+nho: Lượng tử hoá: đo rồi mới tin | int8 làm file nhỏ đi, có thể nhanh hơn hoặc CHẬM hơn tuỳ phép tính và phần cứng; luôn đo lại cả tốc độ lẫn CER.
+q: Vì sao không nên đo tốc độ bằng một lần chạy duy nhất? || Vì một lần chạy quá nhanh || *Lần đầu tốn chi phí khởi tạo và mỗi lần đo đều nhiễu; cần warm-up, lặp lại và xem phân bố || Vì đồng hồ máy tính sai || Vì Python không đo được thời gian || Một con số đơn lẻ có thể lệch nhiều lần so với trải nghiệm thật.
+q: p95 độ trễ là 70 ms nghĩa là gì? || Trung bình 70 ms || *95% request xong trong vòng 70 ms, 5% chậm hơn || Request chậm nhất mất 70 ms || 95 request mất 70 ms || p95 là phân vị thứ 95 của phân bố độ trễ.
+q: Lượng tử hoá cả lớp Conv sang int8 cho mô hình OCR làm file nhỏ 4 lần nhưng chạy chậm hơn ~4–5 lần. Vì sao có thể như vậy? || Do đo sai || *Phép Conv số nguyên động trên CPU của ONNX Runtime kém tối ưu hơn Conv số thực cho mô hình này || int8 luôn chậm hơn || Do file nhỏ hơn || Nhanh hay chậm phụ thuộc phép tính, thư viện và phần cứng; không có quy tắc chung nên phải đo.
+q: Chạy mô hình bằng ONNX Runtime thay vì PyTorch trên CPU, mỗi dòng nhanh hơn khoảng bao nhiêu (theo số đo của dự án)? || Như nhau || *Khoảng 1,6–2,5 lần || 10 lần || Chậm hơn || Ví dụ 1 luồng: PyTorch 6,3 ms, ONNX 3,5 ms, int8 (không lượng tử hoá Conv) 3,05 ms mỗi dòng.
+q: Máy chủ miễn phí chỉ có 0,1 CPU. Nên đặt số luồng ONNX Runtime thế nào? || Càng nhiều càng tốt || *1 luồng: nhiều luồng hơn số nhân thật chỉ làm các luồng tranh nhau || 0 luồng || 16 luồng để bù CPU yếu || Biến OCR_THREADS=1 trong Dockerfile làm đúng việc này.
+---
+<p class="lead">“Mô hình chạy nhanh không?” là câu hỏi sai. Câu hỏi đúng là: <b>trên máy nào, với đầu vào nào, ở phân vị nào?</b></p>
+<h3>1. Một con số không đủ</h3>
+<p>300 lần đọc một dòng, cùng một máy, cùng một mô hình: thời gian vẫn dao động. Kéo thanh trượt để xem các phân vị:</p>
+<div class="wg" data-wg="latency"></div>
+<p>Quy tắc đo của <code>scripts/benchmark.py</code>:</p>
+<ul><li><b>Warm-up</b>: chạy thử một lần trước khi đo. Lần đầu phải cấp phát bộ nhớ, chọn thuật toán. Dịch vụ cũng làm việc này lúc khởi động (<code>engine.warmup()</code>) để người dùng đầu tiên không chịu thiệt.</li>
+<li><b>Lặp và lấy trung vị</b>: trung bình bị kéo lệch bởi vài lần rất chậm; trung vị thì không.</li>
+<li><b>Đo trên đầu vào thật</b>: dòng chữ thật dài ngắn khác nhau, không phải một ảnh ngẫu nhiên cố định.</li>
+<li><b>Đo trên máy giống máy chủ</b>: Colab có GPU, máy chủ miễn phí có 0,1 CPU. Số đo trên máy bạn chỉ là chặn dưới.</li></ul>
+<h3>2. ONNX so với PyTorch, 1 luồng so với 2 luồng</h3>
+<pre class="code out">{{OUT:benchmark}}</pre>
+<p>Trên CPU, ONNX Runtime nhanh hơn PyTorch khoảng 1,6–2,5 lần với mô hình này. Gom nhiều dòng vào một lần chạy (batch) giúp ít khi chạy CPU với mô hình nhỏ: các dòng dài ngắn khác nhau phải đệm thêm, và phần tiền xử lý vẫn làm từng ảnh. Trên GPU thì batch quan trọng hơn nhiều.</p>
+<h3>3. Lượng tử hoá int8: kết quả bất ngờ</h3>
+<p>Lượng tử hoá động lưu trọng số bằng số nguyên 8 bit thay vì số thực 32 bit. Lý thuyết: nhỏ hơn 4 lần, nhanh hơn. Đo thật:</p>
+<pre class="code out">{{OUT:quantize}}</pre>
+<ul><li>Lượng tử hoá <b>tất cả</b> (cả Conv): file nhỏ 4 lần, CER giữ nguyên, nhưng <b>chậm hơn khoảng 4–5 lần</b>. Phép Conv số nguyên động trên CPU của ONNX Runtime kém tối ưu hơn Conv số thực cho mô hình này.</li>
+<li>Chỉ lượng tử hoá LSTM / MatMul: file nhỏ gần một nửa, CER giữ nguyên, tốc độ ngang hoặc nhanh hơn chút. Đây là bản <code>ocr_crnn.int8.onnx</code> trong dự án.</li></ul>
+<p>Bài học không phải là “int8 chậm”: với mô hình lớn hơn, nhiều MatMul hơn (Transformer), int8 thường nhanh rõ. Bài học là <b>đo trên đúng mô hình và đúng máy của bạn rồi mới quyết</b>.</p>
+<h3>4. Số luồng</h3>
+<p>ONNX Runtime mặc định dùng tất cả nhân CPU nó thấy. Trong container trên máy chủ chung, số nhân “thấy được” có thể lớn hơn nhiều số nhân bạn được dùng (0,1 CPU trên Render miễn phí), và các luồng tranh nhau làm chậm hơn. Vì vậy Dockerfile đặt <code>OCR_THREADS=1</code>.</p>

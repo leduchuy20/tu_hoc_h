@@ -1,0 +1,6 @@
+$ python server/sim_device.py --n 50 --interval 2      # 50 trạm giả, mỗi trạm 1 tin / 2 giây = 25 tin / giây
+# đo tiến trình server/app.py trong 20 giây (máy soạn khoá, broker amqtt cùng máy):
+bản tin nhận:     538 (/health: msgs 79 → 617), trùng 0, sai dạng 0
+dòng đã lưu:      489 telemetry vào SQLite
+CPU dùng:         0,38 giây CPU trong 20 giây  ≈ 2 % một nhân
+RAM (RSS):        ~57 MB

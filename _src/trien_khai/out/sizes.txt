@@ -1,0 +1,8 @@
+$ du -sm <thư mục cài của từng thư viện>   (MB)
+  1153  torch (bản kèm CUDA đang cài ở máy soạn khoá; bản chỉ-CPU nhỏ hơn)
+    66  onnxruntime
+    83  gradio
+    43  numpy
+     8  pillow
+     2  fastapi
+   195  môi trường ảo chỉ cài requirements.txt (đủ chạy dịch vụ: onnxruntime, numpy, pillow, fastapi, uvicorn)

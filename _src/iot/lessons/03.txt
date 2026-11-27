@@ -1,0 +1,35 @@
+icon: 🧠
+t: Vi điều khiển ESP32 và các chân GPIO
+s: ESP32 khác máy tính ở đâu, có gì bên trong, và chọn chân nào cho việc gì
+proj: firmware/config.py, wokwi/diagram.json
+nho: Vi điều khiển | Cả máy tính thu nhỏ trên một chip (CPU, RAM, flash, chân vào ra), chạy một chương trình duy nhất, khởi động trong chớp mắt, tốn rất ít điện.
+nho: ESP32 | 2 nhân tới 240 MHz, 520 KB RAM, thường 4 MB flash, Wi-Fi 2,4 GHz và Bluetooth; chạy 3,3 V.
+nho: Chân không nên dùng | 6–11: nối bộ nhớ flash. 34–39: chỉ đọc, không có pull-up. 0, 2, 5, 12, 15: ảnh hưởng lúc khởi động. 1, 3: cổng nối máy tính.
+nho: Analog khi có Wi-Fi | Chỉ ADC1 (GPIO 32–39) đọc được khi Wi-Fi đang bật; ADC2 bị Wi-Fi chiếm.
+q: Bạn cần đọc một cảm biến analog trong khi ESP32 đang gửi dữ liệu qua Wi-Fi. Chân nào hợp? || GPIO 4 || GPIO 25 || *GPIO 34 || GPIO 12 || GPIO 34 thuộc ADC1. GPIO 4, 25, 12 thuộc ADC2, không đọc được khi Wi-Fi đang chạy.
+q: Nối LED vào GPIO 35 rồi bật chân lên 1 mà LED không sáng. Vì sao? || LED hỏng || *GPIO 34–39 chỉ là chân vào, không xuất được tín hiệu ra || GPIO 35 là chân 5 V || Phải dùng PWM || Chân 34, 35, 36, 39 chỉ đọc được.
+q: Gắn nút nhấn kéo chân GPIO 12 lên mức 1 lúc cấp điện, board không khởi động được. Nguyên nhân hợp lý nhất? || Hết pin || *GPIO 12 là chân strapping: mức của nó lúc khởi động ảnh hưởng điện áp bộ nhớ flash || Nút nhấn bị dội || GPIO 12 chỉ là chân vào || Các chân 0, 2, 5, 12, 15 được chip đọc ngay lúc bật nguồn để chọn chế độ khởi động.
+q: Điều gì phân biệt vi điều khiển (như ESP32) với máy tính nhỏ chạy Linux (như Raspberry Pi)? || Vi điều khiển luôn mạnh hơn || *Vi điều khiển chạy một chương trình trực tiếp trên phần cứng, không có hệ điều hành đầy đủ, khởi động tức thì và tốn rất ít điện || Raspberry Pi không có chân GPIO || Vi điều khiển không lập trình được bằng Python || Đổi lại, Raspberry Pi chạy được Linux, Python đầy đủ, camera, nhiều RAM.
+q: Vì sao dự án đặt DHT22 ở GPIO 27 chứ không phải GPIO 15 như nhiều ví dụ trên mạng? || GPIO 15 không tồn tại || *GPIO 15 là chân strapping; tránh chân khởi động khi có chân khác dùng được thì mạch ít rủi ro hơn || DHT22 chỉ chạy ở chân lẻ || GPIO 27 nhanh hơn || Nhiều ví dụ vẫn chạy với GPIO 15, nhưng chọn chân “vô hại” là thói quen tốt.
+---
+<p class="lead">Laptop chạy hệ điều hành, hàng trăm chương trình, cần vài chục giây để khởi động. <b>Vi điều khiển</b> (microcontroller, MCU) thì chạy đúng một chương trình, bật điện là chạy ngay, tốn vài chục mA. Nó có các <b>chân</b> nối thẳng ra thế giới thật: đọc nút, đo điện áp, bật đèn.</p>
+<h3>1. ESP32 có gì</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Thành phần</th><th>ESP32 (bo DevKit với module WROOM-32)</th><th>Để làm gì trong dự án</th></tr>
+<tr><td>CPU</td><td>2 nhân Xtensa, tới 240 MHz</td><td>chạy MicroPython</td></tr>
+<tr><td>RAM</td><td>520 KB SRAM</td><td>biến, bộ đệm dữ liệu khi mất mạng (rất ít: tiết kiệm!)</td></tr>
+<tr><td>Flash</td><td>thường 4 MB</td><td>chứa MicroPython và các file .py</td></tr>
+<tr><td>Không dây</td><td>Wi-Fi 2,4 GHz (không có 5 GHz), Bluetooth 4.2 / BLE</td><td>gửi MQTT</td></tr>
+<tr><td>Ngoại vi</td><td>GPIO, ADC 12 bit, PWM, I2C, SPI, UART, cảm ứng chạm, RTC, watchdog</td><td>cảm biến, relay, OLED</td></tr></table></div>
+<p>Họ ESP32 còn nhiều bản: <b>S3</b> (USB trực tiếp, nhiều RAM hơn, có lệnh tăng tốc AI), <b>C3</b> (rẻ, lõi RISC-V), <b>C6</b> (Wi-Fi 6, Zigbee / Thread). Khoá dùng ESP32 “cổ điển” vì phổ biến, rẻ và Wokwi mô phỏng tốt nhất.</p>
+<h3>2. Không phải chân nào cũng như nhau</h3>
+<p>Chip có 34 chân GPIO nhưng nhiều chân có “việc riêng”. Bấm từng chân để xem dùng được cho gì:</p>
+<div class="wg" data-wg="pinout"></div>
+<h3>3. Chọn chân cho trạm môi trường</h3>
+<pre class="code">{{SRC:firmware/config.py:19-28}}</pre>
+<ul><li><b>Quang trở và biến trở CO₂ ở 34, 35</b>: cần analog trong lúc Wi-Fi chạy → phải là ADC1; 34, 35 lại chỉ đọc được, đúng nhu cầu, để dành các chân khác cho việc xuất tín hiệu.</li>
+<li><b>Nút ở 4</b>: chân vào có pull-up bên trong (34–39 không có).</li>
+<li><b>DHT22 ở 27, relay ở 26, LED ở 18</b>: chân vào / ra bình thường, không dính khởi động.</li>
+<li><b>I2C ở 21, 22</b>: chân I2C mặc định của các bo DevKit; thực ra ESP32 định tuyến được I2C ra hầu hết chân.</li></ul>
+<h3>4. Bo mạch khác chip</h3>
+<p>Bạn mua <b>bo phát triển</b> (DevKit): chip ESP32 + flash + mạch ổn áp 3,3 V + chip USB nối máy tính + nút EN (reset) và BOOT. Số in trên bo đôi khi là tên riêng của hãng làm bo (D2, D4…) chứ không phải số GPIO; MicroPython dùng <b>số GPIO của chip</b>. Luôn đối chiếu sơ đồ chân của đúng bo bạn có.</p>
+<p class="tip">So sánh với Raspberry Pi: Pi là máy tính chạy Linux, mạnh hơn nhiều, chạy được camera, Python đầy đủ, nhưng tốn điện hơn, khởi động lâu, và rút điện đột ngột có thể hỏng thẻ nhớ. Cho một cảm biến gửi số liệu mỗi 10 giây, vi điều khiển là đủ và bền hơn.</p>

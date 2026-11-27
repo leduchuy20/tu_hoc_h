@@ -1,0 +1,30 @@
+icon: 📦
+t: Xuất mô hình sang ONNX
+s: Tách mô hình khỏi PyTorch: một file chứa cả kiến trúc lẫn trọng số, chạy ở đâu cũng được
+proj: scripts/export_onnx.py, models/ocr_crnn.onnx
+nho: ONNX | Định dạng mở mô tả đồ thị tính toán + trọng số. ONNX Runtime chạy được trên Linux, Windows, macOS, điện thoại, trình duyệt mà không cần PyTorch.
+nho: Trục động | Khai báo những chiều thay đổi theo từng request (batch, chiều rộng ảnh). Quên khai báo thì mô hình chỉ nhận đúng kích thước của ví dụ lúc xuất.
+nho: Xuất xong phải so | Cùng đầu vào, so logits PyTorch và ONNX (sai khác cỡ 1e-5 là bình thường) và so CER trên tập thật. Nhớ model.eval() trước khi xuất.
+q: Vì sao không cài torch lên máy chủ rồi chạy luôn best.pt? || Vì torch không chạy trên Linux || *Vì torch rất nặng, cần cả code định nghĩa lớp mô hình đúng phiên bản; ONNX Runtime nhẹ hơn nhiều và chỉ cần một file || Vì best.pt bị mã hoá || Vì ONNX luôn chính xác hơn || Trên máy soạn khoá torch chiếm 1.153 MB, onnxruntime 66 MB; file ONNX đã chứa cả kiến trúc.
+q: Quên gọi model.eval() trước khi xuất thì điều gì có thể xảy ra? || Không có gì || *Dropout và BatchNorm ở chế độ train, kết quả khác lúc đánh giá || File ONNX to gấp đôi || Không xuất được || Dropout tắt và BatchNorm dùng thống kê đã học chỉ khi ở chế độ eval.
+q: Khai báo trục "width" là động có tác dụng gì? || Mô hình chạy nhanh hơn || *File ONNX nhận được ảnh dòng chữ dài ngắn khác nhau, không chỉ đúng chiều rộng của ví dụ lúc xuất || Ảnh được tự resize || Giảm kích thước file || Mỗi dòng chữ có chiều rộng khác nhau; trục cố định sẽ làm ONNX Runtime từ chối ảnh khác cỡ.
+q: Sai khác lớn nhất giữa logits PyTorch và ONNX là 2,5e-5. Nên kết luận gì? || Xuất sai, phải làm lại || *Bình thường: phép tính số thực khác thứ tự cho sai số nhỏ; CER giống hệt nên dùng được || ONNX tốt hơn PyTorch || Cần chuyển sang float64 || Sai số cỡ 1e-5 đến 1e-4 trên float32 là chuyện thường; điều cần kiểm tra là kết quả cuối (CER) không đổi.
+q: File ocr_crnn.onnx của dự án chứa gì? || Chỉ trọng số, phải kèm code lớp CRNN || *Cả đồ thị tính toán (kiến trúc) lẫn trọng số || Chỉ kiến trúc || Dữ liệu train || Vì vậy máy chủ không cần biết CRNN được viết thế nào; chỉ cần biết tên và hình dạng đầu vào / đầu ra.
+---
+<p class="lead">File <code>best.pt</code> chỉ là một từ điển trọng số. Muốn dùng nó, phải có đúng code định nghĩa lớp <code>CRNN</code>, đúng phiên bản PyTorch, và cả bộ thư viện nặng hàng GB. ONNX tách mô hình ra khỏi những thứ đó.</p>
+<h3>1. Mang gì lên máy chủ?</h3>
+<div class="wg" data-wg="onnx"></div>
+<pre class="code out">{{OUT:sizes}}</pre>
+<h3>2. Xuất ONNX</h3>
+<p>PyTorch “chạy thử” mô hình với một đầu vào ví dụ và ghi lại toàn bộ các phép tính thành một đồ thị. Ba chi tiết quan trọng:</p>
+<ul><li><code>model.eval()</code> trước khi xuất: tắt dropout, BatchNorm dùng thống kê đã học.</li>
+<li><b>Trục động</b> (<code>dynamic_shapes</code>): số ảnh trong batch và chiều rộng ảnh đổi theo từng request. Nếu không khai báo, file ONNX chỉ nhận đúng ảnh rộng 240 pixel như ví dụ.</li>
+<li><code>external_data=False</code>: gói trọng số vào cùng một file. Mô hình lớn (trên 2 GB) thì bắt buộc tách ra file .data riêng.</li></ul>
+<pre class="code">{{SRC:scripts/export_onnx.py:32-54}}</pre>
+<h3>3. Xuất xong phải kiểm tra</h3>
+<p>Script tự so logits trên bốn chiều rộng khác nhau và dừng nếu lệch quá 1e-3. Lệch cỡ 1e-5 là bình thường: cùng phép tính nhưng thư viện khác cộng theo thứ tự khác, sai số làm tròn của float32 khác chút. Điều thật sự quan trọng là kết quả cuối: trên 90 dòng mẫu, bản ONNX cho đúng CER 3,71% như PyTorch.</p>
+<pre class="code out">{{OUT:export}}</pre>
+<h3>4. Dùng file ONNX</h3>
+<p>Phía máy chủ không còn <code>import torch</code>. <code>OcrEngine</code> đọc file mô hình, bộ ký tự và meta.json, tạo một phiên ONNX Runtime và kiểm tra số lớp đầu ra khớp bộ ký tự:</p>
+<pre class="code">{{SRC:ocr_service/engine.py:35-49}}</pre>
+<p class="tip">Bạn cũng có thể xem đồ thị bằng công cụ Netron (netron.app): kéo file .onnx vào để thấy từng lớp Conv, LSTM, MatMul và hình dạng đầu vào / đầu ra.</p>

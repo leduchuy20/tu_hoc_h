@@ -1,0 +1,13 @@
+$ micropython main.py      # MicroPython 1.30 (bản unix) + phần cứng giả, kịch bản mat_mang
+[tram] khởi động tram-mpy firmware 1.0.0
+[net] đang nối Wi-Fi Wokwi-GUEST
+[net] online: 127.0.0.1 topic gth-iot/test/tram-mpy/#
+[tram] đã đồng bộ giờ
+[net] rớt kết nối: mất Wi-Fi
+[net] thử lại sau 1493 ms
+[net] đang nối Wi-Fi Wokwi-GUEST
+[net] thử lại sau 2476 ms
+[net] đang nối Wi-Fi Wokwi-GUEST
+[net] online: 127.0.0.1 topic gth-iot/test/tram-mpy/#
+[net] rớt kết nối: mất Wi-Fi
+[net] thử lại sau 1959 ms

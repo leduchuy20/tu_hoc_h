@@ -1,0 +1,4 @@
+$ micropython b11_wifi_http.py
+Wi-Fi OK, IP: 10.0.0.42
+Giờ Việt Nam: 01:07 28/11/2026
+Gọi API lỗi: [addrinfo error -2]      ← máy soạn khoá không ra được Internet; trên Wokwi sẽ in nhiệt độ Hà Nội

@@ -1,0 +1,37 @@
+icon: 🚀
+t: Đưa lên mạng: Render, Hugging Face Spaces, link chia sẻ
+s: Ba cách miễn phí, mỗi cách một đánh đổi; bí mật để ở đâu; cold start là gì
+proj: render.yaml, README.md, app_gradio.py
+nho: Không có bữa trưa miễn phí | Gói miễn phí thường ngủ khi không có request (lần gọi đầu chờ lâu), ít CPU / RAM, ổ đĩa không giữ dữ liệu. Hợp để học và demo, chưa hợp cho người dùng thật.
+nho: Bí mật để trong cài đặt nền tảng | Khoá API, mật khẩu đặt ở mục Environment / Secrets của Render hay Space; không bao giờ commit vào Git, kể cả repo riêng tư.
+nho: Kiểm tra sau khi deploy | Mở /health, gửi một ảnh mẫu, xem log khởi động; deploy “xanh” chưa chắc là dịch vụ trả lời đúng.
+nho: Chính sách đổi thường xuyên | Giới hạn miễn phí của các nền tảng thay đổi; đọc lại tài liệu chính thức trước khi chọn.
+q: Dịch vụ trên Render gói Free không có request 20 phút, rồi có người gọi. Chuyện gì xảy ra? || Trả lời ngay như bình thường || *Dịch vụ đã ngủ; request đầu phải chờ nó thức dậy (khoảng một phút) || Request bị từ chối vĩnh viễn || Render tự nâng lên gói trả phí || Đây là cold start: cái giá của gói miễn phí.
+q: Dịch vụ ghi log vào file logs/requests.jsonl trên Render gói Free. Sau khi dịch vụ khởi động lại thì sao? || Log vẫn còn nguyên || *File log mất, vì ổ đĩa của gói miễn phí không giữ dữ liệu giữa các lần khởi động || Render tự gửi log qua email || File bị nén lại || Muốn giữ lâu thì gửi log ra stdout (Render lưu và hiển thị) hoặc một dịch vụ lưu trữ bên ngoài.
+q: Bạn cần dùng một khoá API của dịch vụ khác trong app. Nên để khoá ở đâu? || Trong app.py || Trong README || *Trong mục biến môi trường / Secrets của nền tảng, code đọc bằng os.environ || Trong tên file || Code và Git là công khai lâu dài; một lần lộ khoá là phải đổi khoá.
+q: README.md của dự án bắt đầu bằng khối "sdk: gradio, app_file: app_gradio.py". Khối đó dành cho ai? || Cho Render || Cho Docker || *Cho Hugging Face Spaces: cấu hình loại Space, phiên bản Gradio và file chạy || Cho GitHub Pages || HF Spaces đọc khối YAML ở đầu README để biết dựng Space thế nào.
+q: "python app_gradio.py --share" phù hợp nhất cho tình huống nào? || Dịch vụ chạy 24/7 cho cả trường || *Cho bạn bè thử mô hình trong buổi chiều, khi máy bạn đang bật || API cho ứng dụng điện thoại || Lưu trữ log lâu dài || Link công khai chỉ sống khi chương trình trên máy bạn còn chạy, và hết hạn sau một thời gian.
+---
+<p class="lead">Image Docker ở Bài 8 chạy được trên máy bạn. Bước tiếp theo là đặt nó lên một máy chủ có địa chỉ công khai. Có nhiều nền tảng miễn phí; chọn cái nào tuỳ bạn cần gì.</p>
+<h3>1. Chọn nền tảng</h3>
+<div class="wg" data-wg="platform"></div>
+<h3>2. Cách A: Render (Docker, API đầy đủ)</h3>
+<pre class="code" data-lang="📄 render.yaml">{{SRC:render.yaml}}</pre>
+<ol><li>Tạo tài khoản Render, kết nối GitHub.</li>
+<li>Repo <code>tu_hoc_h</code> chứa cả trang khoá học, nên tạo <b>New → Web Service</b>, chọn repo, đặt <b>Root Directory</b> = <code>trien_khai/app_ocr</code>, Runtime = Docker, Instance type = Free, Health Check Path = <code>/health</code>. (File <code>render.yaml</code> dùng được khi bạn tách app_ocr thành repo riêng: New → Blueprint.)</li>
+<li>Render build image từ Dockerfile, truyền cổng qua biến <code>PORT</code> (Dockerfile đã đọc biến này), chờ <code>/health</code> trả 200 rồi mới chuyển traffic sang bản mới.</li>
+<li>Mỗi lần push lên nhánh chính, Render tự build và deploy lại.</li></ol>
+<p>Giới hạn của gói Free (kiểm tra 11/2026): 512 MB RAM, 0,1 CPU; ngủ sau 15 phút không có request, lần gọi đầu chờ khoảng một phút; ổ đĩa không giữ dữ liệu khi khởi động lại; 750 giờ chạy mỗi tháng cho cả tài khoản. Dịch vụ OCR dùng khoảng 130–150 MB RAM nên vừa, nhưng 0,1 CPU nghĩa là chậm hơn nhiều so với máy bạn (Bài 10).</p>
+<h3>3. Cách B: Hugging Face Spaces (Gradio)</h3>
+<pre class="code" data-lang="📄 README.md (đầu file)">{{SRC:README.md:1-11}}</pre>
+<p>Space là một repo git trên Hugging Face. Tạo Space mới, chọn SDK Gradio, rồi đẩy nội dung thư mục <code>app_ocr</code> lên. Space đọc khối YAML đầu README để biết chạy file nào, cài <code>requirements.txt</code>, gradio theo <code>sdk_version</code>. File mô hình 3 MB, nhỏ hơn giới hạn 10 MB cho file thường, nên không cần Git LFS.</p>
+<p>Lưu ý về giá (tài liệu HF 11/2026): Space chạy CPU kiểu Gradio / Docker cần gói trả phí; tài khoản miễn phí (tạo trên 30 ngày, đã xác minh email) được tối đa 2 Space Gradio trên phần cứng ZeroGPU. ZeroGPU chỉ cấp GPU cho hàm có <code>@spaces.GPU</code>; app này chạy ONNX trên CPU nên không cần. Khoá học chưa thử deploy thật lên Space; nếu Space báo lỗi phần cứng hay hạn mức, đọc mục Settings → Hardware của Space.</p>
+<h3>4. Cách C: link chia sẻ tạm thời</h3>
+<pre class="code" data-lang="💻 Terminal">pip install -r requirements-dev.txt
+python app_gradio.py --share</pre>
+<p>Gradio in ra một link công khai trỏ về máy bạn. Nhanh nhất, không cần tài khoản nào, nhưng máy bạn phải bật và chương trình phải chạy suốt thời gian chia sẻ, và link hết hạn sau một thời gian. Ai có link đều dùng được: đừng chia sẻ link của app có dữ liệu riêng tư.</p>
+<h3>5. Sau khi deploy: kiểm tra</h3>
+<pre class="code" data-lang="💻 Terminal">curl https://&lt;ten-dich-vu&gt;.onrender.com/health
+curl -F "file=@samples/trang_mau.png" https://&lt;ten-dich-vu&gt;.onrender.com/v1/ocr/page
+python scripts/load_test.py --url https://&lt;ten-dich-vu&gt;.onrender.com --users 1,2 --seconds 10</pre>
+<p>Bảng điều khiển của nền tảng có <b>log</b>: đọc dòng khởi động (thời gian warm-up), và nếu lỗi, đọc từ dòng lỗi đầu tiên. Lỗi thường gặp: quên đặt Root Directory, sai cổng, hết RAM khi cài thư viện quá nặng.</p>

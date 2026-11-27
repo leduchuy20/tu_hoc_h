@@ -1,0 +1,40 @@
+icon: 🔋
+t: Năng lượng: chạy pin, ngủ sâu, tính thời lượng pin
+s: Wi-Fi rất tốn điện; thiết bị chạy pin phải ngủ gần như mọi lúc. Cách tính và những cái bẫy của bo phát triển
+proj: firmware/buoc/b18_ngu_sau.py
+nho: Thời lượng pin | Dòng trung bình = (I thức · t thức + I ngủ · t ngủ) / chu kỳ. Giờ chạy ≈ dung lượng (mAh) / dòng trung bình (mA), trừ hao 20–30 %.
+nho: Ngủ sâu | machine.deepsleep(ms): chip gần như tắt, RAM bị xoá; thức dậy là chạy lại từ đầu. Nhớ dữ liệu giữa các lần thức bằng RTC memory (tối đa 2048 byte trên ESP32) hoặc file.
+nho: Thức ít nhất có thể | Nối Wi-Fi tốn hàng giây ở hàng trăm mA: gom nhiều lần đo rồi gửi một lần, không nối Wi-Fi mỗi lần đo.
+nho: Bo phát triển ≠ chip | Chip ESP32 ngủ sâu cỡ 10 µA, nhưng ổn áp, chip USB, đèn nguồn trên bo DevKit có thể ngốn vài mA liên tục: làm thiết bị pin cần bo thiết kế cho pin.
+q: Pin 2000 mAh, thiết bị tiêu thụ trung bình 80 mA (luôn bật Wi-Fi). Chạy được khoảng bao lâu? || 25 ngày || *khoảng 1 ngày || 1 tuần || 80 giờ || 2000 / 80 = 25 giờ, chưa trừ hao. Luôn bật Wi-Fi thì không thể chạy pin lâu.
+q: Sau machine.deepsleep(60000), ESP32 thức dậy chạy tiếp từ dòng nào? || Dòng ngay sau deepsleep || *Chạy lại từ đầu: boot.py rồi main.py, biến trong RAM đã mất || Từ dòng được đánh dấu || Không bao giờ thức || Kiểm tra machine.reset_cause() == machine.DEEPSLEEP_RESET để biết mình vừa ngủ dậy.
+q: Thiết bị ngủ sâu 10 phút, thức 5 giây (3 giây là nối Wi-Fi). Cải thiện hiệu quả nhất? || Ngủ 9 phút thay vì 10 || *Đo mỗi lần thức nhưng chỉ nối Wi-Fi gửi gộp mỗi 6 lần thức || Tăng tốc CPU lên 240 MHz || Dùng QoS 2 || Phần tốn điện là Wi-Fi; giảm số lần nối là giảm phần lớn năng lượng.
+q: Bo DevKit ngủ sâu đo được 8 mA thay vì vài chục µA. Nguyên nhân thường gặp? || ESP32 bị lỗi || *Mạch ổn áp, chip USB-UART và đèn nguồn trên bo vẫn tiêu thụ điện liên tục || Do MicroPython || Do quên tắt Bluetooth || Đo chip trần hoặc bo thiết kế cho pin mới thấy con số trong datasheet.
+q: Muốn đếm số lần thức dậy qua các lần ngủ sâu. Lưu biến đếm ở đâu? || Biến toàn cục Python || *RTC memory (machine.RTC().memory()) hoặc file trên flash || Trong topic MQTT || Không làm được || RAM thường bị xoá khi ngủ sâu; RTC memory thì không.
+---
+<p class="lead">Trạm môi trường cắm điện USB nên không lo pin. Nhưng nhiều thiết bị IoT phải chạy pin hàng tháng: cảm biến trong vườn, trên cột điện, trong tủ lạnh. Khi đó mỗi mili ampe đều đáng giá, và Wi-Fi là thứ ngốn điện nhất.</p>
+<h3>1. ESP32 tốn bao nhiêu điện</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Trạng thái</th><th>Dòng điện (cỡ, theo datasheet chip ESP32)</th></tr>
+<tr><td>Wi-Fi đang phát</td><td>đỉnh tới khoảng 240 mA</td></tr>
+<tr><td>Wi-Fi đang nhận / chờ</td><td>khoảng 100 mA</td></tr>
+<tr><td>CPU chạy, tắt Wi-Fi</td><td>vài chục mA</td></tr>
+<tr><td>Ngủ nhẹ (light sleep)</td><td>dưới 1 mA</td></tr>
+<tr><td>Ngủ sâu (deep sleep, chỉ còn đồng hồ RTC)</td><td>khoảng 10 µA</td></tr></table></div>
+<p>Con số thật phụ thuộc chế độ Wi-Fi, công suất phát, và <b>bo mạch</b>. Bo DevKit có mạch ổn áp, chip USB-UART, đèn nguồn chạy liên tục: tổng cộng có thể vài mA ngay cả khi chip ngủ sâu. Muốn chạy pin thật, dùng bo thiết kế cho pin (ổn áp dòng nghỉ thấp, không có đèn nguồn) và đo bằng đồng hồ.</p>
+<h3>2. Tính thời lượng pin</h3>
+<div class="wg" data-wg="battery"></div>
+<p>Hai bài học từ máy tính: (1) <b>thời gian thức</b>, nhất là thời gian nối Wi-Fi, quyết định gần hết; (2) khi đã ngủ sâu, <b>dòng ngủ của bo</b> mới là thứ giới hạn. Trừ hao 20–30 % cho pin tự xả, nhiệt độ, pin yếu dần.</p>
+<h3>3. Ngủ sâu trong MicroPython</h3>
+<pre class="code">{{SRC:firmware/buoc/b18_ngu_sau.py}}</pre>
+<pre class="code out">{{OUT:b18_ngu_sau}}</pre>
+<ul><li><b>Thức dậy = khởi động lại</b>: chạy lại <code>boot.py</code>, <code>main.py</code> từ đầu, biến trong RAM đã mất. <code>machine.reset_cause()</code> cho biết vừa ngủ dậy hay vừa cắm điện.</li>
+<li><b>Nhớ gì đó giữa các lần thức</b>: <code>machine.RTC().memory(b"...")</code> (tối đa 2048 byte trên ESP32, mất khi rút điện) hoặc ghi file.</li>
+<li><b>Đánh thức</b>: theo thời gian (<code>deepsleep(ms)</code>), theo chân (<code>esp32.wake_on_ext0(pin, level)</code>: ví dụ cảm biến cửa mở), hoặc chạm (cảm ứng điện dung).</li>
+<li>Chân pull-up đang nối xuống GND qua công tắc sẽ rò điện suốt lúc ngủ: tài liệu MicroPython khuyên tắt pull trước khi ngủ.</li></ul>
+<h3>4. Thiết kế firmware chạy pin khác firmware cắm điện</h3>
+<div class="xkwrap"><table class="tbl"><tr><th></th><th>Trạm cắm điện (dự án)</th><th>Trạm chạy pin</th></tr>
+<tr><td>Vòng lặp</td><td>chạy mãi, kết nối giữ liên tục</td><td>thức → đo → (thỉnh thoảng) gửi → ngủ</td></tr>
+<tr><td>Nhận lệnh</td><td>ngay lập tức</td><td>chỉ lúc thức: lệnh phải là <b>retained</b> hoặc server giữ lại chờ</td></tr>
+<tr><td>Phát hiện offline</td><td>LWT, quá 45 giây im lặng</td><td>quá vài chu kỳ ngủ mới coi là mất</td></tr>
+<tr><td>Gửi</td><td>mỗi 10 giây</td><td>gộp nhiều mẫu, gửi mỗi 30–60 phút</td></tr></table></div>
+<p class="tip">Khi gửi rất thưa, Wi-Fi có thể không phải lựa chọn tốt nhất: BLE, LoRa, Zigbee tốn ít điện hơn nhiều cho lượng dữ liệu nhỏ (Bài 20).</p>

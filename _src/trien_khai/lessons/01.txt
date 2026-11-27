@@ -1,0 +1,36 @@
+icon: 🧭
+t: Từ notebook tới sản phẩm
+s: Điều gì thay đổi khi mô hình rời khỏi Colab, và dự án App OCR sẽ đi qua những bước nào
+proj: README.md, MODEL_CARD.md
+nho: Notebook ≠ sản phẩm | Trong notebook chỉ cần mô hình chạy một lần cho bạn xem. Sản phẩm phải chạy mỗi lần, cho người khác, với đầu vào bạn không kiểm soát, đủ nhanh, đủ rẻ và báo được khi nó hỏng.
+nho: Chọn kiểu triển khai theo người dùng | Người dùng chờ kết quả ngay → API thời gian thực. Không ai chờ → chạy theo lô. Không có mạng → chạy trên thiết bị. Chỉ để xem thử → demo tạm thời.
+nho: Mô hình chỉ là một phần nhỏ | Phần lớn công việc triển khai là tiền xử lý, kiểm tra đầu vào, kiểm thử, đóng gói, giám sát, chứ không phải mạng nơ-ron.
+q: Điều nào KHÔNG phải mối lo chính khi đưa mô hình từ notebook ra dùng thật? || Đầu vào xấu hoặc khác lúc train || Độ trễ và chi phí mỗi lần chạy || *Vẽ đường cong loss đẹp hơn cho báo cáo || Biết khi nào mô hình bắt đầu đọc sai || Đường cong loss là việc của giai đoạn train; khi chạy thật, thứ quan trọng là đầu vào, tốc độ, chi phí và giám sát.
+q: Cứ 2 giờ sáng hệ thống cần OCR 20.000 trang scan mới, sáng mai mới dùng kết quả. Kiểu triển khai hợp nhất? || API thời gian thực luôn bật || *Chạy theo lô (batch job) theo lịch || Chạy trên điện thoại người dùng || Demo Gradio || Không ai đang chờ từng trang, nên chạy theo lô là rẻ và đơn giản nhất.
+q: Vì sao dự án App OCR dùng mô hình đã train sẵn chứ không train lại? || Vì train lại quá khó || *Vì khoá này tập trung vào giai đoạn sau khi train: đóng gói, phục vụ, vận hành; mô hình nào cũng đi qua các bước này || Vì ONNX không train được || Vì Render không có GPU || Mọi bước của khoá áp dụng được cho mô hình của bạn: chỉ cần xuất ONNX theo đúng hợp đồng đầu vào.
+q: "Model card" dùng để làm gì? || Lưu trọng số mô hình || *Ghi rõ mô hình làm được gì, không làm được gì, được train trên dữ liệu nào, kết quả và lỗi đã biết || Thẻ đăng nhập Hugging Face || Cấu hình Docker || Người dùng và đồng đội cần biết giới hạn của mô hình trước khi tin vào nó.
+q: Một dịch vụ OCR "chạy được" trên máy bạn. Câu nào cho thấy nó CHƯA sẵn sàng cho người khác dùng? || Có kiểm thử tự động || Có /health || *Gửi file 40 MB làm máy chủ treo vì hết RAM || Có ghi log thời gian xử lý || Đầu vào không kiểm soát được là chuyện bình thường khi người khác dùng; dịch vụ phải từ chối nó một cách có kiểm soát.
+---
+<p class="lead">Ở khoá Train model, bạn đã có một mô hình đọc chữ in tiếng Việt với CER khoảng 2–7%. Nó đang nằm trong một file <code>best.pt</code>, chạy được trong notebook, khi bạn bấm từng ô. Khoá này trả lời câu hỏi tiếp theo: làm sao để <b>người khác</b> dùng được nó, mỗi ngày, mà bạn không phải ngồi cạnh?</p>
+<h3>1. Notebook khác sản phẩm ở đâu?</h3>
+<div class="xkwrap"><table class="tbl"><tr><th></th><th>Trong notebook</th><th>Khi người khác dùng</th></tr>
+<tr><td>Đầu vào</td><td>ảnh val / test đã chuẩn bị sẵn</td><td>ảnh bất kỳ: chụp nghiêng, file PDF đổi đuôi, ảnh 40 MB, file rỗng</td></tr>
+<tr><td>Môi trường</td><td>Colab có sẵn GPU, torch, đủ thư viện</td><td>một máy chủ nhỏ, có khi 0,1 CPU, 512 MB RAM</td></tr>
+<tr><td>Tốc độ</td><td>chờ 1 phút cũng được</td><td>người dùng bỏ đi nếu phải chờ vài giây</td></tr>
+<tr><td>Đúng / sai</td><td>có nhãn, tính được CER</td><td>không có nhãn: phải tìm tín hiệu khác để biết mô hình đang tệ đi</td></tr>
+<tr><td>Thay đổi</td><td>sửa code rồi chạy lại ô</td><td>sửa code có thể làm hỏng dịch vụ đang chạy cho mọi người</td></tr></table></div>
+<p>Mỗi dòng của bảng là một nhóm bài trong khoá: đầu vào (Bài 2, 5), môi trường (Bài 3, 8, 9), tốc độ (Bài 4, 10), đúng / sai (Bài 11, 12), thay đổi an toàn (Bài 7).</p>
+<h3>2. Chọn kiểu triển khai</h3>
+<p>Không phải mô hình nào cũng cần một API luôn bật. Câu hỏi đầu tiên là: <b>ai đang chờ kết quả, và chờ bao lâu?</b></p>
+<div class="wg" data-wg="kieu"></div>
+<h3>3. Dự án của khoá: App OCR</h3>
+<p>Dự án <code>trien_khai/app_ocr</code> đã chạy được sẵn với một mô hình nhỏ (0,75 triệu tham số) train trên CPU trong dự án OCR của khoá trước. Đường đi của một ảnh:</p>
+<pre class="code sm" data-lang="📐 Sơ đồ">ảnh tải lên ──► kiểm tra (kích thước, loại file, số pixel)    api.py
+          ──► tách dòng (nếu là cả trang)                 preprocess.py
+          ──► đưa về cao 32, chuẩn hoá giống lúc train    preprocess.py
+          ──► ONNX Runtime: T × 221 xác suất               engine.py
+          ──► giải mã CTC + độ tin cậy                     engine.py
+          ──► JSON trả về + một dòng log (không lưu ảnh)    api.py, monitor.py</pre>
+<p>Xung quanh là những thứ giúp nó sống được ngoài đời: kiểm thử (<code>tests/</code>), Docker, cấu hình qua biến môi trường, script đo tốc độ, bắn tải, báo cáo lệch dữ liệu, và một <b>model card</b> nói rõ mô hình làm được gì, không làm được gì.</p>
+<h3>4. Điều khoá này không làm</h3>
+<ul><li>Không dùng Kubernetes, hàng đợi phân tán hay hệ thống MLOps đồ sộ: với một mô hình nhỏ và vài chục người dùng, chúng tốn công hơn lợi ích.</li><li>Không train lại mô hình. Khi giám sát báo mô hình tệ đi (Bài 12), bạn quay về dự án OCR của khoá Train model.</li></ul>

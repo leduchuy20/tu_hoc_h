@@ -1,0 +1,32 @@
+icon: 📈
+t: Giám sát: log, metrics, health
+s: Dịch vụ đang chạy có khoẻ không, có chậm đi không, có đọc tệ đi không; ghi gì và KHÔNG ghi gì
+proj: ocr_service/monitor.py, ocr_service/api.py
+nho: Ba câu hỏi, ba công cụ | Còn sống không → /health. Đang thế nào → /metrics (đếm, phân vị độ trễ, độ tin cậy). Chuyện gì đã xảy ra với request X → log có request_id.
+nho: Log có cấu trúc | Mỗi request một dòng JSON với các trường cố định: dễ lọc, dễ thống kê bằng script; không phải đọc từng dòng chữ tự do.
+nho: Không lưu thứ không cần | Không lưu ảnh hay văn bản đọc được của người dùng; log chỉ cần kích thước, độ trễ, độ tin cậy, mã lỗi.
+nho: Không có nhãn thì giám sát tín hiệu thay thế | Lúc chạy không biết CER; theo dõi độ tin cậy, tỉ lệ dòng tin cậy thấp, kích thước ảnh, tỉ lệ lỗi.
+q: Người dùng báo "lúc 9 giờ app đọc sai trang của em". Thông tin nào giúp tìm đúng request đó nhanh nhất? || Thời gian ước chừng || *request_id trả về trong phản hồi, có trong dòng log tương ứng || Tên người dùng || Ảnh chụp màn hình || Mỗi phản hồi có request_id để nối người dùng, log và phiên bản mô hình.
+q: Vì sao log KHÔNG chứa văn bản đọc được từ ảnh? || Để log ngắn hơn || *Văn bản có thể chứa thông tin cá nhân (tên, số điện thoại, số tiền); không cần cho giám sát thì không lưu || Vì JSON không chứa được tiếng Việt || Vì luật bắt buộc mọi nơi || Thứ không lưu thì không thể bị lộ.
+q: Lúc chạy thật không có nhãn nên không tính được CER. Tín hiệu nào thay thế tốt nhất cho chất lượng? || Số request || Kích thước Docker image || *Độ tin cậy trung bình và tỉ lệ dòng tin cậy thấp || Thời gian uptime || Độ tin cậy thấp đi kèm CER cao (Bài 12), nên nó là tín hiệu sớm khi đầu vào thay đổi.
+q: p50 độ trễ không đổi nhưng p95 tăng 9 lần. Nên làm gì trước? || Thêm máy chủ ngay || *Xem log các request chậm nhất: kích thước ảnh, số dòng, thời điểm || Train lại mô hình || Tắt /metrics || Một nhóm nhỏ request rất chậm thường có nguyên nhân chung: ảnh khổng lồ, giờ cao điểm.
+q: /health trả 200 nghĩa là gì trong dự án này? || Mô hình đọc đúng || *Tiến trình chạy và mô hình đã nạp xong, sẵn sàng nhận request || Không có lỗi nào trong ngày || CPU dưới 50% || Health check trả lời câu “có nhận request được không”, không phải “có đọc đúng không”.
+---
+<p class="lead">Kiểm thử bảo vệ code trước khi phát hành. Sau khi phát hành, dữ liệu thay đổi, máy chủ quá tải, nền tảng có sự cố… Giám sát là cách biết những chuyện đó <b>trước</b> khi người dùng phải báo.</p>
+<h3>1. Ghi gì cho mỗi request</h3>
+<pre class="code">{{SRC:ocr_service/api.py:92-96}}</pre>
+<pre class="code">{{SRC:ocr_service/monitor.py:25-41}}</pre>
+<p>Mỗi request ghi một dòng JSON (JSON Lines) ra stderr, và ra file nếu đặt <code>OCR_LOG</code>. Trên Render, những gì in ra stdout / stderr được nền tảng giữ và hiển thị, nên không mất khi dịch vụ khởi động lại (khác với file trên ổ đĩa của gói Free).</p>
+<pre class="code out">{{OUT:log_sample}}</pre>
+<p>Những gì <b>không</b> có trong log: ảnh, văn bản đọc được. Văn bản trên ảnh có thể là tên, số điện thoại, số tiền. Giám sát không cần chúng, nên không lưu. Nếu sau này cần ảnh thật để đánh giá lại mô hình (Bài 12), hãy hỏi người dùng đồng ý và lưu một mẫu nhỏ, có thời hạn xoá.</p>
+<h3>2. /metrics: ảnh chụp tức thời</h3>
+<p><code>Monitor</code> giữ 1.000 độ trễ và độ tin cậy gần nhất trong bộ nhớ, đếm request, lỗi, dòng tin cậy thấp. Gọi <code>/metrics</code> để xem:</p>
+<pre class="code out">{{OUT:metrics}}</pre>
+<p>Hệ thống lớn dùng Prometheus + Grafana để thu thập và vẽ những con số này theo thời gian. Với một dịch vụ nhỏ, một endpoint JSON và một script đọc log là đủ để hiểu ý tưởng.</p>
+<h3>3. Đọc bảng số liệu</h3>
+<p>Mỗi tình huống là số liệu tuần trước và tuần này. Chuyện gì đang xảy ra?</p>
+<div class="wg" data-wg="dash"></div>
+<h3>4. Health check và cảnh báo</h3>
+<ul><li><code>/health</code> trả 503 khi mô hình chưa nạp xong, 200 khi đã sẵn sàng. Docker (HEALTHCHECK) và Render (Health Check Path) dùng nó để biết khi nào chuyển traffic sang bản mới, khi nào khởi động lại.</li>
+<li>Health check chỉ trả lời “có nhận request được không”. Mô hình trả lời sai vẫn là “khoẻ”: chất lượng cần các chỉ số ở mục 2 và báo cáo ở Bài 12.</li>
+<li>Cảnh báo nên dựa trên <b>thay đổi so với bình thường</b> (tỉ lệ lỗi tăng gấp đôi, p95 tăng mạnh, độ tin cậy giảm), không phải một con số tuyệt đối, và không báo vì dao động nhỏ.</li></ul>

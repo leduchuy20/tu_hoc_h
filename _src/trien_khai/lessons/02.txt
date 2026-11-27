@@ -1,0 +1,32 @@
+icon: 🤝
+t: Hợp đồng tiền xử lý và train/serve skew
+s: Lỗi nguy hiểm nhất của triển khai không làm chương trình báo lỗi: nó chỉ làm mô hình đọc sai
+proj: ocr_service/preprocess.py, scripts/skew_check.py, models/meta.json
+nho: Train/serve skew | Dữ liệu lúc chạy được xử lý khác lúc train (chuẩn hoá, resize, màu, bộ ký tự). Mô hình vẫn trả kết quả, không ai báo lỗi, nhưng kết quả sai.
+nho: Một nguồn sự thật | Tiền xử lý phải là cùng một hàm (hoặc copy y hệt kèm test) ở cả hai nơi, và các tham số (chiều cao, chuẩn hoá, bộ ký tự) lưu cùng file mô hình trong meta.json.
+nho: Lỗi ồn tốt hơn lỗi im lặng | Thêm assert kiểm tra kích thước, số lớp đầu ra khớp charset: sai thì dừng ngay lúc khởi động thay vì đọc sai cả tháng.
+q: Train/serve skew là gì? || Mô hình chạy chậm hơn trên máy chủ || *Dữ liệu lúc chạy thật được xử lý khác lúc train, làm mô hình cho kết quả sai mà không báo lỗi || Máy chủ và Colab khác phiên bản Python || Train lâu hơn dự kiến || Đây là lỗi im lặng: không có exception nào, chỉ có kết quả tệ đi.
+q: Trong thí nghiệm, quên chuẩn hoá (đưa pixel 0–255 vào mô hình) làm CER thay đổi thế nào? || Không đổi || *Từ khoảng 3,7% lên 17,6% || Chương trình báo lỗi ngay || CER giảm || Mô hình vẫn chạy và trả về chữ, chỉ là sai nhiều hơn gần 5 lần.
+q: Vì sao bóp mọi ảnh về đúng 32×256 lại hại nặng (CER 32,7%)? || Vì 256 không chia hết cho 4 || *Vì dòng dài bị nén, dòng ngắn bị kéo giãn: nét chữ khác hẳn lúc train vốn giữ tỉ lệ || Vì ONNX không nhận ảnh rộng 256 || Vì mất màu || Lúc train ảnh được đưa về cao 32 và GIỮ tỉ lệ; resize cứng làm thay đổi hình dạng chữ.
+q: Thông tin nào nên lưu cùng file mô hình trong meta.json? || Mật khẩu máy chủ || *Chiều cao ảnh, cách chuẩn hoá, bộ ký tự, phiên bản và kết quả đánh giá || Toàn bộ dữ liệu train || Log của người dùng || Đó là “hợp đồng” mà code chạy phải tuân theo; để ở một chỗ thì không ai phải đoán.
+q: Đổi chuẩn hoá sang [0, 1] gần như không làm CER đổi. Kết luận đúng là gì? || Chuẩn hoá không quan trọng || *Lần này may vì augmentation lúc train làm mô hình quen với đổi độ sáng; vẫn phải giữ đúng hợp đồng và có test bảo vệ || Nên luôn dùng [0, 1] || Không cần kiểm thử tiền xử lý || Một lệch nhỏ vô hại hôm nay có thể hại với mô hình khác; đừng dựa vào may mắn.
+---
+<p class="lead">Mô hình không nhìn thấy “ảnh”. Nó nhìn thấy một mảng số có hình dạng và khoảng giá trị đúng như lúc train. Mọi bước biến ảnh thành mảng số đó là một <b>hợp đồng</b>: lúc chạy phải làm y hệt lúc train.</p>
+<h3>1. Hợp đồng của mô hình OCR</h3>
+<p>Từ dự án OCR: ảnh đổi sang xám, đưa về cao 32 pixel <b>giữ tỉ lệ</b> (rộng tối đa 640), chia 255, chuẩn hoá về [-1, 1], ghép batch bằng cách đệm bên phải bằng màu nền. Đầu ra có 221 lớp: blank + 220 ký tự theo đúng thứ tự trong <code>charset.txt</code>. Code phía máy chủ chép lại đúng các bước đó:</p>
+<pre class="code">{{SRC:ocr_service/preprocess.py:12-27}}</pre>
+<p>Và các tham số được lưu ngay cạnh file mô hình (do script xuất ONNX ghi ra ở Bài 3), để code chạy đọc từ đó chứ không tự đoán:</p>
+<pre class="code" data-lang="📄 JSON">{{SRC:models/meta.json}}</pre>
+<h3>2. Thí nghiệm: làm lệch từng bước một</h3>
+<p>Script <code>scripts/skew_check.py</code> lấy 90 dòng ảnh có nhãn, mỗi lần đổi đúng một bước tiền xử lý rồi đo CER:</p>
+<div class="wg" data-wg="skew"></div>
+<pre class="code out">{{OUT:skew}}</pre>
+<p>Ba điều rút ra:</p>
+<ul><li><b>Hầu hết lỗi là im lặng.</b> Chỉ trường hợp sai chiều cao làm ONNX Runtime báo lỗi. Các trường hợp còn lại vẫn trả về chữ đọc được, nhìn qua tưởng ổn.</li>
+<li><b>Mức độ hại khó đoán.</b> Quên chuẩn hoá hại gấp 5 lần, chuẩn hoá sai kiểu [0, 1] gần như vô hại (augmentation lúc train làm mô hình quen với đổi độ sáng), resize không giữ tỉ lệ hại gần 9 lần. Không thể dựa vào trực giác: phải đo.</li>
+<li><b>Chi tiết nhỏ cũng tính.</b> Thu nhỏ ảnh bằng NEAREST thay vì BILINEAR làm CER tăng 40%. Thư viện khác (OpenCV và Pillow) mặc định khác nhau ở đúng những chỗ này.</li></ul>
+<h3>3. Cách phòng</h3>
+<ul><li><b>Một nguồn sự thật</b>: tốt nhất là train và chạy cùng import một hàm. Ở đây hai dự án tách nhau nên hàm được chép lại, kèm test khoá chặt hành vi (Bài 7).</li>
+<li><b>Lưu hợp đồng cùng mô hình</b>: meta.json, charset.txt đi kèm file .onnx; đổi mô hình là đổi cả bộ.</li>
+<li><b>Kiểm tra lúc khởi động</b>: <code>engine.py</code> assert số lớp đầu ra của mô hình bằng số ký tự + 1. Charset lệch một ký tự thì dịch vụ không chạy, thay vì đọc “ă” thành “â” mãi mãi.</li>
+<li><b>Đề vàng</b>: một bộ ảnh có nhãn cố định, chạy mỗi lần thay đổi; CER vượt ngưỡng thì không phát hành.</li></ul>

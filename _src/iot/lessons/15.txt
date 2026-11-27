@@ -1,0 +1,34 @@
+icon: 🗄️
+t: Phía máy chủ: nhận, kiểm tra và lưu dữ liệu chuỗi thời gian
+s: Cầu nối MQTT trong Python, lược đồ SQLite cho số đo, bỏ bản trùng, phát hiện bản mất, gộp dữ liệu để vẽ
+proj: server/bridge.py, server/store.py, server/settings.py
+nho: Không tin dữ liệu đến | Kiểm tra topic, kiểm tra JSON, kiểm tra trường; tin sai dạng thì đếm và bỏ, không để server sập.
+nho: Bỏ bản trùng bằng khoá duy nhất | (thiết bị, boot, seq) là duy nhất: QoS 1 gửi lại hay gửi bù sau mất mạng đều không lưu hai lần.
+nho: Giờ của ai? | Dùng giờ đo của thiết bị nếu đã đồng bộ NTP và hợp lý; không thì dùng giờ server nhận. Lưu cả hai.
+nho: Gộp khi đọc, giữ thô khi cần | Vẽ 24 giờ không cần 8.640 điểm: gộp theo khung (trung bình, nhỏ nhất, lớn nhất). Lâu dài thì xoá dữ liệu thô cũ, giữ bản gộp.
+q: Một bản tin telemetry đến hai lần (QoS 1 gửi lại). Server dự án xử lý thế nào? || Lưu hai dòng || *INSERT OR IGNORE với khoá duy nhất (device, boot, seq): lần sau bị bỏ, đếm vào dupes || Báo lỗi cho thiết bị || Xoá cả hai || Bên nhận chịu trách nhiệm bỏ trùng khi dùng QoS 1.
+q: Vì sao cần thêm boot vào khoá duy nhất chứ không chỉ seq? || Cho đẹp || *Vì seq bắt đầu lại từ 1 mỗi lần thiết bị khởi động; không có boot thì tin mới sau khi reset bị nhầm là bản trùng || Vì SQLite yêu cầu ba cột || Vì boot là giờ khởi động || Lỗi này đã thật sự xảy ra khi soạn khoá và được sửa bằng cột boot.
+q: Thiết bị chưa đồng bộ NTP gửi ts = 12345 (giây từ năm 1970). Server nên làm gì? || Lưu nguyên || *Nhận thấy giờ vô lý (lệch quá xa giờ server), dùng giờ server nhận được || Bỏ bản tin || Hỏi lại thiết bị || Giờ thiết bị chỉ đáng tin khi hợp lý.
+q: Một trạm gửi mỗi 10 giây. Một năm có khoảng bao nhiêu bản tin? || 36.500 || 315.000 || *3,15 triệu || 31,5 triệu || 6 × 60 × 24 × 365 ≈ 3,15 triệu: SQLite xử lý thoải mái nếu có chỉ mục.
+q: Chỉ mục (device, ts) giúp gì? || Giảm dung lượng file || *Truy vấn “số đo của thiết bị X trong 1 giờ qua” không phải quét toàn bảng || Bỏ bản trùng || Mã hoá dữ liệu || Hầu hết truy vấn chuỗi thời gian lọc theo thiết bị và khoảng thời gian.
+---
+<p class="lead">Dữ liệu đã tới broker. Phía máy chủ cần một chương trình <b>luôn nghe</b> broker, kiểm tra từng tin, lưu lại, và phục vụ các truy vấn kiểu “nhiệt độ phòng A trong 6 giờ qua”. Dự án dùng Python: <code>paho-mqtt</code> để nghe, <code>sqlite3</code> để lưu, FastAPI để phục vụ.</p>
+<h3>1. Cầu nối MQTT</h3>
+<pre class="code">{{SRC:server/bridge.py:48-82}}</pre>
+<ul><li>Subscribe <code>&lt;prefix&gt;/+/telemetry</code>, <code>…/status</code>, <code>…/event</code>, <code>…/ack</code>: mọi thiết bị, từng loại tin. Tên thiết bị lấy từ tầng giữa của topic.</li>
+<li><b>Không tin dữ liệu đến</b>: topic sai dạng, payload không phải JSON, JSON không phải đối tượng → đếm vào <code>bad</code> rồi bỏ. Ai cũng publish được lên broker công khai: server không được sập vì một tin rác.</li>
+<li><code>paho</code> chạy vòng lặp mạng trong một luồng riêng (<code>loop_start()</code>) và tự nối lại khi rớt.</li></ul>
+<h3>2. Lược đồ lưu trữ</h3>
+<pre class="code">{{SRC:server/store.py:8-21}}</pre>
+<p>Một bảng <code>readings</code> “dài”: mỗi dòng một bản tin, mỗi chỉ số một cột. Chỉ mục <code>(device, ts)</code> phục vụ đúng kiểu truy vấn hay gặp nhất. Khoá duy nhất <code>(device, boot, seq)</code> chặn bản trùng.</p>
+<pre class="code">{{SRC:server/store.py:44-56}}</pre>
+<ul><li><b>Giờ</b>: thiết bị đã đồng bộ NTP thì <code>ts</code> là giờ đo thật, đúng cả với tin gửi bù muộn 10 phút. Chưa đồng bộ hoặc lệch quá 3 ngày → dùng giờ server nhận. Lưu cả <code>received</code> để biết độ trễ đường truyền.</li>
+<li><b>Bản trùng</b>: <code>INSERT OR IGNORE</code> + khoá duy nhất. Lúc soạn khoá, phiên bản đầu dùng khoá <code>(device, seq, up)</code> và đã bỏ nhầm dữ liệu của lần chạy thứ hai (seq và thời gian chạy trùng khớp); thêm <code>boot</code> ngẫu nhiên mỗi lần khởi động mới sửa được.</li>
+<li><b>Bản mất</b>: trong mỗi lần khởi động, <code>seq</code> phải liền mạch; khoảng trống là tin đã mất. Dashboard hiện “nhận N bản tin · mất M”.</li></ul>
+<pre class="code out">{{OUT:api_data}}</pre>
+<h3>3. Bao nhiêu dữ liệu?</h3>
+<div class="wg" data-wg="storage"></div>
+<p>Với một lớp học vài trạm, SQLite (một file, không cần cài máy chủ CSDL) dư sức. Khi có hàng trăm thiết bị gửi mỗi giây và cần lưu nhiều năm, người ta chuyển sang cơ sở dữ liệu chuyên cho chuỗi thời gian (TimescaleDB, InfluxDB…), với chính sách tự gộp dữ liệu cũ và tự xoá dữ liệu thô sau một thời gian.</p>
+<h3>4. Gộp dữ liệu khi vẽ</h3>
+<p><code>Store.series()</code> chia thời gian thành các khung (ví dụ 30 giây) và trả trung bình, nhỏ nhất, lớn nhất của mỗi khung. Biểu đồ 1 giờ chỉ còn 120 điểm, và dải nhỏ nhất – lớn nhất vẫn cho thấy độ dao động. Đừng chỉ giữ trung bình: một đỉnh CO₂ 2000 ppm trong 1 phút có thể biến mất trong trung bình 1 giờ.</p>
+<p class="tip">Cài và chạy: <code>pip install -r server/requirements.txt</code>, tạo <code>server/.env</code> với <code>TOPIC_PREFIX</code> giống firmware, rồi <code>python server/app.py</code>. Kiểm tra <code>http://localhost:8000/health</code>: <code>"mqtt": true</code> là đã nối broker, <code>msgs</code> tăng dần là đang nhận tin.</p>

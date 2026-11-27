@@ -1,0 +1,93 @@
+/* ===== Dữ liệu khoá "IoT từ số 0" ===== */
+const PARTS = [
+  { n: "I", t: "Nền tảng: điện, vi điều khiển, MicroPython", a: 0, b: 3, d: "IoT gồm những gì, điện vừa đủ để không làm cháy linh kiện, chip ESP32 và cách chạy code đầu tiên trên Wokwi." },
+  { n: "II", t: "Cảm biến và cơ cấu chấp hành", a: 4, b: 9, d: "Nút nhấn, analog, PWM, các chuẩn giao tiếp, đọc cảm biến cho tin cậy, điều khiển quạt bằng relay." },
+  { n: "III", t: "Kết nối", a: 10, b: 13, d: "Wi-Fi, HTTP, MQTT từ cơ bản tới nâng cao, và firmware hoàn chỉnh chịu được mất mạng." },
+  { n: "IV", t: "Phía máy chủ", a: 14, b: 16, d: "Nhận và lưu dữ liệu chuỗi thời gian, dashboard thời gian thực, điều khiển ngược, cảnh báo." },
+  { n: "V", t: "Vận hành thật", a: 17, b: 19, d: "Pin và ngủ sâu, bảo mật, cập nhật từ xa, nhiều thiết bị và các công nghệ kết nối khác." }
+];
+const REPO = "https://github.com/leduchuy20/tu_hoc_h", PROJ_PATH = "iot/tram_moi_truong";
+const PROJ_STEPS = [
+  { t: "Tải project, cài thư viện, chạy kiểm thử", cmd: "cd iot/tram_moi_truong\npip install -r server/requirements.txt pytest amqtt\npython -m pytest -q          # 13 passed", why: "Biết chắc bộ khung chạy được trên máy bạn trước khi sửa gì. Test đầu-cuối tự bật một broker MQTT nhỏ, chạy firmware với phần cứng giả và kiểm tra server nhận đủ dữ liệu.", l: 13 },
+  { t: "Dựng mạch trên Wokwi, nháy LED", cmd: "wokwi.com → New Project → MicroPython on ESP32\ndiagram.json ← dán wokwi/diagram.json\nmain.py      ← dán firmware/buoc/b04_blink.py → ▶", why: "Kiểm tra mạch ảo đúng chân trước khi viết logic phức tạp. Nháy LED là cách rẻ nhất để biết chip đang chạy code của bạn.", l: 3 },
+  { t: "Chạy lần lượt các script từng bài", cmd: "main.py ← b05_nut_nhan.py, b06_anh_sang.py, b07_pwm.py,\n          b08_i2c.py (+ file ssd1306.py), b09_dht22.py, b10_quat.py", why: "Mỗi linh kiện thử riêng một mình: khi ghép lại mà lỗi, bạn biết chắc từng phần đã chạy đúng.", l: 4 },
+  { t: "Đặt tên topic riêng", cmd: "firmware/config.py:  TOPIC_PREFIX = \"gth-iot/<ten>-<4 ky tu ngau nhien>\"\nserver/.env:         TOPIC_PREFIX=gth-iot/<ten>-<4 ky tu ngau nhien>", why: "Broker công khai dùng chung cho cả thế giới: không có tên riêng thì dữ liệu của bạn lẫn với người khác, và ai cũng điều khiển được quạt của bạn.", l: 11 },
+  { t: "Bật server và dashboard", cmd: "python server/app.py\n# mở http://localhost:8000 · xem http://localhost:8000/health", why: "Server phải nghe broker trước khi thiết bị gửi, nếu không các bản tin đầu (QoS 0) sẽ mất.", l: 14 },
+  { t: "Chạy firmware đầy đủ", cmd: "Wokwi: tạo các file config.py filters.py sensors.py actuators.py\n       net.py ssd1306.py main.py → ▶\nhoặc trên máy:  python host/chay_tren_may.py", why: "Lần đầu thấy dữ liệu đi trọn đường: cảm biến → MQTT → SQLite → biểu đồ.", l: 13 },
+  { t: "Nghe lén broker bằng công cụ MQTT", cmd: "MQTT Explorer (hoặc HiveMQ web client): broker.hivemq.com:1883\nsubscribe:  gth-iot/<ten>/#", why: "Nhìn thấy từng bản tin thô, tin retained, tin di chúc: hiểu giao thức thay vì tin vào dashboard.", l: 12 },
+  { t: "Điều khiển quạt và gửi cấu hình", cmd: "Dashboard: Bật / Tắt / Tự động · Lưu cấu hình (ngưỡng 31 / 29 °C)\nTắt rồi bật lại thiết bị → cấu hình vẫn được áp dụng", why: "Thấy khác biệt giữa lệnh (cần thiết bị xác nhận) và cấu hình giữ lại (retained, áp dụng cả khi thiết bị đang tắt).", l: 15 },
+  { t: "Thử mất mạng", cmd: "TRAM_KICH_BAN=mat_mang python host/chay_tren_may.py\n(PowerShell: $env:TRAM_KICH_BAN=\"mat_mang\")", why: "Kiểm tra quạt vẫn chạy khi mất mạng, dữ liệu được đệm rồi gửi bù, dashboard báo mất kết nối nhờ di chúc LWT.", l: 13 },
+  { t: "Kích hoạt cảnh báo", cmd: "Wokwi: kéo DHT22 lên 33 °C, xoay biến trở CO₂ lên cao\nhoặc TRAM_KICH_BAN=nong · tuỳ chọn TELEGRAM_TOKEN / TELEGRAM_CHAT trong server/.env", why: "Quy tắc có trễ và thời gian im lặng: một sự cố chỉ báo một lần, không 100 tin nhắn.", l: 16 },
+  { t: "Dùng broker riêng có mật khẩu", cmd: "Cài Mosquitto, tạo người dùng (mosquitto_passwd), tắt allow_anonymous\nđặt MQTT_USER / MQTT_PASS ở firmware/config.py và server/.env", why: "Broker công khai chỉ để học. Dữ liệu thật cần broker của bạn, có xác thực, phân quyền topic, tốt nhất có TLS.", l: 18 },
+  { t: "Nhiều thiết bị, rồi phần cứng thật", cmd: "python server/sim_device.py --n 20 --interval 2\nMua linh kiện (trang Linh kiện) → nạp MicroPython → mpremote cp *.py :", why: "Server phải chịu được nhiều trạm; phần cứng thật lộ ra những thứ mô phỏng không có: nguồn yếu, dây lỏng, ADC sai lệch.", l: 19 }
+];
+const CHECKLIST = [
+  ["⚡ Phần cứng an toàn", [["Mọi LED có điện trở hạn dòng; dòng mỗi chân GPIO ≤ ~20 mA", 1], ["Không đưa quá 3,3 V vào chân ESP32 (cảm biến 5 V cần chia áp / chuyển mức)", 1], ["Không dùng chân 6–11 (flash); cẩn thận chân khởi động 0, 2, 5, 12, 15", 2], ["Đọc analog bằng ADC1 (GPIO 32–39) khi bật Wi-Fi", 5], ["Động cơ, quạt, đèn lớn đi qua relay / MOSFET, không cấp từ chân GPIO", 9], ["Nối chung GND giữa ESP32 và nguồn ngoài", 9]]],
+  ["🧠 Firmware", [["Vòng lặp chính không có sleep dài; mọi việc chạy theo ticks_ms", 3], ["Nút nhấn có chống dội; hàm ngắt chỉ ghi cờ", 4], ["Cảm biến: giới hạn tốc độ đọc, bắt lỗi, loại số vô lý, lọc trung vị", 8], ["Điều khiển bật / tắt có trễ (hysteresis)", 9], ["Điều khiển tại chỗ vẫn chạy khi mất mạng", 13], ["Đệm dữ liệu khi mất mạng, gửi bù có giới hạn", 13], ["Watchdog bật; nối lại có chờ tăng dần + ngẫu nhiên", 13]]],
+  ["📡 Mạng và MQTT", [["Topic có cấu trúc <dự án>/<thiết bị>/<loại tin>", 12], ["status retained + di chúc LWT", 12], ["Lệnh có id và được thiết bị xác nhận (ack)", 15], ["Bản tin có số thứ tự để phát hiện mất / trùng", 14], ["Không dùng broker công khai cho dữ liệu thật", 18]]],
+  ["🖥️ Máy chủ", [["Lưu theo thời gian, có chỉ mục (thiết bị, thời gian), bỏ bản trùng", 14], ["Không tin giờ của thiết bị chưa đồng bộ", 14], ["Cảnh báo có trễ, có thời gian im lặng, báo cả khi thiết bị im lặng", 16], ["Dashboard nhận dữ liệu đẩy (SSE / WebSocket), không tải lại liên tục", 15]]],
+  ["🔐 Vận hành và bảo mật", [["Mật khẩu / khoá không nằm trong Git; mỗi thiết bị một tài khoản", 18], ["Broker có xác thực, phân quyền topic, TLS khi đi qua Internet", 18], ["Tính được thời lượng pin trước khi làm thiết bị chạy pin", 17], ["Có cách cập nhật firmware và quay lui khi bản mới hỏng", 19]]]
+];
+const BOM = [
+  ["Bo mạch ESP32 DevKit (ESP32-WROOM-32, cổng USB-C hoặc micro USB)", "1", "≈ 125.000–180.000 đ", "Loại 30 hoặc 38 chân đều được; xem kỹ thứ tự chân in trên bo, có thể khác Wokwi"],
+  ["Cảm biến nhiệt độ, độ ẩm DHT22 (AM2302), loại có sẵn mạch 3 chân", "1", "≈ 100.000 đ", "Bản 4 chân rời cần thêm điện trở kéo lên 10 kΩ ở chân dữ liệu"],
+  ["Module quang trở (có chân AO)", "1", "≈ 10.000 đ", "Cấp 3,3 V để chân AO không vượt mức chịu đựng của ESP32"],
+  ["Biến trở 10 kΩ", "1", "≈ 5.000 đ", "Giả lập CO₂ khi học; cảm biến CO₂ thật nên dùng SCD40 / SCD41 (I2C)"],
+  ["Module relay 1 kênh 5 V", "1", "≈ 10.000–20.000 đ", "Kiểm tra kích mức cao hay thấp; KHÔNG đấu điện 220 V khi chưa có người hướng dẫn"],
+  ["Màn OLED 0,96 inch SSD1306 I2C", "1", "≈ 60.000–90.000 đ", "Không bắt buộc"],
+  ["Breadboard 400 lỗ + dây cắm đực-đực, đực-cái", "1 bộ", "≈ 30.000–50.000 đ", ""],
+  ["LED 5 mm vài màu + điện trở 220 Ω, 10 kΩ + nút nhấn 4 chân", "vài cái", "≈ 20.000 đ", ""],
+  ["Cáp USB có truyền dữ liệu (không phải cáp chỉ sạc)", "1", "—", "Lỗi “không thấy cổng COM” hay gặp nhất là do cáp chỉ sạc"]
+];
+const GLOSS = [
+  ["IoT (Internet of Things)", "Thiết bị vật lý có cảm biến / cơ cấu chấp hành, nối mạng để gửi dữ liệu và nhận lệnh.", 0],
+  ["Edge (biên)", "Phần xử lý ngay tại hoặc gần thiết bị, trước khi lên mây.", 0],
+  ["Telemetry", "Dữ liệu đo được gửi định kỳ từ thiết bị lên.", 0],
+  ["Điện áp (V)", "“Áp lực” đẩy dòng điện; ESP32 làm việc ở 3,3 V.", 1],
+  ["Dòng điện (A, mA)", "Lượng điện chảy qua; LED thường 5–20 mA.", 1],
+  ["Định luật Ohm", "V = I · R: biết hai đại lượng thì tính được cái còn lại.", 1],
+  ["GND (mass, đất)", "Mốc 0 V chung; mọi linh kiện trong mạch phải nối chung GND.", 1],
+  ["Vi điều khiển (MCU)", "Máy tính nhỏ trên một chip: CPU, RAM, flash, chân vào ra; chạy một chương trình duy nhất.", 2],
+  ["GPIO", "Chân vào / ra đa dụng: đọc hoặc xuất mức logic 0 / 1.", 2],
+  ["Strapping pin", "Chân mà mức điện lúc cấp nguồn quyết định chế độ khởi động của chip (ESP32: 0, 2, 5, 12, 15).", 2],
+  ["Firmware", "Chương trình chạy trên thiết bị nhúng.", 3],
+  ["REPL", "Dấu nhắc gõ lệnh Python tương tác trực tiếp trên chip.", 3],
+  ["Pull-up / pull-down", "Điện trở kéo chân về 1 / 0 khi không có gì nối vào, tránh chân “lơ lửng”.", 4],
+  ["Dội phím (bounce)", "Tiếp điểm cơ khí rung tạo nhiều xung trong vài ms khi nhấn.", 4],
+  ["Ngắt (IRQ)", "Chip dừng việc đang làm để gọi một hàm ngay khi có sự kiện ở chân.", 4],
+  ["ADC", "Bộ chuyển điện áp analog thành số; ESP32: 12 bit (0–4095).", 5],
+  ["Cầu chia áp", "Hai điện trở nối tiếp: điện áp ở giữa tỉ lệ với tỉ số điện trở.", 5],
+  ["Suy giảm (attenuation)", "Cách ESP32 mở rộng dải điện áp ADC đo được (11 dB → khoảng 0,15–2,45 V tuyến tính).", 5],
+  ["PWM", "Bật / tắt rất nhanh với tỉ lệ thời gian bật (duty) thay đổi để “giả” mức trung gian.", 6],
+  ["Duty cycle", "Phần trăm thời gian ở mức 1 trong mỗi chu kỳ PWM.", 6],
+  ["I2C", "Bus 2 dây (SDA, SCL), nhiều thiết bị phân biệt bằng địa chỉ 7 bit.", 7],
+  ["SPI", "Bus 4 dây, nhanh, mỗi thiết bị một chân chọn (CS).", 7],
+  ["UART", "Truyền nối tiếp 2 dây TX / RX giữa đúng hai thiết bị, hai bên thống nhất tốc độ baud.", 7],
+  ["Trung vị", "Giá trị đứng giữa sau khi sắp xếp; không bị một số hỏng kéo lệch.", 8],
+  ["Hysteresis (trễ)", "Dùng hai ngưỡng bật / tắt khác nhau để tránh đổi trạng thái liên tục.", 9],
+  ["Relay", "Công tắc điện từ: dòng nhỏ điều khiển đóng / ngắt mạch dòng lớn, cách ly hai bên.", 9],
+  ["MOSFET", "Công tắc bán dẫn, không có phần cơ khí, đóng ngắt nhanh, dùng cho tải một chiều.", 9],
+  ["NTP", "Giao thức lấy giờ chuẩn từ máy chủ thời gian qua mạng.", 10],
+  ["REST / HTTP", "Kiểu hỏi-đáp: client gửi yêu cầu, server trả lời; thiết bị phải tự hỏi mới biết có gì mới.", 10],
+  ["MQTT", "Giao thức publish / subscribe nhẹ qua một broker trung gian, hợp cho thiết bị nhỏ.", 11],
+  ["Broker", "Máy chủ trung gian nhận tin và chuyển cho mọi bên đã subscribe topic khớp.", 11],
+  ["Topic", "Đường dẫn phân cấp bằng dấu / để phân loại tin; + khớp một tầng, # khớp mọi tầng còn lại.", 11],
+  ["QoS", "Mức bảo đảm giao tin: 0 (tối đa 1 lần), 1 (ít nhất 1 lần), 2 (đúng 1 lần).", 12],
+  ["Retained", "Broker giữ lại tin cuối của topic và gửi ngay cho ai subscribe sau.", 12],
+  ["LWT (di chúc)", "Tin thiết bị đăng ký trước; broker tự đăng nếu thiết bị mất kết nối bất thường.", 12],
+  ["Keepalive", "Khoảng thời gian tối đa không trao đổi; quá 1,5 lần mà im lặng thì broker coi là mất kết nối.", 12],
+  ["Máy trạng thái", "Cách tổ chức chương trình theo các trạng thái rõ ràng và điều kiện chuyển giữa chúng.", 13],
+  ["Exponential backoff", "Thử lại với thời gian chờ tăng gấp đôi mỗi lần thất bại, có giới hạn trên.", 13],
+  ["Watchdog (WDT)", "Bộ đếm phần cứng tự khởi động lại chip nếu chương trình không “báo sống” kịp.", 13],
+  ["Store and forward", "Đệm dữ liệu khi mất mạng rồi gửi bù khi có mạng lại.", 13],
+  ["Chuỗi thời gian", "Dữ liệu là các cặp (thời điểm, giá trị) theo thứ tự thời gian.", 14],
+  ["Downsampling", "Gộp nhiều điểm thành một (trung bình / nhỏ nhất / lớn nhất mỗi khung) để vẽ và lưu lâu dài.", 14],
+  ["SSE", "Server-Sent Events: trình duyệt giữ một kết nối HTTP để server đẩy dữ liệu xuống.", 15],
+  ["Ack (xác nhận)", "Thiết bị báo lại đã nhận và thực hiện lệnh, kèm trạng thái mới.", 15],
+  ["Deep sleep", "Chế độ ngủ sâu: gần như tắt chip, chỉ còn đồng hồ RTC; thức dậy là khởi động lại.", 17],
+  ["mAh", "Dung lượng pin: 2000 mAh ≈ cấp 2000 mA trong 1 giờ (hoặc 1 mA trong 2000 giờ).", 17],
+  ["TLS", "Lớp mã hoá + xác thực máy chủ cho kết nối mạng (MQTT qua TLS thường cổng 8883).", 18],
+  ["ACL", "Danh sách quyền: tài khoản nào được đọc / ghi topic nào.", 18],
+  ["OTA", "Cập nhật firmware từ xa qua mạng, không cần cắm dây.", 19],
+  ["LoRa / NB-IoT / BLE / Zigbee", "Các công nghệ không dây khác Wi-Fi: xa hơn, ít điện hơn hoặc tạo mạng lưới, đổi lại chậm hơn.", 19]
+];

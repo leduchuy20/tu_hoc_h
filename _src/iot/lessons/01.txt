@@ -1,0 +1,40 @@
+icon: 🌐
+t: IoT là gì và một hệ thống IoT gồm những gì
+s: Bốn tầng của mọi hệ thống IoT, và dự án trạm môi trường bạn sẽ làm trong khoá
+proj: README.md
+nho: Bốn tầng | Thiết bị (cảm biến, cơ cấu chấp hành, vi điều khiển) → kết nối (Wi-Fi, BLE, LoRa…) → nền tảng (broker, server, CSDL) → ứng dụng (dashboard, cảnh báo, điều khiển).
+nho: Vòng khép kín | IoT không chỉ là “đọc số rồi vẽ biểu đồ”: dữ liệu dẫn tới hành động (bật quạt, cảnh báo), và hành động có thể đi ngược từ máy chủ về thiết bị.
+nho: Quyết định ở đâu | Việc cần phản ứng ngay hoặc phải chạy cả khi mất mạng thì làm tại thiết bị (biên); việc cần nhiều dữ liệu, nhiều thiết bị thì làm ở máy chủ.
+q: Trong trạm môi trường, cảm biến DHT22 thuộc tầng nào? || Kết nối || *Thiết bị (cảm biến) || Nền tảng || Ứng dụng || DHT22 là cảm biến gắn trên thiết bị; nó đo, chưa gửi đi đâu cả.
+q: Broker MQTT thuộc tầng nào? || Thiết bị || Ứng dụng || *Nền tảng (trung gian nhận và phân phát dữ liệu) || Cảm biến || Broker không đo cũng không hiển thị: nó là trạm trung chuyển giữa thiết bị và các chương trình phía máy chủ.
+q: Vì sao trạm tự bật quạt ngay trên ESP32 thay vì chờ máy chủ ra lệnh? || Vì máy chủ không biết nhiệt độ || *Để vẫn điều khiển được khi mất mạng và phản ứng nhanh, không phụ thuộc đường truyền || Vì MQTT không gửi lệnh được || Vì ESP32 mạnh hơn máy chủ || Mất Wi-Fi 10 phút thì phòng vẫn phải mát; logic quan trọng nên nằm gần nơi tác động.
+q: “Cảm biến nhiệt độ hiện số lên màn hình LCD, không nối mạng” có phải hệ thống IoT không? || Có, vì có cảm biến || *Chưa: thiếu phần kết nối mạng để gửi dữ liệu / nhận lệnh từ xa || Có, vì có vi điều khiển || Không, vì không có pin || Đó là một thiết bị nhúng. Thêm kết nối mạng và phía máy chủ mới thành IoT.
+q: Thiết bị gửi dữ liệu đo định kỳ lên máy chủ thường được gọi là gì? || Firmware || *Telemetry || Broker || Actuator || Telemetry là dữ liệu đo từ xa; ở dự án là topic telemetry gửi mỗi 10 giây.
+---
+<p class="lead">IoT (Internet of Things, Internet vạn vật) là khi một đồ vật bình thường như cái quạt, chậu cây hay đồng hồ điện có thêm ba khả năng: <b>đo</b> thế giới quanh nó, <b>nói</b> (gửi dữ liệu qua mạng) và <b>nghe</b> (nhận lệnh để làm gì đó). Khoá này đi từ con số 0: chưa cần biết điện tử, chưa cần mua linh kiện.</p>
+<h3>1. Bốn tầng của mọi hệ thống IoT</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Tầng</th><th>Làm gì</th><th>Trong dự án của khoá</th></tr>
+<tr><td>① Thiết bị</td><td>Cảm biến đo, cơ cấu chấp hành tác động, vi điều khiển chạy chương trình</td><td>ESP32 + DHT22, quang trở, biến trở (giả CO₂), relay bật quạt, nút, LED, màn OLED</td></tr>
+<tr><td>② Kết nối</td><td>Đưa dữ liệu ra khỏi thiết bị</td><td>Wi-Fi, giao thức MQTT</td></tr>
+<tr><td>③ Nền tảng</td><td>Nhận, chuyển tiếp, lưu trữ, xử lý</td><td>Broker MQTT, server Python, cơ sở dữ liệu SQLite, quy tắc cảnh báo</td></tr>
+<tr><td>④ Ứng dụng</td><td>Con người xem và ra quyết định</td><td>Dashboard web thời gian thực, nút điều khiển quạt, cảnh báo Telegram</td></tr></table></div>
+<p>Thử ghép từng thành phần của vài hệ thống quen thuộc vào đúng tầng:</p>
+<div class="wg" data-wg="kientruc"></div>
+<h3>2. Dữ liệu đi một vòng</h3>
+<pre class="code sm" data-lang="📐 Sơ đồ">DHT22 đo 31 °C ──► ESP32 lọc nhiễu ──► tự bật quạt (ngay, tại chỗ)
+                         │
+                         └─► Wi-Fi ─► broker MQTT ─► server: lưu, so ngưỡng ─► cảnh báo "phòng nóng"
+                                                         │
+          ESP32 nhận lệnh, bật quạt, báo "đã làm" ◄── broker ◄── bạn bấm "Bật quạt" trên dashboard</pre>
+<p>Có hai hướng: <b>lên</b> (telemetry: số đo, trạng thái) và <b>xuống</b> (lệnh, cấu hình). Hướng xuống khó hơn nhiều: thiết bị có thể đang mất mạng, đang ngủ, hoặc nhận lệnh hai lần. Phần III và IV của khoá xử lý chuyện này.</p>
+<h3>3. Làm ở thiết bị hay ở máy chủ?</h3>
+<ul><li><b>Ở thiết bị (biên, edge)</b>: việc cần phản ứng nhanh hoặc phải chạy cả khi mất mạng: bật quạt khi quá nóng, lọc nhiễu, đệm dữ liệu.</li>
+<li><b>Ở máy chủ</b>: việc cần lịch sử, cần so nhiều thiết bị, cần gửi cho người: biểu đồ, cảnh báo, thống kê.</li></ul>
+<p>Một nguyên tắc dùng suốt khoá: <b>thiết bị phải tự lo được phần sống còn</b>. Mạng là thứ chắc chắn sẽ có lúc mất.</p>
+<h3>4. Khoá học đi thế nào</h3>
+<ul><li><b>Phần I</b> (bài 1–4): điện vừa đủ dùng, chip ESP32, MicroPython, nháy LED trên Wokwi.</li>
+<li><b>Phần II</b> (5–10): nút nhấn, analog, PWM, các chuẩn giao tiếp, đọc cảm biến cho tin cậy, điều khiển quạt.</li>
+<li><b>Phần III</b> (11–14): Wi-Fi, HTTP, MQTT, firmware hoàn chỉnh chịu được mất mạng.</li>
+<li><b>Phần IV</b> (15–17): server, dashboard, điều khiển ngược, cảnh báo.</li>
+<li><b>Phần V</b> (18–20): pin và ngủ sâu, bảo mật, cập nhật từ xa, mở rộng nhiều thiết bị.</li></ul>
+<p class="tip">Không cần mua gì: <b>Wokwi</b> (wokwi.com) mô phỏng ESP32 và linh kiện ngay trên trình duyệt, có cả Wi-Fi ảo ra Internet. Dự án còn có bộ “phần cứng giả” để chạy chính firmware đó trên máy tính bằng Python. Khi muốn làm thật, trang <a href="#/linh-kien">Linh kiện</a> liệt kê đồ cần mua.</p>

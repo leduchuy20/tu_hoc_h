@@ -1,0 +1,38 @@
+icon: 🔄
+t: Lệch dữ liệu và vòng đời mô hình
+s: Phát hiện đầu vào đã khác, chọn ngưỡng cho người duyệt, đánh phiên bản, quay lui và model card
+proj: scripts/simulate_traffic.py, scripts/drift_report.py, MODEL_CARD.md, models/meta.json
+nho: Data drift | Dữ liệu thật thay đổi theo thời gian (ảnh chụp thay vì scan, font mới). Mô hình không đổi nhưng chất lượng tụt; phát hiện bằng cách so phân bố đầu vào / độ tin cậy với giai đoạn tham chiếu.
+nho: PSI | So hai phân bố theo từng khoảng: < 0,1 ổn; 0,1–0,25 cần để ý; > 0,25 lệch rõ. Là tín hiệu để đi kiểm tra, không phải bằng chứng mô hình sai.
+nho: Cảnh báo → lấy mẫu → gán nhãn → đo | Chỉ ảnh có nhãn mới cho biết CER thật; drift báo nên nhìn vào đâu.
+nho: Người duyệt theo ngưỡng | Dòng tin cậy thấp chuyển cho người kiểm tra; ngưỡng cao hơn thì phần tự động chính xác hơn nhưng người phải xem nhiều hơn.
+nho: Phiên bản và quay lui | Mỗi mô hình có phiên bản, kết quả đề vàng, model card; giữ bản cũ để quay lại ngay khi bản mới có vấn đề.
+q: Tuần này độ tin cậy trung bình giảm từ 0,96 xuống 0,63, tỉ lệ lỗi HTTP và độ trễ không đổi. Giải thích hợp lý nhất? || Máy chủ quá tải || *Đầu vào đã khác (ví dụ ảnh chụp mờ, tối) khiến mô hình kém chắc chắn hơn || Code API bị lỗi || Mạng chậm || Đây là dấu hiệu lệch dữ liệu: mọi thứ “chạy bình thường” nhưng mô hình đang gặp ảnh khác lúc train.
+q: Báo cáo drift có PSI = 8,8 và cảnh báo. Bước tiếp theo đúng nhất? || Train lại ngay với dữ liệu cũ || Tắt cảnh báo || *Lấy mẫu ảnh giai đoạn mới, gán nhãn, đo CER thật; nếu kém thì thêm dữ liệu kiểu này vào train || Hạ ngưỡng low_conf || PSI chỉ nói phân bố đã đổi; chỉ nhãn mới cho biết mô hình đúng sai bao nhiêu. Trong mô phỏng, CER thật trên ảnh mới là 76%.
+q: Đặt ngưỡng tin cậy cao hơn cho việc chuyển người duyệt thì sao? || Phần tự động chính xác hơn và người xem ít hơn || *Phần tự động chính xác hơn nhưng người phải xem nhiều dòng hơn || Không thay đổi gì || Mô hình đọc tốt hơn || Ngưỡng là đánh đổi giữa chất lượng và công sức; chọn theo chi phí của một lỗi trong việc cụ thể.
+q: Bản 1.1.0 vừa deploy làm người dùng phàn nàn nhiều. Vì sao nên giữ sẵn file và cấu hình của 1.0.0? || Để so kích thước file || *Để quay lui (rollback) ngay về bản đang chạy tốt, rồi mới bình tĩnh tìm lỗi || Vì nền tảng bắt buộc || Để train tiếp từ bản cũ || Rollback nhanh giảm thiệt hại; mỗi phản hồi ghi tên phiên bản nên biết chính xác bản nào gây ra lỗi.
+q: Thông tin nào KHÔNG cần trong model card? || Dữ liệu train và cách tạo || Kết quả trên từng tập || Lỗi đã biết và việc không nên dùng mô hình || *Mật khẩu tài khoản Render dùng để deploy || Model card là tài liệu công khai cho người dùng mô hình; bí mật không bao giờ ở đó.
+---
+<p class="lead">Mô hình được đánh giá trên dữ liệu của <b>hôm train</b>. Ngoài đời, dữ liệu thay đổi: người dùng chuyển từ máy scan sang chụp điện thoại, xuất hiện font mới, giấy cũ ố vàng. Mô hình không đổi, nhưng chất lượng tụt mà không có dòng lỗi nào.</p>
+<h3>1. Mô phỏng hai tuần</h3>
+<p><code>scripts/simulate_traffic.py</code> gửi vào dịch vụ đang chạy hai giai đoạn: tuần 1 là 90 dòng ảnh bình thường, tuần 2 là chính những dòng đó bị làm mờ, tối, nghiêng như ảnh chụp kém. Rồi <code>scripts/drift_report.py</code> đọc log và so hai giai đoạn:</p>
+<pre class="code out">{{OUT:drift}}</pre>
+<p>Tỉ lệ lỗi HTTP và độ trễ không đổi: nhìn vào bảng vận hành, mọi thứ “bình thường”. Nhưng độ tin cậy tụt từ 0,96 xuống 0,63, chiều cao ảnh tăng, số ký tự mỗi dòng giảm. Trong mô phỏng ta có nhãn, nên đo được CER thật trên ảnh tuần 2: <b>76%</b>, so với 3,7% ở tuần 1.</p>
+<h3>2. PSI: so hai phân bố</h3>
+<pre class="code">{{SRC:scripts/drift_report.py:29-35}}</pre>
+<p>Chia độ tin cậy thành các khoảng, đếm tỉ lệ dòng rơi vào từng khoảng ở giai đoạn tham chiếu và giai đoạn hiện tại, rồi cộng độ chênh có trọng số. Quy ước hay dùng: dưới 0,1 là ổn, 0,1–0,25 cần để ý, trên 0,25 là lệch rõ. 8,8 là lệch cực mạnh, vì gần như mọi dòng đã chuyển từ khoảng 0,95–1 sang dưới 0,8. PSI dùng được cho bất kỳ đại lượng nào: chiều cao ảnh, độ sáng trung bình, số dòng mỗi trang.</p>
+<p>Báo động chỉ là bước đầu. Quy trình: <b>cảnh báo → lấy mẫu ảnh mới → gán nhãn → đo CER thật → nếu kém thì thêm dữ liệu kiểu đó vào train</b> (quay về dự án OCR của khoá Train model), rồi đánh phiên bản mới.</p>
+<h3>3. Khi mô hình chưa đủ tốt: người duyệt theo ngưỡng</h3>
+<p>Không phải lúc nào cũng train lại ngay được. Cách thực tế: dòng có độ tin cậy cao thì nhận tự động, dòng thấp thì chuyển cho người kiểm tra. Mỗi chấm dưới đây là một dòng thật, gồm cả ảnh bình thường và ảnh xấu:</p>
+<div class="wg" data-wg="calib"></div>
+<p>Ngưỡng phụ thuộc việc của bạn: OCR để tìm kiếm tài liệu thì sai vài chữ không sao; OCR số tiền trên hoá đơn thì nên để người duyệt nhiều hơn.</p>
+<h3>4. Phiên bản, phát hành, quay lui</h3>
+<ul><li><b>Đánh phiên bản</b> mô hình (<code>1.0.0</code> trong meta.json) và trả nó trong mọi phản hồi (<code>"model": "ocr-crnn-vi@1.0.0"</code>). Khi có phàn nàn, biết ngay bản nào gây ra.</li>
+<li><b>Điều kiện phát hành</b>: bản mới phải qua toàn bộ test, đề vàng không tệ hơn bản đang chạy, đo tốc độ không chậm hơn đáng kể.</li>
+<li><b>Quay lui</b>: giữ file mô hình và image của bản cũ. Trên Render có thể deploy lại một lần build trước; ở dự án này, đổi biến <code>OCR_MODEL</code> trỏ về file cũ cũng là một cách quay lui.</li>
+<li>Khi đủ người dùng, có thể chạy thử bản mới cho một phần nhỏ request trước (canary) rồi mới chuyển hết.</li></ul>
+<h3>5. Model card</h3>
+<p><code>MODEL_CARD.md</code> nói cho người dùng biết mô hình làm được gì, không làm được gì, train trên dữ liệu nào, kết quả từng tập, lỗi đã biết, và cách dùng có trách nhiệm (ví dụ: không dùng cho số tiền, số tài khoản nếu không có người duyệt). Mỗi phiên bản mới cập nhật model card cùng lúc với meta.json.</p>
+<pre class="code" data-lang="📄 MODEL_CARD.md">{{SRC:MODEL_CARD.md:1-5}}</pre>
+<h3>Kết thúc khoá</h3>
+<p>Bạn đã đi hết đường từ <code>best.pt</code> tới một dịch vụ có API, giao diện, kiểm thử, Docker, deploy, giám sát và quy trình xử lý khi dữ liệu thay đổi. Xem lại <a href="#/checklist">Checklist</a> trước khi đưa mô hình của chính bạn lên mạng, và làm <a href="#/project">10 bước dự án</a> nếu chưa làm.</p>

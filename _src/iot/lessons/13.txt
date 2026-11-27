@@ -1,0 +1,46 @@
+icon: 📬
+t: MQTT nâng cao: QoS, retained, di chúc LWT, thiết kế topic
+s: Những tính năng biến MQTT từ “gửi được” thành “tin được”: đảm bảo giao tin, trạng thái giữ lại, biết khi thiết bị chết
+proj: firmware/net.py, README.md
+nho: QoS 0 / 1 / 2 | 0: gửi một lần, có thể mất. 1: chắc chắn tới, có thể trùng. 2: đúng một lần, chậm nhất. Số đo định kỳ dùng 0; lệnh, trạng thái dùng 1 và bên nhận tự bỏ trùng.
+nho: Retained | Broker giữ tin cuối cùng của topic và gửi ngay cho ai subscribe sau. Dùng cho “trạng thái hiện tại” và “cấu hình mong muốn”, không dùng cho số đo.
+nho: Di chúc LWT | Thiết bị gửi trước một tin di chúc khi kết nối; nếu nó mất kết nối bất thường, broker tự đăng tin đó. Kết hợp retained → ai cũng biết thiết bị đang offline.
+nho: Keepalive | Thiết bị phải trao đổi gì đó (hoặc PING) trong mỗi khoảng keepalive; im lặng quá 1,5 lần thì broker coi là chết và phát di chúc.
+q: Telemetry gửi mỗi 10 giây, mất một tin thì không sao. QoS hợp lý? || 2 || 1 || *0 || Không dùng MQTT || 10 giây sau đã có tin mới; trả giá QoS cao cho số đo định kỳ là không đáng.
+q: Lệnh "bật quạt" gửi QoS 1. Điều gì có thể xảy ra mà QoS 1 cho phép? || Lệnh mất hẳn || *Thiết bị nhận lệnh hai lần || Lệnh tới sai thiết bị || Lệnh tới sau 1 giờ || QoS 1 = ít nhất một lần. Lệnh “đặt chế độ = on” làm hai lần vẫn đúng (idempotent), nên an toàn.
+q: Dashboard mở lúc 9 giờ; thiết bị báo online lúc 7 giờ và không gửi status nữa. Làm sao dashboard biết thiết bị đang online? || Không thể biết || *Thiết bị gửi status với cờ retained: broker giữ và giao ngay cho dashboard khi nó subscribe || Dashboard hỏi thiết bị qua HTTP || Broker tự đoán || Retained = “giá trị hiện tại” của topic.
+q: Rút điện ESP32 đột ngột. Ai đăng tin {"online": false}? || ESP32 trước khi tắt || *Broker, theo di chúc (LWT) thiết bị đã đăng ký lúc kết nối || Server || Không ai cả || Thiết bị chết thì không gửi được gì nữa; chỉ broker biết nó đã mất kết nối.
+q: Vì sao không nên đặt cờ retained cho telemetry? || Vì broker không cho phép || *Vì người mới subscribe sẽ nhận một số đo có thể đã cũ hàng giờ mà tưởng là mới || Vì retained chỉ cho QoS 2 || Vì tốn thêm RAM của ESP32 || Retained hợp với trạng thái / cấu hình, không hợp với dòng số đo theo thời gian.
+---
+<p class="lead">Bài trước đủ để gửi được tin. Bài này trả lời ba câu hỏi của một hệ thống chạy thật: tin có chắc tới không? Người đến sau có biết trạng thái hiện tại không? Thiết bị chết thì ai báo?</p>
+<h3>1. QoS: mức đảm bảo giao tin</h3>
+<div class="wg" data-wg="qos"></div>
+<div class="xkwrap"><table class="tbl"><tr><th>QoS</th><th>Đảm bảo</th><th>Cái giá</th><th>Dùng cho</th></tr>
+<tr><td>0</td><td>tối đa một lần: có thể mất</td><td>1 gói tin</td><td>số đo định kỳ</td></tr>
+<tr><td>1</td><td>ít nhất một lần: có thể trùng</td><td>2 gói (PUBLISH + PUBACK), gửi lại nếu không thấy PUBACK</td><td>lệnh, trạng thái, sự kiện</td></tr>
+<tr><td>2</td><td>đúng một lần</td><td>4 gói tin, chậm nhất</td><td>hiếm khi cần; nhiều thư viện nhỏ không hỗ trợ đầy đủ</td></tr></table></div>
+<p>Lưu ý: QoS chỉ áp dụng cho <b>từng chặng</b> (người gửi → broker, broker → người nhận). Mỗi bên subscribe chọn QoS riêng, broker giao theo mức thấp hơn của hai bên. Và QoS không giúp gì nếu thiết bị đang mất mạng lúc cần gửi: chuyện đó là việc của firmware (Bài 14).</p>
+<h3>2. Retained: trạng thái hiện tại</h3>
+<p>Tin có cờ <b>retained</b> được broker giữ lại (mỗi topic một tin cuối cùng) và giao ngay cho bất kỳ ai subscribe sau này. Dự án dùng cho hai thứ:</p>
+<ul><li><code>status</code>: <code>{"online": true, "fw": "1.0.0"}</code>. Dashboard mở lúc nào cũng biết ngay thiết bị đang online hay không.</li>
+<li><code>config</code>: cấu hình mong muốn (ngưỡng quạt, nhịp gửi) do server đặt. Thiết bị đang tắt cũng không sao: lúc nó bật lên và subscribe, broker giao ngay. Kết quả thật ở Bài 10: ngưỡng 31 / 29 °C đặt từ lần chạy trước vẫn được áp dụng.</li></ul>
+<p>Muốn xoá tin retained: publish một tin rỗng (0 byte) có cờ retained vào topic đó.</p>
+<h3>3. Di chúc (Last Will and Testament)</h3>
+<pre class="code">{{SRC:firmware/net.py:60-87}}</pre>
+<ol><li>Lúc kết nối, thiết bị đăng ký di chúc: “nếu tôi chết, hãy đăng <code>{"online": false}</code> vào <code>…/status</code>, retained”.</li>
+<li>Kết nối xong, thiết bị tự đăng <code>{"online": true}</code> cùng topic, retained, ghi đè lên di chúc lần trước.</li>
+<li>Nếu thiết bị mất kết nối <b>bất thường</b> (mất điện, mất Wi-Fi, treo, socket đóng không có lời chào DISCONNECT), broker phát di chúc. Ngắt kết nối đàng hoàng bằng <code>disconnect()</code> thì broker <b>không</b> phát di chúc: khi tắt có chủ đích, tự đăng offline trước.</li></ol>
+<p>Broker biết thiết bị “chết” bằng cách nào? Qua <b>keepalive</b>: thiết bị hứa cứ tối đa 30 giây sẽ có trao đổi (hoặc gửi PING); im lặng quá 1,5 lần (45 giây) thì broker cắt kết nối và phát di chúc. Vì vậy <code>Link.step()</code> tự gửi <code>ping()</code> sau mỗi nửa chu kỳ keepalive.</p>
+<h3>4. Thiết kế topic và nội dung tin của dự án</h3>
+<div class="xkwrap"><table class="tbl"><tr><th>Topic <code>&lt;prefix&gt;/&lt;thiết bị&gt;/…</code></th><th>Chiều</th><th>QoS · retain</th><th>Nội dung</th></tr>
+<tr><td><code>telemetry</code></td><td>lên</td><td>0</td><td><code>{"seq","boot","t","h","lux","co2","fan","mode","up","ts"}</code></td></tr>
+<tr><td><code>status</code></td><td>lên</td><td>1 · retained</td><td><code>{"online":true,"fw"}</code>; di chúc <code>{"online":false}</code></td></tr>
+<tr><td><code>event</code></td><td>lên</td><td>1</td><td>quạt đổi trạng thái, nút nhấn</td></tr>
+<tr><td><code>cmd</code></td><td>xuống</td><td>1</td><td><code>{"id","fan","interval","reboot"}</code></td></tr>
+<tr><td><code>ack</code></td><td>lên</td><td>1</td><td><code>{"id","ok","fan","mode","interval"}</code></td></tr>
+<tr><td><code>config</code></td><td>xuống</td><td>1 · retained</td><td><code>{"fan_on","fan_off","interval"}</code></td></tr></table></div>
+<ul><li>Tách theo <b>loại tin</b> để mỗi bên chỉ subscribe cái mình cần.</li>
+<li>Lệnh có <code>id</code> và thiết bị trả <code>ack</code> mang đúng <code>id</code> đó: server biết lệnh nào đã được làm (Bài 16).</li>
+<li>Lệnh nên <b>idempotent</b> (làm hai lần cũng như một): “đặt chế độ = on” chứ không phải “đảo chế độ”. Vậy QoS 1 gửi trùng cũng vô hại.</li>
+<li>Telemetry có <code>seq</code> (số thứ tự) và <code>boot</code> (mã ngẫu nhiên mỗi lần khởi động): server phát hiện tin mất, tin trùng (Bài 15).</li></ul>
+<p class="tip">Firmware và server đều kiểm tra topic nhận được có đúng tiền tố của mình không trước khi xử lý. Lúc kiểm thử, broker amqtt đã gửi nhầm tin retained của topic không khớp cho client mới; kiểm tra này chặn được chuyện đó. Phòng thủ ở cả hai đầu là thói quen tốt.</p>

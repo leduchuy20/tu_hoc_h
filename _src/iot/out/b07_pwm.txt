@@ -1,0 +1,12 @@
+$ micropython b07_pwm.py
+muốn   0% độ sáng → duty   0.0%
+muốn  10% độ sáng → duty   1.0%
+muốn  20% độ sáng → duty   4.0%
+muốn  30% độ sáng → duty   9.0%
+muốn  40% độ sáng → duty  16.0%
+muốn  50% độ sáng → duty  25.0%
+muốn  60% độ sáng → duty  36.0%
+muốn  70% độ sáng → duty  49.0%
+muốn  80% độ sáng → duty  64.0%
+muốn  90% độ sáng → duty  81.0%
+muốn 100% độ sáng → duty 100.0%

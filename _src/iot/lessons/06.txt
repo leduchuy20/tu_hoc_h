@@ -1,0 +1,36 @@
+icon: 🎚️
+t: Tín hiệu analog: ADC, cầu chia áp, quang trở
+s: Biến điện áp thành con số, đổi con số ra đơn vị thật, và những giới hạn của ADC trên ESP32
+proj: firmware/buoc/b06_anh_sang.py, firmware/sensors.py
+nho: ADC | Đổi điện áp thành số. ESP32: 12 bit (0–4095); MicroPython read_u16() trả 0–65535 cho mọi chip.
+nho: Suy giảm 11 dB | Để đo điện áp lớn hơn ~1 V phải bật suy giảm; ATTN_11DB đo tuyến tính khoảng 0,15–2,45 V, gần 0 V và trên 2,45 V kém chính xác.
+nho: Cầu chia áp | V ra = V vào · R dưới / (R trên + R dưới). Dùng để đọc cảm biến điện trở (quang trở, nhiệt điện trở) và để hạ 5 V xuống mức an toàn.
+nho: read_uv() | Trên chip thật dùng read_uv(): đã hiệu chuẩn theo từng chip, chính xác hơn tự nhân tỉ lệ.
+q: ADC 12 bit cho bao nhiêu mức giá trị? || 12 || 1024 || *4096 || 65536 || 2^12 = 4096 mức, từ 0 đến 4095.
+q: Module quang trở: phòng càng sáng thì điện áp ở chân AO thế nào (theo mạch của Wokwi)? || Càng cao || *Càng thấp, vì điện trở quang trở giảm khi sáng và nó nằm ở nửa dưới cầu chia áp || Không đổi || Bằng 3,3 V || Bảng của Wokwi: 10 lux ~4,2 V, 1000 lux ~0,8 V (với nguồn 5 V). Module thật có thể nối ngược.
+q: Bật Wi-Fi rồi đọc ADC ở GPIO 25 thì sao? || Đọc bình thường || *Báo lỗi / không đọc được, vì GPIO 25 thuộc ADC2 do Wi-Fi chiếm || Đọc được nhưng chậm || Wi-Fi bị ngắt || Dùng ADC1: GPIO 32–39.
+q: Quang trở trong phòng tối làm AO lên 3,2 V. Với ATTN_11DB, giá trị đọc được đáng tin không? || Hoàn toàn chính xác || *Kém chính xác: vượt vùng tuyến tính (~2,45 V); nên đổi điện trở cầu chia áp để điện áp nằm trong vùng đo tốt || Không đọc được gì || Chip bị hỏng || Thiết kế mạch sao cho dải điện áp quan tâm nằm trong vùng ADC đo tốt.
+q: Vì sao ESP32 đọc analog kém chính xác hơn một ADC rời chuyên dụng (vd ADS1115)? || Vì ESP32 chạy Python || *ADC tích hợp của ESP32 có sai số, phi tuyến gần hai đầu dải, và nhiễu từ Wi-Fi / nguồn; ADC rời có độ phân giải và độ chính xác cao hơn || Vì ADC1 bị Wi-Fi chiếm || Vì 12 bit là quá ít cho mọi việc || Cho quang trở hay biến trở thì đủ; đo chính xác thì dùng ADC rời qua I2C.
+---
+<p class="lead">Nút nhấn chỉ có 0 hoặc 1. Thế giới thật thì liên tục: ánh sáng, nhiệt độ, vị trí núm xoay. Nhiều cảm biến biến đại lượng đó thành một <b>điện áp</b>, và bộ <b>ADC</b> (Analog-to-Digital Converter) biến điện áp thành con số.</p>
+<h3>1. ADC của ESP32</h3>
+<ul><li><b>12 bit</b>: 4096 mức. MicroPython có <code>read_u16()</code> luôn trả 0–65535 (để code chạy giống nhau trên mọi chip) và <code>read_uv()</code> trả micro vôn đã hiệu chuẩn.</li>
+<li><b>Suy giảm</b> (attenuation): ADC bên trong chỉ đo khoảng 1 V. Bật <code>ATTN_11DB</code> để đo được cao hơn; theo tài liệu MicroPython, vùng tuyến tính khoảng <b>0,15–2,45 V</b>, dưới ~0,1 V đọc ra 0, và chân chịu tối đa 3,6 V.</li>
+<li><b>ADC2 bị Wi-Fi chiếm</b>: chỉ dùng ADC1 (GPIO 32–39) trong dự án có Wi-Fi.</li></ul>
+<h3>2. Cầu chia áp và quang trở</h3>
+<p>Quang trở (LDR) là điện trở thay đổi theo ánh sáng: tối thì hàng trăm kΩ, sáng thì vài trăm Ω. Chip không đo điện trở trực tiếp, nên ghép nó nối tiếp với một điện trở cố định thành <b>cầu chia áp</b>: điện áp ở điểm giữa phụ thuộc tỉ lệ hai điện trở.</p>
+<pre class="code sm" data-lang="📐 Công thức">3,3 V ─[ R cố định 10 kΩ ]─┬─[ LDR ]─ GND         V_AO = 3,3 · R_LDR / (R_LDR + 10 kΩ)
+                           └── AO → GPIO 34         ⇒ R_LDR = 10 kΩ · V / (3,3 − V)
+lux = (RL10 · 1000 · 10^γ / R_LDR)^(1/γ)          (RL10 = 50 kΩ, γ = 0,7 như module của Wokwi)</pre>
+<p>Kéo lux và xem điện áp, giá trị ADC và kết quả đổi ngược:</p>
+<div class="wg" data-wg="adc"></div>
+<h3>3. Code</h3>
+<pre class="code">{{SRC:firmware/buoc/b06_anh_sang.py}}</pre>
+<pre class="code out">{{OUT:b06_anh_sang}}</pre>
+<p>Trong firmware hoàn chỉnh, phần đổi điện áp được gói vào lớp <code>Analog</code>, cho phép chọn giữa tỉ lệ thẳng (đủ cho Wokwi) và <code>read_uv()</code> đã hiệu chuẩn (nên dùng trên chip thật):</p>
+<pre class="code">{{SRC:firmware/sensors.py:36-66}}</pre>
+<h3>4. Giới hạn cần biết</h3>
+<ul><li>ADC của ESP32 có sai số vài phần trăm và kém tuyến tính gần hai đầu. Đo tương đối (sáng hơn / tối hơn) thì tốt; đo chính xác tuyệt đối thì dùng ADC rời như ADS1115 qua I2C (Bài 8) hoặc cảm biến số.</li>
+<li>Thiết kế mạch để dải điện áp quan tâm rơi vào vùng đo tốt: ví dụ đổi điện trở cố định để phòng học bình thường (200–500 lux) cho điện áp khoảng 0,5–2 V.</li>
+<li>Đọc nhiều lần rồi lấy trung vị (Bài 9) để giảm nhiễu.</li></ul>
+<p class="tip">CO₂ trong dự án được <b>giả lập bằng biến trở</b> theo đúng cách này: 0 V → 400 ppm, 3,3 V → 5000 ppm. Cảm biến CO₂ thật đáng tin (SCD40 / SCD41) nói chuyện bằng I2C và trả ppm trực tiếp; các module “MQ-135” giá rẻ đo khí nói chung, không dùng để đo CO₂.</p>

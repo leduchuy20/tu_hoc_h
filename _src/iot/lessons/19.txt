@@ -1,0 +1,54 @@
+icon: 🔐
+t: Bảo mật IoT: những lỗ hổng hay gặp và cách vá
+s: Broker không mật khẩu, mật khẩu trong code, dữ liệu đi dạng rõ, dashboard mở toang: mỗi lỗi một cách sửa cụ thể
+proj: firmware/config.py, server/settings.py
+nho: Không broker công khai cho dữ liệu thật | Chạy broker riêng (Mosquitto…), tắt khách ẩn danh, mỗi thiết bị một tài khoản.
+nho: Phân quyền topic (ACL) | Thiết bị chỉ ghi được topic của chính nó và chỉ đọc lệnh của nó. Lộ một thiết bị không lộ cả hệ thống.
+nho: Mã hoá đường truyền | MQTT qua TLS (thường cổng 8883), kiểm tra chứng chỉ máy chủ. Không có TLS thì mật khẩu MQTT đi dạng rõ.
+nho: Bí mật không nằm trong Git | Mật khẩu Wi-Fi, mật khẩu MQTT, token để trong file cấu hình riêng (.env, secrets.py) được .gitignore.
+nho: Thiết bị nằm trong tay người khác | Ai cầm được board là đọc được flash. ESP32 có mã hoá flash và secure boot cho sản phẩm thật.
+q: Vì sao mỗi thiết bị nên có tài khoản MQTT riêng thay vì dùng chung một mật khẩu? || Cho dễ nhớ || *Lộ một thiết bị (bị lấy trộm, đọc flash) thì chỉ cần thu hồi tài khoản đó; ACL giới hạn thiệt hại trong topic của nó || Vì broker không cho dùng chung || Vì TLS yêu cầu || Mật khẩu chung bị lộ là phải thay trên mọi thiết bị.
+q: MQTT không TLS qua Internet có rủi ro gì? || Chậm hơn || *Ai nghe lén được đường truyền thấy cả dữ liệu lẫn tên / mật khẩu MQTT (gửi dạng rõ) || Không có rủi ro vì MQTT là nhị phân || Broker từ chối kết nối || Nhị phân không phải mã hoá.
+q: Bạn lỡ commit config.py có mật khẩu Wi-Fi lên GitHub công khai, rồi xoá ở commit sau. Đã an toàn chưa? || Rồi, đã xoá || *Chưa: mật khẩu vẫn nằm trong lịch sử Git; phải đổi mật khẩu || Chỉ cần đổi tên file || Chỉ cần để repo riêng tư từ giờ || Coi như đã lộ; đổi mật khẩu là việc bắt buộc.
+q: Dashboard của dự án không có đăng nhập. Đưa nó lên Internet bằng cách mở cổng router thì sao? || Không sao, chỉ là biểu đồ || *Bất kỳ ai tìm được địa chỉ đều xem dữ liệu và bật tắt được thiết bị của bạn || Router tự chặn || Trình duyệt tự bảo vệ || Cần đăng nhập + HTTPS, hoặc truy cập qua VPN.
+q: ota.py kiểm tra mã băm SHA-256 của file tải về. Nó chống được gì và chưa chống được gì? || Chống mọi tấn công || *Chống file tải hỏng / không khớp bản kê; nhưng nếu kẻ xấu sửa được cả bản kê (qua HTTP không mã hoá) thì chưa chống được: cần HTTPS + chữ ký số || Không chống được gì || Chỉ chống virus || Băm bảo đảm toàn vẹn, chữ ký mới bảo đảm nguồn gốc.
+---
+<p class="lead">Thiết bị IoT là máy tính nối mạng nằm ở những chỗ không ai trông: góc lớp, ngoài vườn, trong tủ điện. Nhiều vụ tấn công mạng lớn đã dùng hàng trăm nghìn camera, router bị chiếm vì <b>mật khẩu mặc định</b>. Phần lớn lỗ hổng IoT không cần kỹ thuật cao: chỉ là quên khoá cửa.</p>
+<h3>1. Dự án đang hở ở đâu</h3>
+<p>Trạm môi trường được thiết kế để <b>học</b>, nên cố ý chọn cách dễ: broker công khai, không mật khẩu, không mã hoá, dashboard không đăng nhập. Chọn từng biện pháp để xem rủi ro nào còn lại:</p>
+<div class="wg" data-wg="secu"></div>
+<h3>2. Broker riêng có xác thực và phân quyền</h3>
+<pre class="code sm" data-lang="⚙️ mosquitto.conf">listener 8883
+certfile /etc/mosquitto/certs/server.crt
+keyfile  /etc/mosquitto/certs/server.key
+allow_anonymous false
+password_file /etc/mosquitto/passwd        # tạo bằng: mosquitto_passwd -c passwd tram-01
+acl_file /etc/mosquitto/acl</pre>
+<pre class="code sm" data-lang="⚙️ acl">user server
+topic readwrite gth-iot/#
+
+# mọi thiết bị: tên đăng nhập = tên thiết bị (%u)
+pattern write gth-iot/%u/telemetry
+pattern write gth-iot/%u/status
+pattern write gth-iot/%u/event
+pattern write gth-iot/%u/ack
+pattern read  gth-iot/%u/cmd
+pattern read  gth-iot/%u/config</pre>
+<p>Với ACL này, thiết bị <code>tram-01</code> bị chiếm cũng chỉ ghi được dữ liệu của chính nó, không đọc được trạm khác, không gửi được lệnh cho ai. Trong firmware, điền <code>MQTT_USER</code> / <code>MQTT_PASS</code>; trong server, đặt chúng trong <code>server/.env</code>.</p>
+<h3>3. TLS</h3>
+<p>Không có TLS, mọi thứ (kể cả mật khẩu MQTT) đi trên mạng dạng chữ rõ. <code>umqtt.simple</code> nhận một <code>ssl.SSLContext</code>:</p>
+<pre class="code">import ssl
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+ctx.verify_mode = ssl.CERT_REQUIRED
+ctx.load_verify_locations(cadata=open("ca.der", "rb").read())   # chứng chỉ gốc của broker
+client = MQTTClient(cid, "mqtt.cua-ban.vn", port=8883, user=U, password=P, ssl=ctx)</pre>
+<p>Phải <b>kiểm tra chứng chỉ</b> (<code>CERT_REQUIRED</code>): mã hoá mà không kiểm tra đang nói chuyện với ai thì kẻ đứng giữa vẫn giả được broker. Đoạn code trên minh hoạ API của MicroPython, chưa được chạy với broker TLS trong khoá.</p>
+<h3>4. Bí mật trong code</h3>
+<ul><li>Tách mật khẩu ra file riêng (<code>secrets.py</code> trên thiết bị, <code>.env</code> trên server), thêm vào <code>.gitignore</code>. Repo của khoá chỉ có giá trị mẫu.</li>
+<li>Lỡ đẩy mật khẩu lên Git: xoá ở commit sau là <b>chưa đủ</b>, lịch sử vẫn còn. Đổi mật khẩu ngay.</li>
+<li>Thiết bị trong tay người khác thì flash đọc được. Sản phẩm thật dùng <b>flash encryption</b> và <b>secure boot</b> của ESP32, mỗi thiết bị một khoá riêng, thu hồi được.</li></ul>
+<h3>5. Phía server và dashboard</h3>
+<ul><li>Không mở cổng router cho dashboard. Cần xem từ xa: VPN (WireGuard, Tailscale) hoặc đặt sau một dịch vụ có đăng nhập + HTTPS.</li>
+<li>Kiểm tra mọi dữ liệu đến từ MQTT (Bài 15) và mọi lệnh gửi xuống (Bài 16): thiết bị bị chiếm có thể gửi dữ liệu độc.</li>
+<li>Cập nhật firmware phải được <b>xác thực</b> nguồn gốc (Bài 20); thiết bị không cập nhật được là thiết bị mang lỗ hổng mãi mãi.</li></ul>
+<p class="tip">Thứ tự ưu tiên khi đưa một dự án học thành dùng thật: (1) broker riêng + mật khẩu riêng từng thiết bị, (2) ACL, (3) TLS, (4) bí mật ra khỏi Git, (5) dashboard sau VPN / đăng nhập, (6) cập nhật có ký số.</p>

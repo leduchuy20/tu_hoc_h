@@ -1,0 +1,31 @@
+icon: 📶
+t: Lên mạng: Wi-Fi, giờ chuẩn NTP, gọi API HTTP
+s: Nối Wi-Fi không treo, lấy giờ chuẩn, gọi một API thời tiết, và khi nào HTTP là đủ
+proj: firmware/buoc/b11_wifi_http.py
+nho: Wi-Fi của ESP32 | Chỉ băng tần 2,4 GHz. Chế độ STA (nối vào router) hoặc AP (tự phát Wi-Fi). Kết nối có thể rớt bất cứ lúc nào.
+nho: Luôn có thời hạn chờ | Nối Wi-Fi, nối máy chủ, chờ trả lời: mọi việc chờ đợi đều cần giới hạn thời gian, nếu không thiết bị treo mãi.
+nho: NTP và UTC | Chip không có đồng hồ pin: bật lên là không biết giờ. ntptime.settime() đặt giờ UTC; giờ Việt Nam = UTC + 7. ESP32 đếm giây từ năm 2000.
+nho: HTTP hỏi-đáp | Thiết bị phải tự hỏi mới biết có gì mới. Hợp để gửi thưa, gọi API bên ngoài; không hợp để nhận lệnh tức thời.
+q: Router nhà bạn chỉ phát Wi-Fi 5 GHz. ESP32 có nối được không? || Có || *Không, ESP32 chỉ hỗ trợ 2,4 GHz || Chỉ khi bật Bluetooth || Chỉ khi dùng MicroPython bản mới || Hầu hết router phát cả hai băng; chọn tên mạng 2,4 GHz.
+q: Vòng while not wlan.isconnected(): sleep không có giới hạn thời gian. Rủi ro? || Không có rủi ro || *Sai mật khẩu hoặc router tắt thì thiết bị kẹt ở đó mãi, không làm gì khác || Tốn thêm RAM || Wi-Fi nhanh hơn || Luôn đặt thời hạn và có kế hoạch khi quá hạn.
+q: ESP32 vừa đồng bộ NTP, time.gmtime() cho 17:30. Giờ Việt Nam là mấy giờ? || 10:30 || 17:30 || *00:30 hôm sau || 12:30 || UTC + 7: 17:30 + 7 giờ = 00:30 ngày hôm sau (nhớ đổi cả ngày).
+q: Muốn dashboard bấm nút là quạt bật trong vòng 1 giây, chỉ dùng HTTP. Thiết bị phải làm gì? || Không cần làm gì || *Hỏi server liên tục mỗi giây (polling), tốn điện và băng thông; MQTT hợp hơn || Gửi HTTP một lần lúc khởi động || Mở cổng trên router cho server gọi vào || Mở cổng router cho Internet gọi vào thiết bị là rủi ro bảo mật lớn.
+q: Vì sao phải gọi r.close() sau khi đọc phản hồi HTTP trên MicroPython? || Để Wi-Fi tắt || *Giải phóng socket và bộ nhớ: RAM của chip rất ít, quên đóng vài lần là hết || Để server biết đã đọc xong || Không cần thiết || Thói quen bắt buộc trên thiết bị nhúng.
+---
+<p class="lead">Tới đây thiết bị đo được, điều khiển được, nhưng chỉ người đứng cạnh mới biết. Bước tiếp theo: <b>nối mạng</b>.</p>
+<h3>1. Wi-Fi trên ESP32</h3>
+<ul><li><b>Chế độ STA</b> (station): nối vào router như điện thoại. Đây là chế độ dùng trong khoá.</li>
+<li><b>Chế độ AP</b> (access point): ESP32 tự phát Wi-Fi, điện thoại nối vào để cài đặt lần đầu (nhập tên / mật khẩu Wi-Fi nhà). Rất nhiều thiết bị thông minh làm vậy khi mới mua.</li>
+<li>Chỉ <b>2,4 GHz</b>. Tầm phủ như điện thoại; xa router hoặc qua nhiều tường thì sóng yếu, rớt mạng thường xuyên.</li>
+<li>Wi-Fi tốn điện: lúc phát có thể cần hàng trăm mA. Thiết bị chạy pin phải tính kỹ (Bài 18).</li></ul>
+<h3>2. Nối mạng, lấy giờ, gọi API</h3>
+<pre class="code">{{SRC:firmware/buoc/b11_wifi_http.py}}</pre>
+<pre class="code out">{{OUT:b11_wifi_http}}</pre>
+<ul><li><b>Thời hạn 15 giây</b> khi nối Wi-Fi. Không có nó, sai mật khẩu là thiết bị kẹt mãi. Firmware hoàn chỉnh còn tốt hơn: không chờ trong vòng lặp mà kiểm tra lại ở các vòng sau (Bài 14).</li>
+<li><b>NTP</b>: chip không có pin đồng hồ, mỗi lần bật là không biết giờ. <code>ntptime.settime()</code> hỏi máy chủ thời gian và đặt đồng hồ theo <b>UTC</b>. Lưu giờ dạng UTC, chỉ đổi sang giờ Việt Nam (UTC+7) khi hiển thị. Chú ý: ESP32 đếm giây từ 1/1/2000, máy tính đếm từ 1/1/1970; firmware cộng thêm 946.684.800 giây trước khi gửi.</li>
+<li><b>HTTP</b>: module <code>requests</code> có sẵn trong MicroPython (bản rút gọn, cùng kiểu dùng với thư viện requests quen thuộc). Gọi xong phải <code>close()</code> để trả bộ nhớ. HTTPS chạy được nhưng tốn RAM và thời gian bắt tay TLS.</li></ul>
+<h3>3. HTTP có đủ cho IoT không?</h3>
+<p>HTTP là kiểu <b>hỏi-đáp</b>: client hỏi, server trả lời. Gửi số liệu lên bằng HTTP POST thì ổn. Nhưng chiều ngược lại, server <b>không thể chủ động gọi</b> thiết bị (thiết bị nằm sau router, không có địa chỉ công khai). Muốn nhận lệnh, thiết bị phải hỏi liên tục “có gì mới không?”:</p>
+<div class="wg" data-wg="poll"></div>
+<p>Đây là lý do IoT dùng <b>MQTT</b>: thiết bị mở <b>một</b> kết nối ra ngoài tới broker và giữ nó; tin cho thiết bị được đẩy xuống ngay qua kết nối đó. Bài tiếp theo.</p>
+<p class="tip">HTTP vẫn có chỗ đứng: gọi API bên ngoài (thời tiết, giờ), thiết bị chạy pin thức dậy gửi một lần rồi ngủ, hoặc gửi webhook vào dịch vụ có sẵn. Trạm môi trường dùng MQTT cho mọi thứ còn lại.</p>
