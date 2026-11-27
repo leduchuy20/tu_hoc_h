@@ -1,0 +1,28 @@
+icon: 🎯
+t: Multi-class SVM
+s: Hinge loss tổng quát cho nhiều lớp, tính loss và gradient vector hoá, huấn luyện bằng mini-batch
+pg: 364-378
+secs: Mục 29.1–29.4: từ phân loại nhị phân tới nhiều lớp, bộ dữ liệu CIFAR10, vector đặc trưng và bias trick, hinge loss tổng quát, regularization, quan hệ với soft-margin SVM, tính loss và đạo hàm (vòng lặp và vector hoá), mini-batch gradient descent, minh hoạ nghiệm.
+fx: Bias trick | thêm phần tử 1 vào mỗi x để gộp b vào W
+fx: Hinge loss nhiều lớp cho điểm (x, y) | Σ<sub>j≠y</sub> max(0, z<sub>j</sub> − z<sub>y</sub> + Δ), với z = Wᵀx
+fx: Hàm mất mát | L(W) = (1/N) Σ<sub>n</sub> Σ<sub>j≠y<sub>n</sub></sub> max(0, z<sub>n,j</sub> − z<sub>n,y<sub>n</sub></sub> + Δ) + (λ/2)‖W‖<sub>F</sub>²
+fx: Gradient cho một điểm | cột j ≠ y: x·[lề j bị vi phạm]; cột y: −x·(số lớp vi phạm lề)
+q: Multi-class hinge loss bằng 0 khi nào? || Khi score lớp đúng dương || *Khi score lớp đúng lớn hơn score của mọi lớp sai ít nhất Δ || Khi mọi score bằng nhau || Không bao giờ || Đạt được rồi thì điểm đó không ảnh hưởng tới gradient nữa.
+q: “Bias trick” là gì? || Bỏ bias || *Thêm một chiều bằng 1 vào vector đặc trưng để gộp bias vào ma trận trọng số || Khởi tạo bias bằng 0 || Dùng bias khác nhau cho mỗi batch || Đơn giản hoá công thức và code.
+q: Vì sao cần regularization dù loss trên train đã bằng 0? || Không cần || *Nếu W đạt loss 0 thì 2W cũng vậy; regularization chọn W nhỏ nhất, tương ứng lề lớn nhất || Để tăng loss || Để dữ liệu cân bằng || Giống ½‖w‖² trong SVM nhị phân.
+q: Với 2 lớp, multi-class SVM tương đương mô hình nào? || KNN || *Soft-margin SVM || Naive Bayes || K-means || Sách chứng minh soft-margin SVM là trường hợp đặc biệt.
+q: Cách kiểm tra code gradient vector hoá có đúng không? || So với accuracy || *So với gradient tính bằng sai phân hữu hạn trên vài phần tử của W || So với nghiệm đóng || In ra loss || Gradient checking, đã gặp từ Bài 2.
+---
+<p class="lead">Chương cuối mở rộng SVM cho nhiều lớp theo cách giống softmax regression ở Bài 15: một ma trận trọng số W, mỗi lớp một cột, cho ra vector score. Chỉ hàm mất mát là khác.</p>
+<h3>1. Từ hai lớp tới nhiều lớp</h3>
+<p>Có thể ghép nhiều SVM nhị phân (one-vs-rest, one-vs-one như Bài 14), nhưng sách chọn cách trực tiếp: tính z = Wᵀx (đã dùng bias trick) và yêu cầu score lớp đúng vượt score mỗi lớp sai ít nhất một lề Δ. Sách minh hoạ trên CIFAR10 (ảnh màu 32×32, 10 lớp) với vector đặc trưng là pixel thô đã chuẩn hoá.</p>
+<div class="wg" data-wg="multihinge"></div>
+<h3>2. Hàm mất mát và regularization</h3>
+<p>Cộng hinge loss của mọi điểm và mọi lớp sai, chia trung bình, cộng weight decay. Δ thực ra có thể cố định bằng 1, vì phóng to W thì mọi khoảng cách score cũng phóng to theo; regularization mới là thứ kiểm soát độ lớn của W. Với hai lớp, đặt w = w₁ − w₂ thì hàm mất mát trở về đúng soft-margin SVM.</p>
+<h3>3. Tính loss và gradient hiệu quả</h3>
+<p>Sách viết hai phiên bản: dùng vòng lặp (dễ hiểu, chậm) và vector hoá (nhanh hơn nhiều lần), rồi dùng bản đầu để kiểm tra bản sau. Ý chính của bản vector hoá: tạo ma trận lề M = max(0, Z − z<sub>đúng</sub> + Δ), đặt cột lớp đúng bằng 0; ma trận chỉ báo (M &gt; 0) cho biết gradient đóng góp +x vào cột lớp sai và −x vào cột lớp đúng.</p>
+<pre class="code">{{CODE:29_multisvm.py}}</pre>
+<pre class="code out">{{OUT:29_multisvm.py}}</pre>
+<p>Gradient giải tích khớp sai phân hữu hạn tới 6 chữ số. Sau 30 epoch mini-batch, multi-class SVM đạt khoảng 95–96% trên tập test, ngang softmax regression: hai mô hình cùng dạng tuyến tính nên thường cho kết quả tương đương. Sách hiển thị từng cột của W dưới dạng ảnh và thấy chúng giống “ảnh trung bình” mờ của mỗi lớp.</p>
+<h3>Kết thúc khoá</h3>
+<p>Bạn đã đi từ đại số tuyến tính tới mô hình tuyến tính, mạng nơ-ron, giảm chiều, tối ưu lồi và SVM. Bước tiếp theo hợp lý là khoá <a href="../train_model/train_model.html">Train model</a>: cùng những ý tưởng này nhưng ở quy mô thật với PyTorch, GPU và các mô hình lớn.</p>

@@ -1,0 +1,192 @@
+# cat: ops | Thí nghiệm, tái lập & triển khai | 🗂️
+
+## experiment-tracking | Experiment tracking | Theo dõi thí nghiệm
+aka: experiment tracker, lab notebook
+lv: 1
+d: Ghi lại cho **mỗi lần chạy**: cấu hình đầy đủ, phiên bản code (commit git), dữ liệu, seed, đường cong loss/metric, kết quả cuối, ghi chú. Công cụ: file CSV/JSON tự ghi, [[tensorboard]], [[wandb]], [[mlflow]].
+an: Sổ thí nghiệm của nhà hoá học: không ghi lại thì tuần sau không ai biết ống nghiệm nào là gì.
+cf: Sau 20 lần chạy, trí nhớ là nguồn sai lầm lớn nhất. Đặt tên run có ý nghĩa và đừng sửa config bằng tay rồi quên ghi.
+see: run, tensorboard, wandb, reproducibility
+
+## run | Training run | Lần chạy
+aka: run_name, run dir, experiment
+lv: 1
+d: Một lần train hoàn chỉnh với một cấu hình và seed cụ thể, thường có thư mục riêng chứa config, log, checkpoint, kết quả (dự án EuroSAT: `runs/resnet18_ft_s42/`).
+an: Một lần nướng bánh theo một công thức cụ thể, ghi trên một trang sổ riêng.
+see: experiment-tracking, config-file, checkpoint
+
+## config-file | Configuration file | File cấu hình
+aka: config, YAML config, hydra, YAML
+lv: 1
+d: File (YAML, JSON) chứa mọi hyperparameter và lựa chọn của một thí nghiệm, tách khỏi code. Cho phép chạy cấu hình khác mà không sửa code, lưu kèm mỗi run để biết chính xác đã chạy gì. Có thể ghi đè từ dòng lệnh (`--set train.lr=3e-4`).
+an: Phiếu công thức món ăn: đầu bếp (code) giữ nguyên, chỉ đổi phiếu.
+cf: Hằng số "ẩn" trong code (ví dụ seed hay kích thước ảnh viết cứng) làm config không còn mô tả đủ thí nghiệm.
+see: run, hyperparameter, reproducibility
+
+## random-seed | Random seed | Hạt giống ngẫu nhiên
+aka: seed, set_seed, torch.manual_seed
+lv: 1
+d: Số khởi đầu cho bộ sinh số ngẫu nhiên, quyết định khởi tạo trọng số, thứ tự xáo dữ liệu, dropout, augmentation. Cùng seed (và cùng môi trường) cho kết quả gần như giống nhau. Kết quả giữa các seed có thể chênh nhau đáng kể, nên báo cáo nhiều seed.
+an: Số thứ tự xào bài: cùng số thì ra cùng ván bài.
+ex:
+    import random, numpy as np, torch
+    def set_seed(s):
+        random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
+see: determinism, mean-std, reproducibility
+
+## determinism | Determinism | Tính xác định
+aka: deterministic, use_deterministic_algorithms
+lv: 3
+d: Chạy lại cho kết quả **giống hệt từng bit**. Seed thôi chưa đủ: một số phép GPU (atomic add trong backward của conv, scatter) không xác định. Bật `torch.use_deterministic_algorithms(True)`, `cudnn.benchmark=False`, và seed cho từng worker của DataLoader; đổi lại chậm hơn.
+an: Không chỉ cùng công thức mà còn cùng bếp, cùng nồi, cùng nhiệt độ phòng.
+cf: Khác phiên bản thư viện, khác GPU, khác số worker đều có thể đổi kết quả dù cùng seed. Thực tế, mục tiêu hợp lý là **tái lập được về mặt thống kê** (trung bình nhiều seed gần nhau), không nhất thiết từng bit.
+see: random-seed, reproducibility, cudnn
+
+## reproducibility | Reproducibility | Khả năng tái lập
+aka: reproducible
+lv: 1
+d: Người khác (hoặc chính bạn sau ba tháng) chạy lại và thu được kết quả tương đương. Cần: code có phiên bản, config đầy đủ, chia dữ liệu cố định, seed, phiên bản thư viện (`requirements.txt`), mô tả phần cứng, và báo cáo nhiều seed.
+an: Công thức nấu ăn viết đủ chi tiết để người khác nấu ra món giống bạn.
+see: random-seed, config-file, experiment-tracking
+
+## checkpoint | Checkpoint | Điểm lưu
+aka: checkpoints, best.pt, last.pt, save_strategy
+lv: 1
+d: File lưu trạng thái mô hình (và thường cả optimizer, scheduler, scaler, epoch, metric tốt nhất) tại một thời điểm, để chọn mô hình tốt nhất, tiếp tục train khi bị ngắt, hoặc suy luận. Hay giữ hai bản: `best.pt` (theo validation) và `last.pt` (để resume).
+an: Nút lưu game: chết thì chơi lại từ điểm lưu, không phải từ đầu.
+cf: Đừng nhầm với [[gradient-checkpointing]] (kỹ thuật tiết kiệm bộ nhớ). Trên Colab, lưu checkpoint vào Google Drive, nếu không mất hết khi phiên kết thúc.
+ex:
+    torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                "epoch": epoch, "best": best}, "last.pt")
+see: state-dict, resume-training, early-stopping
+
+## state-dict | state_dict | Từ điển trạng thái
+aka: state_dict, load_state_dict
+lv: 2
+d: Từ điển ánh xạ tên tham số/bộ đệm (ví dụ `layer1.0.conv1.weight`) tới tensor. Cách chuẩn để lưu và nạp mô hình trong PyTorch: lưu `model.state_dict()`, nạp bằng `model.load_state_dict(torch.load(path))` vào mô hình cùng kiến trúc.
+an: Danh sách vị trí từng núm vặn, đủ để vặn lại y hệt trên một bàn điều khiển cùng mẫu.
+cf: Lưu cả đối tượng `torch.save(model)` phụ thuộc vào cấu trúc code lúc lưu, dễ hỏng khi đổi code. Mô hình bọc bởi DDP/`torch.compile` có tiền tố tên (`module.`, `_orig_mod.`) cần bỏ khi nạp. Từ PyTorch 2.6, `torch.load` mặc định `weights_only=True`.
+see: checkpoint, safetensors
+
+## resume-training | Resuming training | Tiếp tục train
+aka: resume, resume_from_checkpoint
+lv: 2
+d: Nạp lại checkpoint (mô hình, optimizer, scheduler, scaler, epoch, trạng thái ngẫu nhiên) để train tiếp đúng như chưa bị ngắt. Hugging Face: `trainer.train(resume_from_checkpoint=True)`.
+an: Đọc tiếp sách từ trang đã đánh dấu, nhớ cả mạch truyện.
+cf: Chỉ nạp trọng số mà không nạp optimizer và scheduler sẽ làm LR quay lại từ đầu (có warmup lại) và mất momentum; đường loss có bậc nhảy ngay sau khi resume.
+see: checkpoint, optimizer-state
+
+## tensorboard | TensorBoard | TensorBoard
+lv: 2
+d: Công cụ trực quan hoá log (loss, metric, LR, histogram trọng số, ảnh) chạy trên trình duyệt. PyTorch ghi bằng `torch.utils.tensorboard.SummaryWriter`; trong Colab mở bằng `%load_ext tensorboard` rồi `%tensorboard --logdir runs`. Hugging Face: `report_to="tensorboard"`.
+an: Bảng điều khiển hiện đồng hồ đo của mọi lần chạy.
+see: experiment-tracking, wandb
+
+## wandb | Weights & Biases | Weights & Biases
+aka: W&B, wandb, Weights and Biases
+lv: 2
+d: Dịch vụ theo dõi thí nghiệm trên đám mây: tự lưu config, đường cong, thông tin hệ thống, so sánh nhiều run, chạy [[hyperparameter-search|sweep]]. Miễn phí cho cá nhân/học thuật. Hugging Face: `report_to="wandb"`.
+an: Sổ thí nghiệm online tự ghi, xem được từ điện thoại.
+cf: Mặc định dữ liệu log được gửi lên máy chủ của dịch vụ; cẩn thận với dữ liệu nhạy cảm. Tắt bằng `report_to="none"` nếu không muốn.
+see: experiment-tracking, tensorboard, mlflow
+
+## mlflow | MLflow | MLflow
+lv: 3
+d: Nền tảng mã nguồn mở để theo dõi thí nghiệm, đóng gói và quản lý phiên bản mô hình (model registry); có thể tự chạy trên máy mình.
+an: Sổ thí nghiệm kiêm kho lưu trữ có đánh số phiên bản, đặt tại nhà.
+see: experiment-tracking, wandb
+
+## hyperparameter-search | Hyperparameter search | Tìm siêu tham số
+aka: hyperparameter tuning, HPO, sweep, Optuna
+lv: 2
+d: Thử có hệ thống nhiều tổ hợp hyperparameter, chọn tổ hợp tốt nhất theo **validation**. Cách làm: [[grid-search]], [[random-search]], tối ưu Bayes (Optuna, TPE), kèm dừng sớm các thử nghiệm kém (ASHA, Hyperband).
+an: Thử nhiều mức lửa và thời gian nướng để tìm ra công thức bánh ngon nhất.
+cf: Ngân sách ít thì ưu tiên tinh chỉnh LR (và weight decay), rồi tới batch size, số epoch. Kết quả tốt nhất trong 50 thử nghiệm vẫn lạc quan trên validation; báo cáo trên test.
+see: grid-search, random-search, validation-set
+
+## grid-search | Grid search | Tìm theo lưới
+lv: 2
+d: Thử **mọi** tổ hợp trên một lưới giá trị cho trước (3 LR × 3 weight decay = 9 run). Dễ hiểu, dễ song song, nhưng số run tăng theo cấp số nhân với số hyperparameter.
+an: Thử tất cả ô trên bàn cờ.
+see: random-search, hyperparameter-search
+
+## random-search | Random search | Tìm ngẫu nhiên
+lv: 2
+d: Lấy mẫu ngẫu nhiên các tổ hợp (LR lấy theo thang log). Bergstra và Bengio (2012) cho thấy thường hiệu quả hơn grid search với cùng số run, vì thường chỉ vài hyperparameter thật sự quan trọng và random thử được nhiều giá trị khác nhau của chúng hơn.
+an: Thả ngẫu nhiên 20 hạt lên bàn cờ thay vì đi từng hàng: phủ được nhiều giá trị của từng chiều hơn.
+ex: lr = 10 ** np.random.uniform(-5, -3)   # lấy mẫu theo thang log
+see: grid-search, hyperparameter-search
+
+## data-versioning | Data versioning | Quản lý phiên bản dữ liệu
+aka: DVC, dataset version
+lv: 3
+d: Ghi lại chính xác phiên bản dữ liệu (và file chia tập) mỗi run dùng, bằng hash, tên phiên bản, hoặc công cụ như DVC, Hugging Face Datasets với revision. Dữ liệu thay đổi mà không ghi lại thì không so sánh được các run.
+an: Đánh số ấn bản cho sách giáo khoa: học sinh dùng bản nào thì ghi rõ.
+see: reproducibility, data-split
+
+## model-card | Model card | Thẻ mô hình
+aka: dataset card, README.md
+lv: 2
+d: Tài liệu đi kèm mô hình (file README trên Hugging Face Hub): dùng cho việc gì, dữ liệu train, cách đánh giá và kết quả, hạn chế, thiên lệch đã biết, giấy phép. "Dataset card" là tài liệu tương tự cho bộ dữ liệu.
+an: Tờ hướng dẫn sử dụng và chống chỉ định kèm hộp thuốc.
+see: license, hf-hub
+
+## license | License | Giấy phép
+aka: Apache-2.0, MIT, AGPL, CC BY-NC
+lv: 2
+d: Điều khoản cho phép dùng, sửa, phân phối mô hình hoặc dữ liệu. Phổ biến: MIT, Apache-2.0 (rất thoáng), CC BY-NC (cấm thương mại), AGPL (phải công khai mã khi cung cấp dịch vụ), các giấy phép riêng của Llama/Gemma có điều kiện. Mô hình fine-tune thường kế thừa ràng buộc của mô hình gốc và dữ liệu.
+an: Hợp đồng thuê: được làm gì, không được làm gì với căn nhà.
+cf: Đồ án học tập thường thoải mái, nhưng nếu định đưa vào sản phẩm thì kiểm tra giấy phép của **cả** mô hình gốc lẫn dữ liệu train.
+see: model-card, pretrained
+
+## hf-hub | Hugging Face Hub | Hugging Face Hub
+aka: Hub, huggingface.co, push_to_hub, from_pretrained
+lv: 1
+d: Kho trực tuyến chứa hàng trăm nghìn mô hình, bộ dữ liệu và ứng dụng demo (Spaces). `from_pretrained("tên/mô-hình")` tải về; `push_to_hub` đăng lên. Mỗi kho là một repo git có lịch sử phiên bản.
+an: "GitHub của mô hình AI".
+cf: Ghim phiên bản (`revision=` một commit cụ thể) nếu cần tái lập chính xác, vì chủ kho có thể cập nhật mô hình. Mô hình gated (Llama, Gemma) cần đồng ý điều khoản và dùng token đăng nhập.
+see: pretrained, model-card, safetensors
+
+## safetensors | safetensors | Định dạng safetensors
+lv: 3
+d: Định dạng lưu tensor an toàn (không chạy mã khi nạp, khác với pickle của `torch.save`) và nạp rất nhanh. Mặc định của Hugging Face (`model.safetensors`).
+an: Hộp đựng hàng chỉ chứa hàng, không thể giấu gì "tự kích hoạt" khi mở.
+cf: Đừng nạp file `.pt`/`.bin` dạng pickle từ nguồn không tin cậy: pickle có thể chạy mã tuỳ ý. Ưu tiên safetensors hoặc `torch.load(..., weights_only=True)`.
+see: state-dict, hf-hub
+
+## onnx | ONNX | ONNX
+aka: TorchScript, torch.export
+lv: 3
+d: Định dạng trung gian mở để xuất mô hình khỏi PyTorch và chạy bằng runtime khác (ONNX Runtime, TensorRT, trên điện thoại, trình duyệt). Thường nhanh hơn khi suy luận và không cần cài PyTorch.
+an: Dịch cuốn sách sang một ngôn ngữ chung để nhiều nước cùng đọc được.
+cf: Một số phép tính hoặc luồng điều khiển động không xuất được; kiểm tra đầu ra của mô hình ONNX so với PyTorch trên vài mẫu (sai số nhỏ là bình thường).
+see: deployment, quantization, latency
+
+## deployment | Deployment | Triển khai
+aka: serving, model serving, inference server, vLLM
+lv: 2
+d: Đưa mô hình vào dùng thật: API (FastAPI), ứng dụng demo (Gradio, Streamlit, Hugging Face Spaces), chạy trên thiết bị, máy chủ suy luận LLM chuyên dụng (vLLM, TGI, llama.cpp, Ollama). Cần tính tới độ trễ, chi phí, bộ nhớ, và giám sát.
+an: Đưa món ăn từ bếp thử nghiệm ra phục vụ khách thật hằng ngày.
+cf: Tiền xử lý lúc triển khai phải **giống hệt** lúc train (resize, chuẩn hoá, tách từ, chat template). Lệch tiền xử lý (training-serving skew) là lỗi triển khai phổ biến nhất.
+see: onnx, latency, model-monitoring
+
+## model-monitoring | Model monitoring | Giám sát mô hình
+lv: 3
+d: Theo dõi mô hình sau khi triển khai: phân phối đầu vào, phân phối dự đoán, độ tin cậy, metric khi có nhãn trễ, độ trễ, lỗi. Phát hiện [[concept-drift]] và [[distribution-shift]] để biết khi nào cần train lại.
+an: Khám sức khoẻ định kỳ cho mô hình sau khi đi làm.
+see: concept-drift, distribution-shift, deployment
+
+## pruning | Pruning | Tỉa mô hình
+aka: weight pruning, sparsity
+lv: 3
+d: Loại bỏ trọng số, nơ-ron, kênh hoặc lớp ít quan trọng (thường theo độ lớn) để mô hình nhỏ và nhanh hơn, thường kèm fine-tune lại một chút. Tỉa có cấu trúc (bỏ cả kênh/lớp) mới tăng tốc rõ trên GPU; tỉa rời rạc từng trọng số chủ yếu giảm dung lượng.
+an: Tỉa cành cây: bỏ cành yếu để cây gọn mà vẫn ra quả.
+see: quantization, knowledge-distillation, l1-regularization
+
+## notebook-vs-script | Notebook vs script | Notebook và script
+aka: Jupyter, .ipynb, notebook
+lv: 1
+d: Notebook (Jupyter, Colab) tốt để khám phá dữ liệu, thử nhanh, trình bày; script `.py` có cấu trúc (như dự án EuroSAT) tốt để chạy lại, so sánh cấu hình, kiểm thử, chạy nền. Cách làm phổ biến: khám phá trong notebook, chuyển phần ổn định sang module, notebook chỉ gọi module.
+an: Giấy nháp và bài làm chép sạch.
+cf: Lỗi kinh điển của notebook: chạy các ô không theo thứ tự, biến cũ còn trong bộ nhớ làm kết quả không tái lập. Trước khi tin kết quả, "Restart and run all".
+see: reproducibility, experiment-tracking

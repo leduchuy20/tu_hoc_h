@@ -1,0 +1,13 @@
+# Bản nhỏ để chạy được trên CPU (máy không có GPU, hoặc để xem quy trình trong ~40 phút).
+# Mô hình 0,75 triệu tham số, 200 bước mỗi epoch. Kết quả kém hơn crnn_base nhưng đủ để thấy mô hình học đọc.
+name: cpu_demo
+model:
+  cnn: [16, 32, 64, 64, 128, 128]
+  hidden: 96
+data:
+  train_per_epoch: 6400
+train:
+  epochs: 24
+  batch_size: 32
+  lr: 2.0e-3
+  eval_max: 1000

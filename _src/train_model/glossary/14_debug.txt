@@ -1,0 +1,83 @@
+# cat: debug | Debug & đọc đường cong | 🩺
+
+## learning-curve | Learning curve | Đường cong học
+aka: loss curve, training curve, train/val curves
+lv: 1
+d: Đồ thị loss (và metric) của train và validation theo step/epoch. Công cụ chẩn đoán quan trọng nhất: cả hai cùng giảm là đang học tốt; train giảm, val tăng là [[overfitting]]; cả hai đứng ở mức cao là [[underfitting]] hoặc lỗi; dao động dữ dội là LR quá lớn. Công cụ "Bác sĩ đường cong loss" của khoá luyện cách đọc.
+an: Biểu đồ nhiệt độ của bệnh nhân: nhìn hình dạng đường là đoán được bệnh.
+cf: Loss train từng batch rất nhiễu; làm mượt (trung bình trượt) trước khi đọc xu hướng. Loss train thường được tính **trong lúc** mô hình đang đổi (và có dropout, augmentation), nên không so trực tiếp từng điểm với val loss.
+see: overfitting, underfitting, plateau, loss-spike
+
+## sanity-check | Sanity check | Kiểm tra tỉnh táo
+aka: sanity checks, smoke test
+lv: 1
+d: Những phép thử nhanh trước khi train thật: nhìn ảnh/văn bản và nhãn của một batch sau toàn bộ tiền xử lý; kiểm tra [[initial-loss]]; [[overfit-one-batch]]; chạy thử 1 epoch với dữ liệu tí hon; kiểm tra không có mẫu trùng giữa các tập. Dự án EuroSAT có script `sanity_check.py`.
+an: Kiểm tra lốp, dầu, phanh trước chuyến đi xa.
+cf: Mười phút sanity check tiết kiệm được nhiều giờ train "âm thầm hỏng".
+see: initial-loss, overfit-one-batch, eda
+
+## initial-loss | Initial loss check | Kiểm tra loss ban đầu
+aka: loss at initialization, ln(C)
+lv: 2
+d: Trước khi train, mô hình khởi tạo ngẫu nhiên phải đoán gần như đều, nên cross-entropy ban đầu ≈ ln(C): 10 lớp ≈ 2,30; 2 lớp ≈ 0,69; LLM với từ điển V ≈ ln(V) (nhưng mô hình pretrained thì thấp hơn nhiều). Lệch xa con số này báo hiệu sai ở khởi tạo, nhãn, hoặc loss.
+an: Cân phải chỉ số 0 trước khi đặt đồ lên.
+cf: Loss ban đầu quá lớn (ví dụ 30) thường do logits khởi tạo quá lớn hoặc đầu vào chưa chuẩn hoá; quá nhỏ gần 0 thì nghi rò rỉ nhãn vào đầu vào.
+see: cross-entropy, sanity-check, initialization
+
+## overfit-one-batch | Overfit a single batch | Học thuộc một batch
+aka: overfit one batch, single batch test
+lv: 1
+d: Lấy một batch nhỏ cố định (ví dụ 8–32 mẫu), train lặp lại trên chính nó vài trăm bước, tắt augmentation và regularization. Loss phải về gần 0, accuracy 100%. Nếu không, gần như chắc chắn có lỗi: nhãn lệch với đầu vào, quên `zero_grad`, LR sai, tham số không nằm trong optimizer, đầu ra sai shape.
+an: Kiểm tra học sinh có học thuộc được một trang không, trước khi giao cả cuốn sách.
+cf: Vượt qua bài thử này chưa chứng minh pipeline đúng (rò rỉ dữ liệu vẫn có thể có), nhưng **không** vượt qua thì chắc chắn sai.
+ex:
+    xb, yb = next(iter(train_loader))
+    for i in range(300):
+        opt.zero_grad(); loss = loss_fn(model(xb), yb); loss.backward(); opt.step()
+    print(loss.item())   # phải gần 0
+see: sanity-check, underfitting, silent-bug
+
+## nan-loss | NaN loss | Loss bằng NaN
+aka: NaN, loss is nan, inf loss
+lv: 1
+d: Loss trở thành NaN (không phải số) hoặc inf, và mô hình hỏng từ đó. Nguyên nhân thường gặp: LR quá lớn, dữ liệu chứa NaN/inf, chia cho 0, log(0) khi tự tính loss, tràn số fp16, thiếu [[gradient-clipping]].
+an: Đồng hồ báo "lỗi" thay vì một con số: phải dừng xe kiểm tra ngay.
+cf: Tìm nguyên nhân: kiểm tra `torch.isfinite(x).all()` trên dữ liệu; giảm LR 10 lần; chạy fp32; bật `torch.autograd.set_detect_anomaly(True)` (chậm) để biết phép tính đầu tiên sinh NaN. Một khi đã NaN, tham số hỏng hết, phải nạp lại checkpoint.
+see: divergence, overflow-underflow, gradient-clipping
+
+## loss-spike | Loss spike | Loss tăng đột ngột
+lv: 2
+d: Loss đột ngột vọt lên rồi (có thể) giảm lại. Nguyên nhân: một batch bất thường (dữ liệu lỗi, chuỗi rất dài), LR quá cao, gradient bùng nổ, mở băng backbone với LR lớn, thiếu warmup sau khi resume.
+an: Xe đang chạy êm thì vấp ổ gà.
+cf: Một vài gai nhỏ trong train LLM là thường gặp; gai lớn lặp lại thì giảm LR, bật gradient clipping, tìm và kiểm tra batch gây ra gai.
+see: gradient-norm, gradient-clipping, learning-curve
+
+## plateau | Plateau | Cao nguyên (chững lại)
+aka: stuck loss, loss not decreasing
+lv: 1
+d: Loss đứng yên một khoảng dài. Có thể do LR quá nhỏ (đi quá chậm), quá lớn (nhảy qua lại quanh đáy), vùng phẳng của địa hình loss, hoặc mô hình đã học hết những gì dữ liệu cho phép.
+an: Leo lên một cao nguyên bằng phẳng: đi mãi mà độ cao không đổi.
+cf: Loss đứng yên **ngay từ đầu** (không giảm chút nào) gần như luôn là lỗi code, không phải plateau. Thử [[overfit-one-batch]].
+see: reduce-lr-on-plateau, convergence, learning-rate
+
+## silent-bug | Silent bug | Lỗi âm thầm
+aka: silent failure
+lv: 2
+d: Lỗi không gây báo lỗi mà chỉ làm kết quả kém đi hoặc đẹp giả: nhãn bị xáo lệch khỏi ảnh, augmentation áp cả cho tập test, quên `model.eval()`, broadcasting sai shape, softmax hai lần, dùng nhầm mean/std, chuẩn hoá trên toàn bộ dữ liệu. Karpathy gọi đây là đặc trưng của train mạng nơ-ron.
+an: Đồng hồ chạy chậm 5 phút: không kêu, không báo, chỉ làm bạn trễ mọi cuộc hẹn.
+cf: Phòng tránh: kiểm thử từng bước nhỏ, assert shape, nhìn dữ liệu ở **đầu vào thật của mô hình** (sau mọi biến đổi), so với baseline đơn giản.
+see: sanity-check, overfit-one-batch, broadcasting
+
+## unit-test | Unit test | Kiểm thử đơn vị
+aka: pytest, tests
+lv: 2
+d: Đoạn code nhỏ tự động kiểm tra từng phần: hàm chia tập không có giao nhau, shape đầu ra đúng, loss giảm sau vài bước trên dữ liệu giả, lưu rồi nạp checkpoint cho cùng kết quả. Chạy bằng `pytest`; dự án EuroSAT có thư mục `tests/`.
+an: Kiểm tra từng linh kiện trước khi lắp cả chiếc máy.
+see: sanity-check, silent-bug
+
+## training-recipe | Recipe for training neural networks | Công thức train mạng nơ-ron
+aka: Karpathy recipe
+lv: 1
+d: Quy trình do Andrej Karpathy đúc kết (2019): (1) hiểu kỹ dữ liệu, (2) dựng khung train–đánh giá đầu-cuối với baseline đơn giản và kiểm tra tỉnh táo, (3) cho mô hình đủ lớn để overfit, (4) regularize để giảm overfit, (5) tinh chỉnh hyperparameter, (6) vắt kiệt phần còn lại (ensemble, train lâu hơn). Tinh thần: đi từng bước nhỏ, kiểm chứng từng bước.
+an: Xây nhà từ móng lên, nghiệm thu từng tầng, thay vì dựng cả toà rồi mới kiểm tra.
+see: sanity-check, baseline, overfitting

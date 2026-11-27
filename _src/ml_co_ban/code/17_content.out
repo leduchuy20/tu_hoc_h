@@ -1,0 +1,6 @@
+An: trọng số theo thể loại [ 1.83 -0.7   0.    0.7 ], bias 2.96
+   dự đoán: {'Mùa thu Hà Nội': 2.96, 'Hài hước học đường': 2.26, 'Chiến binh robot': 5.48}
+Bình: trọng số theo thể loại [ 0.    1.15  0.48 -1.55], bias 3.32
+   dự đoán: {'Siêu anh hùng': 4.47, 'Chiến binh robot': 1.77}
+Chi: trọng số theo thể loại [-1.02 -0.3   1.02 -0.91], bias 3.38
+   dự đoán: {'Phi vụ cười': 3.08, 'Du hành sao Hoả': 2.47}

@@ -1,0 +1,4 @@
+w = [-6.812  1.54 ] | loss = 0.260 | ngưỡng 0.5 tại 4.42 giờ
+scikit-learn: b = -6.599, w = 1.530
+xác suất đỗ khi ôn 3 / 5 giờ: [0.101 0.709]
+chữ số 0 vs 1, accuracy test: 1.0

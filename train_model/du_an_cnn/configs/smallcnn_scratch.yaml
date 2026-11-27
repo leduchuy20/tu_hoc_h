@@ -1,0 +1,15 @@
+# Baseline: CNN nhỏ train TỪ ĐẦU (không pretrained). Mốc để biết transfer learning giúp được bao nhiêu.
+name: smallcnn_scratch
+data:
+  img_size: 64          # ảnh EuroSAT gốc 64×64
+model:
+  arch: smallcnn
+  pretrained: false
+train:
+  epochs: 20
+  freeze_epochs: 0
+  batch_size: 128
+  lr: 3.0e-3
+  head_lr_mult: 1.0
+  weight_decay: 1.0e-4
+  patience: 5

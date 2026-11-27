@@ -1,0 +1,29 @@
+icon: 🎓
+t: Logistic regression
+s: Đầu ra là xác suất: một mô hình tuyến tính với hàm sigmoid và hàm mất mát cross-entropy
+pg: 165-179
+secs: Mục 14.1–14.7: ví dụ số giờ ôn thi, hàm sigmoid và tanh, xây dựng hàm mất mát bằng MLE, tối ưu bằng SGD, weight decay, ví dụ hai chiều, ranh giới tuyến tính, các cách mở rộng cho bài toán nhiều lớp (one-vs-one, phân tầng, binary coding, one-vs-rest).
+fx: Mô hình | p(y = 1 | x) = σ(wᵀx), σ(z) = 1 / (1 + e<sup>−z</sup>)
+fx: Đạo hàm sigmoid | σ′(z) = σ(z)(1 − σ(z))
+fx: Hàm mất mát (cross-entropy nhị phân) | J(w) = −Σ<sub>i</sub> [y<sub>i</sub> log z<sub>i</sub> + (1 − y<sub>i</sub>) log(1 − z<sub>i</sub>)], z<sub>i</sub> = σ(wᵀx<sub>i</sub>)
+fx: Gradient cho một điểm (SGD) | ∇J = (z<sub>i</sub> − y<sub>i</sub>)x<sub>i</sub>
+q: Đầu ra của logistic regression nằm trong khoảng nào? || (−∞, +∞) || *(0, 1), đọc được như xác suất của lớp 1 || {−1, 1} || [0, 100] || Hàm sigmoid nén mọi số thực vào khoảng (0, 1).
+q: Ranh giới quyết định với ngưỡng 0,5 của logistic regression có dạng gì? || Đường cong bậc hai || *Siêu phẳng wᵀx = 0, tức là tuyến tính || Hình tròn || Tuỳ dữ liệu || σ(wᵀx) = 0,5 khi và chỉ khi wᵀx = 0.
+q: Hàm mất mát cross-entropy xuất phát từ đâu? || Được chọn ngẫu nhiên || *Từ maximum likelihood: coi mỗi nhãn là biến Bernoulli với xác suất σ(wᵀx) rồi lấy âm log-likelihood || Từ khoảng cách Euclid || Từ hàm sgn || Đây là MLE đã học ở Bài 4.
+q: Gradient (z − y)x có ý nghĩa gì? || Luôn bằng 0 || *Cập nhật tỉ lệ với mức sai của xác suất dự đoán: đoán càng lệch, bước sửa càng lớn || Chỉ cập nhật khi đoán sai hoàn toàn || Giống hệt linear regression về mọi mặt || Cùng dạng với gradient của linear regression, chỉ khác z = σ(wᵀx).
+q: Trong one-vs-rest với C lớp, ta huấn luyện bao nhiêu bộ phân loại nhị phân? || 1 || *C bộ, mỗi bộ tách một lớp khỏi tất cả các lớp còn lại || C(C − 1)/2 bộ || 2C bộ || One-vs-one mới cần C(C − 1)/2 bộ.
+---
+<p class="lead">Linear regression cho ra số thực bất kỳ, perceptron cho ra ±1 cứng nhắc. Logistic regression đứng giữa: vẫn dùng wᵀx, nhưng cho qua hàm sigmoid để được một xác suất. Dù tên có chữ “regression”, đây là mô hình <b>phân loại</b>.</p>
+<h3>1. Mô hình</h3>
+<p>Ví dụ trong sách: biết số giờ ôn thi, dự đoán sinh viên đỗ hay trượt. Quan hệ không phải là đường thẳng (ôn thêm 1 giờ khi đã 7 giờ ít tác dụng hơn khi mới 3 giờ), mà là một đường cong chữ S từ 0 lên 1. Kéo w và b để khớp bằng tay, rồi bấm Huấn luyện:</p>
+<div class="wg" data-wg="logreg1d"></div>
+<p>w điều khiển độ dốc của chữ S (w lớn: chuyển gần như đột ngột), b dời chữ S sang trái phải. Ngưỡng quyết định là x = −b/w.</p>
+<h3>2. Hàm mất mát từ maximum likelihood</h3>
+<p>Coi nhãn y<sub>i</sub> là biến Bernoulli với xác suất z<sub>i</sub> = σ(wᵀx<sub>i</sub>). Xác suất của nhãn y<sub>i</sub> viết gọn là z<sub>i</sub><sup>y<sub>i</sub></sup>(1 − z<sub>i</sub>)<sup>1 − y<sub>i</sub></sup>. Lấy log và đổi dấu, cộng trên mọi điểm, ta được cross-entropy. Nhờ đạo hàm gọn của sigmoid, gradient cho một điểm rút gọn thành (z<sub>i</sub> − y<sub>i</sub>)x<sub>i</sub>: cùng dạng với linear regression. Hàm mất mát này lồi theo w nên gradient descent không bị kẹt ở cực tiểu cục bộ.</p>
+<p>Khi dữ liệu tách được hoàn toàn, có thể tăng ‖w‖ mãi để loss tiến về 0. Thêm <b>weight decay</b> λ‖w‖² vào loss để giữ w hữu hạn.</p>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:14_logreg.py}}</pre>
+<pre class="code out">{{OUT:14_logreg.py}}</pre>
+<p>SGD tự viết và scikit-learn cho tham số gần nhau. Với mô hình này, ôn 3 giờ có xác suất đỗ khoảng 10%, ôn 5 giờ khoảng 71%; ngưỡng 50% ở 4,42 giờ. Phần cuối áp dụng ngay cho ảnh: phân biệt chữ số 0 và 1 từ 64 pixel.</p>
+<h3>4. Nhiều lớp</h3>
+<p>Có nhiều cách ghép các bộ phân loại nhị phân cho C lớp: <b>one-vs-one</b> (mỗi cặp lớp một bộ, bỏ phiếu), <b>phân tầng</b> (cây các quyết định nhị phân), <b>binary coding</b> (mã hoá chỉ số lớp thành bit) và <b>one-vs-rest</b> (mỗi lớp một bộ, chọn lớp có xác suất cao nhất). Cách gọn gàng nhất là thay sigmoid bằng softmax: bài sau.</p>

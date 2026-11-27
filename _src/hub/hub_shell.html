@@ -248,7 +248,22 @@ const COURSES = [
     desc: "Giải thích dễ hiểu, kể chuyện, giọng nói, giảng bài cuốn hút, trò chuyện hằng ngày · phòng luyện nói, phân tích bài nói, thử thách 30 ngày",
     file: "noi_chuyen/noi_chuyen.html", list: CH.ncc, href: id => "noi_chuyen/noi_chuyen.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
     read() { const q = get("ncc:quiz", {}), ch = get("ncc:ch", {}) || {}, rm = get("ncc:room", []) || [], done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("ncc:last", null);
-      return { done, last: l === null ? null : String(l), extra: ["Thử thách: " + Object.keys(ch.done || {}).length + "/30 ngày", "Phòng luyện nói: " + rm.length + " lượt"] }; } }
+      return { done, last: l === null ? null : String(l), extra: ["Thử thách: " + Object.keys(ch.done || {}).length + "/30 ngày", "Phòng luyện nói: " + rm.length + " lượt"] }; } },
+  { id: "atd", group: "Kỹ năng", icon: "🤖", c: "#0f766e", name: "Agent & tự động hoá",
+    desc: "Việc nào đáng tự động hoá, giao việc cho agent, Apps Script / n8n / Python, vòng lặp tool use, MCP, prompt injection · mô phỏng agent, thiết kế workflow, kiểm tra an toàn",
+    file: "agent_tu_dong/agent_tu_dong.html", list: CH.atd, href: id => "agent_tu_dong/agent_tu_dong.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("atd:quiz", {}), sd = get("atd:simdone", {}) || {}, fl = get("atd:flows", []) || [], done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("atd:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Mô phỏng: " + Object.keys(sd).length + "/4 tình huống", "Workflow đã lưu: " + fl.length] }; } },
+  { id: "trm", group: "Kỹ năng", icon: "🏋️", c: "#1d4ed8", name: "Train model",
+    desc: "PyTorch từ vòng lặp đầu tiên, dữ liệu & đánh giá, debug, tiết kiệm VRAM, fine-tune PhoBERT, LoRA/QLoRA cho LLM trên Colab/Kaggle · mô phỏng gradient, bác sĩ loss, máy tính VRAM, sinh script",
+    file: "train_model/train_model.html", list: CH.trm, href: id => "train_model/train_model.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("trm:quiz", {}), dc = get("trm:doc", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("trm:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Bác sĩ loss: " + Object.values(dc).filter(Boolean).length + "/10 ca", "Script đã sinh: " + (get("trm:gens", 0) || 0), "Dự án EuroSAT: " + Object.values((get("trm:proj", {}) || {}).steps || {}).filter(Boolean).length + "/8 bước", "Dự án OCR: " + Object.values((get("trm:ocr", {}) || {}).steps || {}).filter(Boolean).length + "/10 bước", "Thuật ngữ đã thuộc: " + (((get("trm:gl", {}) || {}).kn) || 0) + "/" + (((get("trm:gl", {}) || {}).tot) || 484)] }; } },
+  { id: "mlcb", group: "Kỹ năng", icon: "📘", c: "#0f766e", name: "Machine Learning cơ bản",
+    desc: "Khoá đồng hành cuốn sách của Vũ Hữu Tiệp (29 chương): toán nền tảng, KNN, K-means, Naive Bayes, gradient descent, logistic/softmax, MLP, hệ gợi ý, SVD/PCA/LDA, tối ưu lồi, SVM · mỗi bài có widget tương tác, code NumPy/scikit-learn đã chạy, quiz và số trang cần đọc",
+    file: "ml_co_ban/ml_co_ban.html", list: CH.mlcb, href: id => "ml_co_ban/ml_co_ban.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("mlcb:quiz", {}) || {}, rd = get("mlcb:read", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("mlcb:last", null);
+      return { done, last: l === null ? null : String(l), extra: ["Đã đọc sách: " + Object.values(rd).filter(Boolean).length + "/29 chương"] }; } }
 ];
 function tlRead(P, quizTotal) {
   const srs = get(P + "srs", {}), t = dayNum(), notes = get(P + "notes", {});
@@ -351,7 +366,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {

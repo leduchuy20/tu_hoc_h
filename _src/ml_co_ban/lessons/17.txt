@@ -1,0 +1,31 @@
+icon: 🎬
+t: Content-based recommendation
+s: Gợi ý dựa trên đặc điểm của sản phẩm: mỗi user một mô hình hồi quy nhỏ
+pg: 214-224
+secs: Mục 17.1–17.5: hiện tượng long tail, hai nhóm hệ gợi ý, utility matrix, item profile, hàm mất mát cho từng user, ví dụ trên MovieLens 100k, đánh giá bằng RMSE.
+fx: Dự đoán của user n cho item m | ŷ<sub>mn</sub> = x<sub>m</sub>ᵀw<sub>n</sub> + b<sub>n</sub>, x<sub>m</sub> là item profile
+fx: Hàm mất mát cho user n (chỉ trên các item n đã đánh giá) | L<sub>n</sub> = (1 / 2s<sub>n</sub>) Σ<sub>m: r<sub>mn</sub>=1</sub> (x<sub>m</sub>ᵀw<sub>n</sub> + b<sub>n</sub> − y<sub>mn</sub>)² + (λ / 2s<sub>n</sub>)‖w<sub>n</sub>‖²
+fx: RMSE | √( (1/|T|) Σ<sub>(m,n)∈T</sub> (ŷ<sub>mn</sub> − y<sub>mn</sub>)² )
+q: Hệ gợi ý content-based dựa vào điều gì? || Đánh giá của những user giống mình || *Đặc điểm (profile) của từng item, kết hợp với các đánh giá của chính user đó || Độ phổ biến của item || Thứ tự thêm item vào hệ thống || Collaborative filtering mới dựa vào user khác.
+q: Ma trận utility thường có đặc điểm gì? || Đầy đủ mọi ô || *Rất thưa: mỗi user chỉ đánh giá một phần rất nhỏ các item || Chỉ có giá trị 0 và 1 || Đối xứng || Nhiệm vụ của hệ gợi ý chính là điền các ô còn thiếu.
+q: Với content-based như trong sách, ta huấn luyện bao nhiêu mô hình? || Một mô hình chung cho mọi user || *Mỗi user một mô hình (một vector w và bias b riêng) || Mỗi item một mô hình || Một mô hình cho mỗi cặp user–item || Bài toán tách thành nhiều bài linear regression nhỏ độc lập.
+q: Nhược điểm chính của content-based là gì? || Không gợi ý được item mới || *Cần xây được item profile tốt, và chỉ gợi ý những thứ giống cái user đã thích, ít khám phá điều mới || Không dùng được regularization || Không xử lý được user mới || Item mới lại là điểm mạnh: có profile là gợi ý được ngay.
+q: Hiện tượng long tail nói gì? || Chỉ vài sản phẩm bán được || *Rất nhiều sản phẩm ít phổ biến, cộng lại chiếm phần đáng kể; cửa hàng trực tuyến cần hệ gợi ý để đưa chúng tới đúng người || User thường đánh giá nhiều sản phẩm || Dữ liệu luôn cân bằng || Cửa hàng truyền thống chỉ bày được các sản phẩm phổ biến.
+---
+<p class="lead">Phần V chuyển sang một bài toán rất thực tế: <b>gợi ý</b> (recommendation). Ta có ma trận đánh giá rất thưa giữa user và item, và muốn đoán các ô còn trống. Chương 17 dùng cách trực quan nhất: dựa vào đặc điểm của item.</p>
+<h3>1. Bối cảnh</h3>
+<p>Cửa hàng truyền thống chỉ bày được những thứ bán chạy; cửa hàng trực tuyến có cả “đuôi dài” sản phẩm ít người biết. Hệ gợi ý giúp từng người tìm ra món hợp với mình trong đuôi dài đó. Có hai hướng chính:</p>
+<ul><li><b>Content-based</b>: dựa trên đặc điểm của item (thể loại phim, diễn viên, từ khoá…).</li><li><b>Collaborative filtering</b>: dựa trên hành vi của những user khác (hai bài tiếp theo).</li></ul>
+<p>Dữ liệu là <b>utility matrix</b>: hàng là item, cột là user (theo cách viết của sách), mỗi ô là điểm đánh giá hoặc để trống. Đánh giá có thể là số sao (tường minh) hoặc suy ra từ hành vi như số lần xem, có mua hay không (ngầm định).</p>
+<h3>2. Mô hình</h3>
+<p>Mỗi item m được mô tả bằng một vector đặc trưng x<sub>m</sub> (item profile), ví dụ one-hot thể loại hoặc TF-IDF của mô tả. Với mỗi user, ta khớp một mô hình linear regression (có ridge) từ x<sub>m</sub> ra điểm số, chỉ dùng các item user đó đã đánh giá. Trọng số học được chính là “gu” của user. Hãy tự chấm vài phim:</p>
+<div class="wg" data-wg="contentrec"></div>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:17_content.py}}</pre>
+<pre class="code out">{{OUT:17_content.py}}</pre>
+<p>An thích hành động và viễn tưởng, ghét hài; dự đoán “Chiến binh robot” vượt quá 5 nên khi dùng thật phải cắt về khoảng hợp lệ. Bình chưa chấm phim hành động nào nên trọng số hành động bằng 0 (ridge kéo nó về 0): “Siêu anh hùng” được đoán cao chỉ nhờ yếu tố hài, còn “Chiến binh robot” thấp vì Bình không thích viễn tưởng. Sách làm thí nghiệm tương tự trên bộ MovieLens 100k (dùng TF-IDF của thể loại) và đánh giá bằng RMSE trên tập test.</p>
+<h3>4. Ưu và nhược điểm</h3>
+<ul>
+<li><b>Ưu</b>: gợi ý được item mới ngay khi có profile; mỗi user độc lập nên dễ giải thích.</li>
+<li><b>Nhược</b>: cần xây profile (tốn công, không phải lúc nào cũng có); không tận dụng được thông tin từ user khác; có xu hướng gợi ý mãi những thứ giống nhau.</li>
+</ul>

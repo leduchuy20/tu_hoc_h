@@ -1,0 +1,7 @@
+# Ablation 2: chỉ train trên 2 họ font DejaVu (như khi không tải thêm font).
+# Câu hỏi: đa dạng font quan trọng thế nào với font chưa thấy (tập test)?
+name: crnn_fewfonts
+fonts:
+  only_families: ["DejaVu"]
+train:
+  epochs: 20

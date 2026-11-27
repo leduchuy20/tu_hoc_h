@@ -1,0 +1,8 @@
+k =  2: giữ 28.5% phương sai | sai số khôi phục TB 858.9
+k = 10: giữ 73.8% phương sai | sai số khôi phục TB 314.5
+k = 30: giữ 95.9% phương sai | sai số khôi phục TB 49.2
+scikit-learn, tỉ lệ phương sai 10 thành phần: 0.738
+PCA tự viết khớp scikit-learn (sai khác dấu): True
+KNN trên 64 chiều, 5-fold accuracy: 0.967
+KNN trên 20 chiều, 5-fold accuracy: 0.961
+KNN trên  5 chiều, 5-fold accuracy: 0.884

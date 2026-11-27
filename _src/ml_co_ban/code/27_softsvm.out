@@ -1,0 +1,4 @@
+C =   0.01: lề 1/‖w‖ = 1.644 |  98 support vectors | Σξ =  59.03 | accuracy 0.875
+C =      1: lề 1/‖w‖ = 0.507 |  39 support vectors | Σξ =  34.11 | accuracy 0.875
+C =    100: lề 1/‖w‖ = 0.336 |  34 support vectors | Σξ =  33.64 | accuracy 0.875
+hinge loss + GD: w = [1.406 1.38 ] b = -1.84 | scikit-learn: [1.407 1.382] -1.844

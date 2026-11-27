@@ -1,0 +1,27 @@
+icon: 🖼️
+t: Singular value decomposition
+s: Phân tích mọi ma trận thành xoay – co giãn – xoay, và xấp xỉ rank thấp tốt nhất
+pg: 246-253
+secs: Mục 20.1–20.4: nhắc lại trị riêng và chéo hoá, phát biểu SVD, quan hệ với trị riêng của AᵀA và AAᵀ, compact SVD, truncated SVD, xấp xỉ rank k tốt nhất, ứng dụng nén ảnh.
+fx: SVD | A<sub>m×n</sub> = UΣVᵀ, U (m×m) và V (n×n) trực giao, Σ đường chéo với σ₁ ≥ σ₂ ≥ … ≥ 0
+fx: Liên hệ trị riêng | AᵀA = VΣᵀΣVᵀ ⇒ σ<sub>i</sub>² là trị riêng của AᵀA, cột của V là vector riêng
+fx: Truncated SVD | A<sub>k</sub> = Σ<sub>i=1..k</sub> σ<sub>i</sub>u<sub>i</sub>v<sub>i</sub>ᵀ
+fx: Sai số của xấp xỉ rank k | ‖A − A<sub>k</sub>‖<sub>F</sub>² = Σ<sub>i&gt;k</sub> σ<sub>i</sub>²
+q: SVD áp dụng được cho loại ma trận nào? || Chỉ ma trận vuông || *Mọi ma trận thực, kể cả không vuông || Chỉ ma trận đối xứng || Chỉ ma trận khả nghịch || Khác với chéo hoá bằng trị riêng, vốn đòi hỏi ma trận vuông.
+q: Singular value σᵢ liên hệ với AᵀA thế nào? || σᵢ là trị riêng của AᵀA || *σᵢ² là trị riêng của AᵀA || σᵢ = vết của AᵀA || Không liên hệ || Vì AᵀA = VΣᵀΣVᵀ; code mẫu kiểm tra điều này bằng số.
+q: Lưu xấp xỉ rank k của ảnh m×n cần bao nhiêu số? || mn || *k(m + n + 1) || k² || mnk || k vector u (m số), k vector v (n số) và k singular value.
+q: Định lý Eckart–Young khẳng định điều gì? || SVD là duy nhất || *Trong mọi ma trận rank không quá k, truncated SVD A_k gần A nhất (theo chuẩn Frobenius) || Mọi singular value đều dương || Ma trận rank thấp luôn khả nghịch || Đây là cơ sở cho nén ảnh và cho PCA (bài sau).
+q: Ma trận rank r có bao nhiêu singular value khác 0? || m || *r || n || min(m, n) luôn khác 0 || Compact SVD chỉ giữ r thành phần này.
+---
+<p class="lead">Phần VI nói về <b>giảm chiều dữ liệu</b>. Công cụ nền tảng là SVD: mọi ma trận đều viết được thành tích của một phép xoay, một phép co giãn theo các trục và một phép xoay khác.</p>
+<h3>1. Phát biểu</h3>
+<p>Với ma trận A bất kỳ, tồn tại U, V trực giao và Σ “đường chéo” (không nhất thiết vuông) sao cho A = UΣVᵀ. Các σ<sub>i</sub> trên đường chéo gọi là singular value, luôn không âm và xếp giảm dần. Vì AᵀA = VΣᵀΣVᵀ, các cột của V là vector riêng của AᵀA và σ<sub>i</sub>² là trị riêng tương ứng; tương tự các cột của U là vector riêng của AAᵀ.</p>
+<p>Nhìn theo tổng: A = Σ σ<sub>i</sub>u<sub>i</sub>v<sub>i</sub>ᵀ, tức tổng của các ma trận rank 1, thành phần quan trọng nhất đi trước.</p>
+<h3>2. Compact và truncated SVD</h3>
+<ul><li><b>Compact SVD</b>: chỉ giữ r thành phần có σ &gt; 0 (r là rank). Không mất thông tin.</li><li><b>Truncated SVD</b>: chỉ giữ k &lt; r thành phần đầu. Mất thông tin, nhưng là xấp xỉ rank k <b>tốt nhất</b>, và sai số bằng đúng tổng bình phương các σ bị bỏ.</li></ul>
+<div class="wg" data-wg="svdimg"></div>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:20_svd.py}}</pre>
+<pre class="code out">{{OUT:20_svd.py}}</pre>
+<p>Ảnh 427×640 chỉ cần 50 thành phần (gần 20% số liệu) để giữ 98,9% “năng lượng” và sai số tương đối khoảng 10%. Trong thực tế nén ảnh có những cách tốt hơn (JPEG), nhưng ví dụ này cho thấy rõ cấu trúc rank thấp của dữ liệu tự nhiên.</p>
+<p class="now"><b>Liên hệ:</b> matrix factorization ở Bài 19 chính là tìm xấp xỉ rank thấp khi ma trận có ô khuyết (nên không dùng SVD trực tiếp được). LoRA trong <a href="../train_model/train_model.html#/l/13">Train model, Bài 14</a> cũng dựa trên giả định cập nhật trọng số có rank thấp.</p>

@@ -1,0 +1,24 @@
+# Mẫu cho DỮ LIỆU CỦA BẠN (ví dụ ảnh hoá file mã độc): mỗi lớp là một thư mục con.
+#   my_images/
+#     Adialer.C/*.png
+#     Agent.FYI/*.png
+#     ...
+name: my_folder_ft
+data:
+  source: folder
+  folder: my_images
+  img_size: 224
+  hflip: false          # lật / xoay có thể phá cấu trúc theo hàng byte → tắt
+  vflip: false
+  rotate90: false
+  check_duplicates: true  # báo ảnh trùng nội dung nằm ở hai tập khác nhau
+model:
+  arch: resnet18
+  pretrained: true
+train:
+  epochs: 15
+  freeze_epochs: 2
+  batch_size: 64
+  lr: 3.0e-4
+  class_weights: true   # dữ liệu mã độc thường mất cân bằng giữa các họ
+  patience: 4

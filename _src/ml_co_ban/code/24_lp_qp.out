@@ -1,0 +1,7 @@
+LP: x = [6. 4.] | lãi lớn nhất = 38.0
+   đỉnh (0, 0): lãi 0
+   đỉnh (8, 0): lãi 24
+   đỉnh (6, 4): lãi 38
+   đỉnh (3, 5): lãi 34
+   đỉnh (0, 5): lãi 25
+QP: hình chiếu của [2.  0.5] lên hình vuông = [1.  0.5] | khoảng cách² = 1.0

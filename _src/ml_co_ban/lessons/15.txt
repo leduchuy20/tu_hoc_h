@@ -1,0 +1,27 @@
+icon: 🎨
+t: Softmax regression
+s: Mở rộng logistic regression cho nhiều lớp: softmax và cross-entropy
+pg: 180-192
+secs: Mục 15.1–15.5: hàm softmax và phiên bản ổn định số học, cross-entropy giữa hai phân phối, xây dựng và tối ưu hàm mất mát, ví dụ trên Python, liên hệ với logistic regression, ranh giới tuyến tính.
+fx: Softmax | a<sub>i</sub> = exp(z<sub>i</sub>) / Σ<sub>j</sub> exp(z<sub>j</sub>), với z = Wᵀx
+fx: Bản ổn định số học | softmax(z) = softmax(z − max<sub>j</sub> z<sub>j</sub>)
+fx: Cross-entropy giữa nhãn one-hot y và dự đoán a | H(y, a) = −Σ<sub>i</sub> y<sub>i</sub> log a<sub>i</sub> = −log a<sub>đúng</sub>
+fx: Gradient | ∇<sub>W</sub>J = x(a − y)ᵀ cho một điểm; X(A − Y)ᵀ cho cả tập (dạng cột như trong sách)
+q: Softmax biến vector z thành gì? || Vector nhị phân || *Vector các số dương có tổng bằng 1, giữ nguyên thứ tự lớn nhỏ của z || Một số thực duy nhất || Vector chuẩn hoá có độ dài 1 || Có thể đọc như phân phối xác suất trên các lớp.
+q: Vì sao trừ max(z) trước khi tính exp? || Để tăng accuracy || *Để tránh tràn số khi z lớn; kết quả softmax không đổi vì tử và mẫu cùng nhân với một hằng số || Để có số âm || Để đạo hàm bằng 0 || exp(1001) vượt quá giới hạn số thực, còn exp(−2) thì không.
+q: Với C = 2 lớp, softmax regression tương đương với mô hình nào? || KNN || *Logistic regression || Perceptron || Linear regression || softmax với hai lớp chỉ phụ thuộc vào hiệu z₁ − z₂, cho ra đúng hàm sigmoid.
+q: Ranh giới giữa hai lớp trong softmax regression có dạng gì? || Đường cong tuỳ ý || *Tuyến tính: nơi hai logit bằng nhau, (wᵢ − wⱼ)ᵀx = 0 || Hình tròn || Không xác định || Vì vậy softmax regression không giải được XOR.
+q: Mô hình dự đoán xác suất 0,7 cho lớp đúng. Cross-entropy của điểm này bằng? || 0,7 || *−log 0,7 ≈ 0,357 || 0,3 || 1 − 0,7² || Với nhãn one-hot, cross-entropy chỉ còn −log của xác suất lớp đúng.
+---
+<p class="lead">Với C lớp, mỗi lớp có một vector trọng số w<sub>i</sub> và một “điểm số” (logit) z<sub>i</sub> = w<sub>i</sub>ᵀx. Softmax biến các điểm số thành phân phối xác suất; cross-entropy đo phân phối đó lệch bao xa so với nhãn đúng.</p>
+<h3>1. Hàm softmax</h3>
+<p>Lấy exp để mọi điểm số thành số dương, rồi chia cho tổng để chúng cộng lại bằng 1. Logit lớn hơn thì xác suất lớn hơn, và cộng cùng một hằng số vào mọi logit không làm thay đổi gì. Tính chất cuối là “mẹo” để tính ổn định: trừ đi logit lớn nhất trước khi lấy exp.</p>
+<h3>2. Cross-entropy và hàm mất mát</h3>
+<p>Nhãn đúng được viết dạng one-hot y. Cross-entropy H(y, a) đo khoảng cách giữa hai phân phối; với y one-hot nó chỉ còn −log của xác suất mô hình gán cho lớp đúng. Sách giải thích vì sao không dùng bình phương sai số ở đây: cross-entropy phạt rất nặng khi mô hình tự tin mà sai (xác suất lớp đúng gần 0 thì −log tiến tới vô cùng). Gradient lại rút gọn rất đẹp: hiệu “dự đoán trừ nhãn”, nhân với đầu vào.</p>
+<div class="wg" data-wg="softmax2d"></div>
+<p>Thử XOR: dù huấn luyện bao lâu, softmax regression chỉ vẽ được các đường thẳng, nên mắc kẹt quanh 50%.</p>
+<h3>3. Code</h3>
+<p>Code dưới đây đặt mỗi điểm dữ liệu trên một <b>hàng</b> (thói quen của NumPy và scikit-learn), nên công thức gradient thành Xᵀ(P − Y)/N; sách đặt mỗi điểm thành một cột nên công thức trong sách là dạng chuyển vị.</p>
+<pre class="code">{{CODE:15_softmax.py}}</pre>
+<pre class="code out">{{OUT:15_softmax.py}}</pre>
+<p class="now"><b>Ngày nay:</b> softmax + cross-entropy là lớp cuối của hầu hết mạng phân loại, kể cả mô hình ngôn ngữ lớn (dự đoán token tiếp theo là phân loại trên hàng chục nghìn lớp). PyTorch gộp hai bước vào <code>nn.CrossEntropyLoss</code>, nhận logit chứ không nhận xác suất; xem <a href="../train_model/train_model.html#/l/5">Train model, Bài 6</a>.</p>

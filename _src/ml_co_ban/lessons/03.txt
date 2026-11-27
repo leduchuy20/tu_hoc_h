@@ -1,0 +1,44 @@
+icon: 🎲
+t: Ôn tập xác suất
+s: Xác suất đồng thời, biên, có điều kiện, Bayes và các phân phối hay gặp
+pg: 40-51
+secs: Mục 3.1: biến ngẫu nhiên, xác suất đồng thời, biên, có điều kiện, quy tắc Bayes, độc lập, kỳ vọng và hiệp phương sai. Mục 3.2: Bernoulli, Categorical, phân phối chuẩn một và nhiều chiều, Beta, Dirichlet.
+fx: Xác suất biên | p(x) = Σ<sub>y</sub> p(x, y)
+fx: Xác suất có điều kiện | p(y | x) = p(x, y) / p(x)
+fx: Quy tắc Bayes | p(y | x) = p(x | y) p(y) / p(x)
+fx: Độc lập | p(x, y) = p(x) p(y)
+fx: Hiệp phương sai | Σ = E[(x − μ)(x − μ)<sup>T</sup>], đối xứng, nửa xác định dương
+fx: Chuẩn một chiều | p(x) = 1/√(2πσ²) · exp(−(x − μ)² / 2σ²)
+q: Có bảng xác suất đồng thời p(x, y). Muốn tính p(x) thì làm gì? || Lấy max theo y || *Cộng p(x, y) theo mọi giá trị của y || Nhân các p(x, y) || Chia cho p(y) || Đó là xác suất biên (marginalization).
+q: Quy tắc Bayes cho phép làm gì? || Tính kỳ vọng || *Đảo chiều điều kiện: từ p(x | y) và p(y) tính p(y | x) || Kiểm tra độc lập || Chuẩn hoá dữ liệu || p(y | x) = p(x | y)p(y) / p(x); nền tảng của Naive Bayes và MAP.
+q: Xét nghiệm độ nhạy 95%, độ đặc hiệu 95%, bệnh chỉ 1% dân số mắc. Người dương tính có khả năng mắc bệnh khoảng bao nhiêu? || 95% || 50% || *Khoảng 16% || 1% || 0,95·0,01 / (0,95·0,01 + 0,05·0,99) ≈ 0,16: người khoẻ quá đông nên dương tính giả lấn át.
+q: Ma trận hiệp phương sai của một vector ngẫu nhiên luôn có tính chất nào? || Là ma trận đơn vị || *Đối xứng và nửa xác định dương || Có định thức âm || Mọi phần tử dương || Σ = E[(x−μ)(x−μ)ᵀ] nên Σᵀ = Σ và uᵀΣu = E[(uᵀ(x−μ))²] ≥ 0.
+q: Phân phối nào là phân phối trên các vector xác suất (các thành phần không âm, tổng bằng 1)? || Beta || Bernoulli || *Dirichlet || Chuẩn nhiều chiều || Dirichlet tổng quát hoá Beta lên nhiều chiều; hay làm prior cho Categorical.
+---
+<p class="lead">Nhiều mô hình ML là mô hình xác suất: chúng mô tả dữ liệu được sinh ra thế nào, rồi suy luận ngược từ dữ liệu. Chương 3 ôn các khái niệm cần cho Chương 4 (MLE, MAP), Naive Bayes (Chương 11) và PCA.</p>
+<h3>1. Đồng thời, biên, có điều kiện</h3>
+<p>Với hai biến ngẫu nhiên rời rạc, cả câu chuyện nằm trong một bảng p(x, y):</p>
+<ul>
+<li><b>Xác suất biên</b> p(x): cộng theo hàng (bỏ qua y).</li>
+<li><b>Có điều kiện</b> p(y | x): chỉ nhìn hàng x, rồi chia cho tổng của hàng đó để nó cộng lại bằng 1.</li>
+<li><b>Độc lập</b>: bảng đúng bằng tích hai xác suất biên. Khi đó biết x không cho thêm thông tin gì về y.</li>
+<li><b>Quy tắc Bayes</b> đảo chiều điều kiện: p(y | x) = p(x | y) p(y) / p(x). Với biến liên tục, thay tổng bằng tích phân.</li>
+</ul>
+<h3>2. Quy tắc Bayes và vai trò của prior</h3>
+<p>Ví dụ kinh điển: một xét nghiệm “chính xác 95%” nhưng bệnh hiếm. Kéo các thanh trượt và nhìn 1000 người:</p>
+<div class="wg" data-wg="bayes"></div>
+<p>Bài học áp dụng thẳng cho ML: khi lớp dương rất hiếm (gian lận, bệnh), một bộ phân loại có độ nhạy và độ đặc hiệu cao vẫn có thể cho rất nhiều báo động giả.</p>
+<h3>3. Kỳ vọng và hiệp phương sai</h3>
+<p>Kỳ vọng là trung bình có trọng số theo xác suất. Với vector ngẫu nhiên, <b>ma trận hiệp phương sai</b> Σ cho biết từng chiều dao động bao nhiêu (đường chéo) và các cặp chiều biến thiên cùng nhau tới đâu (ngoài đường chéo). Σ luôn đối xứng và nửa xác định dương; vector riêng của nó là các hướng dữ liệu trải rộng nhất, đúng là ý tưởng của PCA (Bài 21).</p>
+<h3>4. Các phân phối hay gặp</h3>
+<table class="tbl">
+<tr><th>Phân phối</th><th>Mô tả</th><th>Dùng ở đâu</th></tr>
+<tr><td>Bernoulli(λ)</td><td>Một phép thử có/không, p(1) = λ</td><td>Phân loại nhị phân, logistic regression</td></tr>
+<tr><td>Categorical(λ)</td><td>Một trong C kết quả, xác suất λ<sub>1..C</sub></td><td>Phân loại nhiều lớp, softmax</td></tr>
+<tr><td>Chuẩn (Gauss)</td><td>Hình chuông, tham số μ, σ² (hoặc μ, Σ nhiều chiều)</td><td>Nhiễu, Gaussian Naive Bayes, giả định của linear regression</td></tr>
+<tr><td>Beta(a, b)</td><td>Phân phối trên [0, 1]</td><td>Prior cho xác suất của Bernoulli (Bài 4)</td></tr>
+<tr><td>Dirichlet(α)</td><td>Phân phối trên các vector xác suất</td><td>Prior cho Categorical, mô hình chủ đề</td></tr>
+</table>
+<h3>5. Thử bằng code</h3>
+<pre class="code">{{CODE:03_prob.py}}</pre>
+<pre class="code out">{{OUT:03_prob.py}}</pre>

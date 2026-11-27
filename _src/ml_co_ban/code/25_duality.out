@@ -1,0 +1,8 @@
+p* (bài toán gốc) = 0.8 tại x* = [0.4 0.8]
+g(0) = 0.0000  ≤ p*
+g(0.4) = 0.6000  ≤ p*
+g(0.8) = 0.8000  ≤ p*
+g(1.2) = 0.6000  ≤ p*
+g(1.6) = -0.0000  ≤ p*
+d* = max g(λ) = 0.8 tại λ* = 0.8 → duality gap = 0.0
+KKT | khả thi: True | λ* ≥ 0: True | complementary slackness λ*·(2 − x₁ − 2x₂) = 0.0 | ∇ₓL = 2x − λ*(1, 2) = [0. 0.]

@@ -1,0 +1,34 @@
+icon: ⛰️
+t: Gradient descent
+s: Đi ngược hướng đạo hàm từng bước nhỏ: thuật toán tối ưu đứng sau gần như mọi mô hình
+pg: 140-155
+secs: Mục 12.1–12.7: gradient descent cho hàm một biến và nhiều biến, kiểm tra đạo hàm, momentum, Nesterov accelerated gradient, batch / stochastic / mini-batch, điều kiện dừng.
+fx: Cập nhật gradient descent | θ ← θ − η∇<sub>θ</sub>J(θ)
+fx: Momentum | v ← γv + η∇J(θ); θ ← θ − v
+fx: Nesterov (NAG) | v ← γv + η∇J(θ − γv); θ ← θ − v
+fx: Mini-batch | ∇J ước lượng bằng trung bình gradient trên một nhóm nhỏ điểm (thường 16–256)
+q: Learning rate quá lớn thường gây ra điều gì? || Hội tụ rất chậm || *Dao động quanh đáy hoặc phân kỳ || Luôn tới nghiệm toàn cục || Gradient bằng 0 || Mỗi bước nhảy vượt qua đáy sang sườn bên kia.
+q: Gradient descent có đảm bảo tìm được cực tiểu toàn cục không? || Có, luôn luôn || *Chỉ với hàm lồi (và learning rate phù hợp); với hàm không lồi có thể dừng ở cực tiểu cục bộ || Không bao giờ || Chỉ khi dùng momentum || Trong ví dụ f(x) = x² + 6 sin(2x), GD thường bị kẹt ở x ≈ 2,17.
+q: Momentum giúp gì? || Tính gradient chính xác hơn || *Tích luỹ “đà” từ các bước trước, giúp đi nhanh qua vùng phẳng và có thể vượt gờ của cực tiểu cục bộ nông || Giảm learning rate tự động || Thay thế việc tính gradient || Giống hòn bi lăn có quán tính thay vì một người bước từng bước.
+q: Một epoch trong mini-batch gradient descent là gì? || Một lần cập nhật tham số || *Một lượt đi qua toàn bộ dữ liệu train, gồm nhiều lần cập nhật (mỗi mini-batch một lần) || Một lần tính loss trên tập test || 100 lần cập nhật || Với N điểm và batch cỡ B, mỗi epoch có khoảng N/B lần cập nhật.
+q: Cách kiểm tra gradient tính tay có đúng không? || Chạy thử xem loss có giảm không || *So sánh với xấp xỉ số (f(x + ε) − f(x − ε)) / 2ε trên vài điểm ngẫu nhiên || So với nghiệm đóng || Không cần kiểm tra || Đây là “gradient checking”, đã gặp ở Bài 2.
+---
+<p class="lead">Hầu hết các bài toán ML quy về tìm θ làm hàm mất mát J(θ) nhỏ nhất. Khi không có nghiệm đóng (hoặc nghiệm đóng quá tốn kém), ta bắt đầu từ một điểm và đi dần xuống dốc.</p>
+<h3>1. Ý tưởng</h3>
+<p>Đạo hàm (gradient) chỉ hướng hàm tăng nhanh nhất; đi ngược hướng đó thì hàm giảm. Bước đi dài bao nhiêu do <b>learning rate η</b> quyết định. Hàm dưới đây có một đáy toàn cục ở x ≈ −0,72 và các đáy cục bộ, ví dụ ở x ≈ 2,17. Bắt đầu từ x₀ = 4 và thử:</p>
+<ul><li>η = 0,01, không momentum: xuống đáy cục bộ gần nhất.</li><li>η = 0,1: dao động mãi không dừng.</li><li>η = 0,01 và γ = 0,9: có đà vượt gờ, tới đáy toàn cục.</li><li>Như trên nhưng bật NAG.</li></ul>
+<div class="wg" data-wg="gd1d"></div>
+<p>Với bộ tham số này NAG lại dừng ở đáy cục bộ: nó “nhìn trước” nên phanh sớm, ít vọt quá. Trên hàm lồi đó là ưu điểm (hội tụ nhanh, ít dao động); ở đây nó làm mất cú vượt gờ may mắn. Không có optimizer nào thắng ở mọi bài toán.</p>
+<h3>2. Code</h3>
+<pre class="code">{{CODE:12_gd.py}}</pre>
+<pre class="code out">{{OUT:12_gd.py}}</pre>
+<p>Phần 1 cho thấy GD tới đúng nghiệm đóng của linear regression (Bài 7). Phần 3 dùng mini-batch: mỗi bước chỉ 16 điểm, nên mỗi bước rẻ hơn nhiều, nghiệm hơi “rung” quanh nghiệm đúng nhưng đủ tốt.</p>
+<h3>3. Batch, stochastic, mini-batch</h3>
+<ul>
+<li><b>Batch GD</b>: mỗi bước dùng toàn bộ dữ liệu. Chính xác nhưng chậm khi N lớn.</li>
+<li><b>Stochastic GD</b>: mỗi bước một điểm. Rẻ, nhiễu, hợp với dữ liệu đến liên tục (online learning). Nhớ xáo trộn dữ liệu mỗi epoch.</li>
+<li><b>Mini-batch</b>: ở giữa, tận dụng phép nhân ma trận; đây là lựa chọn mặc định khi train mạng nơ-ron.</li>
+</ul>
+<h3>4. Khi nào dừng?</h3>
+<p>Giới hạn số vòng; dừng khi gradient đủ nhỏ; dừng khi loss không giảm thêm đáng kể; hoặc theo dõi loss trên validation và dừng khi nó bắt đầu tăng (early stopping, Bài 8).</p>
+<p class="now"><b>Liên hệ:</b> <a href="../train_model/train_model.html#/l/3">Train model, Bài 4</a> có minh hoạ learning rate trên mặt hai chiều; <a href="../train_model/train_model.html#/l/7">Bài 8</a> giới thiệu Adam và lịch learning rate, những thứ phát triển từ momentum.</p>

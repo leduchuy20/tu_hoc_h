@@ -1,0 +1,240 @@
+# cat: more | Mở rộng: thị giác, mô hình sinh, không giám sát, RL | 🔭
+
+## object-detection | Object detection | Phát hiện đối tượng
+aka: detection, detector
+lv: 2
+d: Tìm **vị trí** (khung bao) và **loại** của mọi vật thể trong ảnh. Họ mô hình phổ biến: [[yolo]] (một giai đoạn, nhanh), Faster R-CNN (hai giai đoạn), DETR (Transformer). Metric chính là [[map]].
+an: Không chỉ nói "ảnh có mèo" mà còn khoanh chính xác từng con mèo ở đâu.
+see: bounding-box, yolo, nms, map
+
+## bounding-box | Bounding box | Khung bao
+aka: bbox, box
+lv: 2
+d: Hình chữ nhật bao quanh vật thể, biểu diễn bằng (x_min, y_min, x_max, y_max) hoặc (tâm x, tâm y, rộng, cao), có thể theo pixel hoặc chuẩn hoá về [0, 1].
+an: Khung ảnh đặt khít quanh một vật.
+cf: Định dạng khác nhau giữa bộ dữ liệu (COCO dùng x, y, w, h; YOLO dùng tâm chuẩn hoá; Pascal VOC dùng hai góc). Nhầm định dạng làm khung lệch hết. Augmentation hình học (lật, cắt) phải biến đổi cả khung.
+see: object-detection, iou
+
+## nms | Non-maximum suppression | Loại bỏ không cực đại
+aka: NMS
+lv: 3
+d: Bước hậu xử lý của detection: khi nhiều khung chồng lên nhau (IoU cao) cho cùng một vật, chỉ giữ khung có điểm tin cậy cao nhất.
+an: Năm người cùng giơ tay trả lời một câu, chỉ gọi người tự tin nhất.
+see: object-detection, iou
+
+## yolo | YOLO | YOLO
+aka: Ultralytics, YOLOv8
+lv: 2
+d: "You Only Look Once": họ mô hình phát hiện đối tượng một giai đoạn, dự đoán khung và lớp trong một lần chạy qua mạng, đủ nhanh cho thời gian thực. Thư viện Ultralytics cung cấp bản train và suy luận rất dễ dùng (cả detection, segmentation, pose).
+an: Liếc một cái là thấy hết mọi thứ trong phòng.
+cf: Thư viện Ultralytics dùng giấy phép AGPL-3.0; cần lưu ý nếu dùng trong sản phẩm đóng.
+see: object-detection, pose-estimation
+
+## segmentation | Image segmentation | Phân đoạn ảnh
+aka: semantic segmentation, instance segmentation, SAM, mask
+lv: 2
+d: Gán nhãn cho **từng pixel**. Semantic: mỗi pixel thuộc lớp nào (đường, xe, người). Instance: tách riêng từng vật thể cùng lớp. Mô hình: [[u-net]], DeepLab, Mask R-CNN, SAM (phân đoạn theo gợi ý). Metric: mIoU, [[dice-loss|Dice]].
+an: Tô màu từng vùng của bức tranh theo vật thể, không chỉ khoanh khung.
+see: u-net, iou, dice-loss
+
+## u-net | U-Net | U-Net
+aka: UNet
+lv: 3
+d: Kiến trúc mã hoá–giải mã hình chữ U (Ronneberger và cộng sự, 2015): nhánh xuống thu nhỏ ảnh để hiểu ngữ cảnh, nhánh lên phóng to lại, có kết nối tắt nối các tầng cùng độ phân giải để giữ chi tiết. Chuẩn cho phân đoạn y khoa và là xương sống của nhiều mô hình [[diffusion]].
+an: Nhìn bức ảnh từ xa để hiểu tổng thể, rồi lại gần để tô chi tiết, luôn đối chiếu với bản phác ban đầu.
+see: segmentation, diffusion, residual-connection
+
+## pose-estimation | Pose estimation | Ước lượng tư thế
+aka: keypoint detection, keypoints, MediaPipe, OpenPose
+lv: 2
+d: Xác định toạ độ các điểm mốc (khớp vai, khuỷu tay, hông, đầu gối…) của người trong ảnh/video, từ đó suy ra tư thế. Công cụ: MediaPipe Pose, OpenPose, YOLO-pose, RTMPose. Hay dùng làm đặc trưng cho bước phân loại tư thế đúng/sai phía sau.
+an: Vẽ "người que" chồng lên ảnh người thật.
+cf: Toạ độ điểm mốc phụ thuộc vị trí và khoảng cách tới camera; khi dùng làm đặc trưng nên chuẩn hoá (lấy tương đối theo hông/vai) hoặc dùng góc giữa các khớp.
+see: object-detection, yolo
+
+## ocr | OCR | Nhận dạng ký tự quang học
+aka: optical character recognition, text recognition
+lv: 2
+d: Chuyển ảnh chứa chữ (văn bản scan, biển số, hoá đơn) thành văn bản. Thường gồm phát hiện vùng chữ rồi nhận dạng chữ. Công cụ: Tesseract, PaddleOCR, EasyOCR, VietOCR cho tiếng Việt, các mô hình thị giác–ngôn ngữ.
+an: Máy đọc hộ chữ trong ảnh.
+see: multimodal, object-detection, crnn, ctc-loss, text-detection, cer-wer
+
+## speech-recognition | Automatic speech recognition | Nhận dạng giọng nói
+aka: ASR, speech-to-text, Whisper, wav2vec2
+lv: 2
+d: Chuyển âm thanh lời nói thành văn bản. Mô hình hiện đại: Whisper (encoder-decoder, đa ngôn ngữ có tiếng Việt), wav2vec 2.0 (self-supervised). Metric: WER (tỉ lệ lỗi từ).
+an: Người viết tốc ký nghe đâu ghi đó.
+cf: Âm thanh phải đúng tần số lấy mẫu mô hình cần (Whisper: 16 kHz). Chia tập theo **người nói** để tránh rò rỉ.
+see: encoder-decoder, group-split
+
+## multimodal | Multimodal model | Mô hình đa phương thức
+aka: VLM, vision-language model, multimodal LLM
+lv: 2
+d: Mô hình xử lý nhiều loại dữ liệu cùng lúc (ảnh + văn bản, âm thanh + văn bản). Vision-language model ghép một bộ mã hoá ảnh (thường từ CLIP/SigLIP) với một LLM, trả lời câu hỏi về ảnh, đọc tài liệu, mô tả ảnh.
+an: Một người vừa nhìn được vừa đọc được và nói về những gì mình thấy.
+see: clip, llm, vit
+
+## clip | CLIP | CLIP
+aka: SigLIP, OpenCLIP
+lv: 2
+d: Mô hình của OpenAI (2021) train **hai** bộ mã hoá (ảnh và văn bản) trên 400 triệu cặp ảnh–chú thích bằng [[contrastive-learning]], đưa ảnh và câu cùng nghĩa về gần nhau trong một không gian embedding chung. Phân loại [[zero-shot]] bằng cách so ảnh với câu "ảnh của một con {lớp}".
+an: Học ghép ảnh với lời mô tả đúng của nó từ hàng trăm triệu ví dụ.
+see: contrastive-learning, zero-shot, multimodal
+
+## contrastive-learning | Contrastive learning | Học tương phản
+aka: InfoNCE, SimCLR, contrastive loss, DINO
+lv: 3
+d: Học biểu diễn bằng cách kéo các cặp "dương" (hai biến thể augmentation của cùng một ảnh, ảnh và chú thích của nó) lại gần và đẩy các cặp "âm" (mẫu khác trong batch) ra xa. Loss phổ biến InfoNCE là cross-entropy trên ma trận độ tương đồng. Nền của SimCLR, MoCo, CLIP; DINO là một họ self-supervised liên quan không dùng cặp âm.
+an: Trò chơi "tìm bạn cùng đôi" giữa một đám đông: nhận ra ai là cặp của mình, ai không phải.
+cf: Phụ thuộc nhiều vào batch size lớn (nhiều mẫu âm) và augmentation mạnh; batch nhỏ thường kém.
+see: self-supervised, clip, cosine-similarity, triplet-loss
+
+## autoencoder | Autoencoder | Bộ tự mã hoá
+aka: AE
+lv: 2
+d: Mạng gồm encoder nén đầu vào thành mã ngắn (qua một [[bottleneck]]) và decoder khôi phục lại; train bằng loss tái tạo (đầu ra giống đầu vào). Dùng để giảm chiều, khử nhiễu, phát hiện bất thường (mẫu tái tạo kém là đáng ngờ).
+an: Tóm tắt một cuốn sách thành một trang rồi thử viết lại cả cuốn từ trang đó.
+see: vae, anomaly-detection, latent-space
+
+## vae | Variational autoencoder | Bộ tự mã hoá biến phân
+aka: VAE
+lv: 3
+d: Autoencoder mà encoder sinh ra **phân phối** (mean, variance) thay vì một điểm, kèm phạt KL kéo phân phối ẩn về chuẩn tắc, nhờ đó lấy mẫu từ không gian ẩn sinh được dữ liệu mới. Stable Diffusion dùng một VAE để nén ảnh vào không gian ẩn nhỏ hơn.
+an: Không ghi một toạ độ cố định mà ghi "khoảng vùng này", để có thể đi dạo trong vùng đó tạo ra biến thể mới.
+see: autoencoder, kl-divergence, diffusion
+
+## gan | GAN | Mạng đối sinh
+aka: generative adversarial network, generator, discriminator
+lv: 3
+d: Hai mạng đấu với nhau (Goodfellow và cộng sự, 2014): generator sinh dữ liệu giả, discriminator phân biệt thật/giả. Cả hai cùng giỏi lên. Từng là chuẩn sinh ảnh chân thực (StyleGAN); train khó ổn định (mode collapse) và nay phần lớn được thay bằng diffusion.
+an: Kẻ làm tiền giả và cảnh sát chống tiền giả cùng nâng trình qua từng vòng.
+see: diffusion, vae
+
+## diffusion | Diffusion model | Mô hình khuếch tán
+aka: DDPM, Stable Diffusion, latent diffusion, denoising
+lv: 3
+d: Mô hình sinh học cách **khử nhiễu**: lúc train, thêm nhiễu Gauss vào dữ liệu theo nhiều mức và dạy mạng (thường U-Net hoặc Transformer) đoán nhiễu đã thêm; lúc sinh, bắt đầu từ nhiễu thuần rồi khử dần qua nhiều bước. Latent diffusion (Stable Diffusion) làm việc trong không gian ẩn của một VAE cho rẻ hơn.
+an: Điêu khắc: bắt đầu từ khối đá thô (nhiễu) và gọt dần cho tới khi hiện ra bức tượng.
+cf: Fine-tune mô hình sinh ảnh cho một phong cách hoặc đối tượng thường dùng LoRA hoặc DreamBooth; cần tôn trọng bản quyền và quyền hình ảnh của người khác.
+see: u-net, vae, gan
+
+## clustering | Clustering | Phân cụm
+lv: 2
+d: Nhóm các mẫu giống nhau mà không cần nhãn. Thuật toán: [[k-means]], DBSCAN, phân cụm phân cấp, HDBSCAN. Hay dùng trên [[embedding]] để khám phá dữ liệu văn bản/ảnh.
+an: Sắp xếp quần áo trong tủ theo kiểu dáng khi không có nhãn mác.
+see: k-means, unsupervised, embedding
+
+## k-means | K-means | K-means
+aka: KMeans
+lv: 2
+d: Chia dữ liệu thành k cụm: khởi tạo k tâm, gán mỗi điểm cho tâm gần nhất, dời tâm về trung bình các điểm của cụm, lặp tới khi ổn định. Phải chọn k trước (dùng phương pháp khuỷu tay hoặc silhouette).
+an: Đặt k trạm xe buýt sao cho tổng quãng đường mọi người đi bộ tới trạm gần nhất là ngắn nhất.
+cf: Giả định cụm có dạng tròn, kích thước tương đương; nhạy với thang đo đặc trưng (chuẩn hoá trước) và với khởi tạo (chạy nhiều lần).
+see: clustering, pca
+
+## pca | Principal component analysis | Phân tích thành phần chính
+aka: PCA, dimensionality reduction
+lv: 2
+d: Phép chiếu tuyến tính dữ liệu nhiều chiều xuống ít chiều hơn theo các hướng có **phương sai lớn nhất**. Dùng để nén, khử nhiễu, trực quan hoá nhanh, hoặc làm bước tiền xử lý.
+an: Chụp ảnh một vật thể 3D từ góc thấy được nhiều chi tiết nhất.
+see: tsne-umap, k-means
+
+## tsne-umap | t-SNE & UMAP | t-SNE và UMAP
+aka: t-SNE, UMAP
+lv: 3
+d: Kỹ thuật giảm chiều **phi tuyến** để vẽ dữ liệu nhiều chiều (ví dụ embedding) lên mặt phẳng 2D, giữ các điểm gần nhau thì vẫn gần nhau. Dùng để xem các lớp có tách biệt trong không gian biểu diễn không.
+an: Vẽ bản đồ quan hệ bạn bè lên giấy: ai thân nhau thì đứng gần nhau.
+cf: Khoảng cách **giữa** các cụm và kích thước cụm trên hình t-SNE gần như không mang ý nghĩa; kết quả còn thay đổi theo tham số (perplexity) và seed. Đừng kết luận quá nhiều từ một hình.
+see: pca, embedding
+
+## anomaly-detection | Anomaly detection | Phát hiện bất thường
+aka: outlier detection, novelty detection
+lv: 2
+d: Tìm các mẫu khác thường so với phần lớn dữ liệu (giao dịch gian lận, máy móc hỏng, mã độc mới) khi rất ít hoặc không có ví dụ bất thường được gán nhãn. Cách làm: autoencoder (lỗi tái tạo cao), Isolation Forest, khoảng cách trong không gian embedding, mô hình một lớp.
+an: Bảo vệ quen mặt mọi nhân viên nên nhận ra ngay người lạ.
+see: autoencoder, outlier, ood
+
+## reinforcement-learning | Reinforcement learning | Học tăng cường
+aka: RL, policy, reward
+lv: 2
+d: Tác tử (agent) tương tác với môi trường, chọn hành động theo chính sách (policy) và nhận phần thưởng (reward); học cách hành động để tối đa tổng phần thưởng về lâu dài. Dùng cho trò chơi, robot, và post-training LLM ([[rlhf]], [[grpo]]).
+an: Dạy chó bằng phần thưởng: làm đúng được bánh, dần dần nó tự biết chuỗi hành động nào được bánh.
+cf: Khác học có giám sát: không ai đưa đáp án đúng cho từng bước, chỉ có tín hiệu thưởng (thường thưa và trễ). Mô hình có thể "lách luật" để lấy thưởng (reward hacking).
+see: ppo, rlhf, grpo
+
+## time-series | Time series forecasting | Dự báo chuỗi thời gian
+aka: forecasting, time series
+lv: 2
+d: Dự đoán giá trị tương lai từ chuỗi quá khứ (doanh số, nhiệt độ, lưu lượng). Mô hình từ cổ điển (ARIMA, Prophet) tới học sâu (LSTM, Transformer cho chuỗi thời gian) và gradient boosting với đặc trưng trễ.
+an: Đoán thời tiết ngày mai từ thời tiết các ngày trước.
+cf: Phải [[time-split|chia theo thời gian]]; đặc trưng tính từ tương lai (như trung bình trượt có nhìn trước) là rò rỉ phổ biến.
+see: time-split, rnn, concept-drift
+
+## graph-neural-network | Graph neural network | Mạng nơ-ron đồ thị
+aka: GNN, GCN, message passing
+lv: 3
+d: Mạng xử lý dữ liệu dạng đồ thị (mạng xã hội, phân tử, đồ thị gọi hàm của chương trình): mỗi nút cập nhật biểu diễn bằng cách tổng hợp thông tin từ các nút láng giềng qua nhiều vòng ("message passing"). Thư viện: PyTorch Geometric, DGL.
+an: Mỗi người hình thành quan điểm từ việc nói chuyện với bạn bè, rồi bạn của bạn bè.
+see: representation, embedding
+
+## nas | Neural architecture search | Tìm kiến trúc tự động
+aka: NAS, AutoML
+lv: 3
+d: Dùng thuật toán (RL, tiến hoá, tối ưu dựa trên gradient) để tự tìm kiến trúc mạng tốt cho một bài toán và ràng buộc phần cứng. EfficientNet, MobileNetV3 ra đời từ NAS. AutoML rộng hơn: tự động cả tiền xử lý, chọn mô hình, hyperparameter.
+an: Thay vì kiến trúc sư vẽ tay, cho máy thử hàng nghìn bản thiết kế và giữ bản tốt nhất.
+cf: Rất tốn tính toán; với người học, chọn một kiến trúc phổ biến đã được kiểm chứng gần như luôn hiệu quả hơn.
+see: efficientnet, hyperparameter-search
+
+## crnn | CRNN | Mạng tích chập – hồi quy cho nhận dạng chữ
+aka: CRNN, convolutional recurrent neural network
+lv: 2
+d: Kiến trúc kinh điển cho nhận dạng dòng chữ (Shi và cộng sự, 2015): CNN biến ảnh một dòng chữ thành chuỗi vector theo chiều ngang (gom hết chiều cao, giữ chiều rộng), BiLSTM đọc chuỗi đó theo hai chiều, lớp cuối cho xác suất mỗi ký tự tại mỗi bước; huấn luyện bằng [[ctc-loss]]. Nhỏ, nhanh, vẫn là baseline mạnh; các mô hình mới thay BiLSTM bằng Transformer.
+an: Lướt mắt từ trái sang phải qua dòng chữ, mỗi lần nhìn một dải hẹp nhưng vẫn nhớ đoạn trước và liếc đoạn sau.
+cf: CNN chỉ được giảm chiều rộng vừa phải (thường 4 lần): giảm quá nhiều thì số bước còn ít hơn số ký tự và CTC không khớp được.
+ex:
+    feat = cnn(x).squeeze(2).permute(2, 0, 1)   # B×C×1×W' → T×B×C
+    out, _ = bilstm(feat)                       # T×B×2H
+    logits = fc(out)                            # T×B×(số ký tự + 1)
+see: ctc-loss, lstm, ocr, cnn
+
+## ctc-loss | Connectionist Temporal Classification | Hàm loss CTC
+aka: CTC, CTCLoss, connectionist temporal classification
+lv: 3
+d: Hàm loss cho bài toán chuỗi → chuỗi khi không biết ký tự nào ứng với bước thời gian nào (nhận dạng chữ, nhận dạng giọng nói). Thêm một lớp đặc biệt "blank"; mỗi cách gán nhãn cho T bước mà sau khi **gộp các nhãn lặp liền nhau rồi bỏ blank** ra đúng chuỗi đích là một "đường đi" hợp lệ. CTC cộng xác suất của mọi đường đi đó (bằng quy hoạch động) và lấy −log.
+an: Chấm bài chép chính tả không cần biết học sinh viết chữ nào ở giây thứ mấy, chỉ cần chép ra đúng câu.
+cf: Cần số bước T ≥ độ dài nhãn (cộng một blank giữa hai ký tự giống nhau liền nhau, "ll" cần ít nhất 3 bước). Nên tính ở float32 (`logits.float().log_softmax(2)`) kể cả khi bật mixed precision; `zero_infinity=True` để mẫu không khớp được không làm loss thành vô cùng. Đầu train thường có giai đoạn mô hình chỉ đoán blank (in ra chuỗi rỗng) trước khi nhả ra ký tự.
+ex: loss = nn.CTCLoss(blank=0, zero_infinity=True)(log_probs_TxBxC, targets, input_lengths, target_lengths)
+see: crnn, greedy-decoding, beam-search, speech-recognition
+
+## cer-wer | CER / WER | Tỉ lệ lỗi ký tự / lỗi từ
+aka: CER, WER, character error rate, word error rate
+lv: 2
+d: Metric cho nhận dạng chữ và giọng nói: số phép thêm / xoá / thay tối thiểu ([[edit-distance]]) để biến dự đoán thành đáp án, chia cho độ dài đáp án; CER tính theo ký tự, WER theo từ. Càng thấp càng tốt, có thể vượt 100% khi mô hình đoán thừa nhiều.
+an: Đếm số lần phải tẩy xoá để sửa bài chép thành bài mẫu.
+cf: Một dòng sai đúng một dấu thì "đúng cả dòng" = 0 nhưng CER chỉ vài phần trăm: báo cáo CER, đừng chỉ báo cáo accuracy theo dòng. Với tiếng Việt, tính thêm CER sau khi bỏ dấu để biết bao nhiêu lỗi đến từ dấu. Phải chuẩn hoá Unicode cả đáp án và dự đoán trước khi so.
+see: edit-distance, ocr, unicode-normalization
+
+## edit-distance | Edit distance | Khoảng cách chỉnh sửa
+aka: Levenshtein, Levenshtein distance
+lv: 2
+d: Số phép thêm, xoá, thay ký tự ít nhất để biến chuỗi này thành chuỗi kia, tính bằng quy hoạch động O(n·m). Là lõi của [[cer-wer|CER và WER]]; truy ngược bảng quy hoạch động cho biết ký tự nào bị thay bằng ký tự nào (bảng nhầm lẫn ký tự).
+an: "tiếng" → "tiéng": một lần thay (ế → é).
+see: cer-wer
+
+## unicode-normalization | Unicode normalization | Chuẩn hoá Unicode
+aka: NFC, NFD, NFKC
+lv: 2
+d: Cùng một chữ có dấu có thể lưu bằng một ký tự dựng sẵn (NFC: "ế" = U+1EBF) hoặc chữ gốc + các dấu tổ hợp (NFD: e + ◌̂ + ◌́). Nhìn giống hệt nhưng so sánh, đếm độ dài, tách token đều khác. `unicodedata.normalize("NFC", s)` đưa về một dạng thống nhất.
+an: Cùng số tiền nhưng một người đưa tờ 50 nghìn, người kia đưa hai tờ 20 và một tờ 10.
+cf: Văn bản tiếng Việt gõ trên macOS, copy từ PDF hoặc web hay ở dạng NFD hoặc trộn lẫn: chuẩn hoá nhãn, dữ liệu train và cả đầu ra trước khi chấm điểm, nếu không CER và tokenizer đều sai.
+ex: len("Việt") == 4 nhưng len(unicodedata.normalize("NFD", "Việt")) == 6
+see: cer-wer, tokenizer, ocr
+
+## text-detection | Text detection | Phát hiện vùng chữ
+aka: DBNet, CRAFT, EAST, text detection
+lv: 2
+d: Bước đầu của [[ocr|OCR]] trên ảnh tự nhiên: tìm khung (hoặc đa giác) bao từng từ / dòng chữ, rồi cắt ra đưa cho mô hình nhận dạng. Mô hình phổ biến: DBNet, CRAFT, EAST; PaddleOCR và EasyOCR đóng gói sẵn cả hai bước. Với trang scan thẳng một cột, tách dòng bằng chiếu tổng độ đậm theo hàng ngang thường đã đủ.
+an: Trước khi đọc biển hiệu, mắt phải tìm xem chữ nằm ở đâu.
+cf: Lỗi phát hiện (cắt mất dấu phía trên, dính hai dòng) làm nhận dạng sai dù mô hình nhận dạng tốt: đánh giá riêng từng bước.
+see: ocr, object-detection, segmentation
+

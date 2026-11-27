@@ -1,0 +1,27 @@
+icon: 🔦
+t: Linear discriminant analysis
+s: Giảm chiều có dùng nhãn: chọn hướng chiếu làm các lớp tách nhau nhất
+pg: 268-279
+secs: Mục 22.1–22.5: hạn chế của PCA với bài toán phân loại, LDA cho hai lớp (ý tưởng, hàm mục tiêu Fisher, nghiệm), LDA cho nhiều lớp (within-class và between-class scatter), ví dụ trên Python.
+fx: Within-class scatter (hai lớp) | S<sub>W</sub> = Σ<sub>k</sub> Σ<sub>n∈C<sub>k</sub></sub> (x<sub>n</sub> − m<sub>k</sub>)(x<sub>n</sub> − m<sub>k</sub>)ᵀ
+fx: Hàm mục tiêu Fisher | J(w) = (wᵀS<sub>B</sub>w) / (wᵀS<sub>W</sub>w), với S<sub>B</sub> = (m₁ − m₂)(m₁ − m₂)ᵀ
+fx: Nghiệm hai lớp | w ∝ S<sub>W</sub>⁻¹(m₁ − m₂)
+fx: Nhiều lớp (C lớp) | các cột của W là vector riêng ứng với trị riêng lớn nhất của S<sub>W</sub>⁻¹S<sub>B</sub>; tối đa C − 1 chiều
+q: Khác biệt cơ bản giữa LDA và PCA là gì? || LDA nhanh hơn || *LDA dùng nhãn để tìm hướng tách lớp; PCA không dùng nhãn, chỉ tìm hướng phương sai lớn || PCA chỉ dùng cho ảnh || LDA không giảm chiều || LDA là supervised, PCA là unsupervised.
+q: LDA muốn hai điều gì đồng thời? || Phương sai lớn và nhiều chiều || *Trung bình các lớp sau khi chiếu xa nhau, và mỗi lớp sau khi chiếu co cụm (phương sai trong lớp nhỏ) || Mọi điểm chiếu về một chỗ || Giữ nguyên số chiều || Tỉ số Fisher đặt cái thứ nhất trên tử, cái thứ hai dưới mẫu.
+q: Với 10 lớp, LDA cho tối đa bao nhiêu chiều? || 10 || *9 || 64 || 2 || Rank của S_B không vượt quá C − 1.
+q: Khi nào hướng PCA có thể rất tệ cho phân loại? || Khi dữ liệu ít || *Khi hướng trải rộng nhất của dữ liệu song song với ranh giới giữa các lớp, nên chiếu lên đó các lớp chồng lên nhau || Khi có nhiều lớp || Không bao giờ || Code mẫu dựng đúng tình huống này: tỉ số Fisher theo hướng PCA gần bằng 0.
+q: Giả thiết ngầm khiến LDA hoạt động tốt là gì? || Dữ liệu không có nhãn || *Các lớp có dạng gần phân phối chuẩn với ma trận hiệp phương sai tương tự nhau; ranh giới giữa các lớp gần tuyến tính || Số chiều lớn hơn số điểm || Các lớp lồng vào nhau || Khi các lớp có hình dạng phức tạp, LDA (tuyến tính) không đủ.
+---
+<p class="lead">PCA không biết nhãn, nên có thể giữ lại đúng những hướng vô dụng cho phân loại. LDA (Fisher, 1936) giảm chiều với một mục tiêu khác: sau khi chiếu, các lớp phải tách nhau rõ nhất.</p>
+<h3>1. Hai lớp</h3>
+<p>Chiếu mọi điểm lên một vector w. Ta muốn khoảng cách giữa hai trung bình (sau chiếu) lớn, nhưng chỉ vậy chưa đủ: nếu mỗi lớp trải dài theo w thì chúng vẫn chồng lên nhau. Nên chia cho tổng độ phân tán trong từng lớp (sau chiếu). Tỉ số này là hàm mục tiêu Fisher J(w). Lấy đạo hàm và cho bằng 0 dẫn tới bài toán trị riêng tổng quát, và với hai lớp có nghiệm gọn w ∝ S<sub>W</sub>⁻¹(m₁ − m₂).</p>
+<div class="wg" data-wg="lda2d"></div>
+<h3>2. Nhiều lớp</h3>
+<p>Thay khoảng cách hai trung bình bằng ma trận <b>between-class scatter</b> S<sub>B</sub> (độ phân tán của các trung bình lớp quanh trung bình chung, có trọng số theo số điểm), và tìm W nhiều cột. Nghiệm là các vector riêng ứng với trị riêng lớn nhất của S<sub>W</sub>⁻¹S<sub>B</sub>. Vì S<sub>B</sub> có rank tối đa C − 1, LDA cho tối đa C − 1 chiều.</p>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:22_lda.py}}</pre>
+<pre class="code out">{{OUT:22_lda.py}}</pre>
+<p>Ví dụ hai lớp: hướng PCA cho tỉ số Fisher gần 0 (hai lớp chồng hoàn toàn), hướng LDA cho 4,63. Trên chữ số viết tay, nén về 2 chiều thì LDA tốt hơn PCA một chút; dùng đủ 9 chiều LDA thì KNN đạt 0,965, gần bằng dùng toàn bộ 64 pixel.</p>
+<h3>4. Hạn chế</h3>
+<ul><li>Số chiều tối đa C − 1, có thể quá ít.</li><li>Ranh giới tuyến tính; lớp có dạng phức tạp (lồng nhau) không tách được.</li><li>Khi số chiều lớn hơn số điểm, S<sub>W</sub> suy biến; thường làm PCA trước rồi mới LDA.</li></ul>

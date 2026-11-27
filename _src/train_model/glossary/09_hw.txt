@@ -1,0 +1,336 @@
+# cat: hw | GPU, bộ nhớ & tốc độ | ⚡
+
+## gpu | GPU | Bộ xử lý đồ hoạ
+aka: GPU, graphics card
+lv: 1
+d: Chip có hàng nghìn lõi nhỏ chạy song song, cực nhanh với phép nhân ma trận, nên train mạng nơ-ron nhanh hơn CPU hàng chục tới hàng trăm lần. NVIDIA chiếm ưu thế nhờ hệ sinh thái [[cuda]].
+an: CPU là vài giáo sư giỏi giải bài khó; GPU là cả nghìn học sinh cùng làm phép cộng đơn giản một lúc.
+cf: Có GPU chưa chắc code đã dùng GPU: phải đưa **cả mô hình lẫn dữ liệu** lên cùng thiết bị bằng `.to(device)`. Lỗi "Expected all tensors to be on the same device" là do quên một trong hai.
+ex:
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(dev); x, y = x.to(dev), y.to(dev)
+    print(torch.cuda.get_device_name(0))
+see: cuda, vram, device
+
+## cpu | CPU | Bộ xử lý trung tâm
+lv: 1
+d: Bộ xử lý đa năng của máy. Trong train, CPU lo đọc file, giải mã ảnh, tokenize, augmentation (qua [[num-workers|các worker]] của DataLoader) rồi đẩy dữ liệu sang GPU. Đủ để chạy thử pipeline với dữ liệu và mô hình tí hon.
+an: Bếp sơ chế: GPU nấu nhanh mấy cũng phải chờ bếp sơ chế đưa nguyên liệu.
+see: gpu, num-workers, dataloader-bottleneck
+
+## cuda | CUDA | CUDA
+aka: torch.cuda
+lv: 1
+d: Nền tảng lập trình GPU của NVIDIA. PyTorch gọi CUDA ở bên dưới; bạn chỉ cần `device="cuda"`. Phiên bản PyTorch phải khớp với phiên bản CUDA/driver trên máy (Colab, Kaggle đã cài sẵn).
+an: Ngôn ngữ chung để ra lệnh cho đoàn công nhân GPU.
+cf: Lỗi CUDA thường được báo **chậm** (ở dòng sau, không phải dòng gây lỗi) vì GPU chạy bất đồng bộ. Đặt biến môi trường `CUDA_LAUNCH_BLOCKING=1` để biết chính xác dòng lỗi, hoặc chạy thử trên CPU để có thông báo rõ hơn.
+see: gpu, cudnn, device
+
+## cudnn | cuDNN | cuDNN
+aka: cudnn.benchmark, torch.backends.cudnn
+lv: 3
+d: Thư viện của NVIDIA chứa các phép conv, attention, chuẩn hoá được tối ưu sẵn. `torch.backends.cudnn.benchmark = True` cho phép dò thuật toán conv nhanh nhất cho kích thước đầu vào cố định (nhanh hơn, nhưng mất tính xác định hoàn toàn).
+an: Cuốn sổ mẹo nấu nhanh mà đầu bếp GPU tra cứu.
+see: cuda, determinism
+
+## vram | VRAM | Bộ nhớ GPU
+aka: GPU memory, video memory, GPU RAM
+lv: 1
+d: Bộ nhớ riêng trên GPU (T4: 16 GB, A100: 40/80 GB). Khi train phải chứa: trọng số, gradient, [[optimizer-state]], [[activation-memory]], và dữ liệu batch. Hết VRAM là lỗi [[oom]]. Máy tính VRAM của khoá ước lượng các phần này.
+an: Mặt bàn làm việc: mọi thứ đang dùng phải bày lên bàn, bàn chật thì không làm được.
+cf: Ước lượng nhanh cho full fine-tune với AdamW và mixed precision: khoảng 16–18 byte mỗi tham số **chưa tính** activation. Mô hình 1B tham số đã cần khoảng 16–18 GB, vượt quá T4.
+ex:
+    print(torch.cuda.max_memory_allocated() / 2**30, "GB")
+    torch.cuda.reset_peak_memory_stats()
+see: oom, activation-memory, optimizer-state, gradient-checkpointing
+
+## colab | Google Colab | Google Colab
+aka: Colab, Colaboratory
+lv: 1
+d: Dịch vụ notebook miễn phí của Google chạy trên trình duyệt, có GPU (thường là [[t4]]) theo phiên. Phiên có giới hạn thời gian và có thể bị ngắt khi không hoạt động; ổ đĩa sẽ bị xoá khi phiên kết thúc, nên lưu checkpoint vào Google Drive.
+an: Phòng thí nghiệm cho mượn theo giờ: dùng thoải mái, nhưng hết giờ là dọn sạch.
+cf: Bật GPU: Runtime → Change runtime type → T4 GPU. Giới hạn GPU miễn phí thay đổi theo thời điểm và không được công bố cố định; đừng thiết kế thí nghiệm dựa vào việc chạy liên tục nhiều giờ.
+see: kaggle, t4, checkpoint
+
+## kaggle | Kaggle | Kaggle
+aka: Kaggle Notebooks
+lv: 1
+d: Nền tảng cuộc thi và notebook miễn phí, có GPU (T4 ×2 hoặc P100) với hạn mức theo tuần (khoảng 30 giờ GPU, có thể thay đổi) và mỗi phiên tối đa khoảng 12 giờ; có thể "Save & Run All" để chạy nền. Cần xác minh số điện thoại để bật GPU và Internet.
+an: Một phòng thí nghiệm khác, có lịch mở cửa theo tuần và kho dữ liệu dùng chung.
+cf: Kaggle cấp **hai** T4; code một GPU thông thường chỉ dùng một chiếc. Muốn dùng cả hai cần [[ddp]] hoặc `device_map="auto"`.
+see: colab, t4, ddp
+
+## t4 | NVIDIA T4 | GPU T4
+aka: Tesla T4
+lv: 1
+d: GPU 16 GB phổ biến trên Colab/Kaggle miễn phí (kiến trúc Turing, 2018). Có [[tensor-core]] cho fp16 nhưng **không** hỗ trợ bf16 bằng phần cứng, nên train mixed precision trên T4 dùng fp16 kèm [[grad-scaler]].
+an: Chiếc xe tải nhỏ đáng tin cậy: chở được nhiều việc, nhưng đừng mong chở nguyên căn nhà.
+cf: Ép bf16 trên T4 có thể chạy được (giả lập) nhưng rất chậm. Kiểm tra bằng `torch.cuda.get_device_capability()[0] >= 8` (Ampere trở lên); ở PyTorch mới, `torch.cuda.is_bf16_supported()` mặc định tính cả giả lập nên có thể trả về True ngay trên T4.
+see: fp16, bf16, colab, gpu-tiers
+
+## gpu-tiers | A100, H100, L4 | Các dòng GPU lớn
+aka: A100, H100, L4, V100, P100, RTX 4090, RTX, Ampere, Turing
+lv: 2
+d: GPU mạnh hơn T4: L4 (24 GB, có bf16), A100 (40/80 GB), H100 (80 GB), dùng trong Colab Pro, trên đám mây và trung tâm dữ liệu. Từ kiến trúc Ampere (A100, RTX 30xx) trở đi có [[bf16]] và [[tf32]].
+an: Từ xe tải nhỏ lên xe container.
+see: t4, bf16, tf32
+
+## tpu | TPU | Tensor Processing Unit
+aka: TPU
+lv: 3
+d: Chip tăng tốc của Google chuyên cho phép nhân ma trận, có trên Colab và Kaggle. Hợp nhất với JAX/TensorFlow; PyTorch dùng được qua `torch_xla` nhưng phức tạp hơn.
+an: Một chiếc xe đua chuyên dụng: rất nhanh trên đường đua của hãng, khó đi đường khác.
+see: gpu
+
+## tensor-core | Tensor Core | Lõi tensor
+lv: 3
+d: Khối phần cứng trên GPU NVIDIA (từ Volta) nhân ma trận nhỏ cực nhanh ở độ chính xác thấp (fp16, bf16, tf32, int8). Là lý do [[mixed-precision]] nhanh gấp 2–8 lần fp32. Hiệu quả nhất khi kích thước ma trận là bội số của 8.
+an: Dây chuyền chuyên dụng cho đúng một sản phẩm: nhanh vượt trội khi đúng quy cách.
+see: mixed-precision, fp16, tf32
+
+## flops | FLOPs | Số phép tính dấu phẩy động
+aka: FLOPS, TFLOPS, MACs
+lv: 3
+d: FLOPs (s thường) là **số phép tính** của một mô hình/lần train; FLOPS (S hoa) là **tốc độ** phần cứng, số phép tính mỗi giây. Ước lượng chi phí train Transformer: khoảng 6 × số tham số × số token.
+an: Số phép cộng cần làm (FLOPs) và tốc độ làm tính của bạn mỗi giây (FLOPS).
+cf: MACs (multiply-accumulate) bằng khoảng nửa FLOPs; các bài báo dùng lẫn lộn hai đơn vị này nên cẩn thận khi so.
+see: throughput, scaling-laws
+
+## throughput | Throughput | Thông lượng
+aka: samples/sec, tokens/sec, it/s
+lv: 2
+d: Lượng dữ liệu xử lý mỗi giây khi train hay suy luận (ảnh/giây, token/giây). Thanh tiến trình tqdm hiện `it/s` (batch/giây). Tăng throughput bằng batch lớn hơn, mixed precision, DataLoader nhanh hơn, `torch.compile`.
+an: Số khách một quán phở phục vụ được mỗi giờ.
+cf: Throughput và [[latency]] thường đánh đổi: gom batch lớn phục vụ được nhiều người hơn nhưng mỗi người phải chờ lâu hơn.
+see: latency, mixed-precision, dataloader-bottleneck
+
+## latency | Latency | Độ trễ
+lv: 2
+d: Thời gian từ khi gửi một yêu cầu tới khi có kết quả, quan trọng khi triển khai (ứng dụng thời gian thực, chatbot). Với LLM thường tách thành thời gian ra token đầu tiên và thời gian mỗi token sau đó.
+an: Thời gian một khách chờ bát phở của mình.
+see: throughput, quantization, inference
+
+## fp32 | FP32 | Số thực 32-bit
+aka: float32, single precision, torch.float32
+lv: 2
+d: Định dạng số thực mặc định của PyTorch: 4 byte, khoảng 7 chữ số có nghĩa, dải rất rộng. An toàn nhưng chậm và tốn bộ nhớ so với 16-bit.
+an: Thước đo chia tới tận micromet: chính xác nhưng cồng kềnh.
+see: fp16, bf16, mixed-precision
+
+## fp16 | FP16 | Số thực 16-bit
+aka: float16, half precision, torch.float16, half
+lv: 2
+d: 2 byte, khoảng 3 chữ số có nghĩa, **dải giá trị hẹp** (lớn nhất khoảng 65.504, số rất nhỏ bị làm tròn về 0). Nhanh trên tensor core, nhưng gradient nhỏ dễ bị underflow, nên train fp16 cần [[grad-scaler|loss scaling]].
+an: Cái thước ngắn, vạch thưa: đo nhanh, nhưng vật quá to hay quá nhỏ đều không đo được.
+cf: Loss bị NaN/inf khi dùng fp16 thường do overflow (một giá trị trung gian vượt 65.504); bf16 ít gặp vấn đề này hơn nhiều. Trên [[t4]], fp16 là lựa chọn mixed precision duy nhất có tăng tốc phần cứng.
+see: bf16, grad-scaler, mixed-precision, overflow-underflow
+
+## bf16 | BF16 | Bfloat16
+aka: bfloat16, torch.bfloat16
+lv: 2
+d: 2 byte, cùng **dải giá trị** với fp32 nhưng độ chính xác thấp hơn fp16 (khoảng 2–3 chữ số). Hầu như không bị tràn số nên không cần loss scaling. Lựa chọn mặc định để train LLM trên GPU Ampere trở lên (A100, L4, RTX 30xx/40xx).
+an: Cái thước dài như fp32 nhưng vạch chia thưa hơn.
+cf: T4 và V100 **không** có bf16 phần cứng. Trong Hugging Face, đặt `bf16=True` trên T4 sẽ chậm hoặc báo lỗi; dùng `fp16=True`.
+see: fp16, mixed-precision, gpu-tiers
+
+## tf32 | TF32 | TensorFloat-32
+aka: TensorFloat-32, allow_tf32
+lv: 3
+d: Chế độ của GPU Ampere trở lên: phép nhân ma trận fp32 được tính nội bộ với độ chính xác mantissa giảm trên tensor core, nhanh hơn nhiều mà gần như không ảnh hưởng chất lượng. Bật bằng `torch.backends.cuda.matmul.allow_tf32 = True` hoặc `torch.set_float32_matmul_precision("high")`.
+an: Nháp nhanh trên giấy, chỉ ghi kết quả cuối vào sổ đầy đủ.
+see: fp32, tensor-core, gpu-tiers
+
+## mixed-precision | Mixed precision training | Train độ chính xác hỗn hợp
+aka: AMP, automatic mixed precision, torch.amp, mixed precision
+lv: 2
+d: Chạy phần lớn phép tính (nhân ma trận, conv) ở fp16/bf16 cho nhanh và tiết kiệm bộ nhớ activation, còn các phép nhạy cảm (softmax, tổng, loss) và bản trọng số chính giữ ở fp32. PyTorch: `torch.autocast` (+ [[grad-scaler]] nếu fp16). Hugging Face: `fp16=True` hoặc `bf16=True`.
+an: Viết nháp bằng bút chì cho nhanh, chép những con số quan trọng bằng mực.
+cf: Mixed precision **không** giảm bộ nhớ cho trọng số và optimizer state (vẫn fp32); nó giảm phần activation và tăng tốc. Muốn giảm bộ nhớ trọng số phải dùng [[quantization]].
+ex:
+    scaler = torch.amp.GradScaler("cuda")
+    with torch.autocast("cuda", dtype=torch.float16):
+        loss = loss_fn(model(x), y)
+    scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); opt.zero_grad()
+see: autocast, grad-scaler, fp16, bf16
+
+## autocast | Autocast | Tự chọn kiểu số
+aka: torch.autocast
+lv: 3
+d: Ngữ cảnh của PyTorch tự chọn dtype cho từng phép tính bên trong (fp16/bf16 cho matmul, fp32 cho phép nhạy cảm). Chỉ bọc **forward và tính loss**, không bọc backward.
+an: Một quản đốc phân việc: việc thô giao máy nhanh, việc tinh giao thợ cẩn thận.
+see: mixed-precision, grad-scaler
+
+## grad-scaler | Gradient scaler | Bộ nhân loss
+aka: GradScaler, loss scaling
+lv: 3
+d: Khi train fp16, nhân loss với một hệ số lớn (ví dụ 65.536) trước backward để gradient nhỏ không bị làm tròn về 0, rồi chia ngược lại trước khi cập nhật. Nếu phát hiện inf/NaN thì bỏ qua bước đó và giảm hệ số. Không cần với bf16.
+an: Phóng to bản đồ trước khi đo những con đường rất nhỏ, đo xong thì quy đổi lại theo tỉ lệ.
+cf: Thỉnh thoảng thấy vài step đầu bị bỏ qua (scale đang được dò) là bình thường. Nếu step bị bỏ liên tục thì mô hình đang sinh inf/NaN thật sự.
+see: mixed-precision, fp16, overflow-underflow
+
+## overflow-underflow | Overflow & underflow | Tràn số trên và dưới
+aka: overflow, underflow, inf
+lv: 3
+d: Overflow: giá trị vượt quá số lớn nhất kiểu dữ liệu biểu diễn được, thành `inf`. Underflow: giá trị quá nhỏ bị làm tròn thành 0. fp16 dễ gặp cả hai; tính softmax hay log thủ công cũng dễ gặp, nên dùng các hàm ổn định của PyTorch (`log_softmax`, `logsumexp`, `BCEWithLogitsLoss`).
+an: Cốc tràn nước (overflow) và giọt nước quá nhỏ thước không đo được (underflow).
+see: fp16, nan-loss, grad-scaler
+
+## oom | Out of memory | Hết bộ nhớ
+aka: OOM, CUDA out of memory, OutOfMemoryError
+lv: 1
+d: Lỗi "CUDA out of memory" khi tổng bộ nhớ cần vượt VRAM. Xử lý theo thứ tự: giảm batch size (kèm [[gradient-accumulation]]), giảm độ dài chuỗi hoặc kích thước ảnh, bật mixed precision, [[gradient-checkpointing]], [[lora]] / [[qlora]], optimizer 8-bit, mô hình nhỏ hơn.
+an: Bày quá nhiều đồ lên một chiếc bàn nhỏ.
+cf: OOM giữa chừng (sau nhiều step) thường do một batch có chuỗi dài bất thường, hoặc rò rỉ bộ nhớ vì lưu tensor loss thay vì `loss.item()`. Sau OOM trong notebook, bộ nhớ có thể không được giải phóng hết; restart runtime là cách chắc chắn nhất.
+see: vram, gradient-accumulation, gradient-checkpointing
+
+## gradient-accumulation | Gradient accumulation | Tích luỹ gradient
+aka: gradient_accumulation_steps, grad accumulation
+lv: 2
+d: Chạy k batch nhỏ, cộng dồn gradient (không zero_grad giữa chừng), rồi mới cập nhật một lần, tương đương một batch lớn gấp k lần mà không tốn thêm VRAM. Đổi lại chậm hơn so với batch lớn thật.
+an: Không bê nổi một thùng nước 20 lít thì xách bốn lần 5 lít đổ vào chung một chậu rồi mới dùng.
+cf: Chia loss cho k để gradient có cùng độ lớn. Không hoàn toàn tương đương batch lớn khi mô hình có BatchNorm (thống kê vẫn tính trên batch nhỏ).
+ex:
+    for i, (x, y) in enumerate(loader):
+        loss = loss_fn(model(x), y) / k
+        loss.backward()
+        if (i + 1) % k == 0:
+            opt.step(); opt.zero_grad()
+see: effective-batch-size, batch-size, oom
+
+## effective-batch-size | Effective batch size | Batch size hiệu dụng
+aka: global batch size, total batch size
+lv: 2
+d: Số mẫu đóng góp vào **một** bước cập nhật = batch mỗi GPU × số GPU × số bước tích luỹ. Đây mới là con số dùng để so sánh và chọn LR.
+an: Tổng số người được hỏi ý kiến trước mỗi quyết định, dù hỏi một lượt hay chia nhiều lượt.
+ex: eff_bs = per_device_bs * n_gpus * grad_accum_steps   # ví dụ 8 * 1 * 4 = 32
+see: gradient-accumulation, batch-size, linear-scaling-rule
+
+## activation-memory | Activation memory | Bộ nhớ activation
+aka: activations
+lv: 3
+d: Các giá trị trung gian lưu lại trong forward để dùng khi backward. Tăng tuyến tính với batch size, với độ dài chuỗi (và bình phương độ dài nếu attention không tối ưu), với độ phân giải ảnh. Thường là phần **lớn nhất** khi batch lớn hoặc chuỗi dài.
+an: Giấy nháp phải giữ lại để lát nữa dò ngược bài làm.
+see: gradient-checkpointing, vram, flash-attention
+
+## gradient-checkpointing | Gradient checkpointing | Tính lại activation
+aka: activation checkpointing, gradient_checkpointing
+lv: 2
+d: Không lưu mọi activation trong forward mà chỉ lưu ở vài điểm "checkpoint"; khi backward thì **tính lại** phần còn thiếu. Giảm mạnh bộ nhớ activation, đổi lại chậm hơn khoảng 20–30%. Hugging Face: `model.gradient_checkpointing_enable()` hoặc `gradient_checkpointing=True`.
+an: Không chụp ảnh từng bước nấu ăn, chỉ chụp vài bước chính; khi cần xem lại thì nấu lại đoạn đó.
+cf: Không liên quan tới [[checkpoint]] (file lưu mô hình). Khi dùng với LoRA/PEFT, thường cần thêm `model.enable_input_require_grads()` để gradient chảy được.
+see: activation-memory, oom, qlora
+
+## eight-bit-optimizer | 8-bit optimizer | Optimizer 8-bit
+aka: adamw_8bit, paged_adamw_8bit, AdamW8bit
+lv: 3
+d: Lưu trạng thái của Adam (m, v) ở 8-bit thay vì 32-bit, có lượng tử hoá theo khối để giữ độ chính xác, giảm bộ nhớ optimizer khoảng 75%. Có trong thư viện `bitsandbytes`; bản "paged" còn đẩy tạm sang RAM CPU khi VRAM đầy. Hay dùng cùng QLoRA.
+an: Ghi sổ tay bằng tốc ký: gọn hơn nhiều mà vẫn đọc lại được.
+see: optimizer-state, bitsandbytes, qlora
+
+## quantization | Quantization | Lượng tử hoá
+aka: int8, int4, 4-bit, 8-bit, GPTQ, AWQ, GGUF
+lv: 2
+d: Lưu trọng số (đôi khi cả activation) bằng ít bit hơn: 8-bit hoặc 4-bit thay vì 16-bit. Mô hình 7B ở 4-bit chỉ còn khoảng 4 GB. Dùng để suy luận trên máy yếu (GGUF cho llama.cpp, GPTQ, AWQ) và để train [[qlora]] (trọng số gốc 4-bit đóng băng).
+an: Nén ảnh JPEG: nhẹ hơn nhiều, mất một ít chi tiết thường không nhận ra.
+cf: Không train trực tiếp trọng số 4-bit được; QLoRA giữ chúng đóng băng và chỉ train adapter ở độ chính xác cao hơn. Lượng tử hoá quá mạnh (2–3 bit) làm chất lượng giảm rõ.
+see: nf4, qlora, bitsandbytes
+
+## nf4 | NF4 | NormalFloat 4-bit
+aka: NormalFloat4, bnb_4bit_quant_type
+lv: 3
+d: Kiểu dữ liệu 4-bit do bài báo QLoRA đề xuất, có 16 mức giá trị được đặt theo phân vị của phân phối chuẩn, khớp với cách trọng số mạng thường phân bố. Đi kèm "double quantization" (lượng tử hoá luôn các hằng số tỉ lệ) để tiết kiệm thêm.
+an: Bảng 16 ngăn kéo được chia sao cho ngăn nào cũng chứa số lượng đồ tương đương.
+ex:
+    BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                       bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
+see: quantization, qlora, bitsandbytes
+
+## bitsandbytes | bitsandbytes | Thư viện bitsandbytes
+aka: bnb, BitsAndBytesConfig
+lv: 3
+d: Thư viện cung cấp lượng tử hoá 8-bit/4-bit cho Linear và optimizer 8-bit, tích hợp sẵn với Transformers (`BitsAndBytesConfig`) và PEFT. Cần GPU CUDA.
+an: Bộ đồ nghề nén hành lý.
+cf: Chạy trên CPU hoặc GPU không phải NVIDIA thường lỗi hoặc không được hỗ trợ đầy đủ; kiểm tra lại khi cài đặt.
+see: quantization, nf4, eight-bit-optimizer
+
+## flash-attention | FlashAttention | FlashAttention
+aka: flash_attention_2, SDPA, scaled_dot_product_attention
+lv: 3
+d: Cách tính attention chính xác nhưng chia khối để không bao giờ lưu nguyên ma trận chú ý T×T vào bộ nhớ GPU chính; nhanh hơn và bộ nhớ chỉ tăng tuyến tính theo độ dài chuỗi. PyTorch có sẵn qua `F.scaled_dot_product_attention` (SDPA) tự chọn kernel nhanh nhất.
+an: Tính tổng bảng cửu chương theo từng mảnh nhỏ vừa tầm tay thay vì chép cả bảng khổng lồ ra giấy.
+cf: FlashAttention-2 bản gốc yêu cầu GPU Ampere trở lên; trên T4, SDPA vẫn chọn được kernel tiết kiệm bộ nhớ (memory-efficient) nhưng không phải bản Flash.
+see: attention, activation-memory, context-length
+
+## torch-compile | torch.compile | Biên dịch mô hình
+lv: 3
+d: Từ PyTorch 2.0, `model = torch.compile(model)` biên dịch mô hình thành mã tối ưu (gộp phép tính, giảm truy cập bộ nhớ), thường nhanh hơn 1,3–2 lần cho train. Lần chạy đầu mất thời gian biên dịch.
+an: Thay vì đầu bếp đọc công thức từng dòng, ta in sẵn một quy trình tối ưu cho bếp.
+cf: Kích thước đầu vào thay đổi liên tục (chuỗi độ dài khác nhau) gây biên dịch lại nhiều lần và có thể chậm hơn. Lỗi biên dịch thì cứ bỏ compile, mọi thứ vẫn đúng.
+see: throughput
+
+## num-workers | num_workers | Số tiến trình nạp dữ liệu
+aka: num_workers, dataloader_num_workers
+lv: 2
+d: Số tiến trình phụ của `DataLoader` đọc và tiền xử lý dữ liệu song song với GPU. 0 nghĩa là nạp ngay trong tiến trình chính (dễ debug nhưng chậm). Trên Colab/Kaggle 2–4 là hợp lý.
+an: Số người phụ bếp sơ chế nguyên liệu.
+cf: Trên Windows/macOS hoặc trong notebook, worker > 0 đôi khi gây treo hoặc lỗi pickle (hàm lambda trong Dataset). Khi gặp lỗi lạ, đặt `num_workers=0` để thấy lỗi thật.
+see: dataloader-bottleneck, pin-memory, dataloader
+
+## pin-memory | Pinned memory | Bộ nhớ ghim
+aka: pin_memory, non_blocking
+lv: 3
+d: `DataLoader(pin_memory=True)` đặt batch vào vùng RAM "ghim" để chép sang GPU nhanh hơn, kết hợp `x.to(dev, non_blocking=True)` để chép song song với tính toán.
+an: Xếp hàng sẵn ở cửa xuất kho để xe tải bốc hàng nhanh.
+see: num-workers, dataloader-bottleneck
+
+## dataloader-bottleneck | Data loading bottleneck | Nghẽn ở khâu nạp dữ liệu
+aka: GPU utilization, input pipeline bottleneck
+lv: 2
+d: GPU phải chờ dữ liệu vì đọc file, giải mã ảnh, augmentation trên CPU quá chậm. Dấu hiệu: `nvidia-smi` cho thấy GPU-Util thấp và nhấp nháy. Khắc phục: tăng `num_workers`, resize ảnh trước, lưu dữ liệu ở định dạng nhanh, dùng ổ đĩa cục bộ thay vì Google Drive.
+an: Đầu bếp đứng không vì phụ bếp thái rau chậm.
+cf: Đọc từng ảnh nhỏ từ Google Drive gắn vào Colab cực chậm; chép (hoặc giải nén) dữ liệu về `/content` trước khi train.
+see: num-workers, throughput, nvidia-smi
+
+## nvidia-smi | nvidia-smi | Lệnh nvidia-smi
+aka: GPU-Util
+lv: 1
+d: Lệnh dòng lệnh hiện GPU đang có, bộ nhớ đã dùng, mức sử dụng (GPU-Util), tiến trình đang chạy. Trong notebook chạy `!nvidia-smi`. Lệnh đầu tiên nên chạy khi mở Colab.
+an: Đồng hồ táp-lô của GPU.
+cf: Bộ nhớ nvidia-smi báo thường lớn hơn số PyTorch báo, vì PyTorch giữ sẵn bộ nhớ đệm (caching allocator) để dùng lại.
+see: gpu, vram, dataloader-bottleneck
+
+## profiler | Profiler | Công cụ đo hiệu năng
+aka: torch.profiler
+lv: 3
+d: Công cụ ghi lại thời gian và bộ nhớ của từng phép tính (`torch.profiler`), cho biết thời gian thực sự đi đâu: nạp dữ liệu, forward, backward, chép CPU↔GPU.
+an: Bấm giờ từng công đoạn trong bếp để biết khâu nào làm chậm cả quy trình.
+see: throughput, dataloader-bottleneck
+
+## ddp | DistributedDataParallel | Song song dữ liệu phân tán
+aka: DDP, data parallel, DataParallel, torchrun
+lv: 3
+d: Mỗi GPU giữ một bản sao mô hình, xử lý một phần batch, rồi trung bình gradient giữa các GPU trước khi cập nhật. Cách chuẩn để train nhiều GPU; chạy bằng `torchrun --nproc_per_node=2 train.py` hoặc qua `accelerate`. `nn.DataParallel` là bản cũ, chậm hơn, không nên dùng.
+an: Nhiều đầu bếp cùng nấu theo một công thức, mỗi người một phần nguyên liệu, cuối buổi họp lại thống nhất cách chỉnh công thức.
+cf: DDP **không** giúp mô hình quá lớn so với một GPU, vì mỗi GPU vẫn giữ toàn bộ mô hình; khi đó cần [[fsdp]] hoặc model parallel.
+see: fsdp, effective-batch-size, accelerate
+
+## fsdp | FSDP / ZeRO | Chia nhỏ trạng thái mô hình
+aka: FSDP, ZeRO, DeepSpeed, fully sharded data parallel
+lv: 3
+d: Chia trọng số, gradient và optimizer state ra nhiều GPU thay vì mỗi GPU giữ trọn bản sao (ZeRO giai đoạn 1, 2, 3 chia lần lượt optimizer state, gradient, trọng số). Cho phép train mô hình lớn hơn bộ nhớ một GPU. PyTorch có FSDP; Microsoft có DeepSpeed ZeRO.
+an: Mỗi người chỉ giữ vài chương của cuốn sách khổng lồ, cần chương nào thì mượn tạm của nhau.
+see: ddp, model-parallel, cpu-offload
+
+## model-parallel | Model parallelism | Song song mô hình
+aka: tensor parallelism, pipeline parallelism, device_map
+lv: 3
+d: Chia **chính mô hình** ra nhiều GPU. Tensor parallel: chia từng ma trận lớn. Pipeline parallel: mỗi GPU giữ vài lớp liên tiếp, dữ liệu chảy qua như dây chuyền. `device_map="auto"` của Hugging Face đặt các lớp lên nhiều GPU/CPU (đơn giản nhưng chậm, các GPU chạy lần lượt).
+an: Chia một chiếc xe khổng lồ thành nhiều toa, mỗi đầu kéo phụ trách một đoạn.
+see: fsdp, ddp, cpu-offload
+
+## cpu-offload | CPU offload | Đẩy sang CPU
+aka: offload, offloading
+lv: 3
+d: Tạm đưa trọng số hoặc optimizer state sang RAM CPU (thậm chí ổ đĩa) khi không dùng, chép lại GPU khi cần. Giúp vừa mô hình lớn trên GPU nhỏ, đổi lại chậm hơn nhiều vì chép qua lại.
+an: Cất bớt đồ vào tủ, cần món nào mới lấy ra bàn.
+see: fsdp, model-parallel, vram

@@ -1,0 +1,178 @@
+# cat: reg | Overfitting, regularization & chuẩn hoá | 🛡️
+
+## overfitting | Overfitting | Quá khớp
+aka: overfit
+lv: 1
+d: Mô hình học thuộc cả nhiễu và chi tiết riêng của tập train nên giỏi trên train nhưng kém trên dữ liệu mới. Dấu hiệu: loss train tiếp tục giảm trong khi loss validation **đi ngang rồi tăng**, khoảng cách giữa hai đường ([[generalization-gap]]) ngày càng rộng.
+an: Học thuộc lòng đáp án đề cương; đề thi đổi số một chút là bó tay.
+cf: Hướng xử lý theo thứ tự hiệu quả thường gặp: thêm dữ liệu / [[data-augmentation]] → [[early-stopping]] → [[weight-decay]], [[dropout]] → mô hình nhỏ hơn hoặc dùng [[pretrained]]. Đừng vội kết luận overfit khi val loss tăng nhưng val **accuracy** vẫn tăng: mô hình chỉ đang tự tin quá mức ở vài mẫu sai.
+see: underfitting, generalization-gap, regularization
+
+## underfitting | Underfitting | Chưa khớp
+aka: underfit
+lv: 1
+d: Mô hình chưa học được ngay cả tập train: loss train và val đều cao, sát nhau. Nguyên nhân: mô hình quá nhỏ, train quá ngắn, LR không hợp, regularization quá mạnh, đặc trưng thiếu thông tin, hoặc **lỗi code**.
+an: Ôn chưa đủ: đề luyện cũng làm sai.
+cf: Trước khi kết luận underfit, thử [[overfit-one-batch]]: nếu mô hình không thể học thuộc một batch nhỏ thì gần như chắc chắn có lỗi trong code, không phải thiếu năng lực.
+see: overfitting, capacity, overfit-one-batch
+
+## generalization | Generalization | Tổng quát hoá
+lv: 1
+d: Khả năng làm tốt trên dữ liệu **chưa từng thấy** lấy từ cùng phân phối. Đây mới là mục tiêu thật của train; loss train thấp chỉ là phương tiện. Đo bằng hiệu năng trên validation/test.
+an: Hiểu bài để giải được bài mới, không chỉ những bài đã chữa.
+see: overfitting, generalization-gap, distribution-shift
+
+## generalization-gap | Generalization gap | Khoảng cách tổng quát hoá
+aka: train-val gap
+lv: 2
+d: Chênh lệch giữa hiệu năng trên train và trên validation (ví dụ accuracy train 99%, val 85% thì gap 14 điểm). Gap lớn và đang giãn là dấu hiệu overfit; gap nhỏ nhưng cả hai đều thấp là underfit.
+an: Khoảng cách giữa điểm thi thử ở nhà và điểm thi thật.
+cf: Khi dùng augmentation mạnh, dropout hay mixup, metric train được đo trong điều kiện "khó hơn" nên gap có thể âm, điều đó bình thường.
+see: overfitting, underfitting
+
+## bias-variance | Bias–variance tradeoff | Đánh đổi độ chệch – phương sai
+aka: bias variance, high bias, high variance
+lv: 2
+d: Sai số trên dữ liệu mới gồm hai phần: **bias** (mô hình quá đơn giản, sai có hệ thống, gây underfit) và **variance** (mô hình quá nhạy với tập train cụ thể, gây overfit). Tăng năng lực mô hình thường giảm bias, tăng variance.
+an: Bắn cung: bias là cả chùm tên lệch về một phía; variance là tên văng tứ tung quanh hồng tâm.
+cf: Với mạng nơ-ron lớn hiện đại, đường cong kinh điển hình chữ U không hoàn toàn đúng; xem [[double-descent]].
+see: overfitting, underfitting, capacity, double-descent
+
+## capacity | Model capacity | Năng lực mô hình
+lv: 2
+d: Mức độ phức tạp của những hàm mà mô hình có thể biểu diễn, gắn với số tham số, độ sâu, độ rộng. Năng lực lớn học được quan hệ phức tạp nhưng dễ overfit khi dữ liệu ít.
+an: Dung lượng trí nhớ của học sinh: càng lớn càng học được nhiều, nhưng cũng dễ nhồi luôn cả chi tiết vụn vặt.
+see: parameter-count, bias-variance, overfitting
+
+## regularization | Regularization | Chính quy hoá
+lv: 1
+d: Mọi kỹ thuật giúp mô hình tổng quát hoá tốt hơn, thường bằng cách hạn chế độ phức tạp hoặc thêm nhiễu: [[weight-decay]], [[dropout]], [[data-augmentation]], [[early-stopping]], [[label-smoothing]], [[mixup]], [[stochastic-depth]].
+an: Luật chơi buộc học sinh hiểu bản chất: đề đảo thứ tự, đổi số, giới hạn thời gian.
+cf: Regularization quá tay gây underfit. Khi mô hình chưa khớp nổi tập train, **giảm** regularization trước.
+see: weight-decay, dropout, data-augmentation
+
+## l2-regularization | L2 regularization | Chính quy hoá L2
+aka: ridge
+lv: 2
+d: Cộng λ·Σθ² vào loss, phạt trọng số lớn, đẩy chúng nhỏ đều. Với SGD tương đương [[weight-decay]]; với Adam thì không tương đương, nên ưu tiên AdamW.
+an: Phí phạt tăng theo bình phương: giữ một trọng số khổng lồ rất đắt.
+see: weight-decay, l1-regularization
+
+## l1-regularization | L1 regularization | Chính quy hoá L1
+aka: lasso
+lv: 3
+d: Cộng λ·Σ|θ| vào loss, đẩy nhiều trọng số về **đúng bằng 0**, tạo mô hình thưa (chọn đặc trưng tự động). Phổ biến trong mô hình tuyến tính (Lasso), ít dùng trong mạng sâu.
+an: Phí phạt cố định cho mỗi đồng giữ lại, nên khoản nhỏ lẻ bị dẹp hẳn.
+see: l2-regularization, pruning
+
+## dropout | Dropout | Dropout (bỏ ngẫu nhiên)
+aka: nn.Dropout, dropout rate, hidden_dropout_prob
+lv: 1
+d: Lúc train, ngẫu nhiên đặt một tỉ lệ p nơ-ron về 0 ở mỗi bước (và nhân phần còn lại với 1/(1−p)), buộc mạng không phụ thuộc vào vài nơ-ron cụ thể. Lúc đánh giá (`model.eval()`), dropout tự tắt. p thường 0,1 (Transformer) tới 0,5 (lớp Linear lớn).
+an: Mỗi buổi tập, vài cầu thủ được cho nghỉ ngẫu nhiên, nên cả đội phải biết chơi khi thiếu bất kỳ ai.
+cf: Quên `model.eval()` thì dropout vẫn chạy khi đánh giá, kết quả mỗi lần một khác và thấp hơn. Dropout thường không cần với CNN đã có BatchNorm và augmentation mạnh.
+see: regularization, eval-mode, stochastic-depth
+
+## stochastic-depth | Stochastic depth | Độ sâu ngẫu nhiên
+aka: DropPath, drop path, drop_path_rate
+lv: 3
+d: Lúc train, bỏ qua ngẫu nhiên **cả một khối residual** (chỉ giữ đường tắt). Như dropout nhưng ở cấp khối. Dùng trong ViT, ConvNeXt, EfficientNet.
+an: Thỉnh thoảng cho cả một tổ trên dây chuyền nghỉ, hàng vẫn đi qua đường vòng.
+see: dropout, residual-connection
+
+## early-stopping | Early stopping | Dừng sớm
+aka: patience, EarlyStoppingCallback
+lv: 1
+d: Theo dõi metric validation sau mỗi epoch (hoặc mỗi N step); nếu không cải thiện sau `patience` lần đánh giá liên tiếp thì dừng, và dùng **checkpoint tốt nhất** chứ không phải checkpoint cuối.
+an: Thôi nướng bánh khi bánh đã chín vàng, đừng đợi hết giờ hẹn rồi lấy ra cục than.
+cf: Patience quá nhỏ dễ dừng nhầm khi metric chỉ dao động. Chọn checkpoint theo validation là một lựa chọn dựa trên dữ liệu đó, nên vẫn cần tập test riêng để báo cáo.
+ex:
+    if val_f1 > best: best, bad = val_f1, 0; torch.save(model.state_dict(), "best.pt")
+    else:
+        bad += 1
+        if bad >= patience: break
+see: overfitting, checkpoint, validation-set
+
+## batchnorm | Batch normalization | Chuẩn hoá theo batch
+aka: BatchNorm, BN, nn.BatchNorm2d
+lv: 2
+d: Chuẩn hoá activation của mỗi kênh theo mean/var **của batch hiện tại** lúc train, rồi nhân γ cộng β học được. Đồng thời giữ trung bình trượt (running mean/var) để dùng lúc eval. Giúp train nhanh, ổn định hơn với LR lớn; có chút tác dụng regularize. Chuẩn trong CNN.
+an: Mỗi lớp học sinh trước khi chấm được quy đổi điểm theo mặt bằng của chính lớp đó.
+cf: Phụ thuộc batch: batch rất nhỏ (1–4) làm thống kê nhiễu và kém; khi đó dùng [[groupnorm]] hoặc đóng băng BN. Quên `model.eval()` thì BN dùng thống kê batch khi suy luận. Khi fine-tune với batch nhỏ, cân nhắc giữ BN ở chế độ eval.
+see: layernorm, groupnorm, eval-mode
+
+## layernorm | Layer normalization | Chuẩn hoá theo lớp
+aka: LayerNorm, LN, nn.LayerNorm
+lv: 2
+d: Chuẩn hoá trên **các chiều đặc trưng của từng mẫu** (từng token), không phụ thuộc batch, nên hoạt động như nhau lúc train và eval, với mọi batch size. Chuẩn trong Transformer.
+an: Mỗi học sinh được quy đổi điểm các môn theo mặt bằng của chính học sinh đó, không cần so với bạn cùng lớp.
+see: batchnorm, rmsnorm, pre-norm
+
+## rmsnorm | RMSNorm | RMSNorm
+lv: 3
+d: Bản đơn giản của LayerNorm: chỉ chia cho căn trung bình bình phương (RMS), không trừ mean, không có bias. Rẻ hơn và hoạt động tốt tương đương; dùng trong Llama, Qwen, Gemma.
+an: LayerNorm bỏ bớt một bước mà kết quả gần như không đổi.
+see: layernorm, pre-norm
+
+## groupnorm | Group normalization | Chuẩn hoá theo nhóm
+aka: GroupNorm, GN, InstanceNorm
+lv: 3
+d: Chia các kênh thành nhóm và chuẩn hoá trong từng nhóm của từng mẫu; không phụ thuộc batch size. Thay BatchNorm khi batch rất nhỏ (phân đoạn ảnh độ phân giải cao, mô hình khuếch tán). InstanceNorm là trường hợp mỗi kênh một nhóm.
+an: Quy đổi điểm theo từng tổ nhỏ trong lớp.
+see: batchnorm, layernorm
+
+## eval-mode | Train mode vs eval mode | Chế độ train và eval
+aka: model.eval(), model.train(), eval mode, train mode
+lv: 1
+d: `model.train()` bật dropout và cho BatchNorm dùng thống kê batch (và cập nhật running stats); `model.eval()` tắt dropout và cho BatchNorm dùng running stats. Phải gọi đúng mỗi khi chuyển giữa train và đánh giá.
+an: Chế độ tập luyện (có bài tập làm khó thêm) và chế độ thi đấu (chơi hết sức, đúng luật).
+cf: `model.eval()` **không** tắt việc tính gradient; muốn tiết kiệm bộ nhớ khi đánh giá còn phải dùng `torch.no_grad()`. Hai thứ này độc lập, thường dùng cùng nhau. Nhớ gọi lại `model.train()` sau khi đánh giá giữa chừng.
+ex:
+    model.eval()
+    with torch.no_grad():
+        val_loss = sum(loss_fn(model(x), y).item() for x, y in val_loader)
+    model.train()
+see: dropout, batchnorm, no-grad
+
+## memorization | Memorization | Học thuộc
+lv: 2
+d: Mạng đủ lớn có thể đạt loss train bằng 0 ngay cả với **nhãn hoàn toàn ngẫu nhiên** (Zhang và cộng sự, 2017). Nghĩa là năng lực ghi nhớ của mạng rất lớn; việc mạng vẫn tổng quát hoá tốt trên dữ liệu thật là nhờ dữ liệu có quy luật và nhờ cách train.
+an: Một học sinh có trí nhớ siêu phàm có thể thuộc cả danh bạ điện thoại, nhưng như vậy không có nghĩa là hiểu gì.
+cf: Với LLM, học thuộc dữ liệu train có thể làm lộ thông tin riêng tư hoặc văn bản có bản quyền; đó là lý do cần [[duplicates|khử trùng lặp]] dữ liệu.
+see: overfitting, label-noise, grokking
+
+## double-descent | Double descent | Hạ kép
+lv: 3
+d: Hiện tượng (Belkin và cộng sự, 2019; Nakkiran và cộng sự, 2019): khi tăng kích thước mô hình hoặc số epoch, lỗi test giảm, tăng lên quanh ngưỡng mô hình vừa đủ khớp hoàn toàn dữ liệu train, rồi **giảm tiếp** khi mô hình lớn hơn nữa. Giải thích một phần vì mô hình rất lớn vẫn tổng quát hoá tốt.
+an: Đường đi xuống núi có một con dốc ngược ở giữa; vượt qua rồi lại tiếp tục đi xuống.
+see: bias-variance, capacity
+
+## grokking | Grokking | Grokking (bừng hiểu muộn)
+lv: 3
+d: Hiện tượng mô hình học thuộc tập train rất sớm (val vẫn kém), rồi sau rất lâu train tiếp, đột ngột tổng quát hoá và val tăng vọt. Quan sát rõ trên bài toán thuật toán nhỏ (Power và cộng sự, 2022), có liên quan tới weight decay.
+an: Học thuộc công thức từ lâu, đến một ngày bỗng "à, ra là vậy".
+see: memorization, weight-decay
+
+## shortcut-learning | Shortcut learning | Học đường tắt
+aka: spurious correlation, Clever Hans
+lv: 2
+d: Mô hình dựa vào một dấu hiệu dễ nhưng **không đúng bản chất** có tương quan với nhãn trong dữ liệu train: nhận bò qua nền cỏ, nhận bệnh qua logo bệnh viện trên phim X-quang, nhận cảm xúc qua dấu chấm than. Điểm test cùng nguồn vẫn cao; ra ngoài thì sụp.
+an: Chú ngựa Clever Hans "làm toán" giỏi vì đọc được nét mặt người hỏi, chứ không biết đếm.
+cf: Phát hiện bằng [[error-analysis]], [[grad-cam]], kiểm tra trên dữ liệu khác nguồn, hoặc thử xoá dấu hiệu nghi ngờ khỏi ảnh/văn bản rồi xem dự đoán có đổi không.
+see: data-leakage, grad-cam, distribution-shift
+
+## ensemble | Ensemble | Kết hợp nhiều mô hình
+aka: ensembling, model ensemble
+lv: 2
+d: Kết hợp dự đoán của nhiều mô hình (khác seed, khác kiến trúc, khác fold) bằng trung bình xác suất hoặc biểu quyết. Gần như luôn tăng accuracy và cải thiện calibration, đổi lại suy luận chậm và nặng gấp nhiều lần.
+an: Hỏi ý kiến một hội đồng thay vì một người.
+cf: So sánh công bằng: ensemble 5 mô hình nên đọ với mô hình đơn lớn hơn cùng chi phí, không phải với một mô hình đơn cùng cỡ.
+see: tta, ema-weights, checkpoint-averaging
+
+## checkpoint-averaging | Checkpoint averaging | Lấy trung bình checkpoint
+aka: model soup, SWA, stochastic weight averaging
+lv: 3
+d: Lấy trung bình **trọng số** (không phải dự đoán) của vài checkpoint cuối cùng của một lần train (SWA), hoặc của nhiều lần fine-tune từ cùng mô hình gốc (model soup). Được lợi ích gần như ensemble mà suy luận chỉ tốn một mô hình.
+an: Pha trộn vài mẻ sơn gần giống nhau thành một màu đều và đẹp hơn.
+cf: Chỉ hoạt động khi các checkpoint nằm trong cùng một "thung lũng" loss, tức là cùng điểm xuất phát; trung bình hai mô hình train độc lập từ đầu thường cho kết quả tệ.
+see: ema-weights, ensemble, flat-minima

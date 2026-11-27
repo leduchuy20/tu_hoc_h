@@ -1,0 +1,160 @@
+# cat: loss | Hàm loss | 📉
+
+## loss | Loss function | Hàm mất mát
+aka: loss function, objective, cost function, criterion, loss
+lv: 1
+d: Hàm biến dự đoán và nhãn thành **một con số** đo mức sai; train là làm con số này nhỏ đi. Phải khả vi (để có gradient) và phù hợp với bài toán: [[cross-entropy]] cho phân loại, [[mse]] cho hồi quy, cross-entropy trên token cho LLM.
+an: Chiếc cân điện tử khi ăn kiêng: không nói bạn nên ăn gì, chỉ cho biết đang lệch mục tiêu bao nhiêu.
+cf: Loss là thứ **tối ưu**, [[metric]] là thứ **báo cáo**. Chúng thường khác nhau: train bằng cross-entropy nhưng đánh giá bằng F1. Loss giảm mà metric không tăng là chuyện có thể xảy ra.
+ex:
+    loss_fn = nn.CrossEntropyLoss()
+    loss = loss_fn(logits, y)   # tensor vô hướng
+    loss.item()                  # lấy số Python để log
+see: metric, cross-entropy, gradient-descent
+
+## cross-entropy | Cross-entropy loss | Entropy chéo
+aka: CrossEntropyLoss, CE, F.cross_entropy, log loss, cross-entropy
+lv: 1
+d: Loss chuẩn cho phân loại: L = −log p(lớp đúng), với p lấy từ softmax của logits. Đoán đúng với xác suất 0,9 thì loss ≈ 0,105; chỉ 0,1 thì loss ≈ 2,30. Phạt **rất nặng** khi tự tin mà sai. `nn.CrossEntropyLoss` của PyTorch nhận logits và nhãn chỉ số, đã gộp log-softmax và [[nll]].
+an: Thầy chấm không chỉ đúng/sai mà còn xem bạn chắc chắn tới đâu: tự tin mà sai bị trừ điểm nặng nhất.
+cf: Loss ban đầu với C lớp cân bằng phải xấp xỉ ln(C) (10 lớp ≈ 2,30). Lệch xa con số này lúc khởi tạo là dấu hiệu lỗi; xem [[initial-loss]].
+ex:
+    F.cross_entropy(logits, y)                      # logits [B, C], y [B] kiểu long
+    F.cross_entropy(logits, y, label_smoothing=0.1)
+    F.cross_entropy(logits.view(-1, V), labels.view(-1), ignore_index=-100)  # cho token
+see: softmax, nll, label-smoothing, initial-loss
+
+## nll | Negative log-likelihood | Âm log hợp lý
+aka: NLLLoss, NLL
+lv: 2
+d: −log p của nhãn đúng, khi đầu vào **đã là** log-xác suất. `CrossEntropyLoss(logits) = NLLLoss(log_softmax(logits))`.
+an: Cùng một phép tính, chỉ khác là ai làm bước log-softmax.
+cf: Dùng `NLLLoss` mà đưa logits thô (chưa log_softmax) vào là sai, nhưng code vẫn chạy và loss có thể âm, một dấu hiệu rõ ràng của lỗi này.
+see: cross-entropy, mle
+
+## mle | Maximum likelihood estimation | Ước lượng hợp lý cực đại
+aka: MLE, log-likelihood, likelihood
+lv: 3
+d: Chọn tham số làm cho dữ liệu quan sát được **có xác suất cao nhất** dưới mô hình. Tối thiểu cross-entropy chính là tối đa log-likelihood; tối thiểu MSE tương đương MLE khi giả định nhiễu Gauss.
+an: Tìm lời giải thích khiến những gì bạn đã thấy trở nên ít bất ngờ nhất.
+see: cross-entropy, nll
+
+## entropy | Entropy | Entropy
+lv: 3
+d: Độ bất định của một phân phối: H(p) = −Σ p log p. Phân phối đều có entropy cao nhất; phân phối dồn vào một lớp có entropy bằng 0. Dùng để đo mức mô hình "phân vân", chọn mẫu cho [[active-learning]], và làm phần thưởng khám phá trong RL.
+an: Độ khó đoán của kết quả: tung đồng xu cân bằng khó đoán hơn đồng xu hai mặt sấp.
+see: cross-entropy, kl-divergence
+
+## kl-divergence | KL divergence | Độ phân kỳ KL
+aka: Kullback-Leibler, KL, KLDivLoss
+lv: 3
+d: Đo một phân phối Q khác phân phối P bao nhiêu: KL(P‖Q) = Σ P log(P/Q). Không đối xứng, luôn ≥ 0. Dùng trong [[knowledge-distillation]] (học theo xác suất của mô hình thầy), [[vae]], và trong RLHF/DPO (giữ mô hình không đi quá xa mô hình gốc).
+an: Mức "ngạc nhiên thêm" khi bạn dùng bản đồ Q để đi lại trong thành phố thật P.
+cf: `nn.KLDivLoss` của PyTorch nhận đầu vào là **log**-xác suất và target là xác suất (mặc định); đưa nhầm dạng là lỗi phổ biến. Dùng `reduction="batchmean"` cho đúng định nghĩa toán học.
+see: knowledge-distillation, cross-entropy, dpo
+
+## bce | Binary cross-entropy | Entropy chéo nhị phân
+aka: BCE, BCEWithLogitsLoss, BCELoss, BCEWithLogits
+lv: 1
+d: Cross-entropy cho mỗi đầu ra nhị phân: L = −[y log σ(z) + (1−y) log(1−σ(z))]. Dùng cho [[binary-classification]] một đầu ra và [[multilabel]]. Nên dùng `BCEWithLogitsLoss` (nhận logits, ổn định số học, có `pos_weight` cho lớp dương hiếm).
+an: Chấm riêng từng câu đúng/sai, mỗi câu một điểm cross-entropy.
+cf: Nhãn phải là float (0.0/1.0) cùng shape với logits. `BCELoss` thì cần đầu vào đã qua sigmoid, dễ ra NaN khi xác suất chạm đúng 0 hoặc 1.
+ex:
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=torch.tensor([n_neg / n_pos]))
+    loss = loss_fn(logits.squeeze(1), y.float())
+see: sigmoid, multilabel, class-weights
+
+## mse | Mean squared error | Sai số bình phương trung bình
+aka: MSE, MSELoss, L2 loss
+lv: 1
+d: Trung bình của (dự đoán − thật)². Loss mặc định cho hồi quy; phạt sai số lớn rất nặng (do bình phương), nên nhạy với [[outlier]]. RMSE = √MSE có cùng đơn vị với biến mục tiêu, dễ diễn giải hơn.
+an: Sai lệch 2 cm bị phạt 4 điểm, sai lệch 10 cm bị phạt tới 100 điểm.
+cf: Đừng dùng MSE trên logits cho phân loại: train chậm và gradient yếu khi sai nhiều.
+see: mae, huber-loss, regression
+
+## mae | Mean absolute error | Sai số tuyệt đối trung bình
+aka: MAE, L1Loss, L1 loss
+lv: 1
+d: Trung bình |dự đoán − thật|. Bền hơn với outlier so với MSE; dễ diễn giải ("trung bình lệch 3,2 độ"). Gradient không đổi theo độ lớn sai số nên có thể dao động quanh điểm tối ưu.
+an: Mỗi cm lệch bị phạt như nhau, dù lệch ít hay nhiều.
+see: mse, huber-loss
+
+## huber-loss | Huber loss | Loss Huber
+aka: smooth L1, SmoothL1Loss, HuberLoss, Huber
+lv: 2
+d: Bằng MSE khi sai số nhỏ (mượt quanh 0) và bằng MAE khi sai số lớn (bền với outlier). Ngưỡng chuyển là δ. Hay dùng trong hồi quy khung bao (object detection) và RL.
+an: Phạt nhẹ nhàng lỗi nhỏ, nhưng không để một lỗi khổng lồ chi phối cả bảng điểm.
+see: mse, mae, outlier
+
+## focal-loss | Focal loss | Focal loss
+lv: 3
+d: Cross-entropy nhân thêm (1 − p_t)^γ (Lin và cộng sự, 2017): mẫu dễ (p_t gần 1) bị giảm trọng số mạnh, mô hình tập trung vào mẫu **khó**. γ = 2 là giá trị hay dùng. Sinh ra cho object detection nơi nền chiếm áp đảo, cũng dùng cho [[class-imbalance]].
+an: Thầy giáo bỏ qua những câu cả lớp đã làm đúng, dồn thời gian giảng câu khó.
+cf: Không phải lúc nào cũng hơn cross-entropy + [[class-weights]]; hãy so trên validation. Focal loss có thể làm xác suất kém [[calibration|hiệu chuẩn]] hơn.
+see: class-imbalance, cross-entropy, class-weights
+
+## label-smoothing | Label smoothing | Làm mềm nhãn
+lv: 2
+d: Thay nhãn one-hot cứng (1 cho lớp đúng, 0 còn lại) bằng nhãn mềm (ví dụ 0,9 cho lớp đúng, 0,1 chia đều cho các lớp khác). Ngăn mô hình đẩy logits lên vô hạn để tự tin tuyệt đối, giúp regularize và có lợi khi có [[label-noise]]. PyTorch: `CrossEntropyLoss(label_smoothing=0.1)`.
+an: Dạy học trò rằng "gần như chắc chắn là A" thay vì "chắc chắn 100% là A, mọi thứ khác là không thể".
+cf: Với label smoothing, loss train **không** về được 0 (có một sàn), đừng tưởng là lỗi. Có thể làm [[knowledge-distillation]] kém đi nếu mô hình thầy dùng nó.
+see: cross-entropy, regularization, mixup
+
+## ignore-index | Ignore index (-100) | Chỉ số bỏ qua
+aka: ignore_index, -100
+lv: 2
+d: Nhãn mang giá trị đặc biệt `-100` sẽ bị `CrossEntropyLoss` bỏ qua, không tính vào loss lẫn mẫu số trung bình. Hugging Face dùng quy ước này cho token đệm, và cho phần **prompt** khi chỉ muốn tính loss trên câu trả lời ([[completion-only-loss]]).
+an: Những câu hỏi gạch chéo trong đề: không tính điểm.
+cf: Đặt nhãn đệm bằng `pad_token_id` thay vì `-100` khiến mô hình học sinh ra token đệm vô tận.
+ex: labels[labels == tokenizer.pad_token_id] = -100
+see: seq-padding, completion-only-loss, cross-entropy
+
+## reduction | Reduction | Cách gộp loss
+aka: reduction='mean', reduction='none'
+lv: 2
+d: Cách gộp loss của từng mẫu thành một số: `mean` (mặc định), `sum`, hoặc `none` (giữ loss từng mẫu, hữu ích để tự áp trọng số, tìm mẫu khó, hoặc xem loss theo lớp).
+an: Báo cáo điểm trung bình cả lớp, tổng điểm, hay bảng điểm từng em.
+cf: Đổi `mean` thành `sum` làm gradient lớn gấp batch size lần, tương đương nhân learning rate lên chừng ấy. Với [[gradient-accumulation]], nhớ chia loss cho số bước tích luỹ.
+ex:
+    per = F.cross_entropy(logits, y, reduction="none")   # [B]
+    hard = per.topk(8).indices                            # 8 mẫu khó nhất batch
+see: loss, gradient-accumulation
+
+## perplexity | Perplexity | Độ bối rối
+aka: PPL, ppl
+lv: 2
+d: exp(loss cross-entropy trung bình trên token). Metric kinh điển của mô hình ngôn ngữ: perplexity 20 nghĩa là, trung bình, mô hình phân vân như phải chọn đều giữa 20 token. Càng thấp càng tốt.
+an: Số phương án mà người đoán chữ tiếp theo thấy "đáng cân nhắc" ở mỗi bước.
+cf: Chỉ so perplexity giữa các mô hình dùng **cùng tokenizer** và cùng tập dữ liệu. Perplexity thấp không bảo đảm mô hình trả lời hữu ích hay làm đúng yêu cầu.
+ex: ppl = math.exp(eval_loss)
+see: causal-lm, cross-entropy, llm-evaluation
+
+## cosine-similarity | Cosine similarity | Độ tương đồng cosine
+aka: cos sim
+lv: 2
+d: cos θ = (a·b) / (‖a‖‖b‖), trong khoảng [−1, 1], đo hai vector cùng hướng tới đâu, không quan tâm độ dài. Thước đo chuẩn cho [[embedding]]; cũng dùng làm loss (1 − cos) trong học biểu diễn.
+an: Hai mũi tên chỉ cùng một hướng thì giống nhau, dù mũi tên này dài gấp đôi mũi tên kia.
+ex: F.cosine_similarity(a, b, dim=-1)
+see: embedding, sentence-embedding, contrastive-learning
+
+## triplet-loss | Triplet loss | Triplet loss
+lv: 3
+d: Với bộ ba (neo, dương, âm), đẩy khoảng cách neo–dương nhỏ hơn neo–âm ít nhất một biên m: L = max(0, d(a,p) − d(a,n) + m). Dùng cho nhận diện khuôn mặt, tìm kiếm ảnh tương tự.
+an: Ảnh của bạn phải gần ảnh khác của chính bạn hơn là gần ảnh người lạ, cách biệt ít nhất một khoảng.
+cf: Chọn bộ ba quá dễ thì loss bằng 0 ngay và mô hình không học gì; cần "hard negative mining".
+see: contrastive-learning, embedding
+
+## dice-loss | Dice loss | Dice loss
+aka: Dice coefficient, F1 for segmentation
+lv: 3
+d: Dựa trên hệ số Dice = 2|A∩B| / (|A| + |B|) giữa mặt nạ dự đoán và thật; loss = 1 − Dice. Dùng trong [[segmentation]] y khoa khi vùng cần tách rất nhỏ so với nền. Thường kết hợp với BCE.
+an: Đo hai vùng tô màu chồng lên nhau được bao nhiêu phần.
+see: segmentation, iou
+
+## auxiliary-loss | Auxiliary loss | Loss phụ
+aka: multi-task loss
+lv: 3
+d: Loss bổ sung bên cạnh loss chính: dự đoán phụ ở lớp giữa, loss cân bằng tải chuyên gia trong [[moe]], hay tổng có trọng số các loss của nhiều nhiệm vụ. Tổng loss = L_chính + λ·L_phụ.
+an: Bài kiểm tra 15 phút bên cạnh kỳ thi chính: giúp học đều hơn.
+cf: Hệ số λ là hyperparameter; nếu loss phụ có độ lớn khác hẳn loss chính, nó có thể lấn át hoàn toàn.
+see: multi-task-learning, moe

@@ -1,0 +1,5 @@
+gradient giải tích 0.501143 | sai phân hữu hạn 0.501143
+epoch 10: loss 0.1420 | accuracy test 0.956
+epoch 20: loss 0.1336 | accuracy test 0.950
+epoch 30: loss 0.1292 | accuracy test 0.956
+so sánh softmax regression (scikit-learn): 0.959

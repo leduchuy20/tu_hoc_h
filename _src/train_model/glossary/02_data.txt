@@ -1,0 +1,435 @@
+# cat: data | Dữ liệu & chia tập | 📦
+
+## dataset | Dataset | Bộ dữ liệu
+aka: data set
+lv: 1
+d: Tập hợp các [[sample|mẫu]] dùng để train và đánh giá. Trong PyTorch, `Dataset` là lớp có `__len__` và `__getitem__(i)` trả về một mẫu; `DataLoader` gom chúng thành batch. Hugging Face có thư viện `datasets` với hàng chục nghìn bộ dữ liệu sẵn.
+an: Ngân hàng đề thi: có câu hỏi, có đáp án, được chia thành đề luyện, đề thử, đề thi thật.
+cf: Chất lượng dữ liệu thường quan trọng hơn kiến trúc. Trước khi train, luôn [[eda|nhìn tận mắt]] vài chục mẫu.
+ex:
+    class MyDS(torch.utils.data.Dataset):
+        def __init__(self, items): self.items = items
+        def __len__(self): return len(self.items)
+        def __getitem__(self, i): x, y = self.items[i]; return x, y
+see: dataloader, data-split, hf-datasets
+
+## data-split | Train/validation/test split | Chia tập dữ liệu
+aka: train/val/test split, train-test split, split
+lv: 1
+d: Chia dữ liệu thành ba phần không giao nhau: [[train-set]] để học tham số, [[validation-set]] để chọn hyperparameter và checkpoint, [[test-set]] để báo cáo kết quả cuối cùng **một lần**. Tỉ lệ hay dùng 70/15/15 hoặc 80/10/10; dữ liệu rất lớn có thể 98/1/1.
+an: Đề luyện ở nhà, đề thi thử ở trường, đề thi thật của Bộ.
+cf: Chia **trước** mọi bước tiền xử lý có "học" từ dữ liệu (tính mean/std, xây vocab, oversampling), nếu không sẽ [[data-leakage|rò rỉ]]. Lưu lại chỉ số chia (file splits) để mọi thí nghiệm dùng chung.
+ex:
+    from sklearn.model_selection import train_test_split
+    tr, tmp = train_test_split(idx, test_size=0.3, stratify=y, random_state=42)
+    va, te = train_test_split(tmp, test_size=0.5, stratify=y[tmp], random_state=42)
+see: train-set, validation-set, test-set, stratified-split
+
+## train-set | Training set | Tập train
+aka: train set, training data
+lv: 1
+d: Phần dữ liệu duy nhất mà gradient được tính trên đó. Mọi thống kê dùng để tiền xử lý (mean/std, vocab, trọng số lớp) cũng chỉ được tính từ tập này.
+an: Sách bài tập có lời giải bạn được phép xem.
+cf: Accuracy trên train cao chỉ nói mô hình **học được**, chưa nói nó **tổng quát hoá** được; xem [[overfitting]].
+see: validation-set, test-set
+
+## validation-set | Validation set | Tập validation
+aka: val set, dev set, validation, val
+lv: 1
+d: Tập dùng **trong quá trình phát triển**: chọn hyperparameter, so sánh cấu hình, chọn checkpoint tốt nhất, quyết định [[early-stopping]]. Vì bạn đưa ra nhiều quyết định dựa trên nó, điểm validation dần lạc quan hơn thực tế.
+an: Đề thi thử: dùng để điều chỉnh cách ôn, nên điểm thi thử thường cao hơn điểm thi thật một chút.
+cf: Đừng nhầm validation với [[test-set]]. Nếu bạn chọn mô hình theo điểm test thì test đã thành validation và bạn không còn con số khách quan nào.
+see: test-set, early-stopping, hyperparameter-search
+
+## test-set | Test set | Tập test
+aka: test, held-out test set
+lv: 1
+d: Tập khoá kín cho tới cuối, chỉ dùng để báo cáo kết quả của cấu hình **đã chốt**. Nó ước lượng hiệu năng trên dữ liệu mới thật sự.
+an: Đề thi thật niêm phong: mở ra một lần, không được làm lại.
+cf: "Nhìn test rồi chỉnh tiếp" (dù chỉ một lần) là [[data-leakage]] dạng chọn mô hình. Nếu buộc phải chỉnh, hãy nói rõ trong báo cáo hoặc dùng thêm một tập test mới.
+see: validation-set, holdout, data-leakage
+
+## holdout | Holdout | Tập giữ lại
+aka: hold-out
+lv: 2
+d: Phần dữ liệu tách riêng, không dùng để train, để đánh giá mô hình. Validation và test đều là holdout. "Holdout validation" là chia một lần, đối lập với [[cross-validation]].
+an: Để dành vài miếng bánh không ăn thử, để mời khách nếm cho khách quan.
+see: cross-validation, test-set
+
+## cross-validation | Cross-validation | Kiểm định chéo
+aka: k-fold, k-fold cross-validation
+lv: 2
+d: Chia dữ liệu thành k phần (fold); lần lượt dùng mỗi phần làm validation, k−1 phần còn lại để train; lấy trung bình và độ lệch chuẩn k kết quả. Hữu ích khi dữ liệu **ít** (vài trăm tới vài nghìn mẫu), vì một lần chia đơn lẻ có thể may/rủi.
+an: Mỗi bạn trong nhóm 5 người lần lượt làm giám khảo, 4 người còn lại thi; điểm cuối là trung bình 5 lượt.
+cf: Với deep learning, k-fold tốn k lần thời gian train nên ít dùng khi dữ liệu lớn. Vẫn phải giữ một [[test-set]] riêng ngoài k fold nếu muốn báo cáo khách quan.
+ex:
+    from sklearn.model_selection import StratifiedKFold
+    for tr, va in StratifiedKFold(5, shuffle=True, random_state=0).split(X, y): ...
+see: stratified-split, group-split, holdout
+
+## stratified-split | Stratified split | Chia phân tầng
+aka: stratify, stratified sampling, StratifiedKFold, stratified
+lv: 1
+d: Chia sao cho **tỉ lệ các lớp** trong train/val/test giống tỉ lệ của toàn bộ dữ liệu. Gần như luôn nên dùng cho phân loại, nhất là khi có lớp hiếm.
+an: Chia bộ bài cho ba người sao cho ai cũng có đủ cơ, rô, chuồn, bích theo tỉ lệ như nhau.
+cf: Không stratify, một lớp hiếm có thể gần như vắng mặt ở tập test, khiến metric của lớp đó vô nghĩa.
+see: data-split, class-imbalance
+
+## group-split | Group split | Chia theo nhóm
+aka: GroupKFold, grouped split
+lv: 2
+d: Các mẫu thuộc cùng một "nhóm" (cùng bệnh nhân, cùng người nói, cùng file gốc, cùng tác giả) phải nằm **trọn** trong một tập. Tránh việc mô hình học "nhận người" thay vì học bài toán.
+an: Thi nhận dạng chữ viết: nếu chữ của cùng một người có cả trong đề luyện lẫn đề thi, bạn chỉ cần nhớ nét chữ người đó.
+cf: Chia ngẫu nhiên theo mẫu khi dữ liệu có nhóm là nguồn rò rỉ phổ biến bậc nhất trong y tế và âm thanh. Ảnh crop từ cùng một ảnh gốc cũng phải chung một tập.
+ex: from sklearn.model_selection import GroupShuffleSplit, GroupKFold
+see: data-leakage, time-split, stratified-split
+
+## time-split | Time-based split | Chia theo thời gian
+aka: temporal split
+lv: 2
+d: Với dữ liệu có thời gian (tin tức, giao dịch, nhật ký), train bằng dữ liệu **cũ**, đánh giá bằng dữ liệu **mới** hơn. Mô phỏng đúng cách mô hình được dùng ngoài đời.
+an: Dự báo thời tiết phải dùng dữ liệu hôm qua để đoán ngày mai, không được nhìn ngày mai rồi đoán hôm qua.
+cf: Xáo ngẫu nhiên dữ liệu chuỗi thời gian khiến mô hình "nhìn thấy tương lai" và điểm cao giả.
+see: data-leakage, concept-drift
+
+## data-leakage | Data leakage | Rò rỉ dữ liệu
+aka: leakage, leak
+lv: 1
+d: Thông tin từ dữ liệu đánh giá (hoặc từ tương lai, hoặc từ chính nhãn) lọt vào quá trình train, khiến điểm đánh giá cao giả tạo. Dạng hay gặp: trùng mẫu giữa các tập, tính mean/std trên toàn bộ dữ liệu, oversampling trước khi chia, đặc trưng chứa đáp án, chọn mô hình theo test.
+an: Lộ đề thi: điểm cao chót vót nhưng không phản ánh năng lực thật.
+cf: Dấu hiệu nghi rò rỉ: điểm "quá đẹp" so với bài báo, hoặc tụt mạnh khi đem ra dữ liệu thật. Kiểm tra bằng cách băm (MD5) để tìm mẫu trùng giữa các tập.
+see: duplicates, group-split, test-set, contamination
+
+## duplicates | Duplicate samples | Mẫu trùng lặp
+aka: deduplication, dedup, near-duplicate
+lv: 2
+d: Cùng một mẫu (hoặc gần giống: ảnh resize, câu chỉ khác dấu cách) xuất hiện nhiều lần. Trùng **giữa** các tập gây rò rỉ; trùng **trong** tập train làm mô hình học lệch về các mẫu đó. Phát hiện trùng hoàn toàn bằng hash, gần trùng bằng perceptual hash, MinHash hoặc khoảng cách [[embedding]].
+an: Một câu hỏi in hai lần trong đề luyện và một lần trong đề thi.
+ex:
+    import hashlib
+    h = lambda path: hashlib.md5(open(path, "rb").read()).hexdigest()
+    dup = {h(p) for p in train_paths} & {h(p) for p in test_paths}
+see: data-leakage, eda
+
+## iid | IID (independent and identically distributed) | Độc lập, cùng phân phối
+aka: i.i.d.
+lv: 3
+d: Giả định rằng các mẫu được rút độc lập từ **cùng một phân phối**. Hầu hết lý thuyết và cách chia dữ liệu ngẫu nhiên đều dựa trên giả định này. Dữ liệu thời gian, dữ liệu có nhóm, dữ liệu thu từ nhiều nguồn khác nhau thường **không** IID.
+an: Bốc bi từ cùng một hũ, bốc xong bỏ lại. Nếu giữa chừng có người thay hũ thì không còn IID nữa.
+see: distribution-shift, group-split, ood
+
+## distribution-shift | Distribution shift | Lệch phân phối
+aka: dataset shift, domain shift
+lv: 2
+d: Dữ liệu lúc dùng thật khác dữ liệu lúc train: ảnh chụp bằng điện thoại khác, văn bản từ mạng xã hội thay vì báo chí, bệnh viện khác. Các dạng: [[covariate-shift]], [[label-shift]], [[concept-drift]].
+an: Học lái xe ở đường phố khô ráo rồi gặp ngày mưa đêm tối.
+cf: Điểm test cao không bảo đảm mô hình chạy tốt khi triển khai nếu test lấy cùng nguồn với train. Hãy thử thêm một tập "ngoài miền" nếu có thể.
+see: covariate-shift, ood, domain-adaptation
+
+## covariate-shift | Covariate shift | Lệch đầu vào
+lv: 3
+d: Phân phối đầu vào P(x) thay đổi nhưng quan hệ P(y|x) giữ nguyên. Ví dụ: ảnh X-quang từ máy chụp khác (độ tương phản khác), bệnh vẫn biểu hiện như cũ.
+an: Vẫn là con mèo, nhưng chụp bằng camera đời cũ mờ nhoè.
+see: distribution-shift, label-shift
+
+## label-shift | Label shift | Lệch tỉ lệ nhãn
+aka: prior shift
+lv: 3
+d: Tỉ lệ các lớp P(y) thay đổi, còn ngoại hình mỗi lớp P(x|y) giữ nguyên. Ví dụ mùa dịch tỉ lệ bệnh nhân dương tính tăng vọt. Ảnh hưởng mạnh tới [[precision]] và ngưỡng quyết định.
+an: Cửa hàng vẫn bán đúng các loại kem cũ, nhưng mùa hè số người mua kem tăng gấp năm.
+see: distribution-shift, class-imbalance, calibration
+
+## concept-drift | Concept drift | Trôi khái niệm
+aka: drift
+lv: 3
+d: Chính quan hệ giữa đầu vào và nhãn thay đổi theo thời gian: từ lóng mới, chiêu lừa đảo mới, xu hướng mới. Mô hình cũ dần sai. Cần theo dõi ([[model-monitoring]]) và train lại định kỳ.
+an: Từ "chill" mười năm trước nghĩa là lạnh, giờ nghĩa là thư giãn.
+see: distribution-shift, model-monitoring, time-split
+
+## ood | Out-of-distribution | Ngoài phân phối
+aka: OOD, out of distribution
+lv: 2
+d: Mẫu khác hẳn những gì mô hình từng thấy khi train (đưa ảnh con chó vào mô hình phân loại chữ số). Mô hình thường vẫn trả lời **rất tự tin** dù sai; phát hiện OOD là bài toán riêng.
+an: Hỏi một chuyên gia luật về phẫu thuật tim: họ vẫn có thể trả lời rất trôi chảy.
+cf: Xác suất softmax cao không có nghĩa là mẫu thuộc phân phối quen thuộc; xem [[calibration]].
+see: distribution-shift, calibration, iid
+
+## class-imbalance | Class imbalance | Mất cân bằng lớp
+aka: imbalanced data, imbalanced dataset, long-tail
+lv: 1
+d: Một số lớp có rất nhiều mẫu, số khác rất ít (gian lận 0,5%, bệnh hiếm). Mô hình dễ "lười", đoán toàn lớp đông và vẫn có [[accuracy]] cao. Cách xử lý: đổi metric ([[macro-average|macro-F1]], [[pr-curve|PR-AUC]]), [[class-weights]], [[weighted-sampler]], [[focal-loss]], chỉnh [[threshold]], thu thêm dữ liệu lớp hiếm.
+an: Phát hiện kim trong đống rơm: đoán "rơm" mọi lúc đúng 99,9% nhưng vô dụng.
+cf: Chỉ xử lý mất cân bằng **trên tập train**. Tập val/test phải giữ tỉ lệ thật để metric phản ánh thực tế.
+see: class-weights, oversampling, macro-average, focal-loss
+
+## oversampling | Oversampling | Lấy mẫu thừa
+aka: upsampling
+lv: 2
+d: Lặp lại (hoặc sinh thêm) mẫu của lớp hiếm để cân bằng tập train. Đơn giản nhất là nhân bản ngẫu nhiên; kết hợp [[data-augmentation]] để các bản sao không giống hệt nhau.
+an: Photo thêm vài bản đề hiếm để học sinh luyện nhiều hơn.
+cf: Oversampling **trước** khi chia tập khiến bản sao rơi vào cả train lẫn test, rò rỉ. Lặp quá nhiều dễ [[overfitting|overfit]] vào vài mẫu hiếm.
+see: undersampling, weighted-sampler, smote
+
+## undersampling | Undersampling | Lấy mẫu thiếu
+aka: downsampling
+lv: 2
+d: Bỏ bớt mẫu của lớp đông để cân bằng. Nhanh, nhưng phí dữ liệu; hợp lý khi lớp đông thật sự quá nhiều.
+an: Chỉ chấm 100 bài ngẫu nhiên trong 10.000 bài điểm khá, để tập trung vào nhóm điểm kém.
+see: oversampling, class-imbalance
+
+## smote | SMOTE | SMOTE (sinh mẫu tổng hợp)
+lv: 3
+d: Synthetic Minority Over-sampling Technique: tạo mẫu mới cho lớp hiếm bằng cách nội suy giữa một mẫu và hàng xóm gần nhất của nó trong không gian đặc trưng. Dùng cho **dữ liệu bảng**; với ảnh/văn bản thì augmentation hợp lý hơn.
+an: Có ảnh chân dung của hai anh em, vẽ thêm một khuôn mặt "ở giữa" hai người.
+cf: Chỉ áp SMOTE lên tập train sau khi chia (trong từng fold nếu dùng cross-validation).
+see: oversampling, class-imbalance
+
+## weighted-sampler | Weighted random sampler | Bộ lấy mẫu có trọng số
+aka: WeightedRandomSampler
+lv: 2
+d: Cho `DataLoader` bốc mẫu với xác suất tỉ lệ nghịch với tần suất lớp, nên mỗi batch cân bằng hơn mà không phải nhân bản dữ liệu trên đĩa.
+an: Quay xổ số mà vé của nhóm ít người được in to hơn nên dễ trúng hơn.
+ex:
+    w_class = 1.0 / torch.bincount(y_train)
+    w = w_class[y_train]
+    sampler = WeightedRandomSampler(w, num_samples=len(w), replacement=True)
+    loader = DataLoader(ds, batch_size=32, sampler=sampler)  # không dùng shuffle=True cùng sampler
+see: class-weights, oversampling, sampler
+
+## class-weights | Class weights | Trọng số lớp
+aka: class_weight, weighted loss
+lv: 2
+d: Nhân loss của mỗi lớp với một hệ số, thường tỉ lệ nghịch với tần suất (lớp hiếm sai thì phạt nặng hơn). PyTorch: tham số `weight` của `CrossEntropyLoss`; với BCE dùng `pos_weight`.
+an: Câu khó trong đề được tính nhiều điểm hơn, nên học sinh không thể bỏ qua.
+cf: Trọng số quá lớn làm train dao động. Hay dùng dạng làm mềm: w = (N / (C · n_c)) hoặc căn bậc hai của nó. Class weights không thay thế được việc chọn metric phù hợp.
+ex:
+    counts = torch.bincount(y_train, minlength=C).float()
+    w = counts.sum() / (C * counts)
+    loss_fn = nn.CrossEntropyLoss(weight=w.to(dev))
+see: class-imbalance, weighted-sampler, focal-loss
+
+## data-augmentation | Data augmentation | Tăng cường dữ liệu
+aka: augmentation, augment
+lv: 1
+d: Tạo biến thể ngẫu nhiên của mẫu train **mỗi lần** nạp (lật, xoay, cắt, đổi màu với ảnh; thay từ đồng nghĩa, dịch ngược với văn bản) để mô hình học những bất biến đúng và bớt [[overfitting]]. Chỉ áp cho tập train; val/test chỉ resize và [[input-normalization|chuẩn hoá]].
+an: Học nhận mặt bạn bè qua ảnh chụp ở nhiều góc, nhiều ánh sáng, thay vì chỉ một ảnh thẻ.
+cf: Augmentation phải **giữ nguyên nhãn**: lật ngang chữ "b" thành "d", xoay số 6 thành 9, lật dọc ảnh chụp đường phố là sai. Ảnh vệ tinh thì lật/xoay đều hợp lý.
+ex:
+    train_tf = T.Compose([T.RandomResizedCrop(224), T.RandomHorizontalFlip(),
+                          T.ColorJitter(0.2, 0.2, 0.2), T.ToTensor(), T.Normalize(MEAN, STD)])
+    eval_tf  = T.Compose([T.Resize(256), T.CenterCrop(224), T.ToTensor(), T.Normalize(MEAN, STD)])
+see: randaugment, mixup, tta, transforms
+
+## random-resized-crop | Random resized crop | Cắt ngẫu nhiên rồi resize
+aka: RandomResizedCrop, random crop
+lv: 2
+d: Augmentation ảnh phổ biến nhất khi train trên ImageNet: cắt một vùng ngẫu nhiên (8–100% diện tích, tỉ lệ khung thay đổi) rồi resize về kích thước cố định. Dạy mô hình nhận vật thể ở nhiều tỉ lệ và vị trí.
+an: Nhìn một bức tranh qua ống nhòm ở nhiều chỗ khác nhau, vẫn phải đoán ra tranh vẽ gì.
+cf: Với ảnh nhỏ (64×64 như EuroSAT) hoặc ảnh mà vật thể nhỏ, `scale` mặc định (0.08, 1.0) có thể cắt mất vật thể; nên tăng mức tối thiểu lên 0.5 hay hơn.
+see: data-augmentation, center-crop
+
+## center-crop | Center crop | Cắt giữa
+aka: CenterCrop
+lv: 2
+d: Cắt vùng giữa ảnh với kích thước cố định, dùng cho val/test (thường sau `Resize(256)` rồi `CenterCrop(224)`) để đánh giá có tính xác định.
+an: Luôn chụp ảnh thẻ ở chính giữa khung hình.
+see: random-resized-crop, data-augmentation
+
+## color-jitter | Color jitter | Nhiễu màu
+aka: ColorJitter
+lv: 2
+d: Thay đổi ngẫu nhiên độ sáng, tương phản, bão hoà, sắc độ. Giúp mô hình không phụ thuộc điều kiện ánh sáng.
+an: Ngắm cùng một quả táo dưới đèn vàng, đèn trắng, nắng trưa.
+cf: Nếu **màu chính là thông tin** (phân loại bệnh lá cây qua màu, ảnh vệ tinh phân biệt nước và rừng) thì nhiễu sắc độ mạnh có thể làm hỏng nhãn.
+see: data-augmentation
+
+## randaugment | RandAugment | RandAugment
+aka: AutoAugment, TrivialAugment
+lv: 3
+d: Chính sách augmentation tự động: mỗi ảnh chọn ngẫu nhiên N phép biến đổi từ một danh sách, với cường độ M. Chỉ hai hyperparameter thay vì tự thiết kế cả chuỗi. Có sẵn trong `torchvision.transforms` (RandAugment, TrivialAugmentWide).
+an: Thay vì tự lên thực đơn, bạn bốc thăm 2 món trong 14 món mỗi ngày, độ cay chỉnh bằng một núm.
+see: data-augmentation, mixup
+
+## mixup | Mixup | Mixup
+aka: CutMix
+lv: 3
+d: Trộn hai ảnh và nhãn của chúng: x = λ·x₁ + (1−λ)·x₂, y = λ·y₁ + (1−λ)·y₂ (λ lấy từ phân phối Beta). **CutMix** thì dán một mảng chữ nhật của ảnh này lên ảnh kia, nhãn trộn theo diện tích. Cả hai là [[regularization]] mạnh cho phân loại ảnh, giúp [[calibration]] tốt hơn.
+an: Pha 70% cà phê với 30% sữa, và đáp án cũng là "70% cà phê, 30% sữa".
+cf: Với mixup, accuracy trên **train** trông thấp (nhãn mềm), đừng hoảng. Dùng cùng [[label-smoothing]] và `CrossEntropyLoss` nhận nhãn xác suất.
+see: data-augmentation, label-smoothing, regularization
+
+## random-erasing | Random erasing | Xoá ngẫu nhiên
+aka: cutout, RandomErasing
+lv: 3
+d: Che một hình chữ nhật ngẫu nhiên trên ảnh bằng màu xám hoặc nhiễu, buộc mô hình dựa vào nhiều vùng của vật thể thay vì một chi tiết duy nhất.
+an: Nhận ra bạn mình kể cả khi họ đeo khẩu trang.
+see: data-augmentation, dropout
+
+## tta | Test-time augmentation | Tăng cường lúc test
+aka: TTA, test time augmentation
+lv: 3
+d: Lúc dự đoán, chạy mô hình trên vài biến thể của cùng một ảnh (gốc, lật, xoay) rồi lấy trung bình xác suất. Thường tăng nhẹ accuracy, đổi lại suy luận chậm gấp k lần.
+an: Hỏi ý kiến ba lần trong ba tâm trạng khác nhau rồi lấy ý kiến chung.
+cf: Nếu dùng TTA, phải nói rõ trong báo cáo và so sánh công bằng (bản baseline cũng dùng TTA hoặc cũng không).
+see: data-augmentation, ensemble
+
+## input-normalization | Input normalization | Chuẩn hoá đầu vào
+aka: normalize, Normalize, standardization, z-score
+lv: 1
+d: Đưa đầu vào về thang đo ổn định, thường trừ mean rồi chia std của từng kênh: x' = (x − μ) / σ. Giúp gradient ổn định và train nhanh. Dùng mô hình pretrained thì **phải** dùng đúng mean/std mô hình đó được train (ImageNet: mean (0.485, 0.456, 0.406), std (0.229, 0.224, 0.225)).
+an: Đổi mọi đơn vị về cùng một thước đo trước khi so sánh, như quy hết về mét.
+cf: Đây là chuẩn hoá **dữ liệu**, khác với [[batchnorm]], [[layernorm]] là các **lớp** trong mạng. Tính μ, σ chỉ từ tập train.
+ex:
+    T.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225))
+see: min-max-scaling, batchnorm, imagenet
+
+## min-max-scaling | Min-max scaling | Co giãn về [0, 1]
+aka: MinMaxScaler
+lv: 1
+d: Đưa giá trị về khoảng [0, 1]: x' = (x − min) / (max − min). `ToTensor()` của torchvision chia ảnh 0–255 cho 255 chính là một dạng min-max.
+an: Quy đổi điểm thang 10 và thang 100 về cùng thang phần trăm.
+cf: Rất nhạy với giá trị ngoại lai: một điểm max bất thường làm mọi giá trị khác bị ép sát 0.
+see: input-normalization, outlier
+
+## one-hot | One-hot encoding | Mã hoá one-hot
+aka: one hot, one-hot vector
+lv: 1
+d: Biểu diễn lớp k trong C lớp bằng vector dài C, toàn 0 trừ vị trí k bằng 1. `CrossEntropyLoss` của PyTorch nhận nhãn dạng **chỉ số** (0..C−1) nên thường không cần tự one-hot; [[bce]] cho [[multilabel]] thì nhãn ở dạng vector 0/1.
+an: Bảng điểm danh: chỉ một ô được đánh dấu.
+ex: F.one_hot(torch.tensor([2, 0]), num_classes=4)  # [[0,0,1,0],[1,0,0,0]]
+see: label-encoding, cross-entropy, embedding
+
+## label-encoding | Label encoding | Mã hoá nhãn
+aka: LabelEncoder, label2id, id2label
+lv: 1
+d: Ánh xạ tên lớp thành số nguyên 0..C−1 (và ngược lại). Hugging Face lưu hai từ điển `label2id`, `id2label` trong config mô hình để lúc suy luận in được tên lớp.
+an: Đánh số báo danh cho từng thí sinh.
+cf: Thứ tự ánh xạ phải **cố định** giữa train và suy luận. Sắp xếp tên lớp theo bảng chữ cái rồi lưu lại vào file, đừng dựa vào thứ tự xuất hiện trong dữ liệu.
+see: one-hot, label
+
+## seq-padding | Padding (chuỗi) | Đệm chuỗi
+aka: pad, pad_token, padding
+lv: 2
+d: Thêm token đệm vào các chuỗi ngắn để mọi chuỗi trong batch cùng độ dài, kèm [[attention-mask]] để mô hình bỏ qua các vị trí đệm. "Dynamic padding" chỉ đệm tới chuỗi dài nhất **trong batch** thay vì tới độ dài tối đa, tiết kiệm nhiều tính toán.
+an: Xếp các cuốn sách cao thấp khác nhau vào hộp, chèn giấy cho vừa khít.
+cf: Nhãn ở vị trí đệm phải là `-100` để loss bỏ qua. Với LLM chỉ có decoder, khi sinh văn bản theo batch nên đệm **bên trái** (`padding_side="left"`). Khác với [[conv-padding]] trong CNN.
+ex: DataCollatorWithPadding(tokenizer)  # dynamic padding
+see: attention-mask, truncation, collate-fn, ignore-index
+
+## truncation | Truncation | Cắt bớt chuỗi
+lv: 2
+d: Cắt chuỗi dài hơn giới hạn của mô hình (BERT/PhoBERT: 512 hoặc 256 token). `tokenizer(..., truncation=True, max_length=256)`.
+an: Bài luận bị giới hạn số chữ, viết dài quá thì phần sau bị bỏ.
+cf: Cắt mất phần chứa thông tin quan trọng (ví dụ kết luận cuối văn bản) làm mô hình không thể học. Kiểm tra phân bố độ dài token trước khi chọn `max_length`.
+see: seq-padding, context-length, tokenization
+
+## collate-fn | Collate function | Hàm gom batch
+aka: collate_fn, data collator, DataCollator
+lv: 2
+d: Hàm nhận danh sách các mẫu và ghép thành một batch tensor. Mặc định `DataLoader` xếp chồng các tensor cùng kích thước; khi mẫu có độ dài khác nhau (văn bản, ảnh khác cỡ) thì cần collate riêng để đệm. Hugging Face gọi là "data collator".
+an: Người đóng gói xếp các món lẻ vào chung một thùng hàng.
+ex:
+    def collate(batch):
+        xs, ys = zip(*batch)
+        xs = nn.utils.rnn.pad_sequence(xs, batch_first=True, padding_value=PAD)
+        return xs, torch.tensor(ys)
+see: dataloader, seq-padding
+
+## shuffle | Shuffle | Xáo trộn
+lv: 1
+d: Đảo thứ tự mẫu mỗi epoch (`DataLoader(..., shuffle=True)` cho tập train). Nếu dữ liệu được sắp theo lớp mà không xáo, mỗi batch toàn một lớp và mô hình dao động dữ dội.
+an: Xào bộ bài trước mỗi ván.
+cf: Không cần xáo tập val/test. Xáo **trước khi chia** tập thì cần cố định seed để tái lập được.
+see: dataloader, random-seed
+
+## drop-last | Drop last | Bỏ batch cuối thiếu
+aka: drop_last
+lv: 2
+d: Bỏ batch cuối nếu không đủ `batch_size` mẫu. Hữu ích khi batch quá nhỏ làm [[batchnorm]] tính thống kê sai (batch 1 mẫu thậm chí gây lỗi khi train BatchNorm).
+an: Xe buýt không chạy chuyến cuối nếu chỉ có một khách.
+see: batchnorm, dataloader
+
+## eda | Exploratory data analysis | Phân tích dữ liệu khám phá
+aka: EDA
+lv: 1
+d: Xem dữ liệu trước khi train: số mẫu mỗi lớp, phân bố độ dài, ảnh mẫu từng lớp, giá trị thiếu, mẫu trùng, nhãn đáng ngờ. Karpathy khuyên dành nhiều giờ cho bước này.
+an: Đi xem nhà trước khi mua, không chỉ đọc quảng cáo.
+cf: Lỗi hay gặp nhất là bỏ qua bước này và chỉ phát hiện nhãn bị đảo ngược hay ảnh bị xoay sau ba ngày train.
+see: duplicates, class-imbalance, label-noise
+
+## outlier | Outlier | Giá trị ngoại lai
+lv: 1
+d: Mẫu khác thường hẳn so với phần còn lại: lỗi đo, lỗi nhập, hoặc trường hợp hiếm có thật. Ảnh hưởng mạnh tới [[mse]] và [[min-max-scaling]].
+an: Một học sinh được ghi điểm 95 trong thang 10, rõ ràng do nhập nhầm.
+cf: Đừng xoá outlier một cách máy móc; trước hết hỏi nó là lỗi hay thông tin quý (ví dụ giao dịch gian lận chính là outlier).
+see: huber-loss, eda
+
+## missing-values | Missing values | Giá trị thiếu
+aka: NaN values, imputation
+lv: 1
+d: Ô dữ liệu trống. Cách xử lý: bỏ dòng, điền (trung bình, trung vị, giá trị hay gặp nhất), hoặc thêm cột cờ "bị thiếu". Thống kê để điền phải tính trên train.
+an: Phiếu khảo sát có câu bị bỏ trống.
+cf: Một giá trị NaN lọt vào tensor đầu vào sẽ lan ra khiến loss thành NaN; xem [[nan-loss]].
+see: nan-loss, eda
+
+## annotation | Annotation | Gán nhãn
+aka: labeling, annotate
+lv: 1
+d: Quá trình con người (hoặc mô hình) gắn nhãn cho dữ liệu. Cần **hướng dẫn gán nhãn** rõ ràng, ví dụ biên, và đo độ đồng thuận giữa người gán ([[inter-annotator-agreement]]).
+an: Chấm bài: cần đáp án và barem chung, nếu không mỗi giáo viên chấm một kiểu.
+see: label-noise, inter-annotator-agreement, active-learning
+
+## inter-annotator-agreement | Inter-annotator agreement | Độ đồng thuận giữa người gán nhãn
+aka: Cohen's kappa, kappa, IAA
+lv: 3
+d: Mức hai (hay nhiều) người gán nhãn đồng ý với nhau, đã trừ phần đồng ý do ngẫu nhiên. Cohen's κ = (p_o − p_e) / (1 − p_e). κ trên 0,8 thường coi là rất tốt; thấp nghĩa là bài toán mơ hồ hoặc hướng dẫn chưa rõ.
+an: Hai giám khảo chấm cùng một bài thi, cho điểm có khớp nhau không.
+cf: Độ đồng thuận của con người gần như là **trần** cho mô hình: nếu hai người chỉ đồng ý 80%, đừng kỳ vọng mô hình đạt 98% một cách có ý nghĩa.
+ex: from sklearn.metrics import cohen_kappa_score
+see: annotation, label-noise
+
+## label-noise | Label noise | Nhiễu nhãn
+aka: noisy labels, mislabeled
+lv: 2
+d: Một phần nhãn bị sai. Mạng sâu có thể học thuộc cả nhãn sai ([[memorization]]), làm giảm độ tổng quát. Cách xử lý: soát lại các mẫu mô hình sai mà rất tự tin, [[label-smoothing]], loss bền với nhiễu, làm sạch dữ liệu.
+an: Sách đáp án có vài câu in nhầm; học thuộc lòng thì học luôn cái sai.
+cf: Ảnh "mô hình sai rất tự tin" trong phân tích lỗi thường là nhãn sai chứ không phải mô hình sai. Kiểm tra trước khi kết luận.
+see: annotation, error-analysis, label-smoothing
+
+## pseudo-labeling | Pseudo-labeling | Nhãn giả
+aka: self-training, pseudo labels
+lv: 3
+d: Dùng mô hình đã train dự đoán nhãn cho dữ liệu chưa gán nhãn, giữ lại những dự đoán có độ tin cậy cao, gộp vào tập train rồi train lại.
+an: Học sinh giỏi tự giải bài tập chưa có đáp án, chỉ ghi những câu chắc chắn đúng vào vở để ôn.
+cf: Mô hình có thể tự củng cố sai lầm của chính nó (confirmation bias). Chọn ngưỡng tự tin cao và không đưa pseudo-label vào tập val/test.
+see: semi-supervised, knowledge-distillation
+
+## active-learning | Active learning | Học chủ động
+lv: 3
+d: Mô hình chọn ra những mẫu chưa nhãn mà nó **phân vân nhất** (hoặc đa dạng nhất) để con người gán nhãn trước, nhờ đó cần ít nhãn hơn cho cùng chất lượng.
+an: Học sinh chỉ hỏi thầy những câu mình chưa chắc, không hỏi câu đã biết.
+see: annotation, semi-supervised
+
+## sampler | Sampler | Bộ lấy mẫu
+lv: 3
+d: Đối tượng quyết định **thứ tự chỉ số** mẫu mà `DataLoader` lấy. Có `RandomSampler`, `SequentialSampler`, [[weighted-sampler]], `DistributedSampler` (chia dữ liệu cho nhiều GPU).
+an: Người gọi tên thí sinh theo thứ tự nào: ngẫu nhiên, theo danh sách, hay ưu tiên nhóm nào.
+cf: Truyền `sampler` thì không được truyền `shuffle=True` cùng lúc. Với `DistributedSampler`, nhớ gọi `sampler.set_epoch(epoch)` để mỗi epoch xáo khác nhau.
+see: dataloader, weighted-sampler, ddp
+
+## data-centric | Data-centric AI | AI lấy dữ liệu làm trung tâm
+lv: 2
+d: Cách làm giữ cố định mô hình và tập trung cải thiện **dữ liệu**: sửa nhãn, thêm mẫu khó, cân bằng, chuẩn hoá hướng dẫn gán nhãn. Andrew Ng phổ biến khái niệm này; với nhiều bài toán thực tế, nó đem lại nhiều hơn đổi kiến trúc.
+an: Muốn món ăn ngon hơn, đôi khi đổi sang nguyên liệu tươi hiệu quả hơn mua nồi xịn.
+see: error-analysis, label-noise, eda
+
+## tf-idf | TF-IDF | TF-IDF
+aka: TfidfVectorizer, bag-of-words, BoW
+lv: 2
+d: Biểu diễn văn bản bằng vector đếm từ có trọng số: từ xuất hiện nhiều trong văn bản này (TF) nhưng hiếm trong toàn bộ kho (IDF) thì quan trọng. Kết hợp với [[logistic-regression]] cho một [[baseline]] phân loại văn bản chạy trong vài giây.
+an: Gạch chân những từ vừa hay lặp lại trong bài này, vừa ít khi xuất hiện ở các bài khác.
+cf: TF-IDF không hiểu thứ tự từ hay đồng nghĩa ("không tốt" và "tốt" gần giống nhau). Với tiếng Việt nên tách từ hoặc dùng n-gram 1–2 âm tiết. Chỉ fit `TfidfVectorizer` trên tập train.
+ex:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2); Xtr = vec.fit_transform(train_texts); Xte = vec.transform(test_texts)
+see: logistic-regression, baseline, tokenization

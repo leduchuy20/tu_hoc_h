@@ -1,0 +1,7 @@
+# Ablation 1: tắt augmentation (ảnh train sạch: nền trắng, chữ đen, thẳng). Val / test vẫn là ảnh "bẩn".
+# Câu hỏi: augmentation giúp bao nhiêu khi ảnh thật không sạch như ảnh vẽ?
+name: crnn_noaug
+render:
+  aug: false
+train:
+  epochs: 20

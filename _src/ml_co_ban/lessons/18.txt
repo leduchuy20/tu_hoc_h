@@ -1,0 +1,31 @@
+icon: 👥
+t: Neighborhood-based collaborative filtering
+s: “Những người giống bạn cũng thích…”: điền ma trận bằng độ giống nhau giữa user hoặc giữa item
+pg: 225-235
+secs: Mục 18.1–18.5: user-user CF, hàm đo độ giống nhau (cosine, Pearson) sau khi chuẩn hoá, điền giá trị khuyết, item-item CF, ví dụ trên MovieLens 100k.
+fx: Chuẩn hoá | ȳ<sub>mn</sub> = y<sub>mn</sub> − μ<sub>n</sub> (trừ trung bình của user n), ô khuyết đặt bằng 0
+fx: Cosine similarity | sim(u₁, u₂) = u₁ᵀu₂ / (‖u₁‖₂‖u₂‖₂)
+fx: Dự đoán | ŷ<sub>i,u</sub> = μ<sub>u</sub> + Σ<sub>v∈N(u,i)</sub> ȳ<sub>i,v</sub>·sim(u, v) / Σ<sub>v∈N(u,i)</sub> |sim(u, v)|, với N(u, i) là k user giống u nhất đã đánh giá item i
+q: Collaborative filtering khác content-based ở điểm nào? || Dùng nhiều đặc trưng item hơn || *Không cần item profile; dựa vào mẫu đánh giá của nhiều user || Chỉ dùng cho phim || Không cần dữ liệu đánh giá || Thông tin “cộng tác” đến từ cộng đồng user.
+q: Vì sao trừ trung bình mỗi user trước khi tính độ giống? || Để dữ liệu nhỏ hơn || *Vì mỗi người có thang chấm riêng (người dễ tính, người khó tính); sau khi trừ, số dương nghĩa là “thích hơn mức thường” || Để cosine luôn dương || Để bỏ các ô khuyết || Sau chuẩn hoá, ô khuyết được coi là 0, tức “không thiên về bên nào”.
+q: Độ giống cosine giữa hai user bằng −0,6 nghĩa là gì? || Hai người không có dữ liệu chung || *Gu của họ có xu hướng ngược nhau || Họ giống nhau 60% || Lỗi tính toán || Cosine nằm trong [−1, 1].
+q: Vì sao trong thực tế item-item CF thường được ưa chuộng hơn user-user? || Vì dễ cài đặt hơn || *Số item thường ít hơn số user, ma trận độ giống nhỏ hơn và ổn định hơn theo thời gian || Vì user-user không chạy được || Vì item-item không cần chuẩn hoá || Một user đánh giá thêm vài item ít khi làm thay đổi mạnh độ giống giữa hai item.
+q: Item-item CF được cài đặt thế nào khi đã có code user-user? || Phải viết lại toàn bộ || *Chuyển vị ma trận utility rồi chạy đúng thuật toán user-user || Không thể dùng lại || Chỉ cần đổi hàm cosine thành Euclid || Vai trò của hàng và cột đổi cho nhau.
+---
+<p class="lead">Ý tưởng của collaborative filtering rất đời thường: nếu bạn và một người khác từng có cùng nhận xét về nhiều món, thì món người ấy thích mà bạn chưa thử nhiều khả năng bạn cũng thích. Không cần biết món đó thuộc thể loại gì.</p>
+<h3>1. User-user CF</h3>
+<p>Ba bước:</p>
+<ol>
+<li><b>Chuẩn hoá</b>: trừ trung bình đánh giá của mỗi user, ô khuyết thành 0.</li>
+<li><b>Độ giống</b>: cosine similarity giữa các vector đã chuẩn hoá (tương đương hệ số tương quan Pearson, có xét cách xử lý ô khuyết).</li>
+<li><b>Dự đoán</b> một ô trống: lấy k user giống nhất <i>đã đánh giá item đó</i>, trung bình có trọng số các độ lệch của họ, cộng lại trung bình của user cần dự đoán.</li>
+</ol>
+<div class="wg" data-wg="cfsim"></div>
+<h3>2. Item-item CF</h3>
+<p>Đổi vai trò: tính độ giống giữa các item (hai món được cùng những người thích), rồi dự đoán user u chấm item i dựa trên những item giống i mà u đã chấm. Về cài đặt, chỉ cần chuyển vị ma trận. Số item thường ít hơn số user nhiều lần, và độ giống giữa item ít biến động, nên item-item hay được dùng hơn; sách cũng thấy item-item cho RMSE tốt hơn trên MovieLens.</p>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:18_cf.py}}</pre>
+<pre class="code out">{{OUT:18_cf.py}}</pre>
+<p>An giống Em (0,70) và Bình (0,58), ngược gu Chi (−0,67): đúng như nhìn bằng mắt (An và Em đều chấm cao i1, i2 và thấp i4, i5). Hai phương pháp điền ra con số khác nhau nhưng đồng ý về xu hướng: chỗ cần đoán cao vẫn cao, thấp vẫn thấp.</p>
+<h3>4. Hạn chế</h3>
+<ul><li>Ma trận độ giống có kích thước (số user)² hoặc (số item)², tốn bộ nhớ khi rất lớn.</li><li>User hoặc item mới chưa có đánh giá nào thì không dự đoán được (<b>cold start</b>).</li><li>Khi dữ liệu quá thưa, hai user hiếm khi chấm chung item nên độ giống không đáng tin.</li></ul>

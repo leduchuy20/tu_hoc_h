@@ -1,0 +1,224 @@
+# cat: ft | Transfer learning, fine-tune & PEFT | 🔁
+
+## pretraining | Pretraining | Huấn luyện trước
+aka: pre-training, pretrain
+lv: 1
+d: Giai đoạn train đầu tiên trên dữ liệu **rất lớn và tổng quát** (ImageNet, hàng nghìn tỉ token văn bản), thường bằng mục tiêu [[self-supervised]], để học biểu diễn dùng được cho nhiều việc. Cực kỳ tốn kém; người dùng bình thường tải kết quả về thay vì tự làm.
+an: Mười hai năm phổ thông: kiến thức nền cho mọi ngành.
+see: pretrained, fine-tuning, foundation-model
+
+## pretrained | Pretrained model | Mô hình đã huấn luyện sẵn
+aka: pretrained weights, pre-trained, checkpoint gốc, pretrained
+lv: 1
+d: Mô hình đã qua pretraining, tải về từ torchvision, timm hay Hugging Face Hub (`from_pretrained`). Điểm xuất phát mặc định cho hầu hết bài toán ảnh và văn bản.
+an: Mua căn hộ đã xây xong phần thô, chỉ cần hoàn thiện nội thất theo ý mình.
+cf: Phải dùng đúng tiền xử lý của mô hình gốc: mean/std, kích thước ảnh, tokenizer. Đọc model card để biết **giấy phép** và dữ liệu nó được train.
+ex:
+    from transformers import AutoModelForSequenceClassification
+    m = AutoModelForSequenceClassification.from_pretrained("vinai/phobert-base", num_labels=3)
+see: pretraining, transfer-learning, model-card
+
+## transfer-learning | Transfer learning | Học chuyển giao
+lv: 1
+d: Dùng kiến thức một mô hình học được ở bài toán/miền dữ liệu này cho bài toán khác. Trong thực tế: lấy mô hình pretrained, thay head, rồi [[linear-probe]] hoặc [[fine-tuning]]. Cho kết quả tốt với rất ít dữ liệu.
+an: Người biết đánh đàn piano học đàn organ nhanh hơn nhiều người chưa biết nhạc.
+cf: Chuyển giao hiệu quả nhất khi miền nguồn gần miền đích. Ảnh vệ tinh, ảnh y khoa, ảnh nhị phân mã độc khá xa ImageNet nên fine-tune toàn bộ thường cần hơn chỉ linear probe.
+see: fine-tuning, linear-probe, domain-adaptation
+
+## fine-tuning | Fine-tuning | Tinh chỉnh
+aka: fine-tune, finetune, finetuning
+lv: 1
+d: Tiếp tục train một mô hình pretrained trên dữ liệu của bạn, thường với **learning rate nhỏ** (ví dụ 1e-4 cho CNN, 2e-5 cho BERT) và ít epoch. Có thể cập nhật toàn bộ tham số ([[full-fine-tuning]]) hoặc chỉ một phần ([[peft]]).
+an: Thợ may sửa lại một bộ vest may sẵn cho vừa người bạn.
+cf: LR quá lớn khi fine-tune sẽ phá hỏng kiến thức pretrained ([[catastrophic-forgetting]]); loss có thể tăng vọt trong vài trăm step đầu. Dùng [[warmup]].
+see: full-fine-tuning, peft, freezing, warmup
+
+## full-fine-tuning | Full fine-tuning | Tinh chỉnh toàn bộ
+aka: full fine-tune, full FT
+lv: 2
+d: Cập nhật **mọi** tham số. Thường cho chất lượng cao nhất nhưng tốn bộ nhớ (gradient + optimizer state cho tất cả) và mỗi tác vụ phải lưu một bản đầy đủ của mô hình.
+an: Sửa toàn bộ bộ vest, từ vai tới gấu quần.
+cf: Với LLM vài tỉ tham số, full fine-tune vượt xa sức của GPU T4; dùng [[lora]] hoặc [[qlora]].
+see: fine-tuning, peft, vram
+
+## feature-extraction | Feature extraction | Trích xuất đặc trưng
+lv: 2
+d: Dùng mô hình pretrained **đóng băng** như một máy biến dữ liệu thành vector đặc trưng, rồi train một mô hình nhỏ (Linear, logistic regression, SVM) trên các vector đó. Rất nhanh, vì đặc trưng có thể tính một lần rồi lưu lại.
+an: Thuê chuyên gia mô tả ảnh thành bảng thông số, rồi bạn tự học cách phân loại từ bảng đó.
+see: linear-probe, freezing, backbone
+
+## linear-probe | Linear probing | Thăm dò tuyến tính
+aka: linear probe, linear evaluation, head-only training
+lv: 2
+d: Đóng băng toàn bộ backbone, chỉ train lớp [[classification-head]] tuyến tính. Vừa là cách fine-tune rẻ nhất, vừa là cách đo **chất lượng biểu diễn** của backbone. Trong dự án EuroSAT là cấu hình `resnet18_linear`.
+an: Không đụng gì vào bộ vest, chỉ chọn cà vạt cho hợp.
+cf: Với linear probe có thể dùng LR lớn hơn nhiều (1e-3 tới 1e-2) vì chỉ train một lớp. Nếu backbone có BatchNorm, giữ backbone ở chế độ eval để running stats không bị thay đổi.
+see: feature-extraction, freezing, representation
+
+## freezing | Freezing layers | Đóng băng lớp
+aka: freeze, frozen, requires_grad=False
+lv: 1
+d: Không cập nhật một số tham số (đặt `requires_grad=False`), thường là backbone hoặc các lớp đầu. Giảm bộ nhớ (không cần gradient, optimizer state cho phần đó), train nhanh hơn, giảm overfit khi dữ liệu ít.
+an: Dán băng keo cố định những núm vặn đã chỉnh tốt.
+cf: Đóng băng xong phải tạo optimizer chỉ với tham số còn train (`filter(lambda p: p.requires_grad, …)`). `requires_grad=False` **không** tắt dropout/BatchNorm; đó là việc của `eval()`.
+ex:
+    for p in model.parameters(): p.requires_grad = False
+    for p in model.fc.parameters(): p.requires_grad = True
+    opt = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=1e-3)
+see: unfreezing, linear-probe, requires-grad
+
+## unfreezing | Unfreezing | Mở băng
+aka: gradual unfreezing, two-stage fine-tuning
+lv: 2
+d: Sau vài epoch chỉ train head (để head mới không còn ngẫu nhiên), mở băng backbone và fine-tune tiếp toàn bộ với LR nhỏ. "Gradual unfreezing" mở dần từng nhóm lớp từ trên xuống (ULMFiT). Dự án EuroSAT dùng cách hai giai đoạn: đóng băng 2 epoch rồi mở băng.
+an: Cho người mới tập việc phụ trước, quen rồi mới giao toàn bộ dây chuyền.
+cf: Lý do: gradient từ một head ngẫu nhiên rất "ồn", lan vào backbone sẽ làm hỏng đặc trưng tốt. Nhớ thêm tham số backbone vào optimizer khi mở băng.
+see: freezing, discriminative-lr, fine-tuning
+
+## discriminative-lr | Discriminative learning rates | Learning rate phân tầng
+aka: layer-wise learning rate decay, LLRD, differential learning rates
+lv: 3
+d: Dùng LR khác nhau cho các phần của mô hình: head LR lớn nhất, lớp sâu của backbone nhỏ hơn, lớp đầu nhỏ nhất (vì đặc trưng chung như cạnh, góc không cần đổi nhiều). Thực hiện qua [[param-groups]].
+an: Sửa nhà: phòng khách sửa nhiều, móng nhà gần như giữ nguyên.
+see: param-groups, unfreezing, backbone
+
+## catastrophic-forgetting | Catastrophic forgetting | Quên thảm hoạ
+lv: 2
+d: Khi fine-tune mạnh trên tác vụ mới, mô hình đánh mất kiến thức/khả năng cũ (LLM fine-tune lâu trên một dạng dữ liệu hẹp có thể kém hẳn trong hội thoại chung). Giảm bằng LR nhỏ, ít epoch, [[peft]], trộn thêm dữ liệu tổng quát.
+an: Luyện tập một bài võ duy nhất suốt ba tháng tới mức quên các bài khác.
+see: fine-tuning, lora, continued-pretraining
+
+## domain-adaptation | Domain adaptation | Thích nghi miền
+lv: 3
+d: Các kỹ thuật giúp mô hình train ở miền nguồn (ảnh ban ngày, văn bản báo chí) làm tốt ở miền đích (ảnh ban đêm, bình luận mạng xã hội), nhất là khi miền đích có ít hoặc không có nhãn.
+an: Lái xe quen tay lái thuận chuyển sang nước đi bên trái.
+see: distribution-shift, continued-pretraining, transfer-learning
+
+## continued-pretraining | Continued pretraining | Huấn luyện trước tiếp tục
+aka: domain-adaptive pretraining, DAPT
+lv: 3
+d: Tiếp tục pretrain mô hình bằng mục tiêu tự giám sát (MLM, causal LM) trên văn bản **không nhãn** của miền đích (y khoa, luật, tiếng Việt) trước khi fine-tune có nhãn. Hữu ích khi miền đích có nhiều từ vựng riêng.
+an: Đọc thật nhiều sách chuyên ngành trước khi đi làm.
+see: pretraining, domain-adaptation, fine-tuning
+
+## imagenet | ImageNet | ImageNet
+aka: ImageNet-1k, ILSVRC
+lv: 1
+d: Bộ dữ liệu khoảng 1,28 triệu ảnh train thuộc 1000 lớp (bản ImageNet-1k), nơi diễn ra cuộc thi ILSVRC thúc đẩy cuộc cách mạng deep learning (AlexNet 2012). Hầu hết CNN và ViT trong torchvision/timm được pretrain trên nó.
+an: Bộ sách giáo khoa chung mà hầu như mọi mô hình thị giác đều đã học.
+cf: "Weights ImageNet" kéo theo phải dùng mean/std ImageNet. Ảnh quá khác ImageNet (vệ tinh đa phổ, y khoa đen trắng) thì lợi ích giảm.
+see: pretrained, input-normalization, transfer-learning
+
+## foundation-model | Foundation model | Mô hình nền tảng
+aka: base model
+lv: 2
+d: Mô hình rất lớn pretrain trên dữ liệu khổng lồ, đa dụng, làm nền cho nhiều ứng dụng qua fine-tune hoặc prompt: GPT, Llama, Qwen, CLIP, SAM, DINOv2. "Base model" là bản chỉ pretrain, chưa [[instruction-tuning]].
+an: Một kỹ sư đa năng mới ra trường, công ty nào cũng có thể đào tạo thêm cho việc riêng.
+cf: Bản "base" chưa biết làm theo chỉ dẫn hay trò chuyện; muốn chat phải dùng bản "instruct"/"chat" hoặc tự SFT.
+see: pretraining, llm, instruction-tuning
+
+## peft | PEFT | Tinh chỉnh hiệu quả tham số
+aka: parameter-efficient fine-tuning
+lv: 2
+d: Họ kỹ thuật chỉ train một phần nhỏ tham số (thường dưới 1%) trong khi giữ nguyên mô hình gốc: [[lora]], [[adapter]], [[prompt-tuning]]… Tiết kiệm bộ nhớ, mỗi tác vụ chỉ cần lưu vài MB, giảm quên. Thư viện `peft` của Hugging Face cài đặt sẵn.
+an: Thay vì may lại cả bộ vest, chỉ thêm vài đường khâu chỉnh.
+see: lora, qlora, adapter
+
+## lora | LoRA | LoRA (thích nghi hạng thấp)
+aka: Low-Rank Adaptation, LoraConfig
+lv: 2
+d: Giữ nguyên ma trận W đóng băng và học thêm phần cập nhật hạng thấp ΔW = B·A (A: r×k, B: d×r, r rất nhỏ như 8 hoặc 16), đầu ra là Wx + (α/r)·BAx (Hu và cộng sự, 2021). B khởi tạo bằng 0 nên lúc đầu mô hình y hệt bản gốc. Số tham số train chỉ còn vài phần nghìn.
+an: Không sửa bức tranh gốc mà phủ một tấm phim trong suốt vẽ thêm vài nét lên trên.
+cf: LoRA thường cần LR **cao hơn** full fine-tune (1e-4 tới 2e-4 so với khoảng 2e-5). Sau khi train có thể gộp ΔW vào W ([[merge-lora]]) để suy luận không chậm hơn.
+ex:
+    from peft import LoraConfig, get_peft_model
+    cfg = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
+                     target_modules=["q_proj", "k_proj", "v_proj", "o_proj"], task_type="CAUSAL_LM")
+    model = get_peft_model(model, cfg); model.print_trainable_parameters()
+see: lora-rank, lora-alpha, lora-target-modules, qlora
+
+## lora-rank | LoRA rank (r) | Hạng LoRA
+aka: r, rank
+lv: 3
+d: Kích thước r của hai ma trận nhỏ A, B. r lớn: nhiều tham số hơn, linh hoạt hơn. Thường 8–64; tác vụ định dạng/văn phong đơn giản r = 8 tới 16 là đủ, tác vụ cần học kiến thức mới có thể cần r lớn hơn.
+an: Số nét bút được phép vẽ thêm lên tấm phim.
+see: lora, lora-alpha
+
+## lora-alpha | LoRA alpha | Hệ số alpha của LoRA
+aka: lora_alpha, alpha
+lv: 3
+d: Hệ số tỉ lệ: phần cập nhật được nhân với α/r. Quy ước phổ biến α = r hoặc α = 2r. Đổi r mà giữ α/r cố định giúp không phải dò lại LR nhiều. Biến thể rsLoRA dùng α/√r.
+an: Núm chỉnh độ đậm của các nét vẽ thêm.
+cf: Tăng α tương đương tăng LR cho phần LoRA; nếu thấy train không ổn định sau khi đổi α, giảm LR.
+see: lora-rank, lora, learning-rate
+
+## lora-target-modules | Target modules | Lớp gắn LoRA
+aka: target_modules, all-linear
+lv: 3
+d: Danh sách các lớp Linear được gắn LoRA, theo tên trong mô hình: `q_proj`, `k_proj`, `v_proj`, `o_proj` (attention), `gate_proj`, `up_proj`, `down_proj` (MLP). Gắn vào mọi lớp Linear (`target_modules="all-linear"`) thường cho chất lượng tốt hơn chỉ q, v.
+an: Chọn những bức tường nào trong nhà được phép sơn lại.
+cf: Tên lớp khác nhau giữa các kiến trúc (BERT dùng `query`, `key`, `value`); in `model` ra để xem tên đúng trước khi đặt.
+see: lora, qkv, feed-forward
+
+## qlora | QLoRA | QLoRA
+lv: 2
+d: LoRA trên mô hình gốc đã được [[quantization|lượng tử hoá]] 4-bit ([[nf4]]) và đóng băng (Dettmers và cộng sự, 2023). Phép tính được giải lượng tử về fp16/bf16 khi cần, adapter LoRA train ở độ chính xác cao. Cho phép fine-tune LLM khoảng 7–8B trên một GPU 16 GB như T4 (với chuỗi ngắn, batch nhỏ, gradient checkpointing).
+an: Nén cuốn bách khoa toàn thư thành bản bỏ túi để mang theo, còn ghi chú mới thì viết bằng mực rõ ràng.
+cf: QLoRA tiết kiệm bộ nhớ nhưng **chậm hơn** LoRA 16-bit vì phải giải lượng tử liên tục. Gọi `prepare_model_for_kbit_training(model)` trước khi gắn LoRA.
+ex:
+    bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16)
+    model = AutoModelForCausalLM.from_pretrained(name, quantization_config=bnb, device_map="auto")
+    model = prepare_model_for_kbit_training(model)
+see: lora, nf4, quantization, gradient-checkpointing
+
+## merge-lora | Merging LoRA weights | Gộp LoRA vào mô hình
+aka: merge_and_unload, merge adapter
+lv: 3
+d: Cộng ΔW = (α/r)·BA vào W gốc để có một mô hình thường, không còn lớp adapter, suy luận nhanh như ban đầu. `model.merge_and_unload()` trong PEFT. Hoặc giữ adapter tách rời để đổi qua lại nhiều adapter trên cùng mô hình gốc.
+an: Ép tấm phim vẽ thêm vào bức tranh thành một bức duy nhất.
+cf: Gộp adapter train bằng QLoRA vào mô hình 4-bit gây sai số; nên nạp lại mô hình gốc ở fp16/bf16 rồi mới gộp.
+see: lora, qlora
+
+## adapter | Adapter | Mô-đun adapter
+aka: adapters, adapter layers
+lv: 3
+d: (1) Kỹ thuật PEFT chèn các khối MLP nhỏ dạng nút cổ chai vào giữa các lớp Transformer và chỉ train chúng (Houlsby và cộng sự, 2019). (2) Theo nghĩa rộng ở Hugging Face: mọi phần tham số PEFT (kể cả LoRA) được lưu và nạp riêng ("adapter weights", `adapter_model.safetensors`).
+an: Chiếc phích chuyển đổi cắm vào ổ điện có sẵn, không phải đi dây lại cả nhà.
+see: peft, lora
+
+## prompt-tuning | Prompt tuning / prefix tuning | Tinh chỉnh prompt mềm
+aka: soft prompt, prefix tuning, p-tuning
+lv: 3
+d: Chỉ học một dãy vector "token ảo" ghép vào đầu đầu vào (prompt tuning) hoặc vào mỗi lớp attention (prefix tuning), giữ nguyên toàn bộ mô hình. Rất ít tham số; hiệu quả tốt với mô hình lớn, kém hơn LoRA với mô hình nhỏ.
+an: Không dạy lại nhân viên, chỉ đưa cho họ một mẩu ghi chú đặc biệt ở đầu mỗi yêu cầu.
+cf: Khác với **viết prompt** bằng chữ: soft prompt là các vector học bằng gradient, không đọc được thành văn bản.
+see: peft, in-context-learning
+
+## knowledge-distillation | Knowledge distillation | Chưng cất tri thức
+aka: distillation, teacher-student, distill
+lv: 2
+d: Train một mô hình nhỏ (student) bắt chước **phân phối xác suất** của một mô hình lớn (teacher), không chỉ nhãn đúng. Xác suất mềm (dùng [[temperature]] > 1) chứa thông tin "lớp nào giống lớp nào". Loss = KL(teacher‖student) kết hợp cross-entropy với nhãn thật. DistilBERT là ví dụ.
+an: Học trò không chỉ chép đáp án của thầy mà còn học cả việc thầy phân vân giữa các phương án nào.
+cf: Với LLM, "distillation" thường được dùng lỏng hơn: train mô hình nhỏ trên văn bản do mô hình lớn sinh ra. Kiểm tra điều khoản sử dụng của mô hình thầy trước khi làm.
+see: kl-divergence, temperature, synthetic-data
+
+## multi-task-learning | Multi-task learning | Học đa nhiệm
+aka: MTL, multi-task
+lv: 3
+d: Train một mô hình (thường chung backbone, nhiều head) cho nhiều tác vụ cùng lúc, với loss là tổng có trọng số. Các tác vụ liên quan bổ trợ nhau; tác vụ xung đột có thể kéo nhau xuống.
+an: Học Toán và Vật lý cùng lúc: nhiều kỹ năng dùng chung.
+see: auxiliary-loss, backbone
+
+## zero-shot | Zero-shot | Không ví dụ
+aka: zero-shot learning
+lv: 2
+d: Làm tác vụ mà mô hình **chưa từng** được train cụ thể, không có ví dụ nào, chỉ dựa vào mô tả: hỏi LLM "phân loại cảm xúc câu sau", hay CLIP phân loại ảnh bằng tên lớp viết bằng chữ.
+an: Được giao một việc mới chỉ kèm lời mô tả.
+see: few-shot, in-context-learning, clip
+
+## few-shot | Few-shot | Ít ví dụ
+aka: few-shot learning, one-shot, k-shot
+lv: 2
+d: (1) Với LLM: đưa vài ví dụ mẫu vào prompt rồi hỏi, không cập nhật trọng số ([[in-context-learning]]). (2) Theo nghĩa cũ: học một lớp mới chỉ từ vài mẫu có nhãn (meta-learning).
+an: Xem người khác làm mẫu ba lần rồi tự làm.
+see: zero-shot, in-context-learning

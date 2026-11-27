@@ -1,0 +1,27 @@
+icon: 🧽
+t: Soft-margin SVM
+s: Chấp nhận vài điểm vi phạm lề để có mô hình bền vững hơn; hinge loss
+pg: 339-354
+secs: Mục 27.1–27.5: phân tích bài toán, slack variable và tham số C, bài toán đối ngẫu (Slater, Lagrangian, KKT), dạng tối ưu không ràng buộc tương đương với hinge loss, tối ưu bằng gradient descent, ví dụ Python và ảnh hưởng của C.
+fx: Bài toán gốc | min ½‖w‖² + CΣξ<sub>n</sub> s.t. y<sub>n</sub>(wᵀx<sub>n</sub> + b) ≥ 1 − ξ<sub>n</sub>, ξ<sub>n</sub> ≥ 0
+fx: Đối ngẫu | như hard-margin nhưng 0 ≤ λ<sub>n</sub> ≤ C
+fx: Hinge loss | ℓ(z) = max(0, 1 − z), với z = y(wᵀx + b)
+fx: Dạng không ràng buộc | min<sub>w,b</sub> Σ max(0, 1 − y<sub>n</sub>(wᵀx<sub>n</sub> + b)) + (λ/2)‖w‖², λ = 1/C
+q: Slack variable ξₙ đo điều gì? || Khoảng cách tới gốc || *Mức độ điểm n vi phạm lề: 0 nếu nằm ngoài lề đúng phía, 0 < ξ ≤ 1 nếu trong lề nhưng đúng phía, ξ > 1 nếu sai phía || Xác suất của lớp || Số lần cập nhật || ξ bằng hinge loss của điểm đó.
+q: Tăng C rất lớn thì soft-margin SVM tiến tới gì? || Mô hình hằng số || *Hard-margin SVM (gần như không cho phép vi phạm) || Logistic regression || KNN || C là mức phạt cho mỗi đơn vị vi phạm.
+q: C nhỏ có tác dụng tương tự điều gì? || Overfitting || *Regularization mạnh: lề rộng, chấp nhận nhiều vi phạm, ít nhạy với nhiễu || Giảm số support vector || Tăng số chiều || Trong dạng không ràng buộc, λ = 1/C đứng trước ‖w‖².
+q: So với hard-margin, ràng buộc của λ trong bài toán đối ngẫu soft-margin thay đổi thế nào? || Không đổi || *Thêm cận trên: 0 ≤ λₙ ≤ C || λ được phép âm || Bỏ ràng buộc Σλₙyₙ = 0 || Điểm có λₙ = C là điểm nằm trong lề hoặc sai phía.
+q: Hinge loss khác cross-entropy của logistic regression ở chỗ nào? || Không khác || *Hinge loss bằng 0 hẳn khi điểm nằm ngoài lề đúng phía, nên điểm “dễ” không ảnh hưởng tới nghiệm || Hinge loss luôn dương || Hinge loss khả vi mọi nơi || Cross-entropy luôn dương, dù nhỏ.
+---
+<p class="lead">Dữ liệu thật hiếm khi tách được hoàn hảo, và một điểm nhiễu cũng đủ làm hard-margin SVM có lề rất hẹp hoặc vô nghiệm. Soft-margin cho phép “hy sinh” vài điểm để đổi lấy lề rộng và mô hình ổn định hơn.</p>
+<h3>1. Slack variable và C</h3>
+<p>Mỗi điểm được một biến bù ξ<sub>n</sub> ≥ 0 nới lỏng ràng buộc thành y<sub>n</sub>(wᵀx<sub>n</sub> + b) ≥ 1 − ξ<sub>n</sub>, và tổng các ξ bị phạt với hệ số C. C cân bằng hai mục tiêu: lề rộng (½‖w‖² nhỏ) và ít vi phạm (Σξ nhỏ).</p>
+<div class="wg" data-wg="svmsoft"></div>
+<h3>2. Bài toán đối ngẫu</h3>
+<p>Làm giống Bài 26, kết quả gần như y hệt, chỉ thêm cận trên λ<sub>n</sub> ≤ C. Từ KKT: điểm ngoài lề có λ = 0; điểm đúng trên mép lề có 0 &lt; λ &lt; C; điểm trong lề hoặc sai phía có λ = C. Hai nhóm sau đều là support vector.</p>
+<h3>3. Hinge loss</h3>
+<p>Ở nghiệm tối ưu, ξ<sub>n</sub> = max(0, 1 − y<sub>n</sub>(wᵀx<sub>n</sub> + b)). Thay vào, bài toán có ràng buộc trở thành bài toán <b>không ràng buộc</b>: tổng hinge loss cộng weight decay. Hàm này lồi, không khả vi tại một điểm nhưng vẫn tối ưu được bằng (sub)gradient descent, như mọi mô hình khác trong sách. Cách nhìn này nối SVM với logistic regression: cùng một mô hình tuyến tính, chỉ khác hàm mất mát.</p>
+<h3>4. Code</h3>
+<pre class="code">{{CODE:27_softsvm.py}}</pre>
+<pre class="code out">{{OUT:27_softsvm.py}}</pre>
+<p>C tăng từ 0,01 tới 100: lề hẹp lại (1,64 → 0,34), số support vector giảm (98 → 34). Accuracy trên train không đổi ở ví dụ này, nên chọn C phải dựa vào validation. Gradient descent trên hinge loss cho gần đúng nghiệm của scikit-learn.</p>

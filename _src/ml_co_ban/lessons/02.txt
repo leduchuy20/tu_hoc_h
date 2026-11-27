@@ -1,0 +1,34 @@
+icon: ∂
+t: Giải tích ma trận
+s: Gradient theo vector và ma trận, quy tắc chuỗi, kiểm tra đạo hàm
+pg: 30-39
+secs: Mục 2.1–2.6: đạo hàm của hàm trả về số vô hướng và vector, quy tắc tích và quy tắc chuỗi, bảng đạo hàm thường gặp, kiểm tra đạo hàm bằng sai phân.
+fx: Gradient của hàm vô hướng | ∇<sub>x</sub>f = [∂f/∂x<sub>1</sub>, …, ∂f/∂x<sub>d</sub>]<sup>T</sup>, cùng shape với x
+fx: Hàm tuyến tính | ∇<sub>x</sub>(a<sup>T</sup>x) = a
+fx: Dạng toàn phương | ∇<sub>x</sub>(x<sup>T</sup>Ax) = (A + A<sup>T</sup>)x = 2Ax nếu A đối xứng
+fx: Bình phương sai số | ∇<sub>x</sub>‖Ax − b‖² = 2A<sup>T</sup>(Ax − b)
+fx: Vết và chuẩn Frobenius | ∇<sub>X</sub>trace(AX) = A<sup>T</sup> · ∇<sub>X</sub>‖X‖<sub>F</sub>² = 2X
+fx: Sai phân trung tâm | f′(x) ≈ (f(x + ε) − f(x − ε)) / 2ε, sai số cỡ ε²
+q: Gradient của hàm vô hướng f theo vector x ∈ ℝ⁵ có shape nào? || Một số || *Vector ℝ⁵, cùng shape với x || Ma trận 5×5 || Vector ℝ¹ || Mỗi thành phần là đạo hàm riêng theo một xᵢ; Hessian mới là ma trận 5×5.
+q: ∇ₓ(xᵀAx) bằng gì khi A đối xứng? || Ax || *2Ax || Aᵀ || xᵀA || Tổng quát là (A + Aᵀ)x; nếu A = Aᵀ thì thành 2Ax.
+q: Gradient ∇f tại một điểm có ý nghĩa hình học gì? || Hướng f giảm nhanh nhất || *Hướng f tăng nhanh nhất, vuông góc với đường mức || Hướng đến gốc toạ độ || Không có ý nghĩa hình học || Vì vậy gradient descent đi theo −∇f.
+q: Vì sao kiểm tra đạo hàm thường dùng sai phân trung tâm (f(x+ε) − f(x−ε)) / 2ε? || Vì nhanh hơn công thức || *Vì sai số chỉ cỡ ε², nhỏ hơn nhiều so với sai phân một phía (cỡ ε) || Vì không cần chọn ε || Vì nó cho đạo hàm chính xác tuyệt đối || Khai triển Taylor triệt tiêu số hạng bậc nhất của sai số.
+q: f(w) = ‖Xw − y‖². Gradient theo w là? || Xᵀy || *2Xᵀ(Xw − y) || 2(Xw − y) || X(Xw − y) || Đây chính là gradient dùng để tìm nghiệm linear regression ở Bài 7.
+---
+<p class="lead">Huấn luyện một mô hình gần như luôn quy về: viết hàm mất mát, tính <b>gradient</b> của nó theo tham số, rồi cho gradient bằng 0 hoặc đi ngược gradient. Chương 2 là bộ “bảng đạo hàm” cho trường hợp biến là vector hoặc ma trận.</p>
+<h3>1. Gradient: đạo hàm của một hàm nhiều biến</h3>
+<p>Với f nhận vector x ∈ ℝ<sup>d</sup> và trả về một số, gradient ∇<sub>x</sub>f là vector gồm d đạo hàm riêng, <b>cùng shape với x</b>. Nếu biến là ma trận X thì gradient cũng là ma trận cùng shape. Còn nếu f trả về vector thì đạo hàm của nó là một ma trận (Jacobian). Sách dùng quy ước “cùng shape với biến”, rất tiện để kiểm tra công thức: shape không khớp là sai.</p>
+<p>Ý nghĩa hình học: tại mỗi điểm, gradient chỉ hướng làm f <b>tăng nhanh nhất</b>, độ dài cho biết dốc tới đâu, và nó vuông góc với đường mức đi qua điểm đó.</p>
+<div class="wg" data-wg="gradfield"></div>
+<h3>2. Hai quy tắc dùng nhiều nhất</h3>
+<ul>
+<li><b>Quy tắc tích</b>: đạo hàm của tích bằng “đạo hàm cái này nhân cái kia, cộng ngược lại”, như với số thực, chỉ cần giữ đúng thứ tự và chuyển vị cho khớp shape.</li>
+<li><b>Quy tắc chuỗi</b>: với hàm hợp, nhân các đạo hàm thành phần. Ví dụ ‖Ax − b‖²: đặt r = Ax − b, có ∂(‖r‖²)/∂r = 2r và ∂r/∂x = A, ghép lại thành 2A<sup>T</sup>(Ax − b). Đây cũng là cốt lõi của backpropagation (Bài 16).</li>
+</ul>
+<h3>3. Bảng đạo hàm nên thuộc</h3>
+<p>Phần “Công thức cần nhớ” cuối bài gom các dạng hay gặp nhất. Mẹo để không nhầm: thử với trường hợp một chiều. Ví dụ x<sup>T</sup>Ax với x, A là số thành ax², đạo hàm 2ax, khớp với 2Ax.</p>
+<h3>4. Luôn kiểm tra đạo hàm bằng sai phân</h3>
+<p>Tự tính gradient rất dễ sai một dấu hay một chuyển vị. Cách kiểm tra rẻ nhất: so với gradient xấp xỉ bằng sai phân trung tâm, từng thành phần một. Đoạn code dưới đây kiểm tra năm công thức trong bảng với ma trận ngẫu nhiên:</p>
+<pre class="code">{{CODE:02_gradcheck.py}}</pre>
+<pre class="code out">{{OUT:02_gradcheck.py}}</pre>
+<p class="now"><b>Ngày nay:</b> PyTorch, JAX tự tính gradient (autograd), nên hiếm khi phải tự đạo hàm cho mô hình lớn. Nhưng hiểu các công thức này giúp bạn đọc bài báo, viết thuật toán bằng NumPy, và kiểm tra khi code tự viết cho kết quả lạ. Khoá <a href="../train_model/train_model.html#/l/16">Train model, Bài 17</a> dùng đúng kỹ thuật kiểm tra bằng sai phân này.</p>

@@ -1,0 +1,33 @@
+icon: 🎢
+t: Overfitting
+s: Khi mô hình học thuộc lòng: validation, cross-validation, regularization
+pg: 91-97
+secs: Mục 8.1–8.4: overfitting và underfitting qua ví dụ hồi quy đa thức, validation, cross-validation, regularization (early stopping, thêm số hạng vào hàm mất mát).
+fx: Hàm mất mát có regularization | L<sub>reg</sub>(θ) = L(θ) + λR(θ), thường R(θ) = ‖θ‖₂² (weight decay)
+fx: k-fold cross-validation | chia train thành k phần; lần lượt lấy 1 phần làm validation; lấy trung bình k lỗi
+q: Lỗi train rất nhỏ, lỗi trên dữ liệu mới lớn. Đây là gì? || Underfitting || *Overfitting || Mô hình tốt || Dữ liệu thiếu nhãn || Mô hình học cả nhiễu của dữ liệu train.
+q: Tập validation dùng để làm gì? || Huấn luyện tham số || *Chọn mô hình và siêu tham số (bậc đa thức, λ, thời điểm dừng) mà không đụng tới tập test || Báo cáo kết quả cuối cùng || Thay cho tập test || Tập test chỉ dùng một lần ở cuối.
+q: Tăng λ trong λ‖w‖² sẽ làm gì? || Mô hình phức tạp hơn || *Ép trọng số nhỏ lại, mô hình trơn hơn; quá lớn thì underfit || Tăng lỗi train về 0 || Không ảnh hưởng || λ cân bằng giữa khớp dữ liệu và giữ trọng số nhỏ.
+q: Khi nào k-fold cross-validation đặc biệt hữu ích? || Khi dữ liệu rất lớn || *Khi dữ liệu ít, một lần chia validation có thể may rủi || Khi không có nhãn || Khi mô hình là KNN || Trung bình k lần cho ước lượng ổn định hơn, đổi lại tốn k lần huấn luyện.
+q: Early stopping là gì? || Dừng khi lỗi train bằng 0 || *Dừng huấn luyện khi lỗi trên validation bắt đầu tăng, giữ mô hình tốt nhất || Dừng sau đúng 10 epoch || Bỏ bớt dữ liệu || Một dạng regularization rất rẻ với các thuật toán lặp.
+---
+<p class="lead">Mục tiêu của ML không phải khớp thật tốt dữ liệu đã thấy, mà là dự đoán tốt dữ liệu <b>chưa thấy</b>. Chương 8 nói về hiện tượng mô hình “học thuộc lòng” tập huấn luyện, cách phát hiện nó và cách hạn chế nó.</p>
+<h3>1. Overfitting và underfitting</h3>
+<p>Khớp đa thức bậc d vào 15 điểm có nhiễu. Bậc thấp quá: đường cứng nhắc, sai nhiều ở mọi nơi (underfit). Bậc cao quá: đường uốn lượn đi qua gần hết điểm train, kể cả nhiễu, nhưng dự đoán điểm mới rất tệ (overfit). Kéo thanh bậc và xem hai đường lỗi:</p>
+<div class="wg" data-wg="overfit"></div>
+<p>Đường lỗi train luôn giảm khi mô hình phức tạp hơn; đường lỗi trên dữ liệu mới có dạng chữ U. Ta muốn điểm đáy của chữ U.</p>
+<h3>2. Validation và cross-validation</h3>
+<ul>
+<li>Tách dữ liệu thành <b>train / validation / test</b>. Train để học tham số, validation để chọn bậc d, λ…, test chỉ dùng một lần ở cuối để báo cáo.</li>
+<li>Dữ liệu ít thì một lần chia validation có thể may rủi. <b>k-fold cross-validation</b> chia train thành k phần, lần lượt dùng mỗi phần làm validation và lấy trung bình.</li>
+</ul>
+<h3>3. Regularization</h3>
+<ul>
+<li><b>Early stopping</b>: với thuật toán lặp (gradient descent), dừng khi lỗi validation bắt đầu tăng.</li>
+<li><b>Thêm số hạng vào hàm mất mát</b>: L + λ‖w‖₂² (weight decay, ridge) phạt trọng số lớn, làm mô hình trơn hơn. Kéo thanh λ ở trên với bậc 14 để thấy đường bớt uốn lượn. λ quá lớn lại thành underfit.</li>
+<li>Thêm dữ liệu cũng giảm overfit, nhưng không phải lúc nào cũng có.</li>
+</ul>
+<pre class="code">{{CODE:08_overfit.py}}</pre>
+<pre class="code out">{{OUT:08_overfit.py}}</pre>
+<p>Bậc 15 không regularization có lỗi test gấp đôi bậc 4; thêm λ = 0,1 cải thiện được một phần, còn λ = 10 thì underfit. Cross-validation tự chọn được bậc 3 chỉ bằng dữ liệu train.</p>
+<p class="now"><b>Liên hệ:</b> khoá <a href="../train_model/train_model.html#/l/6">Train model, Bài 7</a> nói về overfitting với mạng nơ-ron (dropout, augmentation, đọc đường cong loss); các nguyên tắc ở đây vẫn giữ nguyên.</p>

@@ -1,0 +1,42 @@
+icon: 🧰
+t: Feature engineering
+s: Biến dữ liệu thô thành vector đặc trưng; bag of words; chuẩn hoá
+pg: 71-82
+secs: Mục 6.1–6.6: mô hình chung (pha huấn luyện, pha kiểm thử), dữ liệu thô, chọn đặc trưng, giảm chiều, bag of words cho văn bản và ảnh, transfer learning cho phân loại ảnh, ba cách chuẩn hoá vector đặc trưng.
+fx: Min-max (rescaling) | x′ = (x − min) / (max − min)
+fx: Chuẩn hoá (standardization) | x′ = (x − μ) / σ
+fx: Độ dài đơn vị | x′ = x / ‖x‖<sub>2</sub>
+fx: Độ giống cosine | cos(a, b) = a<sup>T</sup>b / (‖a‖ ‖b‖)
+q: Vì sao cần chuẩn hoá đặc trưng trước KNN hay gradient descent? || Để dữ liệu nhỏ hơn trong bộ nhớ || *Để đặc trưng có thang đo lớn không lấn át đặc trưng có thang đo nhỏ || Để tăng số chiều || Không cần thiết || Ví dụ chiều cao (cm) và thu nhập (triệu): khoảng cách sẽ gần như chỉ do một đặc trưng quyết định.
+q: Các thống kê dùng để chuẩn hoá (min, max, μ, σ) phải tính trên tập nào? || Toàn bộ dữ liệu || *Chỉ tập huấn luyện, rồi áp lại y nguyên cho tập kiểm tra || Chỉ tập kiểm tra || Tính riêng cho mỗi tập || Tính trên cả tập kiểm tra là rò rỉ thông tin.
+q: Bag of words bỏ mất thông tin gì của văn bản? || Các từ xuất hiện || Số lần mỗi từ xuất hiện || *Thứ tự các từ || Độ dài văn bản || “Chó cắn mèo” và “mèo cắn chó” cho cùng một vector.
+q: Vector bag of words của văn bản ngắn thường có đặc điểm gì? || Toàn số âm || *Rất thưa: phần lớn bằng 0 vì từ điển lớn hơn nhiều so với số từ trong một văn bản || Có độ dài bằng 1 || Ít chiều || Do đó thư viện lưu chúng dưới dạng ma trận thưa (sparse).
+q: Dùng một mạng CNN đã huấn luyện trên ImageNet để trích đặc trưng cho bài toán ảnh mới là kỹ thuật gì? || Bag of words || *Transfer learning || Chuẩn hoá || Phân cụm || Lớp gần cuối của mạng cho vector đặc trưng tốt, kể cả cho bài toán khác.
+---
+<p class="lead">Thuật toán chỉ làm việc với <b>vector số</b>. Văn bản, ảnh, âm thanh, bảng số liệu đều phải được biến thành vector đặc trưng trước. Chương 6 cho thấy bước này quyết định chất lượng mô hình không kém gì việc chọn thuật toán.</p>
+<h3>1. Hai pha của một hệ thống ML</h3>
+<ol class="flow">
+<li><b>Pha huấn luyện</b>: dữ liệu thô → trích đặc trưng (có thể có tham số, ví dụ từ điển, μ và σ để chuẩn hoá) → học mô hình.</li>
+<li><b>Pha kiểm thử / sử dụng</b>: dữ liệu mới đi qua <b>đúng</b> bộ trích đặc trưng đã học ở pha trước, rồi vào mô hình. Không được “học lại” bộ trích đặc trưng trên dữ liệu kiểm thử.</li>
+</ol>
+<h3>2. Một số cách tạo đặc trưng</h3>
+<ul>
+<li><b>Dùng thẳng dữ liệu thô</b>: ví dụ ảnh 28×28 thành vector 784 chiều. Đơn giản nhưng nhạy với dịch chuyển, ánh sáng.</li>
+<li><b>Chọn đặc trưng</b>: giữ những cột có ích, bỏ cột nhiễu hoặc trùng lặp.</li>
+<li><b>Giảm chiều</b>: chiếu dữ liệu xuống ít chiều hơn (PCA, Phần VI).</li>
+<li><b>Bag of words</b>: văn bản thành vector đếm từ. Ý tưởng tương tự cho ảnh: chia ảnh thành các mảnh nhỏ, gom mảnh giống nhau thành “từ thị giác” bằng K-means, rồi đếm.</li>
+<li><b>Transfer learning</b>: dùng lớp gần cuối của một mạng nơ-ron đã huấn luyện trên dữ liệu lớn làm bộ trích đặc trưng.</li>
+</ul>
+<div class="wg" data-wg="bow"></div>
+<h3>3. Chuẩn hoá vector đặc trưng</h3>
+<p>Khi các đặc trưng có thang đo rất khác nhau, đặc trưng có số lớn sẽ lấn át khoảng cách và làm gradient descent chậm. Ba cách hay dùng:</p>
+<table class="tbl">
+<tr><th>Cách</th><th>Kết quả</th><th>Khi nào</th></tr>
+<tr><td>Rescaling (min-max)</td><td>Mỗi đặc trưng về [0, 1]</td><td>Biết rõ khoảng giá trị (ví dụ pixel 0–255); nhạy với điểm ngoại lai</td></tr>
+<tr><td>Standardization</td><td>Mỗi đặc trưng có trung bình 0, độ lệch chuẩn 1</td><td>Mặc định tốt cho đa số mô hình</td></tr>
+<tr><td>Scaling to unit length</td><td>Mỗi <b>điểm dữ liệu</b> có độ dài 1</td><td>Khi chỉ hướng quan trọng (văn bản, so sánh bằng cosine)</td></tr>
+</table>
+<pre class="code">{{CODE:06_features.py}}</pre>
+<pre class="code out">{{OUT:06_features.py}}</pre>
+<p>Hai cách đầu chuẩn hoá theo <b>cột</b> (từng đặc trưng); <code>Normalizer</code> chuẩn hoá theo <b>hàng</b> (từng điểm). Với hai đặc trưng khác đơn vị như ví dụ, đưa về độ dài 1 gần như chỉ giữ lại chiều cao: cách này hợp với văn bản hơn là bảng số liệu.</p>
+<p class="now"><b>Ngày nay:</b> với ảnh, âm thanh, văn bản, đặc trưng thường do mạng nơ-ron tự học (xem khoá Train model); với dữ liệu bảng, feature engineering thủ công vẫn rất quan trọng. Dùng <code>sklearn.pipeline.Pipeline</code> để gói bước chuẩn hoá và mô hình chung với nhau, tránh vô tình fit trên tập kiểm tra.</p>

@@ -1,0 +1,29 @@
+icon: ✂️
+t: Perceptron learning algorithm
+s: Thuật toán phân lớp tuyến tính đầu tiên: sửa sai từng điểm cho tới khi hết sai
+pg: 156-164
+secs: Mục 13.1–13.4: bài toán phân hai lớp, cách phân lớp và hàm mất mát của PLA, quy tắc cập nhật, chứng minh hội tụ, ví dụ Python, hạn chế khi dữ liệu không tách được.
+fx: Dự đoán | ŷ = sgn(wᵀx), với x có thêm phần tử 1 để gộp bias vào w
+fx: Cập nhật khi điểm (x<sub>i</sub>, y<sub>i</sub>) bị sai, y<sub>i</sub> ∈ {−1, 1} | w ← w + y<sub>i</sub>x<sub>i</sub>
+fx: Hàm mất mát | J(w) = Σ<sub>i ∈ sai</sub> (−y<sub>i</sub> wᵀx<sub>i</sub>)
+q: PLA đảm bảo hội tụ khi nào? || Luôn luôn || *Khi dữ liệu tách được tuyến tính (linearly separable) || Khi learning rate nhỏ || Khi số điểm ít hơn 100 || Nếu không tách được, luôn còn điểm sai và thuật toán chạy mãi.
+q: Điểm (x, y) với y = 1 đang bị phân loại sai. Sau cập nhật w ← w + x, giá trị wᵀx thay đổi thế nào? || Giảm đi ‖x‖² || *Tăng thêm ‖x‖², tức là tiến về phía đúng dấu || Không đổi || Đổi dấu ngay lập tức || (w + x)ᵀx = wᵀx + ‖x‖², nhưng có thể vẫn chưa đủ để đổi dấu sau một bước.
+q: Nếu PLA hội tụ, đường phân chia tìm được có tốt nhất không? || Có, là duy nhất || *Không nhất thiết: có vô số đường tách được, PLA dừng ở đường đầu tiên nó gặp, có thể sát mép dữ liệu || Có, nó tối đa khoảng cách tới các điểm || Chỉ tốt nhất khi có 2 chiều || SVM (Bài 26) chọn đường có lề lớn nhất để khắc phục điều này.
+q: Vì sao một perceptron không học được hàm XOR? || Vì XOR có 4 điểm || *Vì hai lớp của XOR không tách được bằng một đường thẳng || Vì perceptron cần learning rate || Vì XOR không có nhãn || Đây là phát hiện nổi tiếng làm chững nghiên cứu mạng nơ-ron một thời gian.
+q: Trong PLA, mỗi bước cập nhật xem xét những điểm nào? || Tất cả các điểm || *Chỉ một điểm đang bị phân loại sai || Chỉ điểm gần đường biên nhất || Chỉ điểm đã đúng || Điểm đúng không đóng góp vào hàm mất mát nên không làm thay đổi w.
+---
+<p class="lead">Perceptron (1957) là thuật toán phân lớp tuyến tính đầu tiên và là “tổ tiên” của mạng nơ-ron. Quy tắc học cực kỳ đơn giản: thấy điểm nào sai thì kéo đường biên về phía nó.</p>
+<h3>1. Mô hình và quy tắc cập nhật</h3>
+<p>Hai lớp được gán nhãn y = 1 và y = −1. Thêm phần tử 1 vào đầu x để gộp bias vào w; đường biên là tập điểm có wᵀx = 0, và ta dự đoán bằng dấu của wᵀx. Điểm bị sai khi y·wᵀx &lt; 0 (hoặc = 0). Hàm mất mát cộng các đại lượng −y·wᵀx dương đó lại; gradient theo w của mỗi số hạng là −y·x, nên một bước SGD với η = 1 chính là w ← w + y·x.</p>
+<div class="wg" data-wg="pla"></div>
+<p>Bấm “Một bước” vài lần: đường mới (liền) xoay về phía điểm khoanh cam so với đường cũ (nét đứt). Đôi khi việc sửa một điểm làm điểm khác thành sai, nhưng định lý hội tụ đảm bảo số lần cập nhật là hữu hạn nếu dữ liệu tách được. Sách trình bày chứng minh: mỗi bước, w tiến gần nghiệm “lý tưởng” w* hơn một lượng cố định trong khi độ dài ‖w‖ chỉ tăng chậm, nên quá trình không thể kéo dài mãi.</p>
+<h3>2. Code</h3>
+<pre class="code">{{CODE:13_pla.py}}</pre>
+<pre class="code out">{{OUT:13_pla.py}}</pre>
+<h3>3. Hạn chế</h3>
+<ul>
+<li>Chỉ hoạt động với dữ liệu tách được tuyến tính; chỉ cần vài điểm nhiễu là chạy mãi không dừng (bật ô “Thêm 2 điểm” ở widget).</li>
+<li>Kết quả phụ thuộc thứ tự chọn điểm, và đường tìm được có thể nằm sát mép một lớp.</li>
+<li>Hàm sgn không có đạo hàm hữu ích, nên không ghép nhiều perceptron rồi huấn luyện bằng gradient được. Các chương sau thay sgn bằng sigmoid (Bài 14) và ghép thành mạng nhiều lớp (Bài 16).</li>
+</ul>
+<p>Một phương án thực dụng gọi là <b>pocket algorithm</b>: chạy PLA một số vòng giới hạn và “bỏ túi” w có ít điểm sai nhất từng gặp.</p>

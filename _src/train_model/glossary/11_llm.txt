@@ -1,0 +1,315 @@
+# cat: llm | LLM: token, SFT, alignment & sinh văn bản | 💬
+
+## llm | Large language model | Mô hình ngôn ngữ lớn
+aka: LLM, LLMs
+lv: 1
+d: Mô hình Transformer (thường decoder-only) hàng tỉ tham số, pretrain trên hàng nghìn tỉ token bằng dự đoán token tiếp theo, rồi [[instruction-tuning]] và [[alignment]] để làm theo chỉ dẫn. Ví dụ mở: Llama, Qwen, Gemma, Mistral; với tiếng Việt có thêm các bản fine-tune cộng đồng.
+an: Một người đã đọc gần như cả thư viện internet và cực giỏi đoán chữ tiếp theo, rồi được dạy thêm cách trò chuyện lịch sự và hữu ích.
+cf: "Lớn" là tương đối: mô hình 1–3B đã gọi là "small LLM". Kiến thức của LLM dừng ở thời điểm dữ liệu train; nó không tự biết thông tin mới.
+see: causal-lm, sft, foundation-model
+
+## token | Token | Token
+aka: tokens
+lv: 1
+d: Đơn vị văn bản nhỏ nhất mô hình xử lý: có thể là một từ, một phần của từ, một ký tự hoặc một byte. Mô hình làm việc với **id** của token. Độ dài ngữ cảnh, chi phí API, tốc độ sinh đều tính theo token.
+an: Những mảnh lego của ngôn ngữ: từ thông dụng là một mảnh lớn, từ hiếm bị chẻ thành nhiều mảnh nhỏ.
+cf: Tiếng Việt thường tốn **nhiều token hơn** tiếng Anh cho cùng nội dung với tokenizer thiên về tiếng Anh, vì dấu và âm tiết bị chẻ nhỏ. Hãy đếm token thật bằng tokenizer của mô hình, đừng ước lượng theo số từ.
+ex:
+    ids = tok("Học máy thật thú vị")["input_ids"]
+    print(len(ids), tok.convert_ids_to_tokens(ids))
+see: tokenizer, tokenization, context-length
+
+## tokenizer | Tokenizer | Bộ tách token
+aka: AutoTokenizer
+lv: 1
+d: Thành phần biến văn bản thành dãy token id (và ngược lại), kèm [[attention-mask]], đệm, cắt. **Mỗi mô hình có tokenizer riêng**, phải dùng đúng cái đã dùng khi pretrain: `AutoTokenizer.from_pretrained(tên_mô_hình)`.
+an: Từ điển mã hoá riêng của từng mô hình: đưa nhầm từ điển thì mô hình đọc ra toàn chữ vô nghĩa.
+cf: Thêm token mới phải `resize_token_embeddings`. LLM decoder thường không có `pad_token` sẵn; hay gán `tok.pad_token = tok.eos_token` (cẩn thận để token EOS thật không bị bỏ qua trong loss).
+ex:
+    tok = AutoTokenizer.from_pretrained("vinai/phobert-base")
+    enc = tok(texts, truncation=True, max_length=256, padding=True, return_tensors="pt")
+see: tokenization, special-tokens, embedding
+
+## tokenization | Tokenization | Tách token
+lv: 1
+d: Quá trình chia văn bản thành token. Các thuật toán phổ biến là chia theo từ con (subword): [[bpe]], [[wordpiece]], [[sentencepiece]], cân bằng giữa từ điển nhỏ và chuỗi ngắn. Tiếng Việt còn có bước **tách từ** (word segmentation) riêng cho một số mô hình như PhoBERT.
+an: Cắt câu thành những mảnh vừa miệng.
+cf: Đừng nhầm tách token với tách từ tiếng Việt ("học_sinh"): PhoBERT cần tách từ **trước** rồi tokenizer BPE của nó mới chạy.
+see: tokenizer, bpe, phobert
+
+## bpe | Byte-Pair Encoding | Mã hoá cặp byte
+aka: BPE, byte-level BPE
+lv: 3
+d: Thuật toán xây từ điển subword: bắt đầu từ ký tự (hoặc byte), lặp lại việc gộp cặp xuất hiện nhiều nhất thành một token mới, tới khi đủ kích thước từ điển. GPT, Llama, RoBERTa, PhoBERT dùng BPE. Bản byte-level không bao giờ gặp ký tự "không biết".
+an: Ghép các chữ cái hay đi với nhau thành con dấu dùng sẵn: "ng", rồi "ngh", rồi "nghiệ"…
+see: tokenization, wordpiece, sentencepiece
+
+## wordpiece | WordPiece | WordPiece
+lv: 3
+d: Thuật toán subword của BERT, gần giống BPE nhưng chọn cặp gộp theo mức tăng khả năng của dữ liệu. Token tiếp nối được đánh dấu bằng `##` ("playing" → "play", "##ing").
+an: Như BPE nhưng chọn mảnh ghép theo xác suất thay vì đếm thô.
+see: bpe, bert
+
+## sentencepiece | SentencePiece | SentencePiece
+aka: Unigram
+lv: 3
+d: Thư viện tách token coi văn bản là chuỗi ký tự thô (dấu cách được biểu diễn bằng ký hiệu ▁), không cần tách từ trước, hợp với ngôn ngữ không có dấu cách rõ ràng. Hỗ trợ BPE và Unigram LM. Dùng trong T5, mT5, Llama 2, Gemma.
+an: Một cỗ máy cắt chữ không cần biết đâu là ranh giới từ.
+see: bpe, tokenization
+
+## vocab-size | Vocabulary size | Kích thước từ điển
+aka: vocab, vocabulary, vocab_size
+lv: 2
+d: Số token khác nhau tokenizer biết: BERT khoảng 30 nghìn, PhoBERT khoảng 64 nghìn, Llama 3 khoảng 128 nghìn. Từ điển lớn thì chuỗi ngắn hơn (đỡ tính toán) nhưng lớp embedding và lớp đầu ra lớn hơn.
+an: Số con dấu trong hộp: nhiều con dấu thì đóng ít lần hơn nhưng hộp nặng hơn.
+see: tokenizer, embedding
+
+## special-tokens | Special tokens | Token đặc biệt
+aka: BOS, EOS, eos_token, bos_token, unk_token, [SEP]
+lv: 2
+d: Token mang ý nghĩa điều khiển: bắt đầu chuỗi (BOS, `<s>`, [CLS]), kết thúc (EOS, `</s>`, `<|eot_id|>`), đệm (PAD), không biết (UNK), phân tách ([SEP]), các thẻ vai trò trong [[chat-template]]. EOS dạy mô hình **khi nào dừng** nói.
+an: Dấu câu và lời dẫn của kịch bản: "Mở màn", "Hết", "Nhân vật A nói:".
+cf: Dữ liệu SFT thiếu EOS ở cuối câu trả lời thì mô hình sau train nói mãi không dừng. Gán `pad_token = eos_token` rồi đặt nhãn của mọi pad thành -100 có thể vô tình xoá luôn EOS thật khỏi loss.
+see: chat-template, tokenizer, cls-token
+
+## context-length | Context length | Độ dài ngữ cảnh
+aka: context window, max_length, max_seq_length, sequence length, max length
+lv: 1
+d: Số token tối đa mô hình xử lý trong một lần (cả prompt lẫn câu trả lời): BERT 512, PhoBERT 256, các LLM hiện đại từ 8 nghìn tới hàng trăm nghìn. Khi train, `max_seq_length` quyết định mạnh bộ nhớ activation.
+an: Kích thước bàn làm việc: chỉ những giấy tờ bày được trên bàn mới được xem cùng lúc.
+cf: Mô hình hỗ trợ ngữ cảnh dài không có nghĩa là tận dụng tốt mọi phần của nó (thông tin ở giữa ngữ cảnh dài hay bị bỏ sót). Khi fine-tune trên T4, giảm `max_seq_length` là cách tiết kiệm VRAM hiệu quả nhất.
+see: truncation, rope, kv-cache, activation-memory
+
+## chat-template | Chat template | Mẫu hội thoại
+aka: apply_chat_template, chat format, roles
+lv: 2
+d: Quy ước định dạng biến danh sách tin nhắn (vai trò `system`, `user`, `assistant`) thành một chuỗi có token đặc biệt đúng như mô hình instruct đã được train. Mỗi họ mô hình một mẫu khác nhau; dùng `tok.apply_chat_template(messages, …)` thay vì tự ghép chuỗi.
+an: Mẫu đơn hành chính: điền đúng ô thì mới được xử lý.
+cf: Fine-tune bằng một định dạng rồi suy luận bằng định dạng khác là nguyên nhân hàng đầu khiến mô hình fine-tune "trả lời linh tinh". Khi suy luận nhớ `add_generation_prompt=True`.
+ex:
+    msgs = [{"role": "system", "content": "Bạn là trợ lý."}, {"role": "user", "content": "Xin chào"}]
+    text = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+see: special-tokens, sft, instruction-tuning
+
+## instruction-tuning | Instruction tuning | Tinh chỉnh theo chỉ dẫn
+aka: instruct, instruct model, chat model
+lv: 2
+d: Fine-tune một base LLM trên nhiều cặp (chỉ dẫn, câu trả lời mẫu) đa dạng để nó **làm theo yêu cầu** thay vì chỉ viết tiếp văn bản. Kết quả là các bản "-Instruct", "-Chat".
+an: Dạy một người đọc nhiều biết cách trả lời đúng câu được hỏi.
+see: sft, foundation-model, alignment
+
+## sft | Supervised fine-tuning | Tinh chỉnh có giám sát
+aka: SFT, SFTTrainer
+lv: 2
+d: Fine-tune LLM bằng cross-entropy trên các cặp prompt → câu trả lời mong muốn (học có giám sát thông thường). Bước đầu tiên sau pretraining và là cách chính để dạy định dạng đầu ra, văn phong, tác vụ riêng. Thư viện TRL có `SFTTrainer`.
+an: Cho học trò chép lại thật nhiều bài văn mẫu.
+cf: Chất lượng và tính nhất quán của dữ liệu quan trọng hơn số lượng: vài nghìn mẫu sạch thường hơn hàng trăm nghìn mẫu lộn xộn. SFT dạy **cách** trả lời tốt hơn là dạy **kiến thức mới**.
+see: completion-only-loss, chat-template, trl, instruction-tuning
+
+## completion-only-loss | Completion-only loss | Chỉ tính loss trên câu trả lời
+aka: train on completions only, assistant-only loss, completion_only_loss
+lv: 3
+d: Đặt nhãn của phần prompt (chỉ dẫn, ngữ cảnh) thành -100 để loss chỉ tính trên phần câu trả lời. Mô hình học **trả lời** chứ không tốn sức học thuộc prompt. Trong TRL, dataset dạng prompt/completion mặc định làm điều này.
+an: Chỉ chấm phần bài làm của học sinh, không chấm phần đề bài được chép lại.
+see: ignore-index, sft, trl
+
+## packing | Sequence packing | Ghép chuỗi
+aka: packing=True
+lv: 3
+d: Nối nhiều mẫu ngắn vào cùng một chuỗi dài `max_seq_length` (có EOS ngăn cách) thay vì đệm từng mẫu, để không phí tính toán cho token đệm. Tăng tốc rõ rệt khi mẫu ngắn và độ dài không đều.
+an: Xếp hành lý vào vali sát nhau thay vì mỗi món một vali.
+cf: Nếu không dùng attention mask riêng cho từng mẫu, các mẫu ghép chung có thể "nhìn" thấy nhau; một số triển khai mới hỗ trợ chặn điều này.
+see: seq-padding, sft
+
+## alignment | Alignment | Căn chỉnh
+lv: 2
+d: Làm cho hành vi của mô hình khớp với mong muốn của con người: hữu ích, trung thực, vô hại, tuân theo chỉ dẫn. Gồm SFT và học từ phản hồi ưu tiên ([[rlhf]], [[dpo]]).
+an: Không chỉ dạy kiến thức mà còn dạy cách cư xử.
+see: rlhf, dpo, instruction-tuning
+
+## preference-data | Preference data | Dữ liệu ưu tiên
+aka: chosen/rejected, preference pairs
+lv: 3
+d: Mỗi mẫu gồm một prompt và hai (hay nhiều) câu trả lời kèm thông tin câu nào được ưa thích hơn (`chosen`, `rejected`). Dùng để train [[reward-model]] hoặc trực tiếp bằng [[dpo]].
+an: Thay vì chấm điểm tuyệt đối, giám khảo chỉ chọn bài nào hay hơn trong từng cặp.
+see: dpo, reward-model, rlhf
+
+## reward-model | Reward model | Mô hình phần thưởng
+aka: RM
+lv: 3
+d: Mô hình (thường cùng họ với LLM, thay đầu ra bằng một số vô hướng) được train trên dữ liệu ưu tiên để chấm điểm một câu trả lời. Dùng làm "giám khảo tự động" trong RLHF.
+an: Một giám khảo được huấn luyện để bắt chước sở thích của ban giám khảo người thật.
+cf: LLM có thể học cách "lừa" reward model (reward hacking), ví dụ trả lời dài dòng vì RM thích câu dài; cần ràng buộc KL với mô hình gốc.
+see: rlhf, ppo, preference-data
+
+## rlhf | RLHF | Học tăng cường từ phản hồi con người
+aka: reinforcement learning from human feedback
+lv: 3
+d: Quy trình kinh điển của InstructGPT/ChatGPT: (1) SFT, (2) train [[reward-model]] từ dữ liệu ưu tiên của con người, (3) tối ưu LLM bằng RL (thường [[ppo]]) để tối đa phần thưởng, kèm phạt KL để không đi quá xa mô hình SFT.
+an: Học trò viết bài, một giám khảo đã được dạy theo khẩu vị của thầy cô chấm, học trò điều chỉnh để được điểm cao mà không thay đổi văn phong quá nhiều.
+see: reward-model, ppo, dpo, alignment
+
+## ppo | PPO | Proximal Policy Optimization
+aka: Proximal Policy Optimization
+lv: 3
+d: Thuật toán RL cập nhật chính sách (ở đây là LLM) nhưng giới hạn mỗi bước không thay đổi quá nhiều (clipping tỉ số xác suất). Ổn định hơn các phương pháp policy gradient trước; dùng trong RLHF. Phức tạp và tốn bộ nhớ (cần nhiều mô hình cùng lúc).
+an: Sửa thói quen từ từ, mỗi lần một ít, để không "sửa quá tay".
+see: rlhf, grpo, reinforcement-learning
+
+## dpo | DPO | Direct Preference Optimization
+aka: Direct Preference Optimization, DPOTrainer
+lv: 3
+d: Học trực tiếp từ dữ liệu ưu tiên bằng một loss phân loại đơn giản, không cần train reward model riêng hay chạy RL (Rafailov và cộng sự, 2023): tăng xác suất câu `chosen`, giảm câu `rejected`, tương đối so với một mô hình tham chiếu; β điều khiển mức được phép rời xa mô hình tham chiếu. Đơn giản và phổ biến cho mô hình mở.
+an: Thay vì thuê giám khảo rồi luyện thi, học thẳng từ những cặp bài "bài này hay hơn bài kia".
+see: preference-data, rlhf, kl-divergence, trl
+
+## grpo | GRPO | Group Relative Policy Optimization
+lv: 3
+d: Biến thể RL (từ DeepSeekMath, 2024) sinh một **nhóm** câu trả lời cho mỗi prompt, chấm điểm (thường bằng luật kiểm tra được như đáp án toán đúng/sai), và dùng điểm tương đối trong nhóm làm lợi thế, không cần mô hình critic. Phổ biến để train mô hình suy luận.
+an: Cho cả nhóm cùng giải một bài, ai làm tốt hơn mức trung bình của nhóm thì được khen.
+see: ppo, rlhf, reasoning
+
+## hallucination | Hallucination | Ảo giác
+lv: 1
+d: Mô hình sinh ra thông tin nghe hợp lý nhưng sai hoặc bịa (trích dẫn không tồn tại, số liệu sai, sự kiện không có thật). Bắt nguồn từ việc mô hình tối ưu cho văn bản "nghe đúng" chứ không kiểm chứng sự thật.
+an: Một người nói rất trôi chảy và tự tin về chuyện mình không biết.
+cf: Fine-tune trên dữ liệu chứa kiến thức mô hình chưa biết có thể **tăng** ảo giác. Giảm bằng [[rag]], yêu cầu trích nguồn, và kiểm chứng đầu ra.
+see: rag, calibration, llm-evaluation
+
+## greedy-decoding | Greedy decoding | Giải mã tham lam
+aka: greedy, do_sample=False
+lv: 2
+d: Mỗi bước chọn token có xác suất cao nhất. Tính xác định (cùng đầu vào cho cùng đầu ra), hợp cho tác vụ có đáp án cụ thể (trích xuất, phân loại bằng LLM), nhưng văn bản dài dễ lặp lại.
+an: Lúc nào cũng chọn món quen thuộc nhất trong thực đơn.
+see: sampling-decoding, beam-search, temperature
+
+## beam-search | Beam search | Tìm kiếm chùm
+aka: num_beams
+lv: 3
+d: Giữ k chuỗi ứng viên tốt nhất (beam) ở mỗi bước thay vì chỉ một, cuối cùng chọn chuỗi có tổng log-xác suất cao nhất. Phổ biến trong dịch máy và tóm tắt; ít dùng cho chatbot vì văn bản kém đa dạng.
+an: Đi đường bằng cách giữ song song năm lộ trình triển vọng nhất, tới cuối mới chọn.
+see: greedy-decoding, sampling-decoding
+
+## sampling-decoding | Sampling | Sinh văn bản bằng lấy mẫu
+aka: do_sample, sampling, generate
+lv: 2
+d: Chọn token tiếp theo **ngẫu nhiên** theo phân phối xác suất của mô hình, thường đã qua [[temperature]], [[top-k-sampling]], [[top-p]]. Cho văn bản đa dạng, tự nhiên hơn; mỗi lần chạy một khác.
+an: Bốc thăm có trọng số: món được yêu thích hơn thì có nhiều phiếu hơn.
+ex:
+    out = model.generate(**enc, max_new_tokens=200, do_sample=True,
+                         temperature=0.7, top_p=0.9, repetition_penalty=1.1)
+see: temperature, top-p, top-k-sampling, greedy-decoding
+
+## temperature | Temperature | Nhiệt độ
+lv: 2
+d: Chia logits cho T trước softmax. T < 1 làm phân phối **nhọn** hơn (an toàn, ít sáng tạo, gần greedy); T > 1 làm phân phối **phẳng** hơn (đa dạng, dễ lan man). T = 0 thường được hiểu là greedy. Cũng dùng trong [[knowledge-distillation]] và [[temperature-scaling]].
+an: Độ "phiêu" của người kể chuyện: nhiệt độ thấp thì kể theo kịch bản, nhiệt độ cao thì ứng biến tự do.
+cf: Temperature không làm mô hình thông minh hơn hay biết thêm; nó chỉ đổi cách chọn trong những gì mô hình đã tin.
+see: softmax, sampling-decoding, top-p
+
+## top-k-sampling | Top-k sampling | Lấy mẫu top-k
+aka: top_k, top-k
+lv: 3
+d: Chỉ lấy mẫu trong k token có xác suất cao nhất, bỏ phần đuôi dài các lựa chọn kỳ quặc.
+an: Chỉ bốc thăm trong 50 món được yêu thích nhất thực đơn.
+cf: k cố định không thích ứng: khi mô hình chắc chắn thì k = 50 vẫn quá rộng; khi phân vân thì có thể quá hẹp. [[top-p]] khắc phục điều này.
+see: top-p, sampling-decoding
+
+## top-p | Top-p (nucleus) sampling | Lấy mẫu hạt nhân
+aka: top_p, nucleus sampling
+lv: 3
+d: Chỉ lấy mẫu trong nhóm token nhỏ nhất có **tổng xác suất** ≥ p (ví dụ 0,9). Khi mô hình chắc chắn, nhóm rất nhỏ; khi phân vân, nhóm rộng ra. Hay dùng cùng temperature.
+an: Chỉ bốc thăm trong những món chiếm 90% lượt gọi của quán, dù đó là 3 hay 30 món.
+see: top-k-sampling, temperature, sampling-decoding
+
+## repetition-penalty | Repetition penalty | Phạt lặp lại
+aka: repetition_penalty, no_repeat_ngram_size, frequency penalty
+lv: 3
+d: Giảm xác suất các token đã xuất hiện để tránh mô hình lặp đi lặp lại một cụm. Giá trị khoảng 1,1–1,2; quá cao làm văn bản gượng gạo, né cả những từ cần lặp lại.
+an: Nhắc người kể chuyện đừng lặp một câu mãi.
+see: sampling-decoding, greedy-decoding
+
+## max-new-tokens | max_new_tokens | Số token sinh tối đa
+aka: max_new_tokens, max_tokens
+lv: 2
+d: Giới hạn số token được sinh thêm (không tính prompt). Việc sinh dừng khi gặp EOS hoặc chạm giới hạn này.
+an: Giới hạn số chữ của bài làm.
+cf: Khác với `max_length` (tính cả prompt). Câu trả lời bị cụt đột ngột thường là do `max_new_tokens` quá nhỏ chứ không phải mô hình kém.
+see: special-tokens, context-length
+
+## kv-cache | KV cache | Bộ đệm khoá–giá trị
+aka: KV cache, past_key_values, use_cache
+lv: 3
+d: Khi sinh từng token, lưu lại K và V của các token đã xử lý để không phải tính lại toàn bộ chuỗi mỗi bước, nhờ vậy sinh nhanh hơn rất nhiều. Đổi lại tốn bộ nhớ tăng theo độ dài chuỗi × số lớp × kích thước ẩn × batch.
+an: Ghi chú lại những gì đã đọc để không phải đọc lại từ đầu mỗi lần viết thêm một chữ.
+cf: Khi train với gradient checkpointing, cần `use_cache=False` (Hugging Face sẽ cảnh báo nếu quên).
+see: attention, multi-head-attention, context-length
+
+## in-context-learning | In-context learning | Học trong ngữ cảnh
+aka: ICL, prompting
+lv: 2
+d: Khả năng LLM làm tác vụ mới chỉ nhờ chỉ dẫn và ví dụ đặt trong prompt, **không** cập nhật trọng số. Là lý do nhiều bài toán giải được bằng prompt mà không cần fine-tune.
+an: Đọc nhanh hướng dẫn trên tờ giấy rồi làm theo ngay, không cần đi học khoá mới.
+cf: Thử prompt (zero/few-shot) trước khi fine-tune: nếu prompt tốt đã đạt yêu cầu thì không cần train gì cả; nếu không, kết quả prompt là [[baseline]] tốt để so.
+see: few-shot, zero-shot, prompt-tuning
+
+## rag | Retrieval-augmented generation | Sinh có truy xuất
+aka: RAG
+lv: 2
+d: Trước khi trả lời, tìm các đoạn tài liệu liên quan (thường bằng [[sentence-embedding]] và cơ sở dữ liệu vector), đưa vào prompt, rồi để LLM trả lời dựa trên chúng. Bổ sung kiến thức mới hoặc riêng tư mà không cần fine-tune, giảm ảo giác, dễ trích nguồn.
+an: Thi được mang tài liệu: không phải học thuộc mọi thứ, chỉ cần biết tra đúng chỗ.
+cf: Muốn mô hình **biết thêm kiến thức** thì RAG thường hợp hơn fine-tune; muốn mô hình đổi **cách trả lời** (định dạng, giọng văn) thì fine-tune hợp hơn.
+see: sentence-embedding, hallucination, in-context-learning
+
+## reasoning | Reasoning / chain-of-thought | Suy luận từng bước
+aka: chain-of-thought, CoT, reasoning model
+lv: 3
+d: Cho mô hình viết các bước trung gian trước khi đưa đáp án ("Hãy suy nghĩ từng bước"), giúp các bài cần nhiều bước (toán, logic) chính xác hơn. Các "mô hình suy luận" được train bằng RL (ví dụ [[grpo]]) để tự sinh chuỗi suy nghĩ dài.
+an: Làm toán có ghi nháp thay vì nhẩm ra đáp số ngay.
+see: grpo, in-context-learning
+
+## scaling-laws | Scaling laws | Quy luật mở rộng
+aka: Chinchilla, compute-optimal
+lv: 3
+d: Quan sát thực nghiệm rằng loss của mô hình ngôn ngữ giảm theo **luật luỹ thừa** khi tăng số tham số, lượng dữ liệu và tính toán (Kaplan và cộng sự, 2020). Nghiên cứu Chinchilla (Hoffmann và cộng sự, 2022) cho rằng với ngân sách tính toán cố định, nên tăng dữ liệu cùng tỉ lệ với tham số, khoảng 20 token cho mỗi tham số.
+an: Muốn xây nhà to hơn thì phải tăng cả gạch lẫn thợ theo tỉ lệ hợp lý; chỉ tăng một thứ thì phí.
+cf: Nhiều mô hình hiện nay cố tình train vượt xa tỉ lệ Chinchilla (nhiều token hơn) để có mô hình nhỏ mà mạnh, rẻ khi suy luận.
+see: flops, parameter-count, pretraining
+
+## synthetic-data | Synthetic data | Dữ liệu tổng hợp
+lv: 2
+d: Dữ liệu do mô hình (thường là LLM mạnh) hoặc chương trình sinh ra thay vì con người viết/thu thập: câu hỏi–đáp, câu tình huống, ảnh dựng. Rẻ và nhanh để tăng dữ liệu cho SFT hoặc lớp hiếm.
+an: Đề luyện do một thầy giáo giỏi soạn thay vì đề thi thật của các năm.
+cf: Dữ liệu tổng hợp có thể mang thiên lệch, lỗi và văn phong rập khuôn của mô hình sinh ra nó; luôn kiểm tra thủ công một mẫu ngẫu nhiên và đánh giá trên dữ liệu thật.
+see: knowledge-distillation, data-augmentation
+
+## contamination | Benchmark contamination | Nhiễm dữ liệu đánh giá
+aka: data contamination, test set contamination
+lv: 3
+d: Câu hỏi/đáp án của benchmark lọt vào dữ liệu pretrain hoặc fine-tune của mô hình (vì dữ liệu cào từ internet), khiến điểm benchmark cao giả. Một dạng [[data-leakage]] ở quy mô LLM.
+an: Đề thi đã bị đăng lên mạng trước kỳ thi.
+see: data-leakage, benchmark, llm-evaluation
+
+## llm-evaluation | LLM evaluation | Đánh giá LLM
+aka: lm-evaluation-harness, eval harness, MMLU
+lv: 2
+d: Đánh giá mô hình sinh văn bản khó hơn phân loại. Các cách: benchmark trắc nghiệm có đáp án (MMLU), kiểm tra tự động bằng luật ([[exact-match]], chạy unit test cho code, JSON hợp lệ), metric so khớp ([[bleu]], [[rouge]]), [[llm-as-judge]], và con người đánh giá.
+an: Chấm văn: có thể đếm lỗi chính tả tự động, nhưng hay dở thì cần giám khảo.
+cf: Với fine-tune cho tác vụ riêng, hãy tự xây một tập đánh giá nhỏ (100–300 mẫu) sát với cách dùng thật và chấm tự động được nếu có thể; điểm benchmark chung ít nói lên chất lượng tác vụ của bạn.
+see: llm-as-judge, exact-match, contamination
+
+## llm-as-judge | LLM-as-a-judge | Dùng LLM làm giám khảo
+aka: LLM judge, LLM-as-a-judge
+lv: 3
+d: Dùng một LLM mạnh chấm điểm hoặc so sánh câu trả lời theo tiêu chí cho trước. Nhanh và rẻ hơn người chấm, tương quan khá với đánh giá của con người.
+an: Nhờ một giáo viên giỏi chấm thay cả hội đồng.
+cf: Giám khảo LLM có thiên lệch: thích câu dài, thích câu đứng trước trong cặp so sánh, thích văn phong giống mình. Đảo thứ tự cặp và đối chiếu với người chấm trên một mẫu nhỏ.
+see: llm-evaluation, reward-model
+
+## prompt | Prompt | Lời nhắc (prompt)
+aka: prompts, prompt engineering, system prompt
+lv: 1
+d: Văn bản đầu vào đưa cho mô hình ngôn ngữ: chỉ dẫn, ngữ cảnh, ví dụ, câu hỏi. Với mô hình chat, prompt được chia vai (system, user, assistant) và định dạng bằng [[chat-template]]. Trong SFT, mỗi mẫu gồm phần prompt và phần câu trả lời mong muốn.
+an: Đề bài giao cho học sinh: đề càng rõ ràng, cụ thể thì bài làm càng đúng ý.
+cf: Prompt dùng khi suy luận phải cùng định dạng với prompt trong dữ liệu fine-tune. Trước khi fine-tune, hãy thử viết prompt tốt ([[in-context-learning]]) để có baseline.
+see: chat-template, in-context-learning, sft

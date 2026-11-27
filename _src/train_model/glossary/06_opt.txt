@@ -1,0 +1,342 @@
+# cat: opt | Tối ưu hoá & learning rate | ⛰️
+
+## gradient | Gradient | Gradient (đạo hàm riêng)
+aka: grad, gradients, .grad
+lv: 1
+d: Vector các đạo hàm riêng của loss theo từng tham số, ∇θL. Nó chỉ hướng làm loss **tăng** nhanh nhất; đi ngược hướng đó thì loss giảm. Sau `loss.backward()`, gradient của mỗi tham số nằm ở `p.grad`.
+an: Đứng trên sườn đồi trong sương mù, cảm nhận độ dốc dưới chân để biết hướng nào đi xuống.
+cf: PyTorch **cộng dồn** gradient vào `.grad` qua mỗi lần backward; phải xoá bằng [[zero-grad]] mỗi bước (trừ khi cố ý [[gradient-accumulation|tích luỹ]]).
+see: gradient-descent, backpropagation, gradient-norm
+
+## gradient-descent | Gradient descent | Hạ gradient
+aka: GD, steepest descent
+lv: 1
+d: Thuật toán tối ưu cơ bản: lặp θ ← θ − η·∇θL, với η là [[learning-rate]]. Mỗi bước đi một đoạn nhỏ xuống dốc. Mọi optimizer hiện đại (SGD momentum, Adam…) đều là biến thể.
+an: Xuống núi trong sương: mỗi bước dò dốc dưới chân rồi bước theo hướng thấp nhất.
+cf: Gradient descent chỉ đảm bảo tới **điểm thấp cục bộ**; với mạng sâu, điều này lại thường đủ tốt. Xem công cụ mô phỏng gradient descent trong khoá.
+ex:
+    with torch.no_grad():
+        for p in model.parameters():
+            p -= lr * p.grad
+see: sgd, learning-rate, local-minimum
+
+## sgd | Stochastic gradient descent | Hạ gradient ngẫu nhiên
+aka: SGD, torch.optim.SGD
+lv: 1
+d: Gradient descent dùng gradient ước lượng trên một [[batch]] ngẫu nhiên thay vì toàn bộ dữ liệu. Rẻ hơn rất nhiều mỗi bước, và chính nhiễu ngẫu nhiên giúp thoát khỏi điểm yên ngựa. Trong PyTorch, `optim.SGD` thường đi kèm [[momentum]] 0,9.
+an: Hỏi đường vài người qua đường thay vì đợi khảo sát cả thành phố: hơi lệch nhưng đi được ngay.
+cf: SGD + momentum vẫn là lựa chọn mạnh cho CNN train từ đầu (thường tổng quát hoá tốt), nhưng nhạy với learning rate hơn Adam. Learning rate hợp lý của SGD (0,01–0,1) lớn hơn nhiều so với Adam (1e-4–1e-3).
+ex: opt = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=5e-4)
+see: momentum, adam, batch
+
+## backpropagation | Backpropagation | Lan truyền ngược
+aka: backprop, back-propagation
+lv: 1
+d: Thuật toán tính gradient của loss theo **mọi** tham số bằng cách áp [[chain-rule]] từ lớp cuối ngược về lớp đầu, tái sử dụng kết quả trung gian. Chi phí chỉ khoảng gấp đôi forward pass. PyTorch làm tự động qua `loss.backward()`.
+an: Truy trách nhiệm ngược dây chuyền: sản phẩm lỗi bao nhiêu, mỗi công đoạn góp phần lỗi bao nhiêu.
+cf: Backprop chỉ **tính** gradient; việc **cập nhật** tham số là của optimizer. Người mới hay nghĩ `backward()` đã làm mô hình học.
+see: chain-rule, autograd, backward
+
+## chain-rule | Chain rule | Quy tắc dây chuyền
+lv: 2
+d: Đạo hàm của hàm hợp: nếu L = f(g(x)) thì dL/dx = f′(g(x)) · g′(x). Mạng nhiều lớp là hàm hợp nhiều tầng, nên gradient là **tích** nhiều đạo hàm, cũng là lý do gradient có thể tiêu biến hoặc bùng nổ.
+an: Bánh răng nối bánh răng: bánh đầu quay một vòng, bánh cuối quay bao nhiêu thì nhân các tỉ số truyền lại.
+see: backpropagation, vanishing-gradient
+
+## autograd | Autograd | Tự động đạo hàm
+aka: automatic differentiation, autodiff
+lv: 2
+d: Hệ thống của PyTorch ghi lại mọi phép tính trên tensor có `requires_grad=True` thành [[computational-graph]], rồi tự tính gradient khi gọi `.backward()`. Bạn chỉ cần viết forward.
+an: Một thư ký ghi lại từng bước bạn làm, để lúc cần có thể lần ngược lại chính xác.
+cf: Các phép "in-place" (như `x += 1`, `relu(inplace=True)`) trên tensor autograd cần dùng đôi khi gây lỗi "modified by an inplace operation".
+see: computational-graph, backward, requires-grad
+
+## computational-graph | Computational graph | Đồ thị tính toán
+lv: 2
+d: Đồ thị mà nút là phép tính, cạnh là tensor, được PyTorch dựng **động** trong mỗi lần forward. Backward đi ngược đồ thị này; sau đó đồ thị bị giải phóng (trừ khi `retain_graph=True`).
+an: Sơ đồ công thức nấu ăn, ghi rõ nguyên liệu nào đi vào bước nào.
+cf: Lưu `loss` (tensor) vào một list để vẽ biểu đồ sẽ giữ cả đồ thị trong bộ nhớ, gây rò rỉ bộ nhớ dần dần. Luôn lưu `loss.item()`.
+see: autograd, backward, detach
+
+## backward | loss.backward() | Gọi lan truyền ngược
+aka: backward, backward()
+lv: 1
+d: Lệnh chạy [[backpropagation]] từ một tensor vô hướng (thường là loss), điền gradient vào `.grad` của mọi tham số liên quan.
+an: Bấm nút "truy trách nhiệm" cho cả dây chuyền.
+cf: Lỗi "element 0 of tensors does not require grad" thường do loss được tính trong `torch.no_grad()` hoặc mọi tham số đã bị đóng băng. Lỗi "Trying to backward through the graph a second time" do gọi backward hai lần trên cùng đồ thị.
+see: backpropagation, zero-grad, optimizer-step
+
+## zero-grad | optimizer.zero_grad() | Xoá gradient
+aka: zero_grad
+lv: 1
+d: Đặt lại gradient về 0 (mặc định đặt thành `None`, tiết kiệm bộ nhớ hơn) trước mỗi lần backward mới, vì PyTorch cộng dồn gradient.
+an: Xoá bảng trước khi giải bài mới.
+cf: Quên zero_grad: gradient cộng dồn từ mọi batch trước, loss dao động hoặc phát nổ. Gọi zero_grad giữa backward và step: optimizer không có gì để cập nhật.
+see: backward, gradient-accumulation, optimizer-step
+
+## optimizer-step | optimizer.step() | Bước cập nhật tham số
+lv: 1
+d: Lệnh để optimizer dùng gradient hiện có (và trạng thái riêng như momentum) cập nhật tham số. Là chỗ mô hình thật sự "học".
+an: Sau khi biết hướng dốc, đặt chân bước xuống.
+cf: Với AMP và [[grad-scaler]], gọi `scaler.step(opt)` thay vì `opt.step()`. Gọi `scheduler.step()` **sau** `optimizer.step()`, nếu không PyTorch báo cảnh báo và lịch LR lệch một bước.
+see: optimizer, zero-grad, lr-schedule
+
+## learning-rate | Learning rate | Tốc độ học
+aka: LR, lr, η
+lv: 1
+d: Kích thước bước cập nhật, hyperparameter quan trọng nhất. Quá lớn: loss dao động hoặc thành NaN. Quá nhỏ: học rất chậm, kẹt. Giá trị khởi điểm phổ biến: Adam/AdamW 1e-3 (train từ đầu), 2e-5 tới 5e-5 (fine-tune BERT), 1e-4 tới 2e-4 (LoRA); SGD 0,01–0,1.
+an: Độ dài bước chân khi xuống núi: bước quá dài thì nhảy qua thung lũng sang sườn bên kia, quá ngắn thì tới tối chưa xuống được.
+cf: Khi có vấn đề, hãy thử LR khác (×3 hoặc ÷3) trước khi đổi bất cứ thứ gì khác. LR "tốt" phụ thuộc optimizer, batch size, kiến trúc; không có giá trị vạn năng.
+see: lr-schedule, warmup, lr-finder, linear-scaling-rule
+
+## momentum | Momentum | Quán tính
+aka: β, beta
+lv: 2
+d: Thay vì đi theo gradient hiện tại, đi theo **trung bình trượt** của các gradient gần đây: v ← βv + g; θ ← θ − ηv (β thường 0,9). Giúp tăng tốc dọc thung lũng dài và giảm dao động ngang.
+an: Quả bóng lăn xuống dốc có đà: vượt qua các gờ nhỏ, không đổi hướng theo từng viên sỏi.
+see: sgd, nesterov, adam
+
+## nesterov | Nesterov momentum | Quán tính Nesterov
+aka: NAG
+lv: 3
+d: Biến thể momentum tính gradient tại điểm "nhìn trước" θ − ηβv thay vì tại θ hiện tại, nên phanh sớm hơn khi sắp vượt quá đáy. PyTorch: `SGD(..., momentum=0.9, nesterov=True)`.
+an: Người trượt tuyết nhìn trước khúc cua rồi mới bẻ lái, thay vì bẻ lái khi đã tới.
+see: momentum, sgd
+
+## adam | Adam | Adam
+aka: torch.optim.Adam
+lv: 1
+d: Optimizer (Kingma và Ba, 2014) kết hợp [[momentum]] (trung bình bậc một m của gradient) với RMSProp (trung bình bậc hai v), nên **mỗi tham số có learning rate thích ứng riêng**: θ ← θ − η·m̂ / (√v̂ + ε). Ít nhạy với LR, hội tụ nhanh, là lựa chọn mặc định cho phần lớn mạng.
+an: Mỗi người leo núi có bước chân riêng: đường gồ ghề thì bước ngắn, đường bằng thì bước dài.
+cf: Adam lưu **hai** trạng thái cho mỗi tham số (SGD có momentum lưu một, SGD thuần không lưu gì), nên optimizer tốn thêm 8 byte mỗi tham số ở fp32. Trong Adam, `weight_decay` là L2 cộng vào gradient và tương tác kém với LR thích ứng; dùng [[adamw]].
+see: adamw, adam-betas, optimizer-state
+
+## adamw | AdamW | AdamW
+aka: torch.optim.AdamW, adamw_torch
+lv: 1
+d: Adam với **weight decay tách rời** (Loshchilov và Hutter, 2019): trừ thẳng η·λ·θ vào tham số thay vì cộng vào gradient. Regularize đúng ý hơn và là optimizer mặc định của Hugging Face, hầu hết Transformer và LLM.
+an: Adam cộng thêm một chiếc bàn chải nhẹ nhàng mài bớt tham số mỗi bước, độc lập với việc học.
+cf: Thường không áp weight decay lên bias và trọng số của LayerNorm; Hugging Face Trainer đã tự làm vậy. Weight decay phổ biến: 0,01–0,1.
+ex:
+    opt = torch.optim.AdamW([
+        {"params": backbone.parameters(), "lr": 1e-4},
+        {"params": head.parameters(),     "lr": 1e-3},
+    ], weight_decay=0.05)
+see: adam, weight-decay, param-groups
+
+## adam-betas | Adam betas & epsilon | Tham số β₁, β₂, ε của Adam
+aka: betas, beta1, beta2, adam_epsilon, eps
+lv: 3
+d: β₁ (mặc định 0,9) là hệ số trung bình trượt của gradient (momentum); β₂ (mặc định 0,999) của bình phương gradient; ε (1e-8) tránh chia cho 0. LLM hay dùng β₂ = 0,95 để phản ứng nhanh hơn với thay đổi độ lớn gradient và ổn định hơn.
+an: Độ "nhớ lâu" của hai cuốn sổ ghi chép mà Adam dùng để quyết định bước chân.
+cf: Khi train bằng fp16 thuần (không có master weights fp32), ε = 1e-8 có thể bị làm tròn về 0; đó là một nguồn NaN.
+see: adam, momentum
+
+## rmsprop | RMSProp | RMSProp
+lv: 3
+d: Chia gradient cho căn của trung bình trượt bình phương gradient, nên tham số nào có gradient lớn thì bước nhỏ lại. Tiền thân của phần "bậc hai" trong Adam; từng phổ biến cho RNN và RL.
+an: Đường càng xóc thì đi càng chậm.
+see: adam, adagrad
+
+## adagrad | Adagrad | Adagrad
+lv: 3
+d: LR thích ứng theo **tổng** bình phương gradient từ đầu: tham số hiếm khi được cập nhật (đặc trưng thưa) nhận bước lớn hơn. Nhược điểm: LR giảm dần về 0 và học dừng hẳn.
+an: Học sinh ít được gọi lên bảng thì mỗi lần được gọi sẽ được giảng kỹ hơn, nhưng dần dần ai cũng bị giảng ít đi.
+see: rmsprop, adam
+
+## optimizer | Optimizer | Bộ tối ưu
+aka: torch.optim, optim
+lv: 1
+d: Đối tượng giữ danh sách tham số cần học và quy tắc cập nhật: SGD, Adam, AdamW, Adafactor, Lion, AdamW 8-bit… Nhận tham số khi khởi tạo: `optim.AdamW(model.parameters(), lr=…)`.
+an: Người dẫn đường quyết định bước tiếp theo đi đâu, dài bao nhiêu dựa vào độ dốc.
+cf: Tạo optimizer **trước** khi đóng băng/mở băng hay thay head thì các tham số mới không nằm trong optimizer và sẽ không được học. Tạo lại optimizer (hoặc thêm param group) sau khi đổi cấu trúc.
+see: sgd, adamw, optimizer-state, param-groups
+
+## param-groups | Parameter groups | Nhóm tham số
+aka: param_groups
+lv: 2
+d: Chia tham số thành nhóm, mỗi nhóm một LR, weight decay riêng: backbone LR nhỏ, head LR lớn; bias và LayerNorm không weight decay. Truy cập qua `opt.param_groups`.
+an: Mỗi tổ trong lớp có một giáo viên chủ nhiệm với cách dạy riêng.
+see: discriminative-lr, adamw, weight-decay
+
+## optimizer-state | Optimizer state | Trạng thái optimizer
+lv: 2
+d: Thông tin optimizer lưu cho mỗi tham số giữa các bước: buffer momentum (SGD), m và v (Adam). Với Adam fp32, mỗi tham số tốn thêm 8 byte, nhiều hơn chính trọng số fp16. Phải lưu cùng [[checkpoint]] để tiếp tục train đúng.
+an: Cuốn sổ ghi nhớ đà và thói quen của mỗi người leo núi.
+cf: Tiếp tục train từ checkpoint mà không nạp `optimizer.state_dict()` làm Adam "quên" đà và loss thường nhảy vọt một lúc.
+see: adam, vram, checkpoint, eight-bit-optimizer
+
+## weight-decay | Weight decay | Suy giảm trọng số
+aka: weight_decay, wd
+lv: 2
+d: Kéo tham số nhỏ dần về 0 mỗi bước một chút, phạt mô hình có trọng số lớn, là một dạng [[regularization]]. Với SGD thuần, weight decay tương đương [[l2-regularization]]; với Adam thì không, nên dùng [[adamw]].
+an: Thuế tài sản: càng giữ nhiều thì càng bị đánh thuế, nên chỉ giữ những gì thật sự cần.
+cf: Giá trị hợp lý phụ thuộc optimizer: SGD thường 1e-4 tới 5e-4; AdamW thường 0,01–0,1. Đừng copy số của SGD sang AdamW hay ngược lại.
+see: adamw, l2-regularization, regularization
+
+## local-minimum | Local minimum | Cực tiểu cục bộ
+aka: global minimum, minima
+lv: 2
+d: Điểm mà loss thấp hơn mọi điểm lân cận nhưng chưa chắc thấp nhất toàn cục. Với mạng lớn, nhiều nghiên cứu cho thấy các cực tiểu cục bộ thường có loss gần nhau và đều tốt; vấn đề thực tế hay là [[saddle-point]] và vùng phẳng.
+an: Một thung lũng nhỏ giữa núi: đứng ở đó thấy đâu cũng là dốc lên, dù xa xa còn thung lũng sâu hơn.
+see: saddle-point, loss-landscape, flat-minima
+
+## saddle-point | Saddle point | Điểm yên ngựa
+lv: 3
+d: Điểm gradient bằng 0 nhưng là cực tiểu theo một số hướng và cực đại theo hướng khác. Trong không gian hàng triệu chiều, điểm yên ngựa phổ biến hơn cực tiểu cục bộ rất nhiều. Nhiễu của SGD và momentum giúp thoát ra.
+an: Yên ngựa: theo chiều dọc lưng ngựa thì là đáy, theo chiều ngang thì là đỉnh.
+see: local-minimum, momentum, sgd
+
+## loss-landscape | Loss landscape | Địa hình loss
+aka: loss surface
+lv: 2
+d: Hình dung loss như một mặt địa hình trên không gian tham số. Learning rate, kiến trúc (residual, normalization) và batch size quyết định đường đi trên địa hình này. Công cụ mô phỏng gradient descent của khoá vẽ địa hình hai chiều.
+an: Bản đồ địa hình với núi, thung lũng, đèo, cao nguyên.
+see: local-minimum, flat-minima, gradient-descent
+
+## flat-minima | Flat vs sharp minima | Cực tiểu phẳng và nhọn
+aka: sharp minima, sharpness-aware minimization
+lv: 3
+d: Giả thuyết: cực tiểu **phẳng** (loss ít thay đổi khi tham số nhích nhẹ) tổng quát hoá tốt hơn cực tiểu **nhọn**. SAM (Sharpness-Aware Minimization) tối ưu trực tiếp cho vùng phẳng, đổi lại tốn gấp đôi tính toán.
+an: Đứng ở đáy chảo rộng thì lỡ bị đẩy nhẹ vẫn ổn; đứng ở đáy hố hẹp thì xê dịch một chút đã leo lên vách.
+see: local-minimum, generalization, batch-size
+
+## convergence | Convergence | Hội tụ
+aka: converge, converged
+lv: 1
+d: Khi loss (và metric validation) gần như ngừng thay đổi, quá trình train đã hội tụ. "Hội tụ nhanh" nghĩa là đạt mức loss tốt sau ít bước.
+an: Xe đã tới bãi đỗ, có chạy thêm cũng chỉ quanh quẩn.
+cf: Loss ngừng giảm không có nghĩa là mô hình đã tốt: có thể kẹt do LR quá nhỏ, lỗi dữ liệu, hoặc đang [[plateau]]. Thử tăng LR hoặc kiểm tra dữ liệu.
+see: divergence, plateau, early-stopping
+
+## divergence | Divergence | Phân kỳ
+aka: diverge, loss explosion
+lv: 1
+d: Loss tăng vọt thay vì giảm, thường tới `inf` hoặc `NaN`. Nguyên nhân hay gặp: learning rate quá lớn, thiếu [[warmup]], [[exploding-gradient]], lỗi fp16, dữ liệu có NaN.
+an: Xe lao khỏi đường thay vì tới đích.
+see: nan-loss, exploding-gradient, learning-rate
+
+## vanishing-gradient | Vanishing gradient | Gradient tiêu biến
+lv: 2
+d: Gradient nhỏ dần theo cấp số nhân khi lan ngược qua nhiều lớp (tích của nhiều số nhỏ hơn 1), khiến các lớp đầu gần như không học. Hay gặp với sigmoid/tanh và RNN dài. Giải pháp: ReLU, [[residual-connection]], [[batchnorm]]/[[layernorm]], [[initialization]] đúng cách, LSTM.
+an: Trò chơi truyền tin: qua 50 người, câu nói chỉ còn là tiếng thì thầm không ai nghe rõ.
+see: exploding-gradient, residual-connection, relu
+
+## exploding-gradient | Exploding gradient | Gradient bùng nổ
+lv: 2
+d: Gradient lớn dần theo cấp số nhân, làm một bước cập nhật phá hỏng tham số, loss vọt lên hoặc NaN. Giải pháp: [[gradient-clipping]], LR nhỏ hơn, warmup, normalization.
+an: Hiệu ứng micro rú: âm thanh lọt vào loa rồi lại vào micro, to dần tới chói tai.
+see: gradient-clipping, vanishing-gradient, gradient-norm
+
+## gradient-clipping | Gradient clipping | Cắt gradient
+aka: clip_grad_norm_, max_grad_norm, clip grad, clipping
+lv: 2
+d: Nếu chuẩn (norm) của toàn bộ gradient vượt ngưỡng c thì co gradient lại cho bằng c, giữ nguyên hướng. Ngưỡng 1,0 là mặc định của Hugging Face (`max_grad_norm=1.0`). Chống bùng nổ, bắt buộc với RNN và hữu ích với Transformer.
+an: Bộ giới hạn tốc độ: đi đúng hướng nhưng không được quá 60 km/h.
+cf: Với AMP, phải gọi `scaler.unscale_(opt)` **trước** khi clip, nếu không bạn đang clip gradient đã bị nhân hệ số scale.
+ex:
+    scaler.scale(loss).backward()
+    scaler.unscale_(opt)
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+    scaler.step(opt); scaler.update()
+see: exploding-gradient, gradient-norm, grad-scaler
+
+## gradient-norm | Gradient norm | Chuẩn gradient
+aka: grad_norm, grad norm
+lv: 2
+d: Độ dài (chuẩn L2) của vector gradient toàn mô hình. Hugging Face log nó dưới tên `grad_norm`. Theo dõi nó cùng loss: grad_norm đột ngột vọt lên báo trước loss spike; grad_norm bằng 0 nghĩa là không gì được học.
+an: Đồng hồ đo độ dốc dưới chân.
+ex: total = torch.nn.utils.clip_grad_norm_(model.parameters(), float("inf"))  # chỉ đo, không cắt
+see: gradient-clipping, loss-spike
+
+## lr-schedule | Learning rate schedule | Lịch learning rate
+aka: scheduler, lr_scheduler, LR scheduler, lr_scheduler_type
+lv: 1
+d: Thay đổi learning rate theo thời gian train, thường **tăng** lúc đầu ([[warmup]]) rồi **giảm** dần ([[cosine-schedule|cosine]], [[linear-decay|linear]], [[step-decay|step]]). Bước đầu lớn để đi nhanh, cuối nhỏ để tinh chỉnh.
+an: Lái xe: tăng tốc khi ra đường lớn, giảm tốc khi gần tới nơi để đỗ cho chuẩn.
+cf: Phần lớn scheduler trong PyTorch/HF tính theo **step** nên cần biết tổng số step. Gọi `scheduler.step()` mỗi batch hay mỗi epoch phải đúng với cách scheduler được định nghĩa.
+ex:
+    from transformers import get_cosine_schedule_with_warmup
+    sched = get_cosine_schedule_with_warmup(opt, num_warmup_steps=0.05 * total, num_training_steps=total)
+see: warmup, cosine-schedule, linear-decay, one-cycle
+
+## warmup | Warmup | Khởi động learning rate
+aka: warmup_steps, warmup_ratio, lr warmup
+lv: 2
+d: Tăng LR tuyến tính từ gần 0 lên LR đích trong vài trăm tới vài nghìn step đầu (hoặc 3–10% tổng số step). Lúc đầu tham số (nhất là head mới) còn ngẫu nhiên và thống kê của Adam chưa ổn định; bước lớn ngay sẽ phá hỏng trọng số pretrained hoặc gây phân kỳ.
+an: Khởi động trước khi chạy: chạy nước rút ngay khi vừa ngủ dậy dễ chấn thương.
+cf: Trong Transformers v5, `warmup_steps` nhận cả số thực (tỉ lệ, ví dụ 0.1) và thay thế cho `warmup_ratio`. Kiểm tra phiên bản thư viện trước khi chép cấu hình cũ.
+see: lr-schedule, fine-tuning, divergence
+
+## cosine-schedule | Cosine decay | Giảm theo cosine
+aka: cosine annealing, CosineAnnealingLR, cosine
+lv: 2
+d: Sau warmup, LR giảm theo nửa chu kỳ cosine từ LR đích về gần 0 (hoặc một giá trị tối thiểu). Giảm chậm lúc đầu, nhanh ở giữa, chậm lại ở cuối. Mặc định phổ biến cho cả CNN lẫn LLM.
+an: Phanh xe êm ái: nhả ga từ từ, phanh dứt khoát, rồi lăn bánh nhẹ vào chỗ đỗ.
+see: lr-schedule, warmup, linear-decay
+
+## linear-decay | Linear decay | Giảm tuyến tính
+aka: linear schedule
+lv: 2
+d: LR giảm đều theo đường thẳng từ LR đích về 0 sau warmup. Mặc định của Hugging Face Trainer (`lr_scheduler_type="linear"`), hay dùng khi fine-tune BERT.
+an: Giảm ga đều tay trên quãng đường còn lại.
+see: lr-schedule, cosine-schedule
+
+## step-decay | Step decay | Giảm theo bậc
+aka: StepLR, MultiStepLR
+lv: 2
+d: Nhân LR với một hệ số (thường 0,1) tại các mốc cố định, ví dụ epoch 30, 60, 90. Cách cổ điển cho ResNet trên ImageNet; đường loss có các "bậc thang" rơi xuống rõ ràng ngay sau mỗi mốc.
+an: Sang số xe số sàn: đi đều một lúc rồi giảm hẳn một số.
+see: lr-schedule, cosine-schedule
+
+## one-cycle | One-cycle policy | Chính sách một chu kỳ
+aka: OneCycleLR, 1cycle, OneCycle
+lv: 3
+d: LR tăng từ thấp lên rất cao rồi giảm xuống thấp hơn ban đầu trong một chu kỳ duy nhất (momentum làm ngược lại). Leslie Smith đề xuất; giúp train nhanh với ít epoch ("super-convergence"). Mặc định trong fastai.
+an: Một cú bứt tốc thật mạnh giữa cuộc đua rồi về đích từ tốn.
+cf: `OneCycleLR` cần biết `total_steps` và phải gọi `step()` **mỗi batch**.
+see: lr-schedule, lr-finder
+
+## reduce-lr-on-plateau | ReduceLROnPlateau | Giảm LR khi chững lại
+aka: ReduceLROnPlateau
+lv: 2
+d: Theo dõi một metric (thường val loss); nếu không cải thiện sau `patience` epoch thì nhân LR với `factor` (ví dụ 0,1). Không cần biết trước tổng số step.
+an: Thấy đi mãi không tới thì chuyển sang bước nhỏ hơn để dò kỹ.
+cf: Gọi `scheduler.step(val_loss)` (truyền metric vào), khác với các scheduler khác.
+see: lr-schedule, plateau, early-stopping
+
+## lr-finder | Learning rate range test | Dò learning rate
+aka: LR finder, lr range test
+lv: 3
+d: Train một đoạn ngắn với LR tăng theo cấp số nhân từ rất nhỏ (1e-7) tới rất lớn (10), vẽ loss theo LR. Chọn LR ở vùng loss giảm **dốc nhất**, nhỏ hơn khoảng 10 lần so với điểm loss bắt đầu tăng vọt.
+an: Thử nhấn ga từ nhẹ tới mạnh để biết xe chạy êm ở dải nào trước khi lên cao tốc.
+see: learning-rate, one-cycle
+
+## linear-scaling-rule | Linear scaling rule | Quy tắc tỉ lệ tuyến tính
+lv: 3
+d: Kinh nghiệm (Goyal và cộng sự, 2017) cho SGD: nhân batch size lên k lần thì nhân LR lên k lần (kèm warmup). Với Adam, quy tắc căn bậc hai (nhân LR với √k) thường hợp hơn. Chỉ đúng trong một dải batch size nhất định.
+an: Mỗi lần khảo sát đông người hơn thì ý kiến chắc chắn hơn, nên dám bước dài hơn.
+see: batch-size, learning-rate, effective-batch-size
+
+## initialization | Weight initialization | Khởi tạo trọng số
+aka: Xavier, Glorot, Kaiming, He initialization, init
+lv: 2
+d: Cách gán giá trị ban đầu cho trọng số để tín hiệu không tắt hay bùng nổ qua các lớp. Xavier/Glorot hợp với tanh/sigmoid; Kaiming/He hợp với ReLU (phương sai 2/fan_in). PyTorch đã có khởi tạo mặc định hợp lý cho mỗi loại lớp.
+an: Lên dây đàn trước buổi diễn: dây quá chùng thì không ra tiếng, quá căng thì đứt.
+cf: Mẹo hay: khởi tạo bias của lớp cuối theo tần suất lớp (với dữ liệu mất cân bằng) để loss ban đầu hợp lý; khởi tạo trọng số lớp cuối gần 0 giúp đầu ra ban đầu gần "không biết gì".
+ex: nn.init.kaiming_normal_(conv.weight, nonlinearity="relu"); nn.init.zeros_(conv.bias)
+see: vanishing-gradient, initial-loss, train-from-scratch
+
+## ema-weights | Exponential moving average of weights | Trung bình trượt trọng số
+aka: EMA, model EMA, Polyak averaging
+lv: 3
+d: Giữ thêm một bản sao trọng số được cập nhật θ_ema ← α·θ_ema + (1−α)·θ sau mỗi step (α ≈ 0,999). Đánh giá bằng bản EMA thường ổn định và tốt hơn một chút. Dùng rộng rãi trong mô hình sinh ảnh và YOLO.
+an: Thay vì tin hoàn toàn ý kiến mới nhất, bạn giữ một "ý kiến trung bình" được cập nhật từ từ.
+see: checkpoint-averaging, ensemble
+
+## convex | Convex function | Hàm lồi
+aka: convex optimization, non-convex
+lv: 3
+d: Hàm có dạng "cái bát": mọi cực tiểu cục bộ cũng là cực tiểu toàn cục, và gradient descent với LR phù hợp chắc chắn tìm ra nó. Hồi quy tuyến tính, logistic là bài toán lồi; mạng nơ-ron thì **không lồi**, nên kết quả phụ thuộc khởi tạo, seed, lịch LR.
+an: Thả bi vào cái bát thì bi luôn lăn về cùng một đáy; thả trên vùng núi non thì tuỳ chỗ thả.
+see: local-minimum, loss-landscape

@@ -1,0 +1,7 @@
+singular values: [2.233 0.925 0.335] | U trực giao: True
+A = U Σ Vᵀ ? True
+σ² = trị riêng của AᵀA: [4.989 0.856 0.112] [4.989 0.856 0.112]
+k =   5: sai số tương đối 0.184 | giữ 0.9661 năng lượng | lưu 2.0% số
+k =  20: sai số tương đối 0.136 | giữ 0.9814 năng lượng | lưu 7.8% số
+k =  50: sai số tương đối 0.103 | giữ 0.9894 năng lượng | lưu 19.5% số
+k = 100: sai số tương đối 0.074 | giữ 0.9946 năng lượng | lưu 39.1% số

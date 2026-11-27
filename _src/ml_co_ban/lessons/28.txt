@@ -1,0 +1,27 @@
+icon: 🌀
+t: Kernel SVM
+s: Ánh xạ dữ liệu lên không gian nhiều chiều để tách tuyến tính, mà không cần tính ánh xạ đó
+pg: 355-363
+secs: Mục 28.1–28.4: ý tưởng ánh xạ phi tuyến, kernel trick, tính chất của hàm kernel (điều kiện Mercer), các kernel thông dụng (linear, polynomial, RBF, sigmoid), ví dụ XOR, dữ liệu gần tách được, MNIST.
+fx: Ý tưởng | thay x bằng φ(x); bài toán đối ngẫu chỉ cần k(x, z) = φ(x)ᵀφ(z)
+fx: Hàm quyết định | f(x) = Σ<sub>n∈S</sub> λ<sub>n</sub>y<sub>n</sub>k(x<sub>n</sub>, x) + b
+fx: Polynomial | k(x, z) = (r + γxᵀz)<sup>d</sup>
+fx: RBF (Gaussian) | k(x, z) = exp(−γ‖x − z‖²)
+q: Kernel trick giúp tránh việc gì? || Giải bài toán đối ngẫu || *Tính tường minh φ(x) trong không gian rất nhiều chiều (có khi vô hạn chiều) || Chọn C || Tính tích vô hướng || Chỉ cần tính k(x, z) trực tiếp từ x và z.
+q: Một hàm k(x, z) muốn dùng làm kernel cần thoả điều kiện gì? || Luôn dương || *Đối xứng và ma trận kernel trên mọi tập điểm nửa xác định dương (điều kiện Mercer) || Khả vi || Bằng 0 khi x = z || Điều kiện này đảm bảo bài toán đối ngẫu vẫn lồi.
+q: Với kernel RBF, γ rất lớn dẫn tới điều gì? || Ranh giới gần thẳng || *Mỗi điểm chỉ ảnh hưởng vùng rất nhỏ quanh nó, ranh giới bao quanh từng điểm, dễ overfit || Không có support vector || Mô hình thành linear || Code mẫu: γ = 1000 cho train 100% nhưng test 63%.
+q: Dữ liệu hai vòng tròn đồng tâm. Kernel nào KHÔNG tách được? || RBF || Polynomial bậc 2 || *Linear || Cả ba đều tách được || Polynomial bậc 2 thêm được x₁², x₂², đủ để biểu diễn hình tròn.
+q: Sau khi huấn luyện, dự đoán một điểm mới cần gì? || Toàn bộ dữ liệu train || *Chỉ các support vector, cùng λ và b của chúng || Chỉ vector w || Không cần gì || Với kernel không có w tường minh, nên phải giữ support vector.
+---
+<p class="lead">SVM tuyến tính chỉ vẽ được siêu phẳng. Ý tưởng của kernel SVM: ánh xạ dữ liệu sang không gian mới (nhiều chiều hơn) nơi các lớp tách được tuyến tính, rồi làm SVM ở đó. Phép màu là ta không bao giờ phải thực sự đi tới không gian đó.</p>
+<h3>1. Kernel trick</h3>
+<p>Nhìn lại bài toán đối ngẫu ở Bài 26: dữ liệu chỉ xuất hiện qua tích vô hướng x<sub>n</sub>ᵀx<sub>m</sub>, và hàm quyết định cũng vậy. Nếu thay x bằng φ(x) thì chỉ cần biết φ(x)ᵀφ(z). Một <b>hàm kernel</b> k(x, z) tính đúng giá trị đó trực tiếp từ x, z. Ví dụ (xᵀz + 1)² bằng tích vô hướng của hai vector 6 chiều chứa mọi đơn thức bậc ≤ 2; còn kernel RBF tương ứng với một φ vô hạn chiều.</p>
+<p>Không phải hàm nào cũng là kernel: ma trận kernel trên mọi tập điểm phải đối xứng và nửa xác định dương (điều kiện Mercer), để bài toán đối ngẫu vẫn lồi.</p>
+<h3>2. Các kernel thông dụng</h3>
+<ul><li><b>Linear</b> xᵀz: SVM thường.</li><li><b>Polynomial</b> (r + γxᵀz)<sup>d</sup>.</li><li><b>RBF</b> exp(−γ‖x − z‖²): phổ biến nhất; dự đoán dựa vào độ “gần” với các support vector.</li><li><b>Sigmoid</b> tanh(γxᵀz + r): không phải lúc nào cũng thoả Mercer.</li></ul>
+<div class="wg" data-wg="kernelsvm"></div>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:28_kernel.py}}</pre>
+<pre class="code out">{{OUT:28_kernel.py}}</pre>
+<p>Kernel linear thua hẳn trên hai vòng tròn (41%, không hơn đoán mò), trong khi polynomial bậc 2 và RBF đạt 100%. Bảng γ cho thấy đường cong overfit điển hình. Dòng “(aᵀc + 1)² = φ(a)ᵀφ(c)” kiểm chứng kernel trick bằng số. Sách làm thí nghiệm tương tự trên MNIST; ở đây dùng bộ chữ số 8×8 có sẵn trong scikit-learn.</p>
+<p class="now"><b>Ngày nay:</b> trước thời deep learning, kernel SVM là lựa chọn hàng đầu cho nhiều bài toán phân loại. Với dữ liệu bảng cỡ vừa nó vẫn rất tốt, nhưng chi phí tăng nhanh theo số điểm (ma trận kernel N×N) nên không hợp với dữ liệu rất lớn.</p>

@@ -1,0 +1,30 @@
+icon: 📏
+t: Principal component analysis
+s: Tìm các hướng giữ nhiều thông tin nhất để giảm số chiều dữ liệu
+pg: 254-267
+secs: Mục 21.1–21.6: ý tưởng giữ các thành phần có phương sai lớn trong một hệ cơ sở mới, hàm mất mát và nghiệm qua trị riêng của ma trận hiệp phương sai, các bước PCA, quan hệ PCA và SVD, PCA khi số chiều lớn hơn số điểm và bài toán large-scale, ứng dụng eigenface và phát hiện bất thường.
+fx: Ma trận hiệp phương sai (dữ liệu đã trừ trung bình, mỗi điểm một cột) | S = (1/N) X̂X̂ᵀ
+fx: Nghiệm PCA | K hướng chính = K vector riêng ứng với K trị riêng lớn nhất của S
+fx: Tỉ lệ phương sai giữ lại | Σ<sub>i≤K</sub> λ<sub>i</sub> / Σ<sub>i</sub> λ<sub>i</sub>
+fx: Quan hệ với SVD | X̂ = UΣVᵀ ⇒ các hướng chính là cột của U, λ<sub>i</sub> = σ<sub>i</sub>²/N
+q: Trước khi làm PCA, bước bắt buộc là gì? || Chuẩn hoá về [0, 1] || *Trừ trung bình (centering) của dữ liệu || Gán nhãn dữ liệu || Chạy K-means || Hiệp phương sai được tính trên dữ liệu đã trừ trung bình.
+q: Thành phần chính thứ nhất là hướng nào? || Hướng của trục x || *Hướng mà dữ liệu chiếu lên có phương sai lớn nhất (vector riêng của trị riêng lớn nhất) || Hướng tách các lớp tốt nhất || Hướng ngẫu nhiên || PCA không dùng nhãn nên không quan tâm tới việc tách lớp.
+q: Vì sao “giữ phương sai lớn nhất” tương đương “sai số khôi phục nhỏ nhất”? || Trùng hợp || *Vì tổng phương sai cố định và bằng phần giữ lại cộng phần mất đi (định lý Pythagoras cho từng điểm) || Vì dữ liệu chuẩn || Không tương đương || Kéo thanh góc ở widget để thấy hai con số đổi chỗ cho nhau.
+q: PCA với dữ liệu 64 chiều giữ 10 thành phần được 73,8% phương sai. Điều này nghĩa là gì? || 73,8% số điểm được giữ || *10 hướng đầu giải thích 73,8% tổng phương sai; phần còn lại phân tán trên 54 hướng kia || Accuracy sẽ là 73,8% || Mất 73,8% thông tin || Thường chọn K sao cho tỉ lệ này đạt khoảng 90–99%.
+q: Ứng dụng eigenface của PCA là gì? || Nhận diện khuôn mặt không cần dữ liệu || *Biểu diễn mỗi ảnh khuôn mặt bằng vài hệ số trên các “khuôn mặt riêng” (vector riêng), rồi phân loại trên không gian nhỏ đó || Tạo khuôn mặt mới bằng GAN || Làm mờ khuôn mặt || Mỗi vector riêng khi hiển thị trông như một khuôn mặt mờ.
+---
+<p class="lead">Dữ liệu nhiều chiều thường nằm gần một không gian con ít chiều hơn nhiều. PCA tìm không gian con đó: các hướng mà dữ liệu trải rộng nhất.</p>
+<h3>1. Ý tưởng</h3>
+<p>Đổi sang một hệ cơ sở trực chuẩn mới, rồi chỉ giữ K toạ độ đầu và thay các toạ độ còn lại bằng hằng số (trung bình). Câu hỏi là chọn hệ cơ sở nào để mất ít thông tin nhất. Trong hai chiều, câu hỏi thành: chiếu dữ liệu lên đường thẳng nào thì tốt nhất?</p>
+<div class="wg" data-wg="pca2d"></div>
+<h3>2. Nghiệm</h3>
+<p>Phương sai của dữ liệu khi chiếu lên vector đơn vị u bằng uᵀSu, với S là ma trận hiệp phương sai. Cực đại uᵀSu với ràng buộc ‖u‖ = 1 (dùng nhân tử Lagrange, Phụ lục A) cho nghiệm là vector riêng có trị riêng lớn nhất, và phương sai giữ lại chính là trị riêng đó. K hướng tốt nhất là K vector riêng đầu tiên.</p>
+<p><b>Các bước PCA</b>: trừ trung bình → tính S → tìm trị riêng, vector riêng → giữ K vector đầu thành ma trận U<sub>K</sub> → toạ độ mới Z = U<sub>K</sub>ᵀX̂ → (khi cần) khôi phục X ≈ U<sub>K</sub>Z + trung bình.</p>
+<h3>3. PCA và SVD</h3>
+<p>Lấy SVD của dữ liệu đã trừ trung bình X̂ = UΣVᵀ thì X̂X̂ᵀ = UΣ²Uᵀ: các cột của U chính là các hướng chính, không cần tính S. Cách này ổn định số học hơn, và khi số chiều lớn hơn nhiều số điểm (ảnh có hàng chục nghìn pixel nhưng chỉ vài trăm ảnh) thì có mẹo tính trên ma trận nhỏ X̂ᵀX̂ thay vì X̂X̂ᵀ. Với dữ liệu rất lớn, người ta dùng các thuật toán lặp chỉ tìm vài vector riêng đầu (ví dụ power method).</p>
+<h3>4. Code</h3>
+<pre class="code">{{CODE:21_pca.py}}</pre>
+<pre class="code out">{{OUT:21_pca.py}}</pre>
+<p>Giảm ảnh chữ số từ 64 xuống 20 chiều gần như không làm KNN kém đi (0,967 → 0,961), mà tính khoảng cách nhanh hơn 3 lần. Xuống 5 chiều thì mất nhiều thông tin hơn.</p>
+<h3>5. Ứng dụng</h3>
+<ul><li><b>Eigenface</b>: vector riêng của tập ảnh khuôn mặt, hiển thị lên trông như khuôn mặt mờ; mỗi ảnh được biểu diễn bằng vài chục hệ số.</li><li><b>Phát hiện bất thường</b>: dữ liệu bình thường nằm gần không gian con chính; điểm có sai số khôi phục lớn là đáng ngờ.</li><li>Trực quan hoá dữ liệu nhiều chiều bằng 2 hoặc 3 thành phần đầu.</li></ul>

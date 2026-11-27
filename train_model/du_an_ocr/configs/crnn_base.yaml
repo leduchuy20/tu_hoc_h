@@ -1,0 +1,10 @@
+# Cấu hình chính: CRNN ~2,1 triệu tham số, 18 họ font train, ảnh có augmentation.
+# T4: khoảng 2–4 phút / epoch (phần lớn thời gian là VẼ ảnh trên CPU, không phải GPU).
+name: crnn_base
+data:
+  train_per_epoch: 40000
+  num_workers: 2          # Colab / Kaggle có 2 nhân CPU: vẽ ảnh là nút cổ chai
+train:
+  epochs: 20
+  batch_size: 64
+  lr: 1.0e-3

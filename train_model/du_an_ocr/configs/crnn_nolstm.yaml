@@ -1,0 +1,7 @@
+# Ablation 3: bỏ BiLSTM, mỗi cột tự đoán ký tự chỉ từ vùng ảnh CNN nhìn thấy.
+# Câu hỏi: ngữ cảnh hai chiều giúp bao nhiêu (nhất là với dấu và chữ dễ nhầm l / I / 1)?
+name: crnn_nolstm
+model:
+  rnn: none
+train:
+  epochs: 20

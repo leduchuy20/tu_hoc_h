@@ -1,0 +1,11 @@
+hai vòng tròn, kernel linear    : accuracy test 0.411
+hai vòng tròn, kernel poly bậc 2: accuracy test 1.000
+hai vòng tròn, kernel RBF       : accuracy test 1.000
+RBF γ =    0.1: train 0.981 | test 1.000 | 196 support vectors
+RBF γ =      1: train 1.000 | test 1.000 | 39 support vectors
+RBF γ =     10: train 1.000 | test 1.000 | 50 support vectors
+RBF γ =    100: train 1.000 | test 0.989 | 171 support vectors
+RBF γ =   1000: train 1.000 | test 0.633 | 209 support vectors
+(aᵀc + 1)² = 4.0 | φ(a)ᵀφ(c) = 4.0
+chữ số viết tay, kernel linear: 5-fold accuracy 0.948
+chữ số viết tay, kernel rbf: 5-fold accuracy 0.963

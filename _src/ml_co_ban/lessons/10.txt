@@ -1,0 +1,32 @@
+icon: 🎯
+t: K-means clustering
+s: Gom dữ liệu chưa có nhãn thành K nhóm bằng cách xen kẽ hai bước đơn giản
+pg: 110-126
+secs: Mục 10.1–10.7: hàm mất mát và thuật toán, ví dụ trên Python, phân nhóm chữ số viết tay MNIST, tách vật thể và nén ảnh, hạn chế (chọn K, khởi tạo, cụm không lồi) và ứng dụng.
+fx: Hàm mất mát K-means | J = Σ<sub>i</sub> ‖x<sub>i</sub> − m<sub>c(i)</sub>‖², c(i) là cụm của điểm i
+fx: Bước gán | c(i) = argmin<sub>k</sub> ‖x<sub>i</sub> − m<sub>k</sub>‖²
+fx: Bước cập nhật | m<sub>k</sub> = trung bình các điểm đang thuộc cụm k
+q: K-means thuộc loại học nào? || Supervised learning || *Unsupervised learning: không dùng nhãn || Reinforcement learning || Semi-supervised learning || Thuật toán chỉ nhìn vào toạ độ các điểm.
+q: Vì sao K-means chắc chắn dừng sau hữu hạn bước? || Vì số vòng được giới hạn sẵn || *Vì mỗi bước không làm J tăng, và số cách gán điểm vào cụm là hữu hạn || Vì tâm luôn nằm trên một điểm dữ liệu || Vì K nhỏ || Cả bước gán lẫn bước cập nhật đều là cực tiểu J theo một nhóm biến.
+q: Chạy K-means hai lần với khởi tạo khác nhau cho hai kết quả khác nhau. Vì sao? || Do lỗi lập trình || *Vì thuật toán chỉ đảm bảo hội tụ tới nghiệm cục bộ; cần chạy nhiều lần và giữ kết quả có J nhỏ nhất || Vì dữ liệu thay đổi || Vì K-means là thuật toán ngẫu nhiên hoàn toàn || scikit-learn làm điều này qua tham số n_init.
+q: Dữ liệu có dạng hai vầng trăng lồng vào nhau. K-means với K = 2 sẽ thế nào? || Tách đúng hai vầng trăng || *Cắt dữ liệu bằng một đường thẳng, sai nhiều điểm, vì K-means chỉ tạo các cụm lồi quanh tâm || Không hội tụ || Tự tăng K || Ranh giới giữa hai cụm là đường trung trực của hai tâm.
+q: Trong “elbow method”, ta nhìn vào điều gì? || K có accuracy cao nhất || *Điểm mà J ngừng giảm mạnh khi tăng K || K cho J bằng 0 || K bằng số điểm dữ liệu || J luôn giảm khi K tăng, nên không chọn K có J nhỏ nhất.
+---
+<p class="lead">Khi không có nhãn, câu hỏi tự nhiên là “dữ liệu có tự chia thành nhóm không?”. K-means trả lời bằng cách đặt K tâm và lặp lại hai bước cho tới khi không có gì thay đổi.</p>
+<h3>1. Hàm mất mát</h3>
+<p>Mỗi cụm k có một tâm m<sub>k</sub>. Muốn mỗi điểm gần tâm của cụm nó thuộc về, nên tổng bình phương khoảng cách J càng nhỏ càng tốt. Có hai nhóm biến: <b>cách gán</b> c(i) và <b>vị trí tâm</b> m<sub>k</sub>. Tối ưu cả hai cùng lúc khó, nhưng cố định một nhóm thì nhóm kia có nghiệm rất đơn giản:</p>
+<ul><li>Cố định tâm → gán mỗi điểm về tâm gần nhất.</li><li>Cố định cách gán → tâm tốt nhất là trung bình các điểm trong cụm (đạo hàm J theo m<sub>k</sub> bằng 0).</li></ul>
+<p>Xen kẽ hai bước này, J không bao giờ tăng. Bấm “Bước tiếp” để thấy từng bước:</p>
+<div class="wg" data-wg="kmeans"></div>
+<h3>2. Code</h3>
+<pre class="code">{{CODE:10_kmeans.py}}</pre>
+<pre class="code out">{{OUT:10_kmeans.py}}</pre>
+<p>Bản tự viết cho đúng J như scikit-learn. Bảng K → J cho thấy J giảm rất mạnh tới K = 3 rồi chỉ giảm nhẹ: đó là “khuỷu tay”, gợi ý dữ liệu có 3 cụm. Phần cuối dùng K-means để <b>nén màu ảnh</b>: mỗi pixel được thay bằng màu của tâm gần nhất, nên chỉ cần lưu K màu và chỉ số cụm của từng pixel.</p>
+<h3>3. Hạn chế</h3>
+<ul>
+<li>Phải chọn K trước.</li>
+<li>Kết quả phụ thuộc khởi tạo; cách khắc phục là chạy nhiều lần, hoặc khởi tạo thông minh (K-means++).</li>
+<li>Các cụm luôn lồi và có xu hướng cỡ tương đương; cụm hình dạng lạ (vầng trăng, vòng tròn lồng nhau) không tách được. Thử chọn “2 vầng trăng” ở widget.</li>
+<li>Nhạy với thang đo và điểm ngoại lai, vì dùng khoảng cách Euclid và trung bình.</li>
+</ul>
+<p>Sách còn thử phân nhóm ảnh chữ số MNIST mà không dùng nhãn: nhiều cụm khớp với một chữ số, nhưng các chữ số viết giống nhau (4 và 9, chẳng hạn) hay bị gộp.</p>

@@ -1,0 +1,8 @@
+# Dữ liệu tải về và kết quả chạy: không đưa lên git
+data/
+runs/
+splits/
+*.pt
+__pycache__/
+*.egg-info/
+.pytest_cache/

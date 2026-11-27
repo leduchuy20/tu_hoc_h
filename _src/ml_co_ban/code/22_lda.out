@@ -1,0 +1,5 @@
+hướng LDA: [-0.49   0.872] | tỉ số Fisher: 4.63
+hướng PCA: [0.877 0.481] | tỉ số Fisher: 0.0
+PCA 2 chiều: KNN 5-fold accuracy 0.603
+LDA 2 chiều: KNN 5-fold accuracy 0.654
+LDA 9 chiều: KNN 5-fold accuracy 0.965

@@ -1,0 +1,3 @@
+Phân loại iris, accuracy trên test (P): 1.0
+Hồi quy diabetes, RMSE trên test: 55.7
+Phân cụm iris thành 3 nhóm, số điểm mỗi nhóm: [38, 50, 62]

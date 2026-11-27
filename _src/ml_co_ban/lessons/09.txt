@@ -1,0 +1,32 @@
+icon: 🏘️
+t: K-nearest neighbors
+s: “Bạn là ai thì nhìn hàng xóm của bạn”: thuật toán không cần huấn luyện
+pg: 100-109
+secs: Mục 9.1–9.4: ý tưởng KNN, khoảng cách trong không gian nhiều chiều, thí nghiệm trên bộ Iris (đánh trọng số cho láng giềng), KNN cho regression, ưu nhược điểm.
+fx: Dự đoán của KNN (phân loại) | ŷ = lớp xuất hiện nhiều nhất trong K điểm train gần x nhất
+fx: Bỏ phiếu có trọng số | điểm thứ i được w<sub>i</sub> = 1 / ‖x − x<sub>i</sub>‖ phiếu
+fx: Khoảng cách bình phương tính nhanh | ‖x − z‖² = ‖x‖² − 2xᵀz + ‖z‖²
+q: Vì sao KNN được gọi là “lazy learning”? || Vì nó học rất chậm || *Vì nó không học tham số nào lúc train, chỉ lưu dữ liệu và làm mọi việc lúc dự đoán || Vì nó chỉ dùng K = 1 || Vì nó không cần nhãn || Chi phí nằm ở pha dự đoán: phải tính khoảng cách tới mọi điểm train.
+q: K = 1 thường dẫn tới hiện tượng nào? || Underfitting || *Overfitting: ranh giới lởm chởm, bám theo cả điểm nhiễu || Mô hình luôn đoán một lớp || Không chạy được || Mỗi điểm train tự tạo một “vùng ảnh hưởng” riêng, kể cả điểm gán nhãn sai.
+q: Một đặc trưng có đơn vị lớn gấp 100 lần các đặc trưng khác. KNN sẽ ra sao? || Không ảnh hưởng || *Khoảng cách gần như chỉ do đặc trưng đó quyết định, nên cần chuẩn hoá (scaling) trước || KNN tự động chuẩn hoá || Chỉ ảnh hưởng khi K lớn || Trong code mẫu, accuracy tụt từ 0,960 xuống 0,793 khi không chuẩn hoá.
+q: Chọn K như thế nào cho đúng quy trình? || Lấy K cho accuracy cao nhất trên tập test || *Thử nhiều K bằng cross-validation trên tập train, chọn K tốt nhất rồi mới đánh giá trên test || Luôn chọn K = 5 || Chọn K bằng số lớp || Dùng test để chọn siêu tham số sẽ làm kết quả báo cáo lạc quan quá mức.
+q: KNN cho regression dự đoán giá trị thế nào? || Lấy giá trị lớn nhất của K láng giềng || *Lấy trung bình (có thể có trọng số) giá trị đầu ra của K láng giềng || Khớp một đường thẳng qua K điểm || Không dùng được cho regression || Cùng ý tưởng, chỉ thay “bỏ phiếu” bằng “lấy trung bình”.
+---
+<p class="lead">KNN là thuật toán dễ hiểu nhất trong cuốn sách: để đoán nhãn của một điểm mới, tìm K điểm train gần nó nhất rồi để chúng bỏ phiếu. Không có hàm mất mát, không có tham số để tối ưu.</p>
+<h3>1. Ý tưởng</h3>
+<p>Mọi công việc diễn ra lúc dự đoán: tính khoảng cách từ điểm mới tới <b>tất cả</b> điểm train, sắp xếp, lấy K điểm đầu. Khoảng cách hay dùng nhất là Euclid (chuẩn ℓ₂), nhưng có thể thay bằng ℓ₁ hoặc khoảng cách khác tuỳ dữ liệu. Kéo ★ đi khắp mặt phẳng và đổi K:</p>
+<div class="wg" data-wg="knn"></div>
+<p>Hai điểm “lạc” ở nửa dưới hình (một chấm xanh và một chấm đỏ nằm lẫn trong vùng của lớp khác) cho thấy rõ vai trò của K: với K = 1 mỗi điểm lạc tạo một ốc đảo màu riêng; K = 5–15 thì chúng bị số đông lấn át.</p>
+<h3>2. Bỏ phiếu có trọng số</h3>
+<p>Láng giềng gần hơn thường đáng tin hơn. Thay vì mỗi láng giềng một phiếu, cho điểm thứ i một trọng số giảm theo khoảng cách, ví dụ 1/khoảng cách. Sách thử nghiệm trên bộ Iris và thấy trọng số giúp ích một chút; scikit-learn có sẵn tham số <code>weights="distance"</code>.</p>
+<h3>3. Tính khoảng cách cho nhanh</h3>
+<p>Khi cần khoảng cách giữa nhiều cặp điểm, khai triển ‖x − z‖² = ‖x‖² − 2xᵀz + ‖z‖² để thay vòng lặp bằng một phép nhân ma trận. Hai số hạng ‖x‖² và ‖z‖² tính một lần rồi dùng lại; với một điểm query cố định, ‖x‖² thậm chí có thể bỏ qua khi chỉ cần so sánh.</p>
+<pre class="code">{{CODE:09_knn.py}}</pre>
+<pre class="code out">{{OUT:09_knn.py}}</pre>
+<p>Ba điều đọc được từ kết quả: KNN tự viết khớp hoàn toàn với scikit-learn; cross-validation cho thấy K quá lớn (75 trên ~110 điểm train) làm accuracy tụt mạnh; và quên chuẩn hoá đặc trưng có thể làm mất hơn 15 điểm phần trăm.</p>
+<h3>4. Ưu và nhược điểm</h3>
+<ul>
+<li><b>Ưu</b>: không cần huấn luyện; dùng được cho cả classification và regression; dễ giải thích (“vì 4/5 hàng xóm là lớp A”).</li>
+<li><b>Nhược</b>: dự đoán chậm và tốn bộ nhớ khi dữ liệu lớn; nhạy với thang đo và nhiễu; trong không gian rất nhiều chiều, mọi điểm đều “xa như nhau” nên khoảng cách mất ý nghĩa (curse of dimensionality).</li>
+</ul>
+<p class="now"><b>Ngày nay:</b> ý tưởng “tìm láng giềng gần nhất” sống lại trong vector search: embedding của văn bản hoặc ảnh được tìm bằng các thư viện approximate nearest neighbor như FAISS, là nền tảng của hệ thống RAG.</p>

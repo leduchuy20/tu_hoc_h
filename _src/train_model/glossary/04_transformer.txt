@@ -1,0 +1,236 @@
+# cat: tf | Transformer & mô hình ngôn ngữ | 🔀
+
+## transformer | Transformer | Transformer
+lv: 1
+d: Kiến trúc dựa trên [[self-attention]] (Vaswani và cộng sự, 2017, "Attention Is All You Need"). Mỗi lớp gồm multi-head attention và một khối [[feed-forward]], kèm [[residual-connection]] và [[layernorm]]. Xử lý mọi vị trí song song nên train nhanh trên GPU; là nền của BERT, GPT, ViT, Whisper, Llama.
+an: Một cuộc họp nơi mọi người (token) đều nghe được tất cả những người khác cùng lúc và tự quyết định nên chú ý tới ai.
+cf: Thư viện Hugging Face tên là "Transformers" nhưng chứa cả mô hình không phải Transformer. Chi phí attention tăng theo **bình phương** độ dài chuỗi, nên chuỗi dài rất tốn bộ nhớ.
+see: self-attention, encoder, decoder, feed-forward
+
+## attention | Attention | Cơ chế chú ý
+aka: attention mechanism, scaled dot-product attention
+lv: 2
+d: Mỗi vị trí tạo một truy vấn **Q**, so với khoá **K** của mọi vị trí để ra trọng số, rồi lấy tổng có trọng số các giá trị **V**: Attention(Q, K, V) = softmax(QKᵀ / √d) · V. Chia √d để tích vô hướng không quá lớn làm softmax bão hoà.
+an: Tra cứu thư viện: câu hỏi (Q) đem so với nhãn gáy sách (K), sách nào khớp nhiều thì đọc nhiều nội dung (V) của nó hơn.
+ex:
+    scores = q @ k.transpose(-2, -1) / math.sqrt(q.size(-1))
+    out = scores.softmax(-1) @ v
+    # hoặc nhanh hơn, tự dùng FlashAttention nếu có:
+    out = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+see: qkv, self-attention, multi-head-attention, flash-attention
+
+## qkv | Query, Key, Value | Truy vấn, khoá, giá trị
+aka: Q, K, V, query, key, value, q_proj, k_proj, v_proj
+lv: 2
+d: Ba phép chiếu tuyến tính của cùng một đầu vào trong attention. Trong code Hugging Face chúng thường tên `q_proj`, `k_proj`, `v_proj` (và `o_proj` cho đầu ra), đó cũng là các `target_modules` hay gặp khi gắn [[lora]].
+an: Q là "tôi đang tìm gì", K là "tôi có thể cung cấp gì", V là "nội dung tôi thực sự đưa ra".
+see: attention, lora-target-modules
+
+## self-attention | Self-attention | Tự chú ý
+lv: 2
+d: Attention trong đó Q, K, V đều lấy từ **cùng một** chuỗi: mỗi token nhìn mọi token khác trong câu để cập nhật biểu diễn của mình. Nhờ vậy "bank" trong "river bank" và "bank account" có biểu diễn khác nhau.
+an: Mỗi thành viên đọc lại cả biên bản họp để hiểu đúng lời mình đã nói trong ngữ cảnh.
+see: attention, cross-attention, causal-mask
+
+## cross-attention | Cross-attention | Chú ý chéo
+lv: 3
+d: Q đến từ một chuỗi, K và V từ chuỗi khác. Bộ giải mã dịch máy dùng nó để "nhìn" câu nguồn; mô hình sinh ảnh dùng nó để ảnh "nhìn" câu mô tả.
+an: Người phiên dịch vừa nói tiếng Việt vừa liếc lại bản gốc tiếng Anh.
+see: self-attention, encoder-decoder
+
+## multi-head-attention | Multi-head attention | Chú ý nhiều đầu
+aka: MHA, attention heads, num_attention_heads
+lv: 2
+d: Chạy h phép attention song song (ví dụ 12 đầu, mỗi đầu kích thước d/h) rồi ghép lại, để mỗi đầu học một kiểu quan hệ khác (cú pháp, đồng tham chiếu, vị trí gần…). Biến thể GQA/MQA cho nhiều đầu Q dùng chung K, V để giảm [[kv-cache]].
+an: Một bài văn được nhiều giám khảo đọc, mỗi người chú ý một khía cạnh.
+see: attention, kv-cache
+
+## positional-encoding | Positional encoding | Mã hoá vị trí
+aka: position embedding, positional embedding
+lv: 2
+d: Attention tự nó không biết thứ tự ("chó cắn người" và "người cắn chó" như nhau), nên phải cộng hoặc trộn thông tin vị trí vào. Có loại cố định (sin/cos), loại học được (BERT), loại xoay ([[rope]]).
+an: Đánh số trang cho một xấp giấy rời.
+cf: Mô hình có position embedding học được chỉ biết tới độ dài tối đa lúc train (BERT 512); đưa chuỗi dài hơn sẽ lỗi hoặc kém.
+see: rope, context-length
+
+## rope | Rotary position embedding | Mã hoá vị trí xoay
+aka: RoPE, rotary embeddings
+lv: 3
+d: Mã hoá vị trí bằng cách **xoay** vector Q và K một góc tỉ lệ với vị trí, nên tích QKᵀ chỉ phụ thuộc khoảng cách tương đối giữa hai token. Dùng trong Llama, Qwen, Mistral; có các kỹ thuật kéo dài ngữ cảnh dựa trên nó.
+an: Mỗi từ được xoay kim đồng hồ một chút theo vị trí; so hai từ chỉ cần xem chênh nhau bao nhiêu độ.
+see: positional-encoding, context-length
+
+## feed-forward | Feed-forward network | Khối feed-forward
+aka: FFN, MLP block, up_proj, down_proj, gate_proj
+lv: 3
+d: Khối [[mlp]] hai lớp trong mỗi lớp Transformer, áp riêng cho từng token: phình ra (thường 4 lần) rồi thu lại. Chiếm khoảng 2/3 số tham số của Transformer. Trong Llama gồm `gate_proj`, `up_proj`, `down_proj` với SwiGLU.
+an: Sau khi họp (attention), mỗi người về bàn mình suy nghĩ riêng.
+see: transformer, mlp, silu
+
+## encoder | Encoder | Bộ mã hoá
+aka: encoder-only
+lv: 2
+d: Phần mô hình đọc **toàn bộ** đầu vào (attention hai chiều) và sinh biểu diễn cho từng vị trí. Mô hình chỉ có encoder (BERT, PhoBERT, RoBERTa) rất hợp cho phân loại, gán nhãn chuỗi, trích xuất, tìm kiếm ngữ nghĩa.
+an: Người đọc hiểu: đọc hết cả đoạn rồi mới kết luận.
+cf: Encoder-only **không** sinh văn bản tự nhiên được như GPT.
+see: decoder, bert, encoder-decoder
+
+## decoder | Decoder | Bộ giải mã
+aka: decoder-only
+lv: 2
+d: Phần mô hình sinh đầu ra từng token, mỗi vị trí chỉ được nhìn các vị trí **trước** nó ([[causal-mask]]). Các LLM hiện nay (GPT, Llama, Qwen, Gemma) là decoder-only, train bằng dự đoán token tiếp theo.
+an: Người viết: chỉ biết những gì đã viết, đoán từ tiếp theo.
+see: encoder, gpt, causal-lm, causal-mask
+
+## encoder-decoder | Encoder-decoder | Mã hoá–giải mã
+aka: seq2seq, sequence-to-sequence
+lv: 2
+d: Encoder đọc toàn bộ đầu vào, decoder sinh đầu ra và dùng [[cross-attention]] để nhìn lại đầu vào. Hợp cho dịch máy, tóm tắt, nhận dạng giọng nói: T5, BART, mBART, ViT5, Whisper.
+an: Một người đọc hiểu văn bản gốc, một người khác viết lại dựa trên ghi chú của người kia.
+see: encoder, decoder, cross-attention
+
+## embedding | Embedding | Vector nhúng
+aka: embeddings, nn.Embedding, embedding layer, word embedding
+lv: 1
+d: (1) Lớp tra bảng biến mỗi token id thành một vector học được (`nn.Embedding(vocab, d)`). (2) Theo nghĩa rộng: bất kỳ vector biểu diễn nào của dữ liệu, ví dụ embedding câu dùng cho tìm kiếm ngữ nghĩa. Các vật thể giống nhau có embedding gần nhau.
+an: Toạ độ của mỗi từ trên một tấm bản đồ ý nghĩa: "vua" gần "hoàng hậu", xa "cái bàn".
+cf: Thêm token mới vào tokenizer thì phải `model.resize_token_embeddings(len(tokenizer))`, nếu không sẽ lỗi index ngoài phạm vi.
+ex:
+    emb = nn.Embedding(num_embeddings=30000, embedding_dim=768)
+    vecs = emb(token_ids)     # [B, T] -> [B, T, 768]
+see: latent-space, sentence-embedding, tokenizer
+
+## sentence-embedding | Sentence embedding | Embedding câu
+aka: text embedding, sentence-transformers
+lv: 2
+d: Một vector đại diện cho cả câu/đoạn, dùng để đo độ giống bằng [[cosine-similarity]], tìm kiếm ngữ nghĩa, phân cụm, RAG. Thư viện `sentence-transformers` train sẵn các mô hình loại này (kể cả đa ngôn ngữ có tiếng Việt).
+an: Mỗi đoạn văn được tóm thành một "dấu vân tay" để so sánh nhanh.
+cf: Lấy trung bình embedding token của một BERT chưa fine-tune cho mục đích này thường cho kết quả kém; dùng mô hình được train riêng cho embedding câu.
+see: embedding, cosine-similarity, contrastive-learning
+
+## attention-mask | Attention mask | Mặt nạ attention
+aka: attention_mask
+lv: 2
+d: Tensor 0/1 cùng kích thước với `input_ids`, cho mô hình biết vị trí nào là token thật (1) và vị trí nào là [[seq-padding|đệm]] (0) để bỏ qua. Tokenizer của Hugging Face tự trả về.
+an: Tấm bìa che những ô trống trên phiếu trả lời để máy chấm không đọc nhầm.
+cf: Quên truyền `attention_mask` khi có đệm khiến mô hình chú ý vào token đệm; kết quả lệch, đôi khi chỉ báo cảnh báo chứ không lỗi.
+see: seq-padding, causal-mask
+
+## causal-mask | Causal mask | Mặt nạ nhân quả
+aka: causal attention, look-ahead mask
+lv: 2
+d: Mặt nạ tam giác cấm mỗi vị trí nhìn các vị trí **phía sau**. Bắt buộc với decoder để lúc train mô hình không "nhìn trộm" đáp án token tiếp theo.
+an: Che phần sau của bài giải khi đang tự làm.
+see: decoder, causal-lm, attention-mask
+
+## bert | BERT | BERT
+aka: RoBERTa, DistilBERT
+lv: 1
+d: Mô hình encoder (Devlin và cộng sự, 2018) pretrain bằng [[mlm|đoán từ bị che]]. BERT-base có 12 lớp, 768 chiều, khoảng 110M tham số. Fine-tune BERT cho phân loại văn bản là công thức chuẩn trước thời LLM. RoBERTa là bản train kỹ hơn, bỏ bớt mục tiêu phụ.
+an: Một học sinh đã đọc hàng tỉ câu và chơi trò điền từ vào chỗ trống, giờ chỉ cần dạy thêm việc cụ thể.
+see: encoder, mlm, phobert, cls-token
+
+## phobert | PhoBERT | PhoBERT
+lv: 2
+d: Mô hình kiểu RoBERTa cho tiếng Việt của VinAI (Nguyen và Nguyen, 2020), pretrain trên khoảng 20 GB văn bản. **Đầu vào phải được tách từ** (word segmentation, ví dụ bằng VnCoreNLP RDRSegmenter: "Hà_Nội"); độ dài tối đa 256 token.
+an: BERT nhưng lớn lên ở Việt Nam, quen đọc chữ đã được nối từ ghép bằng gạch dưới.
+cf: Đưa câu chưa tách từ vào PhoBERT vẫn chạy nhưng kết quả kém hơn rõ rệt. Bản phobert-base-v2 dùng giấy phép AGPL, cần lưu ý khi dùng trong sản phẩm.
+see: bert, tokenization, truncation
+
+## gpt | GPT | GPT
+aka: GPT-2, generative pre-trained transformer
+lv: 1
+d: Họ mô hình decoder-only pretrain bằng dự đoán token tiếp theo ([[causal-lm]]). GPT-2 (2019, tới 1,5B tham số) là mô hình mở hay dùng để học; GPT-3/4 trở thành nền tảng của ChatGPT.
+an: Người viết tiếp câu chuyện, mỗi lần một chữ, dựa trên mọi thứ đã viết.
+see: decoder, causal-lm, llm
+
+## t5 | T5 | T5
+aka: mT5, ViT5, BART
+lv: 3
+d: Mô hình encoder-decoder của Google coi **mọi** bài toán là văn bản → văn bản ("summarize: …", "translate English to German: …"). mT5 là bản đa ngôn ngữ; ViT5 là bản tiếng Việt. BART là mô hình tương tự của Meta.
+an: Một nhân viên chỉ nhận yêu cầu bằng văn bản và trả lời bằng văn bản, việc gì cũng vậy.
+see: encoder-decoder
+
+## vit | Vision Transformer | Vision Transformer
+aka: ViT
+lv: 2
+d: Cắt ảnh thành các mảnh (patch) 16×16, biến mỗi mảnh thành một token qua [[patch-embedding]], rồi đưa qua Transformer encoder như văn bản (Dosovitskiy và cộng sự, 2020). Cần pretrain trên dữ liệu rất lớn mới vượt CNN.
+an: Cắt bức ảnh thành ô vuông như trò ghép hình rồi "đọc" chúng như đọc một câu.
+cf: Ảnh nhỏ (64×64) với patch 16 chỉ còn 16 token, quá ít; khi fine-tune ViT pretrained thường phải resize ảnh lên 224.
+see: patch-embedding, inductive-bias, cnn
+
+## patch-embedding | Patch embedding | Nhúng mảnh ảnh
+aka: patch, patches
+lv: 3
+d: Bước đầu của ViT: chia ảnh thành mảnh P×P không chồng nhau, chiếu mỗi mảnh thành vector d chiều (thực chất là một conv kernel P, stride P), cộng position embedding.
+an: Cắt ảnh thành ô rồi dán nhãn mô tả cho mỗi ô.
+see: vit, positional-encoding
+
+## cls-token | [CLS] token | Token [CLS]
+aka: CLS, [CLS], pooler output
+lv: 2
+d: Token đặc biệt đặt ở đầu chuỗi trong BERT/ViT. Biểu diễn của nó ở lớp cuối được dùng làm đại diện cho cả câu/ảnh để đưa vào [[classification-head]]. (Với PhoBERT/RoBERTa, token đầu là `<s>`.)
+an: Lớp trưởng: sau buổi họp, lớp trưởng tóm ý kiến cả lớp báo cáo lên.
+cf: Cách khác là lấy trung bình (mean pooling) biểu diễn mọi token; với embedding câu, mean pooling thường tốt hơn [CLS].
+see: bert, classification-head, special-tokens
+
+## mlm | Masked language modeling | Mô hình hoá ngôn ngữ có che
+aka: MLM, masked LM
+lv: 2
+d: Mục tiêu pretrain của BERT: che ngẫu nhiên khoảng 15% token và bắt mô hình đoán lại dựa trên **hai phía** ngữ cảnh.
+an: Bài tập điền từ vào chỗ trống.
+see: bert, causal-lm, self-supervised
+
+## causal-lm | Causal language modeling | Mô hình hoá ngôn ngữ nhân quả
+aka: CLM, next-token prediction, causal LM, AutoModelForCausalLM
+lv: 2
+d: Mục tiêu pretrain của GPT và mọi LLM decoder: cho đoạn văn, đoán token **tiếp theo** ở mọi vị trí. Loss là cross-entropy trung bình trên các token. Trong Hugging Face, truyền `labels=input_ids` và mô hình tự dịch lệch một vị trí.
+an: Đoán chữ tiếp theo của câu, lặp lại với mọi chữ.
+cf: Bạn **không** cần tự dịch nhãn sang phải một vị trí khi dùng `AutoModelForCausalLM`; tự dịch rồi thì sẽ thành lệch hai vị trí.
+see: gpt, mlm, perplexity, sft
+
+## moe | Mixture of Experts | Hỗn hợp chuyên gia
+aka: MoE, experts, router
+lv: 3
+d: Thay khối feed-forward bằng nhiều "chuyên gia" và một **router** chọn vài chuyên gia (ví dụ 2 trong 8) cho mỗi token. Tổng số tham số rất lớn nhưng mỗi token chỉ dùng một phần, nên tính toán rẻ hơn mô hình dày cùng kích thước. Mixtral, DeepSeek-V3, Qwen-MoE dùng kiến trúc này.
+an: Bệnh viện có nhiều bác sĩ chuyên khoa; lễ tân chỉ chuyển bạn tới hai người phù hợp nhất.
+cf: Tính toán ít hơn nhưng **bộ nhớ** vẫn phải chứa toàn bộ chuyên gia; fine-tune MoE cũng khó cân bằng tải giữa các chuyên gia.
+see: feed-forward, parameter-count
+
+## hidden-size | Hidden size | Kích thước ẩn
+aka: d_model, hidden_size, hidden dimension
+lv: 2
+d: Số chiều của vector biểu diễn mỗi token bên trong Transformer: BERT-base 768, BERT-large 1024, Llama-3-8B 4096. Cùng với số lớp, nó quyết định phần lớn số tham số và bộ nhớ activation.
+an: Độ rộng của "đường ống" thông tin chạy qua mô hình.
+see: parameter-count, activation-memory
+
+## pre-norm | Pre-norm vs post-norm | Chuẩn hoá trước / sau
+aka: pre-LN, post-LN
+lv: 3
+d: Vị trí LayerNorm trong khối Transformer. Post-norm (bản gốc, BERT): chuẩn hoá **sau** khi cộng residual. Pre-norm (GPT-2, Llama): chuẩn hoá **trước** attention/FFN, đường residual sạch hơn nên train mạng sâu ổn định hơn, ít phụ thuộc vào warmup.
+an: Rửa tay trước hay sau khi chế biến: thứ tự nhỏ nhưng ảnh hưởng lớn tới việc giữ "đường chính" sạch sẽ.
+see: layernorm, warmup, residual-connection
+
+## word-segmentation | Vietnamese word segmentation | Tách từ tiếng Việt
+aka: VnCoreNLP, RDRSegmenter, word-segmented, py_vncorenlp
+lv: 2
+d: Tiếng Việt viết cách nhau theo **âm tiết**, nên một từ có thể gồm nhiều âm tiết ("học sinh", "trí tuệ nhân tạo"). Tách từ nối chúng lại ("học_sinh") trước khi đưa vào các mô hình được pretrain trên văn bản đã tách từ như [[phobert]]. Công cụ phổ biến: RDRSegmenter trong VnCoreNLP.
+an: Đánh dấu những cụm âm tiết luôn đi chung thành một từ, như nối chúng bằng gạch dưới.
+cf: Tách từ khác với [[tokenization]]: tách từ chạy trước, rồi tokenizer BPE của mô hình mới chẻ tiếp thành token. VnCoreNLP cần Java; `py_vncorenlp` tải mô hình về một thư mục riêng.
+see: phobert, tokenization, tokenizer
+
+## xlm-r | XLM-RoBERTa | XLM-RoBERTa
+aka: XLM-R, mBERT, multilingual BERT
+lv: 2
+d: Mô hình encoder đa ngôn ngữ (Conneau và cộng sự, 2020) pretrain trên khoảng 100 ngôn ngữ, có tiếng Việt, không cần tách từ. Là đối thủ mạnh của PhoBERT cho các bài toán tiếng Việt và tiện khi dữ liệu trộn nhiều ngôn ngữ. mBERT là bản BERT đa ngôn ngữ cũ hơn.
+an: Một người song ngữ (thậm chí trăm ngữ): không chuyên sâu một tiếng như người bản xứ, nhưng đọc được gần như mọi thứ.
+cf: Bản base có khoảng 270M tham số, phần lớn nằm ở lớp embedding vì từ điển khoảng 250 nghìn token; nặng hơn PhoBERT-base khá nhiều.
+see: bert, phobert
+
+## absa | Aspect-based sentiment analysis | Phân tích cảm xúc theo khía cạnh
+aka: ABSA, InstructABSA
+lv: 2
+d: Không chỉ nói câu tích cực hay tiêu cực, mà tìm **khía cạnh** được nhắc tới (pin, màn hình, giá) và cảm xúc với từng khía cạnh: "Pin trâu nhưng màn hình hơi tối" → (pin, tích cực), (màn hình, tiêu cực). Có thể làm bằng gán nhãn chuỗi với encoder, hoặc sinh văn bản có cấu trúc với mô hình sinh (InstructABSA).
+an: Đọc một bài đánh giá điện thoại và lập bảng chấm điểm riêng cho từng bộ phận.
+cf: Khi dùng mô hình sinh, phải định nghĩa rõ định dạng đầu ra và cách chấm (khớp chính xác cặp khía cạnh–cảm xúc, F1 trên các cặp), nếu không rất khó so sánh.
+see: sft, exact-match, f1

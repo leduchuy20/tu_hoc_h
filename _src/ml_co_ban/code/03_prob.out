@@ -1,0 +1,12 @@
+tổng = 1.0
+p(thời tiết) = [0.35 0.4  0.25] | p(đúng giờ, muộn) = [0.7 0.3]
+p(muộn | mưa) = 0.375
+p(mưa | muộn) = 0.5 (quy tắc Bayes)
+độc lập? False
+kỳ vọng ước lượng: [ 0.992 -1.006]
+hiệp phương sai ước lượng:
+ [[2.006 1.21 ]
+ [1.21  1.011]]
+Bernoulli(0.3): p(1) = 0.3
+Beta(2, 5): mật độ tại 0.2 = 2.458 | kỳ vọng = 0.286
+Dirichlet([1, 1, 1]) một mẫu: [0.097 0.769 0.133] (tổng = 1)

@@ -1,0 +1,259 @@
+# cat: eval | Đánh giá, metric & phân tích lỗi | 📏
+
+## metric | Metric | Thước đo đánh giá
+aka: metrics, evaluation metric, compute_metrics
+lv: 1
+d: Con số báo cáo chất lượng mô hình theo cách **có ý nghĩa với bài toán**: accuracy, F1, AUC, BLEU, IoU… Không cần khả vi (khác với loss). Chọn metric trước khi bắt đầu thí nghiệm và giữ cố định khi so sánh.
+an: Loss là cân nặng hằng ngày khi tập luyện; metric là kết quả thi đấu mà ban giám khảo nhìn vào.
+cf: Một metric duy nhất dễ đánh lừa (accuracy với dữ liệu lệch lớp). Luôn xem thêm [[confusion-matrix]] và metric từng lớp.
+see: loss, accuracy, f1
+
+## accuracy | Accuracy | Độ chính xác
+aka: acc, top-1 accuracy
+lv: 1
+d: Tỉ lệ dự đoán đúng trên tổng số mẫu. Dễ hiểu, phù hợp khi các lớp tương đối cân bằng và mọi loại lỗi đều nặng như nhau.
+an: Tỉ lệ câu đúng trong bài thi trắc nghiệm.
+cf: Với dữ liệu 95% lớp A, mô hình đoán toàn A đạt 95% accuracy mà vô dụng. Đừng nhầm "accuracy" với [[precision]]: tiếng Việt hay dịch cả hai là "độ chính xác".
+ex: acc = (pred == y).float().mean().item()
+see: balanced-accuracy, f1, class-imbalance
+
+## balanced-accuracy | Balanced accuracy | Accuracy cân bằng
+lv: 2
+d: Trung bình recall của các lớp. Mỗi lớp đóng góp như nhau bất kể số mẫu; mô hình đoán toàn lớp đông chỉ được 1/C.
+an: Chấm điểm mỗi môn riêng rồi lấy trung bình, thay vì gộp tất cả câu hỏi vào một rổ.
+ex: from sklearn.metrics import balanced_accuracy_score
+see: accuracy, recall, macro-average
+
+## confusion-matrix | Confusion matrix | Ma trận nhầm lẫn
+lv: 1
+d: Bảng C×C: hàng là nhãn thật, cột là nhãn dự đoán, ô (i, j) đếm số mẫu lớp i bị đoán thành j. Đường chéo là đúng; ngoài đường chéo cho thấy **lớp nào hay bị nhầm với lớp nào**, gợi ý cần thêm dữ liệu gì.
+an: Bảng tổng kết "ai bị nhận nhầm thành ai" sau buổi điểm danh bằng nhận diện khuôn mặt.
+cf: Với dữ liệu lệch lớp, nên chuẩn hoá theo hàng (mỗi hàng chia cho tổng) để thấy tỉ lệ thay vì số tuyệt đối.
+ex:
+    from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+    ConfusionMatrixDisplay(confusion_matrix(y, pred, normalize="true"), display_labels=names).plot()
+see: tp-fp, precision, recall, error-analysis
+
+## tp-fp | TP, FP, TN, FN | Dương thật, dương giả, âm thật, âm giả
+aka: true positive, false positive, true negative, false negative, TP, FP, FN, TN
+lv: 1
+d: Bốn ô của bài toán nhị phân. **TP**: có bệnh, đoán có. **FP** (lỗi loại I): không bệnh, đoán có (báo động giả). **FN** (lỗi loại II): có bệnh, đoán không (bỏ sót). **TN**: không bệnh, đoán không.
+an: Chuông báo cháy: FP là kêu khi không có cháy; FN là im lặng khi nhà đang cháy.
+cf: Loại lỗi nào nặng hơn tuỳ bài toán: sàng lọc ung thư sợ FN, lọc thư rác sợ FP (mất thư quan trọng).
+see: precision, recall, confusion-matrix, threshold
+
+## precision | Precision | Độ chuẩn xác
+lv: 1
+d: Trong những mẫu mô hình **nói là dương**, bao nhiêu phần đúng: TP / (TP + FP). Quan trọng khi báo động giả tốn kém.
+an: Trong những người cảnh sát bắt, bao nhiêu người thật sự phạm tội.
+cf: Có thể đạt precision 100% bằng cách chỉ dự đoán dương cho một mẫu chắc chắn nhất, nên luôn xem cùng [[recall]].
+see: recall, f1, tp-fp
+
+## recall | Recall | Độ phủ
+aka: sensitivity, true positive rate, TPR, hit rate
+lv: 1
+d: Trong những mẫu **thật sự dương**, mô hình tìm ra bao nhiêu: TP / (TP + FN). Quan trọng khi bỏ sót là nguy hiểm (bệnh, gian lận). Specificity là "recall của lớp âm": TN / (TN + FP).
+an: Trong số tội phạm thật, cảnh sát bắt được bao nhiêu.
+cf: Đoán dương cho mọi mẫu thì recall bằng 100%. Recall và precision kéo co với nhau qua [[threshold]].
+see: precision, f1, roc-auc
+
+## f1 | F1 score | Điểm F1
+aka: F1, F-score, F-measure, F-beta
+lv: 1
+d: Trung bình điều hoà của precision và recall: F1 = 2PR / (P + R). Cao chỉ khi **cả hai** đều cao. F-β tổng quát: β > 1 coi trọng recall hơn (F2), β < 1 coi trọng precision hơn.
+an: Điểm tổng kết chỉ cao khi cả hai môn đều khá; giỏi một môn, liệt một môn thì vẫn thấp.
+cf: Với nhiều lớp, "F1" mơ hồ: phải nói rõ macro, micro hay weighted ([[macro-average]]). Dự án EuroSAT trong khoá dùng macro-F1.
+ex: from sklearn.metrics import f1_score; f1_score(y, pred, average="macro")
+see: precision, recall, macro-average
+
+## macro-average | Macro / micro / weighted average | Trung bình macro, micro, có trọng số
+aka: macro-F1, micro-F1, weighted-F1, macro, micro
+lv: 2
+d: Cách gộp metric của nhiều lớp. **Macro**: tính từng lớp rồi lấy trung bình đều, lớp hiếm quan trọng như lớp đông. **Micro**: gộp mọi TP, FP, FN rồi tính, nên bị lớp đông chi phối (với phân loại một nhãn, micro-F1 = accuracy). **Weighted**: trung bình theo số mẫu mỗi lớp.
+an: Điểm trung bình các tổ (macro) và điểm trung bình mọi học sinh (micro).
+cf: Khi dữ liệu lệch, macro-F1 trung thực hơn. Báo cáo rõ loại trung bình đã dùng; so macro của bạn với micro của bài báo là so khập khiễng.
+see: f1, class-imbalance, classification-report
+
+## classification-report | Classification report | Báo cáo phân loại
+lv: 1
+d: Bảng precision, recall, F1, support (số mẫu) cho **từng lớp** cùng các trung bình. `sklearn.metrics.classification_report` in ra trong một dòng code. Là thứ nên xem đầu tiên sau khi đánh giá.
+an: Học bạ chi tiết từng môn thay vì chỉ điểm tổng kết.
+ex: print(classification_report(y, pred, target_names=names, digits=3))
+see: macro-average, confusion-matrix
+
+## threshold | Decision threshold | Ngưỡng quyết định
+aka: cutoff
+lv: 2
+d: Với bài toán nhị phân, mẫu được đoán là dương nếu xác suất > ngưỡng (mặc định 0,5). Hạ ngưỡng thì tăng recall, giảm precision; nâng ngưỡng thì ngược lại. Chọn ngưỡng trên **validation** theo mục tiêu thực tế (ví dụ recall ≥ 95%).
+an: Độ nhạy của chuông báo cháy: nhạy quá thì kêu khi rán cá, kém nhạy thì cháy thật mới kêu.
+cf: Chọn ngưỡng trên tập test là rò rỉ. 0,5 hiếm khi là ngưỡng tốt nhất khi dữ liệu lệch lớp.
+see: precision, recall, roc-auc, pr-curve
+
+## roc-auc | ROC curve & AUC | Đường ROC và AUC
+aka: ROC, AUC, AUROC, ROC-AUC
+lv: 2
+d: Đường ROC vẽ TPR (recall) theo FPR (FP / (FP + TN)) khi quét mọi ngưỡng. AUC là diện tích dưới đường: 0,5 là đoán bừa, 1,0 là hoàn hảo; bằng xác suất một mẫu dương ngẫu nhiên được chấm điểm cao hơn một mẫu âm ngẫu nhiên. Không phụ thuộc ngưỡng.
+an: Khả năng xếp hạng: đưa mọi người bệnh lên trước mọi người khoẻ được tới đâu.
+cf: Khi lớp dương rất hiếm, ROC-AUC trông đẹp một cách lạc quan vì FPR có mẫu số khổng lồ; dùng [[pr-curve|PR-AUC]].
+ex: from sklearn.metrics import roc_auc_score; roc_auc_score(y, prob)
+see: pr-curve, threshold, recall
+
+## pr-curve | Precision–recall curve | Đường precision–recall
+aka: PR curve, PR-AUC, average precision, AP
+lv: 2
+d: Vẽ precision theo recall khi quét ngưỡng. Diện tích dưới đường (xấp xỉ bằng Average Precision) phản ánh trung thực hiệu năng khi lớp dương hiếm. Mức "đoán bừa" bằng tỉ lệ lớp dương, không phải 0,5.
+an: Đánh đổi giữa "bắt nhiều" và "bắt đúng" khi kéo dần ngưỡng.
+ex: from sklearn.metrics import average_precision_score
+see: roc-auc, map, class-imbalance
+
+## top-k-accuracy | Top-k accuracy | Accuracy top-k
+aka: top-5 accuracy, top-5
+lv: 2
+d: Đúng nếu nhãn thật nằm trong k lớp có xác suất cao nhất. ImageNet hay báo cáo top-1 và top-5. Hợp khi nhiều lớp gần giống nhau (các giống chó).
+an: Được phép đoán năm lần, trúng một lần là tính đúng.
+ex: (logits.topk(5, dim=1).indices == y[:, None]).any(1).float().mean()
+see: accuracy
+
+## mcc | Matthews correlation coefficient | Hệ số tương quan Matthews
+aka: MCC
+lv: 3
+d: Hệ số tương quan giữa nhãn thật và dự đoán, dùng cả bốn ô TP, TN, FP, FN; trong khoảng [−1, 1], 0 là ngẫu nhiên. Được nhiều người coi là một số đơn lẻ đáng tin nhất cho bài toán nhị phân lệch lớp.
+an: Một con số tóm tắt duy nhất mà không thể "ăn gian" bằng cách đoán toàn một lớp.
+ex: from sklearn.metrics import matthews_corrcoef
+see: f1, balanced-accuracy
+
+## calibration | Calibration | Hiệu chuẩn xác suất
+aka: calibrated, ECE, expected calibration error, reliability diagram
+lv: 3
+d: Mô hình hiệu chuẩn tốt nếu trong các dự đoán có độ tin 80%, đúng khoảng 80%. Mạng sâu hiện đại thường **tự tin quá mức**. Đo bằng ECE (sai lệch trung bình giữa độ tin và độ đúng theo từng khoảng) hoặc vẽ reliability diagram. Quan trọng khi dùng xác suất để ra quyết định.
+an: Người dự báo thời tiết nói "70% mưa" thì trong 10 ngày như vậy phải có khoảng 7 ngày mưa thật.
+cf: Accuracy cao không có nghĩa là xác suất đáng tin. [[label-smoothing]], [[mixup]], [[temperature-scaling]] giúp hiệu chuẩn tốt hơn.
+see: temperature-scaling, softmax, ood
+
+## temperature-scaling | Temperature scaling | Hiệu chuẩn bằng nhiệt độ
+lv: 3
+d: Sau khi train, chia logits cho một số T > 0 học trên validation (một tham số duy nhất) để xác suất được hiệu chuẩn tốt hơn. Không đổi argmax, nên accuracy giữ nguyên.
+an: Giảm bớt "giọng chắc nịch" của mô hình mà không đổi câu trả lời.
+see: calibration, temperature
+
+## baseline | Baseline | Mô hình cơ sở
+lv: 1
+d: Phương pháp đơn giản để so sánh: đoán lớp đông nhất, hồi quy logistic trên TF-IDF, CNN nhỏ train từ đầu, mô hình pretrained không fine-tune. Không có baseline thì không biết 85% là tốt hay tệ.
+an: Thời gian đi bộ tới trường; nếu "phương pháp mới" (xe đạp) chậm hơn đi bộ thì có vấn đề.
+cf: Baseline phải được tinh chỉnh **công bằng** (cũng chọn LR, cũng train đủ lâu). Baseline yếu cố ý làm phương pháp của bạn trông đẹp giả tạo.
+see: ablation, sota
+
+## ablation | Ablation study | Nghiên cứu loại bỏ
+aka: ablation
+lv: 2
+d: Lần lượt bỏ (hoặc thay) **từng thành phần** của phương pháp, giữ nguyên mọi thứ khác, để đo mỗi thành phần đóng góp bao nhiêu. Dự án EuroSAT có ablation "tắt augmentation".
+an: Bỏ từng nguyên liệu khỏi công thức để biết thứ nào thật sự làm món ăn ngon.
+cf: Thay đổi hai thứ cùng lúc thì không biết thứ nào gây ra khác biệt. Chênh lệch nhỏ hơn độ dao động giữa các seed thì chưa kết luận được.
+see: baseline, random-seed, mean-std
+
+## benchmark | Benchmark | Bộ đánh giá chuẩn
+aka: benchmarks
+lv: 1
+d: Bộ dữ liệu và cách đánh giá cố định mà cộng đồng dùng để so sánh phương pháp: ImageNet, GLUE, SQuAD, MMLU, VLSP (tiếng Việt)…
+an: Đề thi chung của cả nước để so trình độ các trường.
+cf: Benchmark lâu năm dễ bị "học tủ" (các phương pháp vô tình tối ưu riêng cho nó) và bị [[contamination|nhiễm]] vào dữ liệu train của LLM.
+see: leaderboard, sota, contamination
+
+## leaderboard | Leaderboard | Bảng xếp hạng
+lv: 1
+d: Bảng xếp hạng kết quả trên một benchmark hoặc cuộc thi (Kaggle, Open LLM Leaderboard, Papers with Code).
+an: Bảng tổng sắp huy chương.
+cf: Kaggle có public leaderboard (một phần test) và private leaderboard (phần còn lại, công bố cuối). Chỉnh theo public leaderboard quá nhiều là overfit vào nó, xếp hạng private sẽ tụt ("shake-up").
+see: benchmark, overfitting
+
+## error-analysis | Error analysis | Phân tích lỗi
+lv: 1
+d: Xem tận mắt các mẫu mô hình sai, nhóm chúng theo nguyên nhân (nhãn sai, ảnh mờ, lớp gần giống, thiếu dữ liệu một kiểu…) rồi đếm. Cho biết nên cải thiện gì tiếp theo, thường hiệu quả hơn mò hyperparameter.
+an: Xem lại bài kiểm tra bị trừ điểm để biết mình hay sai dạng nào.
+cf: Xem riêng các mẫu sai mà mô hình **rất tự tin**: thường là nhãn sai, hoặc dấu hiệu [[shortcut-learning]].
+see: confusion-matrix, label-noise, data-centric
+
+## mean-std | Mean ± standard deviation | Trung bình ± độ lệch chuẩn
+aka: mean ± std, standard deviation, variance across seeds
+lv: 1
+d: Chạy cùng cấu hình với vài [[random-seed|seed]] (thường 3–5), báo cáo trung bình và độ lệch chuẩn. Cho biết kết quả ổn định tới đâu và chênh lệch giữa hai cấu hình có đáng kể không.
+an: Đo chiều cao ba lần lấy trung bình, và ghi luôn ba lần lệch nhau bao nhiêu.
+cf: Hai cấu hình cách nhau 0,3 điểm trong khi std mỗi bên 0,5 điểm thì **chưa thể** nói bên nào tốt hơn. Nói rõ std tính trên seed nào, của tập nào.
+ex: f"{np.mean(s):.2f} ± {np.std(s, ddof=1):.2f}"
+see: random-seed, confidence-interval, statistical-significance
+
+## confidence-interval | Confidence interval | Khoảng tin cậy
+aka: CI, bootstrap
+lv: 3
+d: Khoảng giá trị có khả năng chứa giá trị thật của metric (ví dụ 95%). Với tập test N mẫu, có thể ước lượng bằng **bootstrap**: rút lại có hoàn lại N mẫu từ tập test nhiều lần (1000), tính metric mỗi lần, lấy phân vị 2,5% và 97,5%.
+an: "Kết quả bầu cử dự kiến 52%, sai số ±3%."
+cf: Tập test 200 mẫu thì accuracy 90% có khoảng tin cậy rộng tới khoảng ±4 điểm; đừng báo cáo hai chữ số thập phân như thể chính xác tuyệt đối.
+see: mean-std, statistical-significance
+
+## statistical-significance | Statistical significance | Ý nghĩa thống kê
+aka: p-value, McNemar test, paired t-test, significance test
+lv: 3
+d: Kiểm tra xem chênh lệch giữa hai mô hình có thể chỉ do ngẫu nhiên hay không. Trên cùng tập test có thể dùng McNemar (so các mẫu một mô hình đúng, mô hình kia sai) hoặc paired bootstrap; giữa các seed dùng paired t-test.
+an: Đồng xu ra mặt ngửa 6/10 lần chưa đủ để kết luận đồng xu lệch.
+cf: p < 0,05 không có nghĩa chênh lệch **lớn** hay **quan trọng**. Thử nhiều cấu hình rồi chỉ báo cái có p nhỏ là một dạng [[cherry-picking]].
+see: confidence-interval, mean-std
+
+## cherry-picking | Cherry-picking | Chọn kết quả đẹp
+aka: p-hacking, seed hacking
+lv: 2
+d: Chỉ báo cáo kết quả tốt nhất (seed may mắn, ví dụ minh hoạ đẹp, tập con thuận lợi) và giấu phần còn lại. Làm kết quả trông tốt hơn thực tế và không tái lập được.
+an: Chỉ đăng ảnh đẹp nhất trong 200 tấm chụp.
+cf: Cách tránh: chốt trước cách đánh giá, báo cáo trung bình nhiều seed, trình bày cả ví dụ thất bại, nói rõ đã thử bao nhiêu cấu hình.
+see: mean-std, reproducibility
+
+## iou | Intersection over Union | Tỉ lệ giao trên hợp
+aka: IoU, Jaccard index
+lv: 2
+d: Diện tích giao chia diện tích hợp giữa vùng dự đoán và vùng thật (hộp hoặc mặt nạ). Thước đo cơ bản của [[object-detection]] (thường coi là đúng nếu IoU ≥ 0,5) và [[segmentation]] (mIoU).
+an: Hai tấm bìa chồng lên nhau: phần trùng chiếm bao nhiêu trong tổng diện tích chúng phủ.
+see: map, object-detection, dice-loss
+
+## map | Mean average precision | Độ chuẩn xác trung bình
+aka: mAP, mAP@0.5, mAP50-95
+lv: 3
+d: Metric chính của object detection: với mỗi lớp tính Average Precision (diện tích dưới đường PR, xét đúng/sai theo ngưỡng IoU), rồi lấy trung bình các lớp. COCO lấy trung bình thêm trên nhiều ngưỡng IoU từ 0,5 tới 0,95 (mAP50-95).
+an: Điểm tổng kết của việc vừa tìm đúng vật, vừa khoanh đúng chỗ, cho mọi loại vật.
+see: iou, pr-curve, object-detection
+
+## bleu | BLEU | BLEU
+aka: sacreBLEU
+lv: 3
+d: Metric cho dịch máy: đo độ trùng n-gram (1–4 từ) giữa câu sinh ra và câu tham chiếu, có phạt câu quá ngắn. Thang 0–100. Nhanh, rẻ, nhưng không hiểu đồng nghĩa hay diễn đạt khác.
+an: Chấm bản dịch bằng cách đếm có bao nhiêu cụm từ giống bản dịch mẫu.
+cf: BLEU của các bài báo khác nhau chỉ so được nếu dùng cùng tokenization; dùng `sacreBLEU` để có cách tính chuẩn. Với tiếng Việt, cách tách từ ảnh hưởng mạnh tới con số.
+see: rouge, llm-evaluation
+
+## rouge | ROUGE | ROUGE
+aka: ROUGE-L, ROUGE-1, ROUGE-2
+lv: 3
+d: Họ metric cho tóm tắt, thiên về **recall** của n-gram (ROUGE-1, ROUGE-2) hoặc chuỗi con chung dài nhất (ROUGE-L) giữa bản tóm tắt sinh ra và bản tham chiếu.
+an: Bản tóm tắt của bạn nhắc lại được bao nhiêu ý trong bản tóm tắt mẫu.
+see: bleu, llm-evaluation
+
+## exact-match | Exact match | Khớp chính xác
+aka: EM
+lv: 2
+d: Tỉ lệ câu trả lời khớp **hoàn toàn** với đáp án (sau khi chuẩn hoá: viết thường, bỏ dấu câu, bỏ mạo từ). Dùng cho hỏi đáp, trích xuất, và đánh giá LLM với đầu ra có cấu trúc.
+an: Điền đúng từng chữ vào ô đáp án mới được điểm.
+cf: Quá khắt khe với câu trả lời đúng nhưng diễn đạt khác ("Hà Nội" và "thành phố Hà Nội"); thường đi kèm F1 theo token.
+see: llm-evaluation, f1
+
+## grad-cam | Grad-CAM | Grad-CAM
+aka: saliency map, CAM, attribution
+lv: 3
+d: Kỹ thuật giải thích cho CNN: dùng gradient của lớp dự đoán theo feature map của lớp conv cuối để vẽ bản đồ nhiệt "mô hình nhìn vào đâu". Giúp phát hiện [[shortcut-learning]] (mô hình nhìn nền thay vì vật thể).
+an: Vết bút dạ quang trên ảnh chỉ chỗ mô hình dựa vào để quyết định.
+cf: Bản đồ nhiệt là gợi ý, không phải bằng chứng nhân quả chắc chắn; các phương pháp giải thích khác nhau có thể cho kết quả khác nhau.
+see: shortcut-learning, feature-map, error-analysis
+
+## shap | SHAP | SHAP
+aka: Shapley values, feature importance
+lv: 3
+d: Phương pháp giải thích dựa trên giá trị Shapley của lý thuyết trò chơi: mỗi đặc trưng nhận một "phần công" vào dự đoán. Phổ biến cho mô hình dữ liệu bảng (XGBoost); với mạng sâu thì chậm và gần đúng.
+an: Chia tiền thưởng cho từng thành viên theo mức đóng góp thực sự vào thắng lợi của đội.
+see: grad-cam, feature

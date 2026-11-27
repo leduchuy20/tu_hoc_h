@@ -1,0 +1,7 @@
+MLE tối ưu số: 0.7000 | công thức k/n: 0.7
+prior Beta(1,1) -> MAP = 0.700
+prior Beta(2,2) -> MAP = 0.667
+prior Beta(10,10) -> MAP = 0.571
+3/3 ngửa: MLE = 1.0 | MAP với Beta(2,2) = 0.8
+trung bình của phương sai MLE (chia N)      : 3.191
+trung bình của phương sai không chệch (N−1) : 3.988  (thật: 4)

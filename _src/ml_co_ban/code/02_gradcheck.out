@@ -1,0 +1,5 @@
+f(x) = aᵀx              -> a               sai lệch lớn nhất 9.1e-12  OK
+f(x) = xᵀAx             -> (A + Aᵀ)x       sai lệch lớn nhất 8.6e-11  OK
+f(x) = ‖Mx − b‖²        -> 2Mᵀ(Mx − b)     sai lệch lớn nhất 2.1e-10  OK
+f(X) = trace(AX)        -> Aᵀ              sai lệch lớn nhất 3.3e-10  OK
+f(X) = ‖X‖_F²           -> 2X              sai lệch lớn nhất 1.6e-09  OK

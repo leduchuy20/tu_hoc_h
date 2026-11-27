@@ -1,0 +1,9 @@
+# Colab / Kaggle đã có sẵn torch, pillow, numpy, matplotlib (kèm fonttools); chỉ cần cài thêm những gì thiếu.
+torch>=2.3
+pillow>=10
+numpy
+fonttools
+matplotlib
+pyyaml
+pandas
+pytest

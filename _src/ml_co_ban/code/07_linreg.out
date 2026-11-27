@@ -1,0 +1,5 @@
+nghiệm theo công thức: b = 0.3738 | hệ số = 0.0363
+scikit-learn:          b = 0.3738 | hệ số = 0.0363
+hàm mất mát L = (1/2N)‖y − Xw‖² = 0.036
+dự đoán căn 75 m²: 3.1 tỷ
+khớp y = w0 + w1 x + w2 x²: [ 1.01 -2.01  0.78] (thật: 1, -2, 0.8)

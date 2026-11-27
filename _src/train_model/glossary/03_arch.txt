@@ -1,0 +1,289 @@
+# cat: arch | Mạng nơ-ron, CNN & RNN | 🧱
+
+## layer | Layer | Lớp
+aka: layers
+lv: 1
+d: Một khối biến đổi trong mạng: [[linear-layer]], [[convolution]], [[attention]], [[layernorm]]… Mạng là chuỗi (hoặc đồ thị) các lớp. Lớp "ẩn" (hidden layer) là mọi lớp nằm giữa đầu vào và đầu ra.
+an: Một công đoạn trên dây chuyền sản xuất.
+cf: "Layer" trong mạng khác "layer" trong ảnh Photoshop. Khi bài báo nói "mô hình 12 lớp" thường là 12 **khối** (block), mỗi khối gồm nhiều lớp con.
+see: neural-network, linear-layer, activation
+
+## linear-layer | Linear layer | Lớp tuyến tính
+aka: nn.Linear, dense layer, fully connected, FC, Dense
+lv: 1
+d: y = xWᵀ + b. Mỗi đầu ra là tổ hợp tuyến tính của **mọi** đầu vào. Số tham số = in × out + out. Là thành phần chính của [[mlp]], của lớp cuối phân loại, và của Transformer (chiếm phần lớn tham số).
+an: Mỗi giám khảo chấm dựa trên tất cả các tiêu chí, mỗi tiêu chí một hệ số riêng.
+ex:
+    fc = nn.Linear(512, 10)    # 512*10 + 10 = 5.130 tham số
+    y = fc(x)                  # x: [B, 512] -> y: [B, 10]
+see: layer, mlp, parameter-count
+
+## activation | Activation function | Hàm kích hoạt
+aka: activation function, non-linearity, activation
+lv: 1
+d: Hàm phi tuyến áp sau lớp tuyến tính, cho phép mạng biểu diễn quan hệ phức tạp. Phổ biến: [[relu]] (CNN), [[gelu]] và [[silu]] (Transformer), [[sigmoid]] và [[softmax]] ở đầu ra.
+an: Cái van một chiều: tín hiệu chỉ được qua theo kiểu nhất định, nhờ vậy mạch nước mới "uốn" được.
+cf: Không có activation, chồng bao nhiêu lớp tuyến tính cũng chỉ bằng một lớp. Activation ở lớp **cuối** phụ thuộc vào loss: với `CrossEntropyLoss` thì không đặt gì cả.
+see: relu, gelu, sigmoid, softmax
+
+## relu | ReLU | ReLU
+aka: nn.ReLU, rectified linear unit
+lv: 1
+d: ReLU(x) = max(0, x). Rẻ, gradient không bị nén khi x dương nên giảm [[vanishing-gradient]]; là lựa chọn mặc định cho CNN suốt thập kỷ 2010.
+an: Cửa chỉ mở chiều ra: số dương đi qua nguyên vẹn, số âm bị chặn thành 0.
+cf: "Dead ReLU": nếu một nơ-ron luôn nhận đầu vào âm (thường do learning rate quá lớn đẩy bias về âm), gradient của nó bằng 0 mãi mãi và nó "chết". [[leaky-relu]] khắc phục điều này.
+see: leaky-relu, gelu, activation
+
+## leaky-relu | Leaky ReLU | Leaky ReLU
+aka: LeakyReLU, PReLU
+lv: 2
+d: Như ReLU nhưng phần âm có độ dốc nhỏ: f(x) = x nếu x > 0, ngược lại αx (α ≈ 0,01). Gradient không bao giờ bằng 0 hoàn toàn. PReLU học luôn α.
+an: Cửa một chiều nhưng vẫn hở một khe nhỏ.
+see: relu, activation
+
+## gelu | GELU | GELU
+aka: nn.GELU, Gaussian error linear unit
+lv: 2
+d: GELU(x) = x · Φ(x), với Φ là hàm phân phối tích luỹ của chuẩn tắc. Giống ReLU nhưng mượt quanh 0. Dùng trong BERT, GPT-2, ViT.
+an: Cửa ReLU nhưng có bản lề giảm chấn: không đóng sập.
+see: relu, silu, transformer
+
+## silu | SiLU / Swish | SiLU (Swish)
+aka: Swish, SiLU, SwiGLU
+lv: 3
+d: SiLU(x) = x · sigmoid(x). Mượt, không đơn điệu một chút ở vùng âm. EfficientNet dùng SiLU; các LLM như Llama dùng biến thể **SwiGLU** trong khối feed-forward (nhân hai nhánh, một nhánh qua SiLU).
+an: Một ReLU "biết do dự": số âm nhỏ vẫn lọt qua một chút.
+see: gelu, activation, feed-forward
+
+## sigmoid | Sigmoid | Hàm sigmoid
+aka: logistic function, σ
+lv: 1
+d: σ(x) = 1 / (1 + e^(−x)), nén mọi số về (0, 1). Dùng ở đầu ra cho [[binary-classification]] và [[multilabel]], và trong các cổng của [[lstm]].
+an: Núm chỉnh âm lượng có giới hạn: vặn mãi cũng chỉ từ tắt hẳn tới to nhất.
+cf: Dùng sigmoid ở lớp **ẩn** của mạng sâu gây [[vanishing-gradient]] vì đạo hàm tối đa chỉ 0,25. Với loss, dùng `BCEWithLogitsLoss` (đã gộp sigmoid) thay vì sigmoid + `BCELoss` để tránh sai số số học.
+ex: torch.sigmoid(torch.tensor([-4., 0., 4.]))  # ≈ [0.018, 0.5, 0.982]
+see: bce, softmax, tanh
+
+## tanh | Tanh | Hàm tanh
+lv: 2
+d: tanh(x) nén về (−1, 1), đối xứng quanh 0. Hay gặp trong [[rnn]], [[lstm]] và một số đầu ra cần giá trị có dấu.
+an: Sigmoid nhưng cho phép cả "âm" lẫn "dương".
+see: sigmoid, lstm
+
+## softmax | Softmax | Softmax
+aka: nn.Softmax
+lv: 1
+d: Biến vector [[logits]] z thành phân phối xác suất: pᵢ = e^(zᵢ) / Σⱼ e^(zⱼ). Mọi pᵢ > 0 và tổng bằng 1. Phóng đại khác biệt: logit lớn nhất chiếm phần lớn xác suất. Chia logits cho [[temperature]] trước softmax để làm phân phối nhọn hơn hay phẳng hơn.
+an: Chia một chiếc bánh theo "điểm số" của mỗi người, nhưng người điểm cao được phần to vượt trội.
+cf: Đừng đặt softmax trước `CrossEntropyLoss`. Xác suất softmax **không** phải độ tin cậy đã hiệu chuẩn; xem [[calibration]].
+ex: torch.softmax(torch.tensor([2.0, 1.0, 0.1]), dim=-1)  # ≈ [0.66, 0.24, 0.10]
+see: logits, cross-entropy, temperature
+
+## mlp | Multi-layer perceptron | Perceptron nhiều lớp
+aka: MLP, feedforward network
+lv: 1
+d: Mạng gồm các [[linear-layer]] xen kẽ [[activation]]. Mô hình nơ-ron đơn giản nhất; cũng là khối "feed-forward" bên trong mỗi lớp Transformer, và thường là [[classification-head]].
+an: Chồng nhiều tầng giám khảo, tầng sau chấm dựa trên kết quả của tầng trước.
+see: linear-layer, feed-forward, universal-approximation
+
+## universal-approximation | Universal approximation theorem | Định lý xấp xỉ vạn năng
+lv: 3
+d: Một mạng một lớp ẩn với đủ nhiều nơ-ron và activation phi tuyến có thể xấp xỉ bất kỳ hàm liên tục nào trên miền giới hạn với sai số tuỳ ý. Định lý nói về **khả năng biểu diễn**, không nói train được hay cần bao nhiêu dữ liệu.
+an: Ghép đủ nhiều miếng lego nhỏ thì xấp xỉ được mọi hình dạng; nhưng định lý không chỉ cách ghép.
+cf: Trên thực tế, mạng **sâu** thường hiệu quả hơn mạng **rộng** một lớp vì cần ít tham số hơn cho cùng một hàm.
+see: mlp, capacity
+
+## parameter-count | Parameter count | Số tham số
+aka: model size, number of parameters, 7B, 8B
+lv: 1
+d: Tổng số tham số của mô hình, thường viết M (triệu) hoặc B (tỉ): ResNet-18 khoảng 11,7M, BERT-base 110M, Llama-3-8B khoảng 8B. Quyết định bộ nhớ cần cho trọng số: số tham số × số byte mỗi tham số (fp16 = 2 byte, nên 7B ≈ 14 GB).
+an: Số núm vặn trên bàn điều khiển.
+cf: Bộ nhớ khi **train** lớn hơn nhiều so với chỉ lưu trọng số: còn gradient, [[optimizer-state]], [[activation-memory]]. Xem bài VRAM.
+ex: print(f"{sum(p.numel() for p in model.parameters()) / 1e6:.1f}M")
+see: vram, optimizer-state, capacity
+
+## cnn | Convolutional neural network | Mạng nơ-ron tích chập
+aka: CNN, ConvNet, convnet
+lv: 1
+d: Mạng dùng các lớp [[convolution]] để xử lý dữ liệu dạng lưới (ảnh, phổ âm thanh). Nhờ chia sẻ trọng số và tính cục bộ, CNN cần ít tham số và học tốt với ảnh. Cấu trúc thường gặp: nhiều khối conv → [[batchnorm]] → ReLU → [[pooling]], rồi [[global-average-pooling]] và lớp phân loại.
+an: Một đội thanh tra cầm kính lúp quét khắp bức ảnh, mỗi người chuyên tìm một kiểu chi tiết.
+see: convolution, resnet, feature-map, inductive-bias
+
+## convolution | Convolution | Tích chập
+aka: nn.Conv2d, conv, Conv2d
+lv: 1
+d: Trượt một [[kernel]] nhỏ (ví dụ 3×3) qua ảnh, tại mỗi vị trí tính tổng có trọng số của vùng lân cận. Cùng một kernel dùng ở mọi vị trí nên vật thể dịch chỗ vẫn được nhận ra (tính đẳng biến với phép dịch). Số tham số = C_in × C_out × k × k (+ C_out bias), không phụ thuộc kích thước ảnh.
+an: Kéo một con dấu soi chiếu khắp tờ giấy, chỗ nào giống mẫu thì con dấu "sáng" lên.
+cf: Kích thước đầu ra = ⌊(H + 2·padding − kernel) / stride⌋ + 1. Quên tính công thức này là nguyên nhân hàng đầu của lỗi lệch shape khi nối sang lớp Linear.
+ex:
+    conv = nn.Conv2d(3, 32, kernel_size=3, stride=1, padding=1)
+    y = conv(torch.randn(8, 3, 64, 64))   # -> [8, 32, 64, 64]
+see: kernel, stride, conv-padding, feature-map
+
+## kernel | Kernel | Kernel (bộ lọc)
+aka: filter, kernel_size
+lv: 1
+d: Ma trận trọng số nhỏ trượt trên đầu vào trong phép [[convolution]]. Một lớp conv có C_out kernel, mỗi kernel phủ toàn bộ C_in kênh và tạo ra một kênh đầu ra. Kích thước 3×3 là phổ biến nhất.
+an: Một mẫu hoa văn đem đi so khắp tấm vải.
+cf: "Kernel" còn nghĩa khác hẳn: một hàm chạy trên GPU (CUDA kernel), và môi trường chạy Python của Jupyter/Colab ("restart kernel").
+see: convolution, channel
+
+## stride | Stride | Bước trượt
+lv: 2
+d: Số ô kernel nhảy mỗi lần trượt. Stride 2 làm giảm một nửa chiều rộng và chiều cao, một cách thay [[pooling]] để thu nhỏ feature map.
+an: Đọc lướt một trang sách, cứ hai dòng mới đọc một dòng.
+see: convolution, conv-padding, pooling
+
+## conv-padding | Padding (tích chập) | Đệm biên ảnh
+aka: same padding
+lv: 2
+d: Thêm viền (thường là số 0) quanh ảnh trước khi tích chập để giữ nguyên kích thước đầu ra và không bỏ sót pixel ở rìa. Với kernel k lẻ và stride 1, `padding = k // 2` giữ nguyên kích thước ("same").
+an: Dán thêm lề giấy để con dấu đóng được tới tận mép.
+cf: Khác với [[seq-padding]] (đệm chuỗi token cho bằng nhau).
+see: convolution, stride
+
+## feature-map | Feature map | Bản đồ đặc trưng
+aka: activation map
+lv: 2
+d: Đầu ra của một lớp conv: tensor [C, H, W], mỗi kênh cho biết một đặc trưng (cạnh, góc, hoa văn, bộ phận…) xuất hiện mạnh ở đâu trên ảnh. Càng vào sâu, H, W càng nhỏ, C càng lớn, đặc trưng càng trừu tượng.
+an: Một tập bản đồ nhiệt: mỗi tờ tô sáng nơi có "lông", nơi có "mắt", nơi có "bánh xe".
+see: channel, convolution, grad-cam
+
+## channel | Channel | Kênh
+aka: channels
+lv: 1
+d: Chiều "chiều sâu" của tensor ảnh. Ảnh RGB có 3 kênh; sau các lớp conv, số kênh là số bộ lọc (64, 128, 512…). PyTorch xếp kênh **trước** chiều cao, rộng: `[B, C, H, W]` (channels-first).
+an: Các lớp giấy bóng kính màu chồng lên nhau tạo thành bức ảnh.
+cf: NumPy/PIL/TensorFlow thường dùng `[H, W, C]`. Quên `permute(2, 0, 1)` khi tự đọc ảnh là lỗi shape kinh điển; `ToTensor()` đã đổi giúp bạn.
+see: feature-map, tensor-shape
+
+## pooling | Pooling | Gộp
+aka: max pooling, average pooling, MaxPool2d
+lv: 2
+d: Thu nhỏ feature map bằng cách lấy max (max pooling) hoặc trung bình (average pooling) trong từng ô nhỏ, ví dụ 2×2. Giảm tính toán và tăng [[receptive-field]].
+an: Tóm tắt mỗi đoạn văn bằng câu quan trọng nhất (max) hoặc ý trung bình (average).
+see: global-average-pooling, stride, receptive-field
+
+## global-average-pooling | Global average pooling | Gộp trung bình toàn cục
+aka: GAP, AdaptiveAvgPool2d
+lv: 2
+d: Lấy trung bình toàn bộ H×W của mỗi kênh, biến [B, C, H, W] thành [B, C]. Nhờ vậy mạng nhận được ảnh mọi kích thước và giảm mạnh số tham số so với flatten rồi nối Linear. ResNet dùng `AdaptiveAvgPool2d(1)` trước lớp `fc`.
+an: Chấm điểm cả bức tranh cho mỗi tiêu chí bằng điểm trung bình trên toàn khung.
+see: pooling, classification-head, flatten
+
+## flatten | Flatten | Làm phẳng
+aka: nn.Flatten, view, reshape
+lv: 1
+d: Duỗi tensor nhiều chiều thành vector, ví dụ [B, 64, 7, 7] thành [B, 3136], để nối vào lớp Linear. `torch.flatten(x, 1)` giữ nguyên chiều batch.
+an: Trải một xấp giấy thành một dải dài.
+cf: `x.view(-1)` làm phẳng luôn cả chiều batch, gây lỗi lệch shape khó hiểu. Dùng `flatten(x, 1)` hoặc `x.view(x.size(0), -1)`.
+see: tensor-shape, global-average-pooling
+
+## receptive-field | Receptive field | Trường tiếp nhận
+lv: 3
+d: Vùng ảnh đầu vào ảnh hưởng tới một ô trong feature map. Lớp càng sâu thì receptive field càng lớn, nên lớp đầu thấy chi tiết nhỏ, lớp sau thấy cả vật thể.
+an: Người lính gác ở tầng một chỉ thấy con phố trước mặt; người trên tháp cao thấy cả khu.
+see: convolution, pooling, dilated-convolution
+
+## dilated-convolution | Dilated convolution | Tích chập giãn
+aka: atrous convolution
+lv: 3
+d: Kernel được "giãn" ra với các lỗ hổng giữa các phần tử, mở rộng [[receptive-field]] mà không tăng tham số hay giảm độ phân giải. Hay dùng trong phân đoạn ảnh.
+an: Một cái lưới đánh cá mắt thưa: phủ rộng hơn với cùng số nút.
+see: receptive-field, convolution
+
+## depthwise-separable | Depthwise separable convolution | Tích chập tách chiều sâu
+aka: depthwise convolution, MobileNet
+lv: 3
+d: Tách conv thường thành hai bước: depthwise (mỗi kênh một kernel riêng) rồi pointwise (conv 1×1 trộn các kênh). Giảm tham số và FLOPs khoảng 8–9 lần với kernel 3×3. Nền tảng của MobileNet, EfficientNet, ConvNeXt.
+an: Thay vì một thợ làm mọi việc với mọi nguyên liệu cùng lúc, chia hai tổ: tổ một sơ chế từng nguyên liệu riêng, tổ hai trộn chúng lại.
+see: efficientnet, convnext, conv-1x1
+
+## conv-1x1 | 1×1 convolution | Tích chập 1×1
+aka: pointwise convolution, 1x1 conv
+lv: 3
+d: Kernel 1×1 không nhìn hàng xóm mà chỉ trộn các kênh tại cùng một pixel, như một lớp Linear áp lên từng điểm ảnh. Dùng để tăng/giảm số kênh rẻ tiền (lớp "bottleneck" của ResNet-50).
+an: Pha lại màu cho từng điểm ảnh mà không nhìn điểm bên cạnh.
+see: depthwise-separable, resnet
+
+## residual-connection | Residual connection | Kết nối tắt
+aka: skip connection, residual, shortcut
+lv: 2
+d: Cộng đầu vào của một khối vào đầu ra của nó: y = x + F(x). Gradient có "đường cao tốc" đi thẳng về các lớp đầu, nhờ vậy train được mạng hàng trăm lớp. Có mặt trong ResNet, mọi Transformer, U-Net (dạng nối).
+an: Một con đường vòng tránh: nếu khối ở giữa chưa học được gì hữu ích thì tín hiệu vẫn đi qua nguyên vẹn.
+cf: Với y = x + F(x), khối chỉ cần học **phần chênh lệch** F(x) so với đầu vào, dễ hơn học toàn bộ hàm.
+ex:
+    class Block(nn.Module):
+        def forward(self, x):
+            return x + self.f(x)     # f: conv-bn-relu-conv-bn
+see: resnet, vanishing-gradient, transformer
+
+## resnet | ResNet | ResNet
+aka: ResNet-18, ResNet-50, resnet18, resnet50
+lv: 1
+d: Họ CNN dùng [[residual-connection]] (He và cộng sự, 2015), thắng ImageNet 2015. ResNet-18 (≈11,7M tham số) và ResNet-50 (≈25,6M) vẫn là [[backbone]] mặc định, đáng tin để bắt đầu mọi bài phân loại ảnh và làm [[baseline]].
+an: Chiếc Toyota Corolla của thị giác máy tính: không hào nhoáng nhưng bền, ai cũng biết sửa.
+ex:
+    from torchvision.models import resnet18, ResNet18_Weights
+    m = resnet18(weights=ResNet18_Weights.DEFAULT)
+    m.fc = nn.Linear(m.fc.in_features, num_classes)
+see: residual-connection, backbone, transfer-learning
+
+## efficientnet | EfficientNet | EfficientNet
+aka: efficientnet_b0
+lv: 2
+d: Họ CNN (Tan và Le, 2019) được tìm bằng [[nas]] rồi phóng to đồng thời độ sâu, độ rộng và độ phân giải theo một hệ số ("compound scaling"). Đạt accuracy cao với ít tham số (B0 ≈ 5,3M).
+an: Phóng to một chiếc xe đúng tỉ lệ: dài, rộng, cao cùng tăng, thay vì chỉ kéo dài thân xe.
+cf: Ít tham số không có nghĩa là train nhanh hơn trên GPU: EfficientNet dùng depthwise conv nên tốn bộ nhớ activation và thường chậm hơn ResNet cùng accuracy.
+see: depthwise-separable, resnet, convnext
+
+## convnext | ConvNeXt | ConvNeXt
+aka: convnext_tiny
+lv: 3
+d: CNN "hiện đại hoá" (Liu và cộng sự, 2022) theo các lựa chọn thiết kế của Transformer: kernel 7×7 depthwise, LayerNorm, GELU, ít lớp chuẩn hoá hơn. Cạnh tranh ngang ngửa ViT trên ImageNet.
+an: Một ngôi nhà cổ được cải tạo với nội thất hiện đại.
+see: resnet, vit, depthwise-separable
+
+## backbone | Backbone | Xương sống
+aka: body, trunk
+lv: 1
+d: Phần chính của mô hình chuyên trích xuất đặc trưng, thường là mô hình [[pretrained]] (ResNet, ViT, BERT). Gắn thêm [[classification-head]] (hoặc đầu khác) lên trên để làm bài toán của bạn.
+an: Động cơ và khung xe; còn head là thùng hàng thay đổi theo mục đích (xe tải, xe khách).
+cf: Khi fine-tune, backbone thường cần [[learning-rate]] **nhỏ hơn** head (đã học tốt rồi, chỉ chỉnh nhẹ); xem [[discriminative-lr]].
+see: classification-head, feature-extraction, freezing
+
+## classification-head | Classification head | Đầu phân loại
+aka: head, classifier
+lv: 1
+d: Một hoặc vài lớp nhỏ (thường chỉ một `nn.Linear`) đặt trên backbone, biến đặc trưng thành [[logits]] cho C lớp của bài toán. Khi fine-tune, head mới được khởi tạo ngẫu nhiên.
+an: Tấm biển chỉ đường cuối cùng biến kiến thức chung thành câu trả lời cụ thể.
+cf: Thay head mà quên đổi số lớp (vẫn 1000 lớp ImageNet) vẫn chạy được với `CrossEntropyLoss` nếu nhãn < 1000, nên lỗi này rất khó phát hiện.
+see: backbone, linear-probe, logits
+
+## rnn | Recurrent neural network | Mạng nơ-ron hồi quy
+aka: RNN, recurrent
+lv: 2
+d: Mạng xử lý chuỗi từng bước, giữ một **trạng thái ẩn** hₜ = f(hₜ₋₁, xₜ) truyền từ bước trước sang bước sau. Từng là chuẩn cho văn bản, giọng nói trước khi có Transformer.
+an: Đọc truyện từng chữ và ghi nhớ tóm tắt trong đầu, chữ sau cập nhật trí nhớ.
+cf: RNN thuần khó nhớ phụ thuộc xa vì [[vanishing-gradient]] khi lan ngược qua nhiều bước, và không song song hoá theo thời gian được nên train chậm. [[lstm]], [[gru]] và rồi [[transformer]] ra đời để khắc phục.
+see: lstm, gru, transformer
+
+## lstm | LSTM | LSTM (bộ nhớ dài-ngắn hạn)
+aka: long short-term memory, nn.LSTM
+lv: 2
+d: Biến thể RNN (Hochreiter và Schmidhuber, 1997) có "ô nhớ" và ba cổng (quên, vào, ra) dùng sigmoid để quyết định giữ, thêm hay xuất thông tin. Nhớ phụ thuộc xa tốt hơn RNN thường.
+an: Một cuốn sổ tay có người thư ký quyết định xoá dòng nào, ghi thêm dòng nào, đọc dòng nào.
+see: rnn, gru, sigmoid
+
+## gru | GRU | GRU
+aka: gated recurrent unit
+lv: 3
+d: Phiên bản gọn hơn của LSTM với hai cổng (cập nhật, đặt lại), không có ô nhớ riêng. Ít tham số hơn, chất lượng thường tương đương.
+an: Thư ký kiêm luôn việc của hai người, bớt một ngăn kéo.
+see: lstm, rnn
+
+## bottleneck | Bottleneck | Nút cổ chai
+lv: 3
+d: (1) Lớp/khối có ít chiều hơn trước và sau nó, buộc mô hình nén thông tin (khối bottleneck của ResNet-50, tầng giữa của [[autoencoder]]). (2) Theo nghĩa hiệu năng: khâu chậm nhất quyết định tốc độ cả hệ thống, ví dụ [[dataloader-bottleneck|DataLoader làm GPU chờ]].
+an: Cổ chai: mọi thứ phải chen qua chỗ hẹp.
+see: autoencoder, dataloader-bottleneck, conv-1x1

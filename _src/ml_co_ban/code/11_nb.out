@@ -1,0 +1,4 @@
+sklearn dự đoán: [1, 0] | xác suất lớp 1: [0.976, 0.007]
+lớp 0: log p(c) + Σ log p(từ|c) = -24.274
+lớp 1: log p(c) + Σ log p(từ|c) = -20.572
+Gaussian NB trên iris, 5-fold accuracy: 0.953

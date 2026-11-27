@@ -1,0 +1,44 @@
+icon: 🧭
+t: Các khái niệm cơ bản
+s: Nhiệm vụ T, phép đánh giá P, kinh nghiệm E; hàm mất mát và tham số
+pg: 64-70
+secs: Mục 5.1 (các loại nhiệm vụ: phân loại, hồi quy, dịch máy, phân cụm, hoàn thiện dữ liệu), 5.2 (phép đánh giá), 5.3 (kinh nghiệm: có giám sát, không giám sát, bán giám sát, học tăng cường), 5.4 (hàm mất mát và tham số mô hình).
+fx: Định nghĩa của Mitchell | Chương trình học từ kinh nghiệm E với nhiệm vụ T nếu hiệu năng đo bằng P tăng lên nhờ E
+fx: Huấn luyện mô hình | θ* = argmin<sub>θ</sub> L(θ), L đo mức sai trên dữ liệu huấn luyện
+q: Trong định nghĩa “học từ kinh nghiệm E, với nhiệm vụ T, đo bằng P”, độ chính xác (accuracy) trên tập kiểm tra là thành phần nào? || T || *P || E || Không thuộc thành phần nào || P là phép đánh giá hiệu năng.
+q: Gom các bài báo theo chủ đề khi không có nhãn chủ đề là loại học nào? || Học có giám sát || *Học không giám sát (phân cụm) || Học tăng cường || Hồi quy || Không có nhãn để học theo, chỉ dựa vào sự giống nhau giữa các điểm.
+q: Dự đoán nhiệt độ ngày mai (một số thực) là bài toán gì? || Phân loại || *Hồi quy || Phân cụm || Hoàn thiện dữ liệu || Đầu ra liên tục là hồi quy; đầu ra là một trong các lớp mới là phân loại.
+q: Tham số mô hình khác siêu tham số (hyperparameter) ở chỗ nào? || Không khác || *Tham số được học từ dữ liệu bằng cách tối ưu hàm mất mát; siêu tham số do người làm chọn trước || Siêu tham số luôn lớn hơn || Tham số chỉ có ở mạng nơ-ron || Ví dụ: trọng số w là tham số; K trong KNN, λ của regularization là siêu tham số.
+q: Một chương trình chơi cờ học bằng cách tự chơi và nhận thắng/thua là kiểu học nào? || Có giám sát || Không giám sát || *Học tăng cường || Bán giám sát || Không có đáp án cho từng nước đi, chỉ có phần thưởng sau cùng.
+---
+<p class="lead">Chương 5 đặt khung cho cả cuốn sách: một bài toán machine learning gồm <b>nhiệm vụ</b> cần làm, <b>cách đo</b> làm tốt tới đâu, và <b>dữ liệu</b> dùng để học. Sau đó mọi thuật toán đều quy về chọn mô hình có tham số và tối ưu một hàm mất mát.</p>
+<h3>1. T, P, E</h3>
+<p>Định nghĩa kinh điển (Tom Mitchell, 1997): một chương trình được gọi là học từ kinh nghiệm E đối với nhiệm vụ T, nếu hiệu năng của nó trên T (đo bằng P) cải thiện nhờ E. Ba câu hỏi nên trả lời trước khi bắt tay vào bất kỳ dự án nào:</p>
+<table class="tbl">
+<tr><th></th><th>Câu hỏi</th><th>Ví dụ: lọc thư rác</th></tr>
+<tr><td><b>T</b> nhiệm vụ</td><td>Mô hình nhận gì, trả gì?</td><td>Nhận một email, trả “spam” hoặc “không”</td></tr>
+<tr><td><b>P</b> đánh giá</td><td>Đo tốt tới đâu, trên dữ liệu nào?</td><td>Tỉ lệ bắt đúng spam, tỉ lệ thư thật bị chặn nhầm, trên tập kiểm tra</td></tr>
+<tr><td><b>E</b> kinh nghiệm</td><td>Học từ dữ liệu gì?</td><td>Hàng nghìn email đã được người dùng đánh dấu</td></tr>
+</table>
+<h3>2. Các loại nhiệm vụ</h3>
+<ul>
+<li><b>Phân loại</b> (classification): đầu ra là một trong C lớp.</li>
+<li><b>Hồi quy</b> (regression): đầu ra là số thực.</li>
+<li><b>Dịch máy</b>: chuỗi sang chuỗi.</li>
+<li><b>Phân cụm</b> (clustering): gom dữ liệu thành nhóm mà không có nhãn.</li>
+<li><b>Hoàn thiện dữ liệu</b> (completion): điền phần còn thiếu, ví dụ ô trống trong bảng đánh giá phim.</li>
+</ul>
+<div class="wg" data-wg="tasktype"></div>
+<h3>3. Các kiểu kinh nghiệm</h3>
+<ul>
+<li><b>Có giám sát</b>: mỗi điểm dữ liệu có nhãn (đáp án). Phần lớn sách thuộc loại này.</li>
+<li><b>Không giám sát</b>: chỉ có dữ liệu, tìm cấu trúc (K-means, PCA).</li>
+<li><b>Bán giám sát</b>: ít dữ liệu có nhãn, nhiều dữ liệu không nhãn.</li>
+<li><b>Học tăng cường</b>: tác tử thử hành động và nhận phần thưởng (chơi cờ, robot).</li>
+</ul>
+<h3>4. Hàm mất mát và tham số</h3>
+<p>Hầu hết thuật toán trong sách theo cùng một khuôn: chọn một <b>mô hình</b> có <b>tham số</b> θ, viết một <b>hàm mất mát</b> L(θ) đo mô hình sai bao nhiêu trên dữ liệu huấn luyện, rồi tìm θ làm L nhỏ nhất. Những thứ ta phải chọn trước, không học từ dữ liệu (số láng giềng K, hệ số regularization λ, learning rate…) gọi là <b>siêu tham số</b>.</p>
+<p>scikit-learn hiện thực hoá khuôn này bằng một giao diện chung cho mọi mô hình: tạo đối tượng (chọn siêu tham số), gọi <code>fit</code> (tối ưu tham số), rồi <code>predict</code>:</p>
+<pre class="code">{{CODE:05_api.py}}</pre>
+<pre class="code out">{{OUT:05_api.py}}</pre>
+<p class="now"><b>Lưu ý:</b> accuracy 1,0 trên iris là vì bộ dữ liệu này rất dễ và tập test chỉ có 45 mẫu, không có nghĩa mô hình hoàn hảo. Bài 8 bàn kỹ về việc đánh giá trên dữ liệu chưa thấy.</p>

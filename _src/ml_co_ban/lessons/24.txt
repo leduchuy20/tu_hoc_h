@@ -1,0 +1,29 @@
+icon: 🥖
+t: Bài toán tối ưu lồi
+s: Phát biểu bài toán tối ưu, và các dạng đặc biệt: linear programming, quadratic programming, geometric programming
+pg: 299-316
+secs: Mục 24.1–24.7: ví dụ (nhà xuất bản, canh tác, đóng thùng), khái niệm cơ bản (miền khả thi, nghiệm tối ưu và tối ưu địa phương), bài toán tối ưu lồi và điều kiện tối ưu, LP (dạng tổng quát, dạng tiêu chuẩn, minh hoạ hình học), QP, GP, giới thiệu CVXOPT.
+fx: Dạng chuẩn | min f₀(x) s.t. f<sub>i</sub>(x) ≤ 0 (i = 1..m), h<sub>j</sub>(x) = 0 (j = 1..p)
+fx: Bài toán lồi | f₀, f<sub>i</sub> lồi và h<sub>j</sub> affine (h<sub>j</sub>(x) = a<sub>j</sub>ᵀx − b<sub>j</sub>)
+fx: Linear programming | min cᵀx s.t. Gx ⪯ h, Ax = b
+fx: Quadratic programming | min ½xᵀPx + qᵀx s.t. Gx ⪯ h, Ax = b, với P ⪰ 0
+fx: Điều kiện tối ưu (f₀ khả vi, bài toán lồi) | ∇f₀(x*)ᵀ(x − x*) ≥ 0 với mọi x khả thi
+q: Trong bài toán tối ưu lồi, cực tiểu địa phương có tính chất gì? || Có thể tệ hơn cực tiểu toàn cục || *Luôn là cực tiểu toàn cục || Không tồn tại || Luôn nằm ở biên || Đây là lý do bài toán lồi được coi là “dễ”.
+q: Nghiệm của một bài toán LP (nếu có và hữu hạn) luôn đạt được ở đâu? || Ở tâm miền khả thi || *Ở một đỉnh của miền khả thi (có thể cả một cạnh nếu hàm mục tiêu song song với cạnh đó) || Ở gốc toạ độ || Ở bất kỳ điểm nào || Đường đồng mức của hàm tuyến tính là đường thẳng; đẩy nó ra xa nhất sẽ chạm đỉnh.
+q: Ràng buộc đẳng thức trong bài toán lồi phải có dạng gì? || Bậc hai || *Affine (tuyến tính cộng hằng số) || Bất kỳ hàm lồi nào || Không được có đẳng thức || Tập {x : h(x) = 0} với h lồi nhưng không affine thường không lồi.
+q: QP min ½xᵀPx + qᵀx là bài toán lồi khi nào? || Khi P khả nghịch || *Khi P nửa xác định dương || Khi q = 0 || Luôn luôn || Hàm bậc hai lồi khi Hessian P ⪰ 0.
+q: Tìm điểm gần p nhất trong một đa giác thuộc loại bài toán nào? || LP || *QP (hàm mục tiêu ‖x − p‖² bậc hai, ràng buộc tuyến tính) || GP || Không lồi || Code mẫu chiếu điểm (2; 0,5) lên hình vuông đơn vị.
+---
+<p class="lead">Rất nhiều bài toán ML, từ linear regression tới SVM, là trường hợp riêng của <b>bài toán tối ưu lồi</b>. Biết nhận dạng chúng thì có thể giao cho một bộ giải (solver) có sẵn.</p>
+<h3>1. Phát biểu</h3>
+<p>Một bài toán tối ưu gồm biến tối ưu x, hàm mục tiêu f₀, các ràng buộc bất đẳng thức f<sub>i</sub>(x) ≤ 0 và đẳng thức h<sub>j</sub>(x) = 0. Tập các x thoả mọi ràng buộc là <b>miền khả thi</b>; giá trị tối ưu p* là infimum của f₀ trên miền đó. Bài toán là <b>lồi</b> khi f₀ và các f<sub>i</sub> lồi, các h<sub>j</sub> affine: khi đó miền khả thi lồi, và mọi cực tiểu địa phương là toàn cục.</p>
+<h3>2. Linear programming</h3>
+<p>Hàm mục tiêu và mọi ràng buộc đều tuyến tính. Sách mở đầu bằng các bài toán kiểu “nhà xuất bản” và “canh tác”: phân bổ nguồn lực có hạn để lãi nhiều nhất. Đây là một ví dụ cùng kiểu:</p>
+<div class="wg" data-wg="lp2d"></div>
+<h3>3. Quadratic programming và geometric programming</h3>
+<ul><li><b>QP</b>: hàm mục tiêu bậc hai lồi, ràng buộc tuyến tính. Ví dụ: chiếu một điểm lên một đa diện, và quan trọng nhất là SVM (Bài 26–27).</li><li><b>GP</b>: hàm mục tiêu và ràng buộc là posynomial (tổng các đơn thức với hệ số dương, số mũ thực). Không lồi ở dạng gốc, nhưng đổi biến x = eʸ và lấy log thì thành bài toán lồi. Sách dùng ví dụ thiết kế hộp chứa (bài toán đóng thùng).</li></ul>
+<h3>4. Code</h3>
+<p>Sách dùng thư viện CVXOPT. Ở đây dùng <code>scipy.optimize</code> (có sẵn cùng NumPy, dễ cài hơn): <code>linprog</code> cho LP, <code>minimize</code> với phương pháp SLSQP cho QP nhỏ. Với bài toán lớn, nên dùng bộ giải chuyên dụng (CVXOPT, cvxpy, OSQP…).</p>
+<pre class="code">{{CODE:24_lp_qp.py}}</pre>
+<pre class="code out">{{OUT:24_lp_qp.py}}</pre>
+<p>linprog tìm đúng đỉnh (6, 4) với lãi 38, khớp với việc thử lần lượt các đỉnh. Lưu ý linprog luôn tìm <b>min</b>, nên muốn max thì đổi dấu hàm mục tiêu.</p>

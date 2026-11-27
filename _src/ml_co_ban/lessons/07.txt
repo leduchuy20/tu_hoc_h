@@ -1,0 +1,33 @@
+icon: 📈
+t: Linear regression
+s: Mô hình đầu tiên: hàm mất mát bình phương, nghiệm đóng, bias trick
+pg: 83-90
+secs: Mục 7.1–7.4: mô hình, sai số dự đoán và hàm mất mát, nghiệm (phương trình chuẩn, giả nghịch đảo), bias trick, ví dụ Python và scikit-learn, hạn chế, ridge regression.
+fx: Mô hình (bias trick) | ŷ = x̄<sup>T</sup>w, với x̄ = [1, x<sub>1</sub>, …, x<sub>d</sub>]<sup>T</sup>
+fx: Hàm mất mát | L(w) = (1/2N)‖y − X̄w‖₂²
+fx: Gradient | ∇L = (1/N)X̄<sup>T</sup>(X̄w − y)
+fx: Nghiệm đóng | w = (X̄<sup>T</sup>X̄)<sup>†</sup>X̄<sup>T</sup>y  († là giả nghịch đảo)
+fx: Ridge regression | L(w) = (1/2N)‖y − X̄w‖² + λ‖w‖² → w = (X̄<sup>T</sup>X̄ + 2Nλ I)<sup>−1</sup>X̄<sup>T</sup>y
+q: “Bias trick” trong linear regression là gì? || Bỏ hệ số chặn || *Thêm một đặc trưng luôn bằng 1 để gộp hệ số chặn b vào vector w || Nhân dữ liệu với 2 || Chuẩn hoá y || Khi đó ŷ = x̄ᵀw gọn hơn, không cần viết riêng b.
+q: Nghiệm của linear regression thoả phương trình nào? || Xw = 0 || *XᵀXw = Xᵀy || Xᵀw = y || w = Xy || Cho gradient (1/N)Xᵀ(Xw − y) bằng 0 ta được phương trình chuẩn.
+q: Khi XᵀX không khả nghịch (ví dụ có hai đặc trưng trùng nhau) thì sao? || Bài toán vô nghiệm || *Vẫn có nghiệm; dùng giả nghịch đảo (pseudo-inverse) hoặc thêm regularization (ridge) || Phải bỏ bớt dữ liệu || Phải dùng KNN || Ridge thêm λI làm ma trận luôn khả nghịch.
+q: Vì sao linear regression nhạy với điểm ngoại lai? || Vì mô hình phi tuyến || *Vì sai số bị bình phương, một điểm xa đóng góp rất lớn vào hàm mất mát || Vì dùng giả nghịch đảo || Vì không có bias || Huber loss hoặc trị tuyệt đối ít nhạy hơn.
+q: Muốn khớp quan hệ y ≈ a + bx + cx² bằng linear regression thì làm thế nào? || Không thể || *Tạo đặc trưng [1, x, x²] rồi chạy linear regression như bình thường || Dùng log(x) || Dùng phân cụm || “Tuyến tính” là tuyến tính theo tham số w, không nhất thiết theo x.
+---
+<p class="lead">Linear regression là mô hình đơn giản nhất nhưng chứa đủ mọi thành phần sẽ gặp lại suốt cuốn sách: mô hình có tham số, hàm mất mát, đạo hàm, nghiệm tối ưu và đánh giá. Hiểu kỹ bài này thì các bài sau nhẹ hơn nhiều.</p>
+<h3>1. Mô hình</h3>
+<p>Dự đoán đầu ra là tổ hợp tuyến tính của các đặc trưng: ŷ = w₀ + w₁x₁ + … + w<sub>d</sub>x<sub>d</sub>. Thêm một đặc trưng hằng bằng 1 vào đầu mỗi vector (<b>bias trick</b>) để viết gọn ŷ = x̄<sup>T</sup>w. Trong không gian một chiều đó là một đường thẳng, hai chiều là mặt phẳng, nhiều chiều là siêu phẳng.</p>
+<h3>2. Hàm mất mát bình phương</h3>
+<p>Muốn sai số y − ŷ nhỏ trên mọi điểm. Lấy bình phương (để bỏ dấu và dễ đạo hàm) rồi lấy trung bình: L(w) = (1/2N)Σ(y<sub>i</sub> − x̄<sub>i</sub><sup>T</sup>w)². Hệ số ½ chỉ để đạo hàm gọn hơn. Kéo các điểm bên dưới: đường thẳng luôn là đường có tổng bình phương các đoạn nét đứt nhỏ nhất.</p>
+<div class="wg" data-wg="linreg"></div>
+<h3>3. Nghiệm đóng</h3>
+<p>L là hàm bậc hai lồi theo w, nên chỉ cần cho gradient bằng 0: X̄<sup>T</sup>X̄w = X̄<sup>T</sup>y (phương trình chuẩn). Nếu X̄<sup>T</sup>X̄ khả nghịch, w = (X̄<sup>T</sup>X̄)<sup>−1</sup>X̄<sup>T</sup>y; nếu không, dùng giả nghịch đảo để vẫn có nghiệm. Với dữ liệu lớn, tính nghịch đảo tốn kém nên người ta dùng gradient descent (Bài 12).</p>
+<pre class="code">{{CODE:07_linreg.py}}</pre>
+<pre class="code out">{{OUT:07_linreg.py}}</pre>
+<h3>4. Hạn chế và mở rộng</h3>
+<ul>
+<li><b>Nhạy với điểm ngoại lai</b>, vì sai số bị bình phương. Cần làm sạch dữ liệu hoặc dùng hàm mất mát khác.</li>
+<li><b>Chỉ tuyến tính theo tham số</b>: muốn quan hệ cong thì tự tạo đặc trưng phi tuyến (x², log x…), như dòng cuối của code.</li>
+<li><b>Ridge regression</b> thêm λ‖w‖² vào hàm mất mát: nghiệm luôn tồn tại, trọng số nhỏ hơn và ít overfit hơn (Bài 8). Đó cũng là MAP với prior Gauss (Bài 4).</li>
+</ul>
+<p class="now"><b>Ghi chú:</b> sách đặt ½ hoặc 1/2N trong hàm mất mát; scikit-learn <code>Ridge</code> lại dùng ‖y − Xw‖² + α‖w‖² (không chia N). Các cách viết khác nhau chỉ đổi tỉ lệ của λ, cần để ý khi so số giữa sách và thư viện.</p>

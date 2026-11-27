@@ -1,0 +1,31 @@
+icon: ✉️
+t: Naive Bayes classifier
+s: Dùng định lý Bayes với một giả thiết “ngây thơ” để phân loại văn bản rất nhanh
+pg: 127-137
+secs: Mục 11.1–11.4: mô hình Naive Bayes, ba biến thể Gaussian / multinomial / Bernoulli, ví dụ “Bắc hay Nam”, scikit-learn, lọc thư rác.
+fx: Quy tắc phân loại | ŷ = argmax<sub>c</sub> p(c) · Π<sub>i</sub> p(x<sub>i</sub> | c)
+fx: Tính trong log để tránh underflow | ŷ = argmax<sub>c</sub> [log p(c) + Σ<sub>i</sub> log p(x<sub>i</sub> | c)]
+fx: Multinomial NB với làm trơn Laplace | p(từ w | c) = (N<sub>c,w</sub> + α) / (N<sub>c</sub> + α·d), d là kích thước từ điển
+q: Giả thiết “naive” của Naive Bayes là gì? || Các lớp có xác suất bằng nhau || *Khi đã biết lớp, các đặc trưng độc lập với nhau || Dữ liệu có phân phối chuẩn || Không có nhiễu || Nhờ đó p(x | c) tách thành tích các p(xᵢ | c).
+q: Vì sao cộng α (Laplace smoothing) vào số đếm? || Để mô hình chạy nhanh hơn || *Để một từ chưa từng gặp trong một lớp không làm p(x | c) bằng 0 || Để tăng accuracy trên tập train || Để chuẩn hoá đặc trưng || Một thừa số 0 sẽ xoá sạch mọi bằng chứng khác.
+q: Đặc trưng là số lần mỗi từ xuất hiện trong văn bản. Nên dùng biến thể nào? || Gaussian NB || *Multinomial NB || Bernoulli NB || KNN || Bernoulli hợp với đặc trưng nhị phân (có/không xuất hiện); Gaussian hợp với đặc trưng liên tục.
+q: Vì sao nên cộng log xác suất thay vì nhân xác suất? || Vì log nhanh hơn phép nhân || *Vì tích nhiều số nhỏ có thể bị làm tròn về 0 (underflow); log biến tích thành tổng mà không đổi argmax || Vì xác suất có thể âm || Vì sách yêu cầu vậy || log là hàm đồng biến nên lớp có điểm lớn nhất vẫn giữ nguyên.
+q: Điểm mạnh nổi bật của Naive Bayes là gì? || Luôn chính xác nhất || *Huấn luyện và dự đoán rất nhanh, cần ít dữ liệu, hoạt động tốt với văn bản || Mô hình hoá được mọi tương quan giữa đặc trưng || Không cần dữ liệu train || Huấn luyện chỉ là đếm.
+---
+<p class="lead">Naive Bayes đưa định lý Bayes (Bài 3) vào thực tế: để phân loại, so sánh p(c | x) ∝ p(c)·p(x | c) giữa các lớp. Phần khó là p(x | c) khi x có hàng nghìn chiều, và giả thiết “ngây thơ” giải quyết đúng chỗ đó.</p>
+<h3>1. Mô hình</h3>
+<p>Giả sử các đặc trưng độc lập có điều kiện khi biết lớp. Khi đó p(x | c) = Π p(x<sub>i</sub> | c) và mỗi thừa số chỉ là phân phối một chiều, ước lượng bằng đếm (MLE, Bài 4). Giả thiết này gần như không bao giờ đúng (từ “giảm” và “giá” rõ ràng hay đi cùng nhau), nhưng để <b>xếp hạng</b> các lớp thì nó thường vẫn đủ tốt.</p>
+<p>Ba biến thể khác nhau ở cách mô hình hoá p(x<sub>i</sub> | c):</p>
+<ul>
+<li><b>Gaussian NB</b>: đặc trưng liên tục, mỗi đặc trưng trong mỗi lớp là một phân phối chuẩn (trung bình và phương sai riêng).</li>
+<li><b>Multinomial NB</b>: đặc trưng là số đếm (bag-of-words, Bài 6).</li>
+<li><b>Bernoulli NB</b>: đặc trưng nhị phân; khác multinomial ở chỗ việc một từ <b>không</b> xuất hiện cũng được tính.</li>
+</ul>
+<h3>2. Thử với tin nhắn</h3>
+<p>Gõ một tin nhắn bất kỳ. Bảng cho xác suất mỗi từ theo từng lớp; cột cuối là log tỉ số, dương nghĩa là từ đó nghiêng về “quảng cáo”. Đặt α = 0 để thấy vì sao cần làm trơn:</p>
+<div class="wg" data-wg="nbtext"></div>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:11_nb.py}}</pre>
+<pre class="code out">{{OUT:11_nb.py}}</pre>
+<p>Hai dòng giữa là phép tính tay cho câu “hôm nay giảm giá miễn phí”: lớp quảng cáo có điểm log lớn hơn (−20,57 so với −24,27), khớp với dự đoán của scikit-learn. Lưu ý code chỉ có 8 tin nhắn train, còn widget có thêm 2 tin nữa, nên con số không trùng hệt.</p>
+<p class="now"><b>Ngày nay:</b> Naive Bayes vẫn là baseline nhanh và mạnh cho phân loại văn bản ngắn. Nếu một mô hình phức tạp không thắng nổi Naive Bayes, đó là dấu hiệu cần xem lại dữ liệu.</p>

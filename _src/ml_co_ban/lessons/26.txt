@@ -1,0 +1,27 @@
+icon: 🛣️
+t: Support vector machine
+s: Trong vô số đường phân chia, chọn đường có lề rộng nhất, và giải bằng bài toán đối ngẫu
+pg: 328-338
+secs: Mục 26.1–26.5: khoảng cách từ điểm tới siêu phẳng, bài toán lề lớn nhất, xây dựng bài toán tối ưu (QP), bài toán đối ngẫu (Slater, Lagrangian, hàm đối ngẫu, KKT), tìm nghiệm theo công thức và bằng thư viện.
+fx: Khoảng cách từ x tới siêu phẳng wᵀx + b = 0 | |wᵀx + b| / ‖w‖₂
+fx: Bài toán gốc (hard-margin) | min<sub>w,b</sub> ½‖w‖₂² s.t. y<sub>n</sub>(wᵀx<sub>n</sub> + b) ≥ 1 ∀n
+fx: Bài toán đối ngẫu | max<sub>λ</sub> Σλ<sub>n</sub> − ½ Σ<sub>n,m</sub> λ<sub>n</sub>λ<sub>m</sub>y<sub>n</sub>y<sub>m</sub>x<sub>n</sub>ᵀx<sub>m</sub> s.t. λ ⪰ 0, Σλ<sub>n</sub>y<sub>n</sub> = 0
+fx: Khôi phục nghiệm | w = Σ λ<sub>n</sub>y<sub>n</sub>x<sub>n</sub>; b = y<sub>n</sub> − wᵀx<sub>n</sub> với n là support vector (λ<sub>n</sub> &gt; 0)
+q: SVM chọn đường phân chia nào trong số các đường tách được dữ liệu? || Đường đầu tiên tìm được || *Đường có khoảng cách tới điểm gần nhất của mỗi lớp (lề) lớn nhất || Đường đi qua gốc toạ độ || Đường song song trục x || Lề lớn thường tổng quát tốt hơn cho dữ liệu mới.
+q: Vì sao tối đa lề tương đương với tối thiểu ½‖w‖²? || Do quy ước || *Sau khi chuẩn hoá để điểm gần nhất có y(wᵀx + b) = 1, lề bằng 1/‖w‖ || Vì w luôn có độ dài 1 || Vì b = 0 || Cực tiểu ‖w‖² cho bài toán QP lồi, khả vi.
+q: Support vector là gì? || Mọi điểm dữ liệu || *Các điểm có λ > 0, nằm đúng trên mép lề; chỉ chúng quyết định nghiệm || Các điểm bị phân loại sai || Các điểm xa đường biên nhất || Theo complementary slackness, điểm nằm ngoài lề có λ = 0.
+q: Trong bài toán đối ngẫu, dữ liệu xuất hiện dưới dạng nào? || Từng toạ độ riêng lẻ || *Chỉ qua tích vô hướng xₙᵀxₘ giữa các cặp điểm || Qua khoảng cách Euclid || Qua nhãn y mà thôi || Đây là chìa khoá để dùng kernel ở Bài 28.
+q: Hard-margin SVM gặp vấn đề gì khi dữ liệu không tách được tuyến tính? || Chạy chậm hơn || *Bài toán vô nghiệm (miền khả thi rỗng) || Cho lề âm || Tự động chuyển sang kernel || Cần soft-margin để cho phép vi phạm.
+---
+<p class="lead">Perceptron (Bài 13) dừng ở đường phân chia đầu tiên nó tìm được, có thể sát mép một lớp. SVM đặt một yêu cầu rõ ràng: đường phân chia phải cách đều và xa nhất có thể khỏi cả hai lớp. Phần VIII dùng toàn bộ công cụ tối ưu lồi của Phần VII.</p>
+<h3>1. Bài toán lề lớn nhất</h3>
+<p>Khoảng cách từ điểm x<sub>n</sub> tới siêu phẳng là |wᵀx<sub>n</sub> + b|/‖w‖. Vì nhân w, b với cùng một hằng số không đổi siêu phẳng, có thể chuẩn hoá sao cho điểm gần nhất có y<sub>n</sub>(wᵀx<sub>n</sub> + b) = 1. Khi đó lề bằng 1/‖w‖, và tối đa lề trở thành cực tiểu ½‖w‖² với ràng buộc mọi điểm nằm ngoài lề: một bài toán QP lồi.</p>
+<div class="wg" data-wg="svmhard"></div>
+<h3>2. Bài toán đối ngẫu</h3>
+<p>Ràng buộc tuyến tính và có điểm khả thi chặt (nếu dữ liệu tách được), nên điều kiện Slater thoả và strong duality đúng. Lagrangian là ½‖w‖² + Σλ<sub>n</sub>(1 − y<sub>n</sub>(wᵀx<sub>n</sub> + b)). Cho gradient theo w và b bằng 0 được w = Σλ<sub>n</sub>y<sub>n</sub>x<sub>n</sub> và Σλ<sub>n</sub>y<sub>n</sub> = 0; thay ngược lại thu được bài toán đối ngẫu chỉ còn biến λ (xem mục ∑).</p>
+<p>Theo complementary slackness, λ<sub>n</sub> &gt; 0 chỉ khi điểm n nằm đúng trên mép lề: đó là <b>support vector</b>. Thường chỉ có vài support vector, nên nghiệm rất “thưa”.</p>
+<h3>3. Code</h3>
+<p>Giải bài toán đối ngẫu bằng <code>scipy.optimize.minimize</code> (sách dùng CVXOPT), rồi so với <code>sklearn.svm.SVC</code> với C rất lớn (xấp xỉ hard-margin).</p>
+<pre class="code">{{CODE:26_svm.py}}</pre>
+<pre class="code out">{{OUT:26_svm.py}}</pre>
+<p>Chỉ 2 trong 20 điểm là support vector, và hai cách giải cho cùng w, b tới 4 chữ số thập phân. Widget phía trên dùng thuật toán SMO (Sequential Minimal Optimization, cũng là thuật toán bên trong thư viện LIBSVM mà scikit-learn dùng) ở dạng rút gọn, chạy ngay trên trình duyệt.</p>

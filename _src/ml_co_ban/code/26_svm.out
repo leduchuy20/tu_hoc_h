@@ -1,0 +1,4 @@
+support vectors (chỉ số): [2, 14] | λ = [2.0502 2.0502]
+tự giải đối ngẫu: w = [0.7843 1.8669] b = -8.4308 | lề (margin) = 1/‖w‖ = 0.4938
+yᵢ(wᵀxᵢ + b) nhỏ nhất = 1.0 (= 1 tại các support vector)
+scikit-learn:        w = [0.7843 1.8669] b = -8.4308 | support vectors: [2, 14]

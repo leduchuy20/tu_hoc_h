@@ -19,3 +19,6 @@ MOS/**
 _src/.mos_key
 
 .venv*
+# Sách PDF của khoá Machine Learning cơ bản: chỉ giữ trên máy (bản quyền tác giả)
+ml_co_ban/*.pdf
+_src/ml_co_ban/*.pdf

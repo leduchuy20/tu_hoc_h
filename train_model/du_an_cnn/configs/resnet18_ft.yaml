@@ -1,0 +1,17 @@
+# Fine-tune 2 giai đoạn: 2 epoch đầu chỉ train đầu phân loại, sau đó mở băng toàn bộ.
+# Backbone LR nhỏ (3e-4), đầu phân loại LR lớn hơn 10 lần. Đây là cấu hình chính của dự án.
+name: resnet18_ft
+data:
+  img_size: 128
+model:
+  arch: resnet18
+  pretrained: true
+train:
+  epochs: 12
+  freeze_epochs: 2
+  batch_size: 128
+  lr: 3.0e-4
+  head_lr_mult: 10.0
+  weight_decay: 1.0e-4
+  label_smoothing: 0.1
+  patience: 4

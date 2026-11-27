@@ -1,0 +1,15 @@
+# Linear probe: giữ nguyên backbone ResNet-18 (ImageNet), CHỈ train lớp phân loại cuối.
+# Đo xem đặc trưng ImageNet "có sẵn" tốt tới đâu với ảnh vệ tinh.
+name: resnet18_linear
+data:
+  img_size: 128
+model:
+  arch: resnet18
+  pretrained: true
+train:
+  epochs: 10
+  freeze_epochs: -1     # đóng băng suốt
+  batch_size: 128
+  lr: 1.0e-3            # chỉ áp cho đầu phân loại (head_lr_mult = 1)
+  head_lr_mult: 1.0
+  patience: 3

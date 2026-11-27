@@ -1,0 +1,248 @@
+# cat: code | PyTorch & Hugging Face trong code | 🐍
+
+## pytorch | PyTorch | PyTorch
+aka: torch
+lv: 1
+d: Thư viện học sâu mã nguồn mở (ban đầu của Meta) phổ biến nhất trong nghiên cứu: tensor chạy trên GPU, [[autograd]], các lớp mạng (`torch.nn`), optimizer (`torch.optim`), nạp dữ liệu (`torch.utils.data`). Phong cách "viết Python bình thường", đồ thị tính toán dựng động.
+an: Bộ đồ nghề và xưởng làm mộc: có sẵn cưa, đục, keo, bạn tự đóng đồ theo ý.
+see: tensor, nn-module, autograd
+
+## tensor | Tensor | Tensor
+aka: torch.Tensor
+lv: 1
+d: Mảng nhiều chiều (như NumPy array) có thể nằm trên GPU và ghi nhận gradient. Mọi dữ liệu và tham số trong PyTorch đều là tensor. Ba thuộc tính luôn cần nhớ: `shape`, `dtype`, `device`.
+an: Bảng số nhiều tầng: số vô hướng (0 chiều), vector (1), ma trận (2), khối ảnh (3), lô ảnh (4).
+cf: Phần lớn lỗi PyTorch là lệch một trong ba thứ: shape, dtype hoặc device. In cả ba ra khi gặp lỗi.
+ex:
+    x = torch.randn(32, 3, 64, 64)       # batch 32 ảnh RGB 64x64
+    print(x.shape, x.dtype, x.device)    # torch.Size([32, 3, 64, 64]) torch.float32 cpu
+see: tensor-shape, dtype, device
+
+## tensor-shape | Tensor shape | Kích thước tensor
+aka: shape, size(), shape mismatch
+lv: 1
+d: Kích thước theo từng chiều, ví dụ `[B, C, H, W]` cho ảnh, `[B, T]` cho token id, `[B, T, d]` cho embedding. Quy ước chiều đầu là batch. Lỗi "mat1 and mat2 shapes cannot be multiplied" nghĩa là đầu vào lớp Linear sai kích thước.
+an: Kích thước thùng hàng: thùng sai cỡ thì không xếp được lên kệ.
+cf: Viết chú thích shape cạnh mỗi dòng (`# [B, 512]`) và dùng `assert x.shape == (...)` là thói quen tiết kiệm hàng giờ debug. Broadcasting có thể làm phép tính sai shape mà **không báo lỗi**.
+ex: assert logits.shape == (B, C), logits.shape
+see: tensor, broadcasting, flatten, permute
+
+## dtype | dtype | Kiểu dữ liệu tensor
+aka: torch.long, torch.int64, torch_dtype
+lv: 2
+d: Kiểu số của tensor: `float32` (mặc định cho số thực), `float16`, `bfloat16`, `int64`/`long` (nhãn phân loại, token id), `bool`. Khi nạp mô hình Hugging Face, tham số `dtype` (bản cũ là `torch_dtype`) chọn kiểu trọng số.
+an: Đơn vị đo: đo vải bằng mét, đếm người bằng số nguyên.
+cf: `CrossEntropyLoss` cần nhãn `long`; `BCEWithLogitsLoss` cần nhãn `float`. Ảnh đọc bằng NumPy thường là `uint8` hoặc `float64`, phải đổi sang `float32`.
+see: tensor, fp16, bf16
+
+## device | Device | Thiết bị
+aka: .to(device), cuda:0, .cuda()
+lv: 1
+d: Nơi tensor/mô hình nằm: `cpu`, `cuda` (hoặc `cuda:0`, `cuda:1`), `mps` (Mac Apple Silicon). Phép tính chỉ chạy được khi mọi tensor tham gia cùng một thiết bị.
+an: Mọi nguyên liệu phải ở cùng một bếp mới nấu được.
+cf: `model.to(dev)` thay đổi mô hình tại chỗ, còn `x.to(dev)` trả về tensor **mới**, phải gán lại: `x = x.to(dev)`. Tensor tạo mới bên trong `forward` (như `torch.zeros(...)`) nhớ đặt `device=x.device`.
+see: gpu, tensor, cuda
+
+## nn-module | nn.Module | Lớp nn.Module
+aka: nn.Module
+lv: 1
+d: Lớp cơ sở của mọi mô hình và lớp trong PyTorch. Định nghĩa các lớp con trong `__init__`, viết phép tính trong `forward`. Module tự quản lý tham số (`parameters()`), chuyển thiết bị (`to`), chế độ train/eval, lưu/nạp (`state_dict`).
+an: Khuôn mẫu chung cho mọi khối lego: khối to được ghép từ khối nhỏ, khối nào cũng có cùng kiểu chốt nối.
+cf: Lưu lớp con trong list Python thường (`self.blocks = [...]`) thì PyTorch **không thấy** tham số của chúng; dùng `nn.ModuleList` hoặc `nn.Sequential`.
+ex:
+    class Net(nn.Module):
+        def __init__(self, n):
+            super().__init__()
+            self.body = nn.Sequential(nn.Conv2d(3, 32, 3, padding=1), nn.ReLU(), nn.AdaptiveAvgPool2d(1))
+            self.head = nn.Linear(32, n)
+        def forward(self, x):
+            return self.head(self.body(x).flatten(1))
+see: pytorch, parameter, state-dict
+
+## requires-grad | requires_grad | Cờ tính gradient
+aka: requires_grad
+lv: 2
+d: Thuộc tính của tensor cho biết autograd có theo dõi và tính gradient cho nó hay không. Tham số mô hình mặc định `True`; đặt `False` để [[freezing|đóng băng]].
+an: Công tắc "ghi nhận trách nhiệm" cho từng núm vặn.
+see: freezing, autograd, no-grad
+
+## no-grad | torch.no_grad() | Tắt tính gradient
+aka: no_grad, torch.inference_mode, inference_mode
+lv: 1
+d: Ngữ cảnh tắt việc ghi đồ thị tính toán, dùng khi đánh giá và suy luận: tiết kiệm bộ nhớ, nhanh hơn. `torch.inference_mode()` còn nhanh hơn chút nữa nhưng tensor tạo ra không dùng được cho autograd sau đó.
+an: Làm bài thi thử không cần thư ký ghi chép từng bước.
+cf: `no_grad` không tắt dropout/BatchNorm; vẫn cần `model.eval()`. Quên `no_grad` khi đánh giá thường gây [[oom]] vì giữ activation của cả tập validation.
+see: eval-mode, inference, detach
+
+## detach | detach() | Tách khỏi đồ thị
+aka: .detach(), .cpu(), .numpy()
+lv: 2
+d: `x.detach()` trả về tensor cùng dữ liệu nhưng không còn nối với đồ thị tính toán, nên gradient không chảy qua. Hay dùng trước khi chuyển sang NumPy: `x.detach().cpu().numpy()`.
+an: Chụp lại một bức ảnh của bảng tính: dùng để xem, không ảnh hưởng tới bảng gốc.
+cf: Lỗi "Can't call numpy() on Tensor that requires grad" nghĩa là quên detach. Detach nhầm chỗ trong mô hình sẽ âm thầm chặn gradient tới các lớp phía trước.
+see: item, computational-graph
+
+## item | .item() | Lấy số Python
+lv: 1
+d: Chuyển tensor một phần tử thành số Python thường. Dùng khi ghi log loss: `running += loss.item()`.
+an: Lấy con số ra khỏi chiếc hộp để ghi vào sổ.
+cf: Gọi `.item()` buộc CPU chờ GPU tính xong (đồng bộ); gọi mỗi step là chấp nhận được, nhưng gọi trong vòng lặp chặt có thể làm chậm. Đừng tích luỹ tensor loss vào list (rò rỉ bộ nhớ đồ thị).
+see: detach, computational-graph
+
+## broadcasting | Broadcasting | Lan truyền kích thước
+lv: 2
+d: Quy tắc tự "kéo giãn" tensor có chiều bằng 1 để phép tính giữa hai tensor khác shape vẫn chạy (cộng vector bias [C] vào ma trận [B, C]). Tiện, nhưng là nguồn lỗi im lặng.
+an: Một tờ thông báo được photo thành nhiều bản để dán cho mọi phòng.
+cf: `pred` shape [B, 1] trừ `y` shape [B] cho ra ma trận [B, B] chứ không phải [B]; MSE vẫn ra một số nhưng sai hoàn toàn. PyTorch chỉ cảnh báo với `MSELoss`; hãy `squeeze` cho khớp shape.
+see: tensor-shape, squeeze
+
+## permute | permute / transpose | Đổi thứ tự chiều
+aka: transpose, .T, movedim
+lv: 2
+d: Sắp xếp lại các chiều: `x.permute(0, 3, 1, 2)` đổi [B, H, W, C] thành [B, C, H, W]. Khác với `view`/`reshape` (giữ thứ tự dữ liệu, chỉ đổi cách chia chiều).
+an: Xoay khối Rubik sang mặt khác, không xáo trộn các ô bên trong.
+cf: Dùng `reshape` thay cho `permute` khi muốn đổi thứ tự chiều là lỗi im lặng kinh điển: shape đúng nhưng dữ liệu bị xáo trộn. Sau `permute`, `view` có thể lỗi vì tensor không liên tục; dùng `reshape` hoặc `.contiguous()`.
+see: tensor-shape, channel, flatten
+
+## squeeze | squeeze / unsqueeze | Bỏ / thêm chiều kích thước 1
+aka: unsqueeze, squeeze(), [None]
+lv: 2
+d: `squeeze(d)` bỏ chiều có kích thước 1; `unsqueeze(d)` (hoặc `x[None]`) thêm một chiều. Hay dùng để thêm chiều batch khi dự đoán một ảnh: `model(img.unsqueeze(0))`.
+an: Thêm hoặc bỏ một lớp hộp bọc ngoài chỉ chứa đúng một món.
+cf: `squeeze()` không ghi chiều sẽ bỏ **mọi** chiều kích thước 1, kể cả chiều batch khi batch size bằng 1, gây lỗi chỉ xuất hiện ở batch cuối.
+see: tensor-shape, broadcasting
+
+## argmax | argmax | Chỉ số lớn nhất
+lv: 1
+d: Trả về vị trí của phần tử lớn nhất theo một chiều. `logits.argmax(dim=1)` cho lớp được dự đoán của mỗi mẫu; không cần softmax trước vì softmax không đổi thứ tự.
+an: Chỉ ra ai cao điểm nhất lớp, không cần biết điểm cụ thể.
+see: logits, softmax
+
+## einsum | einsum | Ký pháp Einstein
+lv: 3
+d: Viết phép nhân/tổng tensor bằng chuỗi chỉ số, ví dụ `torch.einsum("bhqd,bhkd->bhqk", q, k)` cho điểm attention. Gọn và rõ ràng về shape khi đã quen.
+an: Viết công thức bằng ký hiệu chỉ số thay vì lời văn dài dòng.
+see: attention, tensor-shape
+
+## dataloader | DataLoader | Bộ nạp dữ liệu
+aka: torch.utils.data.DataLoader, DataLoader
+lv: 1
+d: Lấy mẫu từ `Dataset`, gom thành batch (qua [[collate-fn]]), xáo trộn, nạp song song bằng nhiều worker. Lặp qua nó trong vòng train: `for x, y in loader:`.
+an: Băng chuyền đưa từng khay nguyên liệu tới đầu bếp.
+cf: Kiểm tra nhanh: `x, y = next(iter(loader)); print(x.shape, y[:10])` trước khi train, xem dữ liệu và nhãn có hợp lý không.
+ex: loader = DataLoader(ds, batch_size=64, shuffle=True, num_workers=2, pin_memory=True, drop_last=True)
+see: dataset, collate-fn, num-workers, sampler
+
+## transforms | Transforms | Phép biến đổi dữ liệu
+aka: torchvision.transforms, T.Compose, ToTensor, transforms.v2
+lv: 1
+d: Chuỗi bước tiền xử lý và augmentation áp cho từng mẫu: resize, crop, lật, `ToTensor` (ảnh PIL 0–255 thành tensor [C, H, W] 0–1), `Normalize`. Tạo hai bộ riêng: train (có augmentation) và eval (không). `torchvision.transforms.v2` là API mới, xử lý được cả khung bao và mặt nạ.
+an: Dây chuyền sơ chế: rửa, cắt, ướp trước khi nấu.
+cf: Lỗi hay gặp: dùng chung transform có augmentation cho cả tập validation; hoặc khi chia một Dataset bằng `random_split`, cả hai tập con dùng chung một transform.
+see: data-augmentation, input-normalization, torchvision
+
+## torchvision | torchvision | Thư viện torchvision
+lv: 1
+d: Thư viện thị giác đi kèm PyTorch: bộ dữ liệu (CIFAR, EuroSAT, ImageNet…), mô hình pretrained (ResNet, EfficientNet, ViT, ConvNeXt…) qua `weights=…`, transforms, các phép như NMS.
+an: Hộp đồ nghề chuyên cho ảnh của xưởng PyTorch.
+cf: API cũ `pretrained=True` đã bị thay bằng `weights=ResNet18_Weights.DEFAULT`; mỗi bộ weights có sẵn `.transforms()` đúng chuẩn.
+see: timm, transforms, resnet
+
+## timm | timm | Thư viện timm
+aka: PyTorch Image Models
+lv: 2
+d: Thư viện của Ross Wightman (nay thuộc Hugging Face) với hàng trăm kiến trúc ảnh và trọng số pretrained, kèm công thức train hiện đại. `timm.create_model("convnext_tiny", pretrained=True, num_classes=10)` thay head tự động.
+an: Siêu thị mô hình ảnh, nhiều lựa chọn hơn torchvision.
+see: torchvision, pretrained
+
+## hf-transformers | Hugging Face Transformers | Thư viện Transformers
+aka: transformers, Hugging Face
+lv: 1
+d: Thư viện cung cấp hàng chục nghìn mô hình pretrained (văn bản, ảnh, âm thanh, đa phương thức) với API thống nhất: `AutoTokenizer`, `AutoModel…`, [[trainer]], `pipeline`. Từ phiên bản 5 có một số thay đổi tên tham số so với các bài hướng dẫn cũ.
+an: Thư viện sách khổng lồ với một thủ thư duy nhất biết lấy mọi cuốn theo cùng một cách.
+cf: Code từ hướng dẫn cũ có thể dùng tên tham số đã đổi (ví dụ `evaluation_strategy` thành `eval_strategy`, `tokenizer=` của Trainer thành `processing_class=`, `torch_dtype` thành `dtype`). Đọc thông báo lỗi và tài liệu đúng phiên bản.
+see: auto-classes, trainer, hf-hub
+
+## auto-classes | Auto classes | Lớp Auto
+aka: AutoModel, AutoModelForSequenceClassification
+lv: 2
+d: Các lớp tự chọn kiến trúc đúng theo tên mô hình: `AutoModelForSequenceClassification` (phân loại văn bản, thêm head mới), `AutoModelForTokenClassification` (gán nhãn từng token), `AutoModelForCausalLM` (sinh văn bản)…
+an: Nói tên món, bếp tự biết dùng công thức nào.
+cf: Cảnh báo "Some weights … were newly initialized" khi nạp mô hình phân loại là **bình thường**: đó là head mới, chưa được train.
+see: hf-transformers, classification-head
+
+## trainer | Trainer | Lớp Trainer
+aka: Hugging Face Trainer, Trainer API
+lv: 2
+d: Lớp của Hugging Face đóng gói sẵn vòng lặp train: mixed precision, gradient accumulation, đánh giá định kỳ, lưu checkpoint, chọn mô hình tốt nhất, log, nhiều GPU. Bạn cung cấp mô hình, dữ liệu, [[training-arguments]] và hàm `compute_metrics`.
+an: Thuê huấn luyện viên chuyên nghiệp: chỉ cần đưa học trò và giáo án.
+cf: Tiện nhưng che giấu nhiều thứ; khi kết quả lạ, hãy đọc log và kiểm tra dữ liệu sau collator. Trong Transformers v5, truyền tokenizer qua `processing_class=`.
+ex:
+    trainer = Trainer(model=model, args=args, train_dataset=tr, eval_dataset=va,
+                      processing_class=tok, data_collator=DataCollatorWithPadding(tok),
+                      compute_metrics=compute_metrics)
+    trainer.train()
+see: training-arguments, training-loop, trl
+
+## training-arguments | TrainingArguments | Tham số huấn luyện
+aka: TrainingArguments, SFTConfig
+lv: 2
+d: Đối tượng chứa mọi cấu hình cho Trainer: `learning_rate`, `per_device_train_batch_size`, `gradient_accumulation_steps`, `num_train_epochs`, `warmup_steps`, `lr_scheduler_type`, `weight_decay`, `fp16`/`bf16`, `eval_strategy`, `save_strategy`, `load_best_model_at_end`, `metric_for_best_model`, `report_to`, `seed`…
+an: Phiếu giáo án chi tiết đưa cho huấn luyện viên.
+cf: `load_best_model_at_end=True` yêu cầu `save_strategy` khớp với `eval_strategy`. `metric_for_best_model` phải trùng tên khoá trả về từ `compute_metrics` (không có tiền tố "eval_" cũng được).
+see: trainer, hyperparameter
+
+## hf-datasets | Hugging Face Datasets | Thư viện Datasets
+aka: datasets, load_dataset, Dataset.map
+lv: 2
+d: Thư viện nạp và xử lý bộ dữ liệu (từ Hub hoặc file CSV/JSON/Parquet) hiệu quả trên đĩa (Apache Arrow). `ds.map(fn, batched=True)` để tokenize nhanh; `train_test_split`, `filter`, `shuffle`, `select`.
+an: Kho dữ liệu có sẵn xe nâng và băng chuyền.
+cf: `map` được lưu cache; sửa hàm mà kết quả không đổi thì xoá cache hoặc đặt `load_from_cache_file=False`. Đừng nhầm với lớp `torch.utils.data.Dataset`.
+ex:
+    ds = load_dataset("csv", data_files={"train": "train.csv"})
+    ds = ds.map(lambda b: tok(b["text"], truncation=True, max_length=256), batched=True)
+see: dataset, tokenizer
+
+## accelerate | Accelerate | Thư viện Accelerate
+lv: 3
+d: Thư viện của Hugging Face giúp cùng một vòng train PyTorch chạy được trên CPU, một GPU, nhiều GPU, TPU, mixed precision chỉ với vài dòng thay đổi (`accelerator.prepare`, `accelerator.backward`). Trainer dùng nó bên dưới.
+an: Bộ chuyển đổi để một chiếc xe chạy được trên nhiều loại đường.
+see: ddp, mixed-precision, trainer
+
+## trl | TRL | Thư viện TRL
+aka: Transformer Reinforcement Learning
+lv: 3
+d: Thư viện của Hugging Face cho post-training LLM: `SFTTrainer` (SFT, hỗ trợ chat template, packing, PEFT), `DPOTrainer`, `GRPOTrainer`, reward modeling.
+an: Bộ giáo án chuyên để dạy LLM cư xử và làm theo chỉ dẫn.
+cf: TRL thay đổi nhanh giữa các phiên bản (tên tham số, định dạng dữ liệu mặc định). Ghim phiên bản trong `requirements.txt` của bạn.
+see: sft, dpo, grpo, trainer
+
+## scikit-learn | scikit-learn | Thư viện scikit-learn
+aka: sklearn
+lv: 1
+d: Thư viện ML cổ điển của Python: chia dữ liệu (`train_test_split`, `StratifiedKFold`), metric (`f1_score`, `classification_report`, `confusion_matrix`), mô hình truyền thống (logistic regression, random forest), tiền xử lý. Dùng song song với PyTorch cho đánh giá và baseline.
+an: Hộp đồ nghề đa năng cho phân tích dữ liệu.
+see: baseline, classification-report, cross-validation
+
+## numpy | NumPy | Thư viện NumPy
+lv: 1
+d: Thư viện mảng số của Python, nền tảng cho pandas, scikit-learn, matplotlib. Tensor PyTorch chuyển qua lại bằng `torch.from_numpy(a)` và `t.numpy()` (chung bộ nhớ khi trên CPU).
+an: Bảng tính số cơ bản mà mọi công cụ khoa học dữ liệu đều đọc được.
+cf: Seed của NumPy và PyTorch là riêng biệt; cố định cả hai. NumPy mặc định `float64`, còn PyTorch thường cần `float32`.
+see: tensor, random-seed
+
+## pip-venv | pip, venv & requirements | Quản lý thư viện
+aka: pip, venv, requirements.txt, conda, pip install
+lv: 1
+d: `pip install` cài thư viện; môi trường ảo (`venv`, conda) tách thư viện của từng dự án; `requirements.txt` hoặc `pyproject.toml` ghi lại phiên bản để người khác cài đúng. Trên Colab chạy `!pip install …`.
+an: Danh sách đồ dùng học tập ghi rõ hãng và loại, để ai mua cũng giống nhau.
+cf: Lỗi "chạy được trên máy tôi" thường do khác phiên bản thư viện. Ghim phiên bản chính (`transformers==…`) cho dự án cần tái lập. Sau khi `pip install` trong Colab, đôi khi phải restart runtime.
+see: reproducibility, notebook-vs-script
+
+## pytorch-lightning | PyTorch Lightning | PyTorch Lightning
+aka: Lightning, LightningModule
+lv: 3
+d: Thư viện tổ chức code PyTorch thành `LightningModule` (định nghĩa `training_step`, `configure_optimizers`…) và để `Trainer` của Lightning lo vòng lặp, nhiều GPU, mixed precision, checkpoint, log. Tương tự vai trò của Hugging Face Trainer nhưng dành cho mô hình PyTorch bất kỳ.
+an: Khung giáo án in sẵn: bạn chỉ điền nội dung từng tiết.
+cf: Khác hoàn toàn với Trainer của Hugging Face dù cùng tên lớp `Trainer`; tài liệu và tham số không dùng lẫn được.
+see: trainer, training-loop, accelerate

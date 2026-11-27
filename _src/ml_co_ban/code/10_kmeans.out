@@ -1,0 +1,6 @@
+tự viết: hội tụ sau 2 vòng, J = 1376.4
+tâm: [[1.92, 2.02], [3.16, 8.02], [7.88, 2.86]]
+scikit-learn: J (inertia) = 1376.4
+K -> J: {1: 9564, 2: 4994, 3: 1376, 4: 1200, 5: 1042, 6: 912}
+K =  4 màu: sai số trung bình mỗi kênh 0.126; lưu 4 màu + 2 bit/pixel thay vì 24 bit
+K = 16 màu: sai số trung bình mỗi kênh 0.064; lưu 16 màu + 4 bit/pixel thay vì 24 bit

@@ -1,0 +1,316 @@
+# cat: nen | Nền tảng & quy trình | 🧭
+
+## machine-learning | Machine learning | Học máy
+aka: ML
+lv: 1
+d: Cách làm cho máy tính tự rút ra quy luật từ **dữ liệu** thay vì lập trình viên viết tay từng luật. Ta chọn một [[model]] có tham số, một [[loss]] đo mức sai, rồi để thuật toán tối ưu chỉnh tham số cho loss nhỏ dần.
+an: Thay vì viết sách hướng dẫn phân biệt chó với mèo, bạn cho đứa trẻ xem 10.000 tấm ảnh có ghi tên, nó tự rút ra cách nhận.
+cf: ML không đồng nghĩa với [[deep-learning]]: hồi quy logistic, cây quyết định, SVM, XGBoost cũng là ML nhưng không phải mạng nơ-ron sâu. Với dữ liệu bảng nhỏ, các mô hình "cổ điển" này thường thắng.
+see: deep-learning, supervised, model
+
+## deep-learning | Deep learning | Học sâu
+aka: DL
+lv: 1
+d: Nhánh của học máy dùng [[neural-network]] có **nhiều lớp** (sâu), mỗi lớp học một mức biểu diễn: lớp đầu bắt cạnh, màu; lớp sau ghép thành hoa văn, bộ phận, rồi cả vật thể. Mạnh nhất với ảnh, âm thanh, văn bản, nơi đặc trưng khó viết tay.
+an: Như dây chuyền nhiều công đoạn: mỗi tổ chỉ làm một việc nhỏ, nhưng ghép lại thì từ sắt vụn ra ô tô.
+cf: "Sâu" nói về số lớp, không phải "hiểu sâu". Mạng sâu cần nhiều dữ liệu và GPU; dữ liệu ít thì [[transfer-learning]] gần như bắt buộc.
+see: neural-network, representation, layer
+
+## neural-network | Neural network | Mạng nơ-ron
+aka: neural net, NN, ANN
+lv: 1
+d: Hàm số ghép từ nhiều [[layer]], mỗi lớp là phép biến đổi tuyến tính (nhân ma trận [[weight]] cộng [[bias-param]]) theo sau là một [[activation]] phi tuyến. Nhờ phi tuyến xếp chồng, mạng xấp xỉ được những hàm rất phức tạp.
+an: Một dàn công tắc chiết áp khổng lồ: mỗi núm vặn là một tham số; train là vặn hàng triệu núm cho tới khi đầu ra khớp đáp án.
+cf: Bỏ activation thì xếp 100 lớp tuyến tính vẫn chỉ tương đương **một** lớp tuyến tính. Cái tên "nơ-ron" là ẩn dụ, mạng nhân tạo hoạt động khác xa não thật.
+ex:
+    import torch.nn as nn
+    net = nn.Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))
+see: layer, activation, mlp
+
+## model | Model | Mô hình
+lv: 1
+d: Hàm có tham số θ nhận đầu vào x và trả ra dự đoán ŷ = f(x; θ). Trong PyTorch, model là một `nn.Module`; "train model" nghĩa là tìm θ tốt. Từ "model" vừa chỉ **kiến trúc** (hình dạng hàm) vừa chỉ **bộ trọng số** cụ thể đã train.
+an: Kiến trúc là bản thiết kế ngôi nhà; trọng số là căn nhà đã xây xong với nội thất cụ thể.
+cf: Khi ai đó nói "dùng ResNet-50", cần hỏi rõ: kiến trúc khởi tạo ngẫu nhiên hay trọng số [[pretrained]] trên ImageNet? Hai thứ cho kết quả khác hẳn.
+see: architecture, parameter, nn-module
+
+## architecture | Architecture | Kiến trúc mô hình
+lv: 1
+d: Cấu trúc của mô hình: loại lớp, số lớp, kích thước, cách nối. Ví dụ [[resnet]]-18, [[bert]]-base, Llama-3-8B. Kiến trúc quyết định [[inductive-bias]] và số tham số; trọng số mới quyết định mô hình "biết" gì.
+an: Khung xương của cơ thể: cùng khung, mỗi người tập luyện khác nhau sẽ có cơ bắp khác nhau.
+see: model, inductive-bias, parameter-count
+
+## parameter | Parameter | Tham số
+aka: params, learnable parameter
+lv: 1
+d: Con số bên trong mô hình được **học** từ dữ liệu qua [[gradient-descent]]: [[weight]], [[bias-param]], tham số của [[layernorm]]… PyTorch giữ chúng trong `model.parameters()`, mỗi cái có `requires_grad=True`.
+an: Các núm vặn mà máy tự vặn trong lúc học.
+cf: Đừng nhầm với [[hyperparameter]] (do **bạn** chọn trước khi train, ví dụ learning rate). Mẹo nhớ: thứ gì nằm trong `optimizer` là parameter; thứ gì nằm trong file config là hyperparameter.
+ex:
+    n = sum(p.numel() for p in model.parameters())
+    n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
+see: hyperparameter, weight, parameter-count
+
+## weight | Weight | Trọng số
+aka: weights
+lv: 1
+d: Tham số nhân với đầu vào trong một lớp (ma trận W trong y = Wx + b). Nghĩa rộng, "weights" chỉ toàn bộ tham số của mô hình, như trong "tải weights về" hay "file weights 500 MB".
+an: Mức độ "tin" vào từng tín hiệu đầu vào: trọng số lớn nghĩa là tín hiệu đó ảnh hưởng mạnh tới kết quả.
+cf: "Weight" trong [[weight-decay]] là chính các trọng số này; còn "class weight" ([[class-weights]]) là hệ số nhân vào loss, không phải tham số mô hình.
+see: parameter, bias-param, initialization
+
+## bias-param | Bias (tham số) | Độ lệch
+lv: 1
+d: Số cộng thêm sau phép nhân trọng số: y = Wx + **b**. Cho phép đầu ra dịch chuyển khi đầu vào bằng 0. Lớp đứng ngay trước [[batchnorm]] thường đặt `bias=False` vì BatchNorm đã có tham số dịch riêng.
+an: Hằng số b trong phương trình đường thẳng y = ax + b: không có nó, đường thẳng bị buộc đi qua gốc toạ độ.
+cf: Hoàn toàn khác "bias" trong [[bias-variance]] (sai số do mô hình quá đơn giản) và "bias" của dữ liệu (thiên lệch, định kiến).
+see: weight, bias-variance
+
+## hyperparameter | Hyperparameter | Siêu tham số
+aka: hyperparameters, hparams
+lv: 1
+d: Lựa chọn bạn đặt **trước** khi train, mô hình không tự học được: [[learning-rate]], [[batch-size]], số [[epoch]], [[weight-decay]], [[dropout]], kiến trúc, [[lora-rank]]… Chọn chúng bằng thử nghiệm trên tập [[validation-set]].
+an: Nhiệt độ lò và thời gian nướng do người làm bánh đặt; còn độ phồng của bánh là thứ "tự xảy ra".
+cf: Tinh chỉnh hyperparameter dựa trên **tập test** là rò rỉ: kết quả test sẽ lạc quan giả. Test chỉ mở một lần ở cuối.
+see: parameter, hyperparameter-search, validation-set
+
+## training | Training | Huấn luyện
+aka: train
+lv: 1
+d: Quá trình lặp: lấy [[batch]] → [[forward-pass]] → tính [[loss]] → [[backpropagation]] ra gradient → [[optimizer]] cập nhật tham số. Mục tiêu thật không phải loss train thấp mà là mô hình [[generalization|tổng quát hoá]] tốt trên dữ liệu mới.
+an: Luyện thi bằng đề cũ: làm, chấm, sửa, làm lại. Nhưng đích đến là đề thi thật chưa từng thấy.
+see: training-loop, inference, generalization
+
+## inference | Inference | Suy luận
+aka: predict, prediction
+lv: 1
+d: Dùng mô hình đã train để dự đoán trên dữ liệu mới. Không cần gradient: bật `model.eval()` và `torch.no_grad()` (hoặc `torch.inference_mode()`) để nhanh hơn, tốn ít bộ nhớ hơn và để [[dropout]], [[batchnorm]] chạy đúng chế độ.
+an: Đi thi thật: chỉ làm bài, không ai sửa cho bạn nữa.
+cf: Quên `model.eval()` khi suy luận là lỗi kinh điển: dropout vẫn bật, BatchNorm dùng thống kê của batch hiện tại, kết quả dao động và kém đi.
+ex:
+    model.eval()
+    with torch.inference_mode():
+        pred = model(x).argmax(dim=1)
+see: eval-mode, no-grad, latency
+
+## training-loop | Training loop | Vòng lặp train
+lv: 1
+d: Đoạn code lặp qua các [[epoch]] và [[batch]], thực hiện 5 bước: `zero_grad` → forward → loss → `backward` → `step`, kèm đánh giá định kỳ, ghi log và lưu [[checkpoint]]. Hugging Face `Trainer` hay PyTorch Lightning viết sẵn vòng này cho bạn.
+an: Nhịp chèo thuyền: nhúng mái, kéo, nhấc, đưa về; lặp đều thì thuyền đi.
+cf: Thứ tự sai phổ biến: gọi `optimizer.zero_grad()` **sau** `backward()` (xoá mất gradient vừa tính) hoặc quên hẳn (gradient cộng dồn qua các batch).
+ex:
+    for epoch in range(E):
+        model.train()
+        for x, y in train_loader:
+            x, y = x.to(dev), y.to(dev)
+            opt.zero_grad()
+            loss = loss_fn(model(x), y)
+            loss.backward()
+            opt.step()
+        evaluate(model, val_loader)
+see: zero-grad, backward, optimizer-step, trainer
+
+## forward-pass | Forward pass | Lan truyền xuôi
+aka: forward
+lv: 1
+d: Cho đầu vào đi qua các lớp để ra đầu ra (và loss). Trong PyTorch gọi `model(x)`, nó chạy hàm `forward()` bạn định nghĩa và đồng thời ghi lại [[computational-graph]] để lát nữa tính gradient.
+an: Bóng lăn từ đầu dốc xuống cuối dốc; ghi lại đường đi để lát nữa đi ngược.
+cf: Gọi `model.forward(x)` trực tiếp thay vì `model(x)` sẽ bỏ qua các hook của PyTorch. Luôn dùng `model(x)`.
+see: backpropagation, computational-graph, nn-module
+
+## epoch | Epoch | Vòng dữ liệu
+lv: 1
+d: Một lượt mô hình được xem **toàn bộ** tập train đúng một lần. Với N mẫu và batch size B, một epoch gồm ⌈N/B⌉ [[step]]. Fine-tune mô hình lớn thường chỉ cần 1–5 epoch; train từ đầu có thể cần hàng chục tới hàng trăm.
+an: Đọc hết một lượt cuốn giáo trình. Ôn ba lượt là ba epoch.
+cf: Epoch khác [[step]]. Khi so hai cấu hình có batch size khác nhau, "10 epoch" của hai bên có số lần cập nhật khác nhau. Lịch [[lr-schedule]] thường tính theo step, không theo epoch.
+ex: steps_per_epoch = math.ceil(len(train_ds) / batch_size)
+see: step, batch-size, early-stopping
+
+## step | Step | Bước cập nhật
+aka: iteration, training step, global step
+lv: 1
+d: Một lần [[optimizer]] cập nhật tham số. Không có [[gradient-accumulation]] thì 1 step = 1 batch; có accumulation k thì 1 step = k batch. `max_steps`, `warmup_steps`, `logging_steps` trong Hugging Face đều đếm theo đơn vị này.
+an: Một bước chân xuống dốc; epoch là cả quãng đường đi qua một vòng bản đồ.
+cf: Với accumulation, số "step" Trainer báo nhỏ hơn số batch k lần. Đặt warmup theo step thì nhớ tính lại khi đổi batch size.
+see: epoch, gradient-accumulation, warmup
+
+## batch | Batch | Lô dữ liệu
+aka: mini-batch, minibatch
+lv: 1
+d: Nhóm mẫu được xử lý cùng lúc trong một lần forward/backward. Gradient tính trên batch là **ước lượng nhiễu** của gradient trên toàn bộ dữ liệu, nhiễu này vừa giúp thoát điểm xấu vừa làm đường loss lởm chởm. Tensor ảnh một batch có dạng `[B, C, H, W]`.
+an: Thay vì hỏi ý kiến cả nước (tốn kém), bạn khảo sát 64 người ngẫu nhiên rồi quyết định. Nhanh, hơi nhiễu, nhưng đủ dùng.
+cf: "Batch gradient descent" trong sách cổ điển nghĩa là dùng **toàn bộ** dữ liệu mỗi bước; ngày nay "batch" gần như luôn nghĩa là mini-batch.
+see: batch-size, sgd, dataloader
+
+## batch-size | Batch size | Kích thước batch
+aka: bs, per_device_train_batch_size
+lv: 1
+d: Số mẫu trong một batch. Batch lớn: gradient ít nhiễu, tận dụng GPU tốt hơn, nhưng tốn [[vram]] và có thể [[generalization|tổng quát hoá]] kém hơn một chút. Thường chọn lũy thừa của 2 (16, 32, 64) và lớn nhất mà VRAM cho phép, sau đó chỉnh [[learning-rate]] theo.
+an: Số món nấu cùng một mẻ: mẻ to tiết kiệm gas nhưng nồi phải to.
+cf: Đổi batch size mà giữ nguyên learning rate thường làm kết quả thay đổi; xem [[linear-scaling-rule]]. Batch size **hiệu dụng** = per-device × số GPU × accumulation ([[effective-batch-size]]).
+see: effective-batch-size, gradient-accumulation, oom
+
+## sample | Sample | Mẫu dữ liệu
+aka: example, instance, data point
+lv: 1
+d: Một đơn vị dữ liệu: một ảnh kèm nhãn, một câu kèm cảm xúc, một cặp prompt/answer. `Dataset[i]` trả về một sample.
+an: Một tấm thẻ học trong hộp flashcard.
+cf: Trong thống kê, "sample" còn nghĩa là **cả tập mẫu** rút từ tổng thể. Trong ML thường nghĩa là một điểm dữ liệu. "Sampling" lúc sinh văn bản ([[sampling-decoding]]) lại là chuyện khác nữa.
+see: dataset, feature, label
+
+## feature | Feature | Đặc trưng
+aka: features, input feature
+lv: 1
+d: Thông tin đầu vào mô tả một mẫu: cột tuổi, thu nhập trong bảng; giá trị pixel trong ảnh. Trong học sâu, "feature" còn chỉ **biểu diễn trung gian** mạng tự học ra ([[feature-map]], [[embedding]]).
+an: Những gì bác sĩ nhìn để chẩn đoán: nhiệt độ, huyết áp, triệu chứng.
+cf: "Feature engineering" (tự thiết kế đặc trưng) là trọng tâm của ML cổ điển; deep learning giảm bớt việc này nhưng không bỏ hẳn, ví dụ chuẩn hoá đầu vào vẫn quan trọng.
+see: label, representation, feature-extraction
+
+## label | Label | Nhãn
+aka: labels, target, ground truth, y
+lv: 1
+d: Đáp án đúng gắn với mỗi mẫu, thứ mô hình cần học dự đoán: tên lớp, giá trị số, chuỗi token trả lời. Với phân loại, PyTorch cần nhãn là số nguyên `0..C-1` kiểu `torch.long`.
+an: Đáp án ở cuối sách bài tập.
+cf: Nhãn sai là chuyện thường: Northcutt và cộng sự (2021) ước tính trung bình khoảng 3% nhãn sai trên tập test của 10 bộ dữ liệu phổ biến; xem [[label-noise]]. Lỗi code hay gặp: nhãn bắt đầu từ 1 thay vì 0, hoặc là float khi dùng `CrossEntropyLoss`.
+see: label-noise, annotation, supervised
+
+## supervised | Supervised learning | Học có giám sát
+lv: 1
+d: Học từ các cặp (đầu vào, nhãn). Gồm [[classification]] và [[regression]]. Phần lớn bài toán trong khoá này, kể cả [[sft]] cho LLM, là học có giám sát.
+an: Học với gia sư chấm từng bài.
+see: unsupervised, self-supervised, label
+
+## unsupervised | Unsupervised learning | Học không giám sát
+lv: 2
+d: Học từ dữ liệu **không có nhãn** để tìm cấu trúc: phân cụm ([[k-means]]), giảm chiều ([[pca]]), mô hình sinh. Dùng để khám phá dữ liệu hoặc tạo biểu diễn.
+an: Đưa cho bạn một thùng ảnh lộn xộn và bảo "xếp thành từng nhóm hợp lý", không ai nói nhóm nào là gì.
+cf: Ranh giới với [[self-supervised]] mờ; self-supervised thường được coi là một dạng unsupervised tự chế ra nhãn từ chính dữ liệu.
+see: self-supervised, clustering, supervised
+
+## self-supervised | Self-supervised learning | Học tự giám sát
+aka: SSL
+lv: 2
+d: Tự tạo bài toán có nhãn từ dữ liệu thô: che một từ rồi đoán ([[mlm]], BERT), đoán token tiếp theo ([[causal-lm]], GPT), so khớp hai phiên bản biến đổi của cùng một ảnh ([[contrastive-learning]]). Đây là cách [[pretraining]] mọi mô hình nền tảng hiện nay.
+an: Tự học ngoại ngữ bằng cách che chữ trong sách rồi đoán, tự kiểm tra bằng cách mở ra xem.
+cf: Viết tắt SSL cũng dùng cho [[semi-supervised]]; đọc ngữ cảnh để phân biệt.
+see: pretraining, contrastive-learning, foundation-model
+
+## semi-supervised | Semi-supervised learning | Học bán giám sát
+lv: 3
+d: Kết hợp ít dữ liệu có nhãn với nhiều dữ liệu không nhãn. Kỹ thuật điển hình: [[pseudo-labeling]] (mô hình tự gán nhãn cho dữ liệu chưa nhãn rồi train tiếp), consistency regularization (dự đoán phải ổn định khi đầu vào bị biến đổi nhẹ).
+an: Có lời giải cho 20 bài, 500 bài còn lại tự giải rồi dùng những bài mình chắc chắn nhất để học tiếp.
+see: pseudo-labeling, self-supervised, active-learning
+
+## classification | Classification | Phân loại
+lv: 1
+d: Dự đoán một nhãn rời rạc trong tập lớp cố định. Đầu ra thường là [[logits]] kích thước C, đi qua [[softmax]] thành xác suất, train bằng [[cross-entropy]].
+an: Phân loại thư vào các ngăn: hoá đơn, thư cá nhân, quảng cáo.
+see: binary-classification, multiclass, multilabel
+
+## binary-classification | Binary classification | Phân loại nhị phân
+lv: 1
+d: Chỉ có 2 lớp (spam / không spam). Có hai cách: một đầu ra + [[sigmoid]] + [[bce]], hoặc hai đầu ra + softmax + cross-entropy. Cách một phổ biến hơn và cần chọn [[threshold]].
+an: Câu hỏi có/không.
+cf: Dùng `BCEWithLogitsLoss` thì **không** đặt sigmoid ở cuối mô hình: loss đã gộp sigmoid bên trong, thêm sigmoid nữa là áp hai lần.
+see: bce, threshold, roc-auc
+
+## multiclass | Multi-class classification | Phân loại nhiều lớp
+lv: 1
+d: Nhiều lớp, **mỗi mẫu đúng một lớp** (EuroSAT: 10 loại đất). Dùng softmax + [[cross-entropy]]; dự đoán = `argmax` của logits.
+an: Mỗi học sinh chỉ thuộc đúng một lớp.
+cf: Nếu một mẫu có thể thuộc nhiều lớp cùng lúc thì đó là [[multilabel]], dùng sigmoid độc lập cho từng lớp chứ không dùng softmax.
+see: multilabel, softmax, cross-entropy
+
+## multilabel | Multi-label classification | Phân loại đa nhãn
+aka: multi-label, multilabel
+lv: 2
+d: Mỗi mẫu có thể mang **0, 1 hay nhiều** nhãn cùng lúc (ảnh có cả "biển" lẫn "người"; bài báo vừa "kinh tế" vừa "chính trị"). Mỗi lớp là một bài toán nhị phân riêng: sigmoid + [[bce]], nhãn là vector 0/1.
+an: Gắn hashtag cho bài đăng: gắn bao nhiêu tuỳ ý.
+cf: Dùng softmax cho multilabel là sai: softmax ép các lớp cạnh tranh nhau (tổng bằng 1). Metric cũng khác: dùng F1 theo từng nhãn, mAP.
+ex:
+    loss_fn = nn.BCEWithLogitsLoss()
+    loss = loss_fn(logits, y.float())   # y: [B, C] gồm 0/1
+    pred = (logits.sigmoid() > 0.5)
+see: multiclass, bce, sigmoid
+
+## regression | Regression | Hồi quy
+lv: 1
+d: Dự đoán một (hoặc vài) giá trị **liên tục**: giá nhà, nhiệt độ, điểm số. Lớp cuối là `nn.Linear(…, 1)` không có activation, loss thường là [[mse]], [[mae]] hoặc [[huber-loss]].
+an: Đoán cân nặng của một người qua ảnh, thay vì đoán người đó "gầy/vừa/béo".
+cf: "Logistic regression" có tên là hồi quy nhưng thực chất là mô hình **phân loại**. Với hồi quy, nên chuẩn hoá cả biến mục tiêu y, nếu không loss có thể rất lớn và khó train.
+see: mse, mae, classification
+
+## logits | Logits | Logits (điểm thô)
+lv: 1
+d: Đầu ra **thô** của lớp cuối, trước softmax/sigmoid; có thể âm, không cộng lại bằng 1. Các loss của PyTorch như `CrossEntropyLoss`, `BCEWithLogitsLoss` nhận thẳng logits, vì tính softmax bên trong ổn định số học hơn.
+an: Điểm thô của giám khảo trước khi quy đổi ra phần trăm.
+cf: Lỗi rất phổ biến: thêm `nn.Softmax` vào cuối mô hình rồi đưa vào `CrossEntropyLoss` (softmax bị áp hai lần, train chậm và kém). Muốn xác suất để hiển thị thì gọi `logits.softmax(-1)` **bên ngoài** loss.
+ex:
+    logits = model(x)                  # [B, C]
+    loss = F.cross_entropy(logits, y)  # KHÔNG softmax trước
+    prob = logits.softmax(dim=-1)      # chỉ để xem
+see: softmax, cross-entropy, temperature
+
+## train-from-scratch | Training from scratch | Train từ đầu
+aka: from scratch
+lv: 1
+d: Train mô hình từ trọng số khởi tạo ngẫu nhiên, không dùng mô hình đã học sẵn. Cần nhiều dữ liệu và thời gian; hợp lý khi dữ liệu rất khác ảnh/văn bản thông thường, mô hình nhỏ, hoặc để học và làm [[baseline]].
+an: Dạy một đứa trẻ sơ sinh đọc, so với dạy một người đã biết tiếng Anh học thêm thuật ngữ y khoa.
+cf: Với ít dữ liệu (vài nghìn ảnh), train từ đầu một ResNet-50 gần như luôn thua [[fine-tuning]] bản pretrained.
+see: pretrained, transfer-learning, initialization
+
+## end-to-end | End-to-end learning | Học đầu-cuối
+aka: end to end
+lv: 2
+d: Một mô hình học thẳng từ đầu vào thô tới đầu ra cuối cùng, tất cả tham số được tối ưu chung bằng một loss, thay vì nối nhiều khâu xử lý viết tay. Ví dụ nhận dạng giọng nói từ sóng âm ra chữ.
+an: Một đầu bếp tự làm từ nguyên liệu tới món ăn, thay vì năm người mỗi người một khâu không nói chuyện với nhau.
+cf: End-to-end cần nhiều dữ liệu hơn; khi dữ liệu ít, pipeline nhiều khâu có kiến thức chuyên môn đôi khi tốt hơn.
+see: deep-learning, representation
+
+## representation | Representation | Biểu diễn
+aka: representation learning
+lv: 2
+d: Cách mô hình mã hoá dữ liệu thành vector bên trong. Học sâu về bản chất là học biểu diễn: biểu diễn tốt khiến bài toán cuối trở nên dễ (gần như tuyến tính). [[linear-probe]] là cách đo độ tốt của biểu diễn.
+an: Ghi chú gọn của học sinh giỏi: cùng nội dung nhưng đã sắp xếp lại để dùng ngay được.
+see: embedding, feature-extraction, latent-space
+
+## latent-space | Latent space | Không gian ẩn
+aka: latent
+lv: 2
+d: Không gian vector mà mô hình ánh xạ dữ liệu vào. Điểm gần nhau trong không gian này thường giống nhau về ngữ nghĩa. Mô hình sinh ([[vae]], [[diffusion]]) thường làm việc trong không gian ẩn rồi giải mã ra ảnh.
+an: Bản đồ thành phố vẽ theo "độ giống nhau": các quán phở nằm cạnh nhau dù ngoài đời ở khác quận.
+see: embedding, representation, autoencoder
+
+## inductive-bias | Inductive bias | Thiên kiến quy nạp
+lv: 3
+d: Những giả định sẵn có trong kiến trúc giúp mô hình học nhanh hơn với ít dữ liệu. [[cnn]] giả định tính **cục bộ** và **dịch chuyển không đổi** (con mèo ở góc trái hay góc phải vẫn là mèo); Transformer giả định rất ít nên cần nhiều dữ liệu hơn nhưng linh hoạt hơn.
+an: Người thợ đã biết "vít thì vặn, đinh thì đóng" sẽ học sửa đồ nhanh hơn người phải thử mọi cách.
+cf: Đây là lý do [[vit]] train từ đầu trên tập nhỏ thường thua CNN, nhưng khi pretrain trên dữ liệu khổng lồ thì vượt lên.
+see: cnn, vit, architecture
+
+## sota | State of the art | Kết quả tốt nhất hiện tại
+aka: SOTA, state-of-the-art
+lv: 1
+d: Kết quả tốt nhất được công bố trên một [[benchmark]] tại thời điểm đó. "Đạt SOTA" là câu quen thuộc trong bài báo.
+an: Kỷ lục thế giới hiện hành của một môn thể thao.
+cf: SOTA trên benchmark không đảm bảo tốt nhất cho dữ liệu của bạn. Nhiều chênh lệch "SOTA" nhỏ hơn độ dao động giữa các [[random-seed|seed]]; đọc kỹ cách đánh giá trước khi tin.
+see: benchmark, baseline, leaderboard
+
+## logistic-regression | Logistic regression | Hồi quy logistic
+aka: LogisticRegression
+lv: 1
+d: Mô hình tuyến tính cho **phân loại**: z = w·x + b rồi qua [[sigmoid]] (hoặc [[softmax]] với nhiều lớp), train bằng cross-entropy. Thực chất là một mạng nơ-ron không có lớp ẩn. Là [[baseline]] nhanh, dễ giải thích, rất mạnh khi đặc trưng tốt (ví dụ [[tf-idf]] cho văn bản).
+an: Một giám khảo cộng điểm có trọng số từng tiêu chí rồi quy ra xác suất đỗ.
+cf: Tên có chữ "regression" nhưng là mô hình phân loại. Nhớ chuẩn hoá đặc trưng; scikit-learn mặc định có regularization L2 (tham số `C`, C càng nhỏ phạt càng mạnh).
+ex:
+    from sklearn.linear_model import LogisticRegression
+    clf = LogisticRegression(max_iter=1000, C=1.0).fit(X_train, y_train)
+see: baseline, tf-idf, sigmoid
+
+## gradient-boosting | Gradient boosting | Tăng cường gradient
+aka: XGBoost, LightGBM, CatBoost, GBDT
+lv: 2
+d: Ghép tuần tự nhiều cây quyết định nhỏ, mỗi cây mới học sửa phần sai (gradient của loss) của các cây trước. XGBoost, LightGBM, CatBoost là các thư viện phổ biến. Thường là lựa chọn mạnh nhất cho **dữ liệu bảng** cỡ vừa, hơn cả mạng nơ-ron.
+an: Một nhóm học sinh nối tiếp nhau chữa bài: mỗi người chỉ tập trung sửa những lỗi người trước còn để lại.
+cf: Với ảnh, âm thanh, văn bản thô thì học sâu vượt trội; với bảng số liệu thì hãy thử gradient boosting làm baseline trước khi dựng mạng nơ-ron.
+see: machine-learning, baseline, shap

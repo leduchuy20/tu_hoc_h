@@ -1,0 +1,13 @@
+# Chạy thử pipeline trong 1–2 phút (CPU): KHÔNG dùng để báo cáo kết quả.
+name: quick
+data_dir: data_quick
+data:
+  n_val: 200
+  n_test: 200
+  train_per_epoch: 640
+model:
+  cnn: [16, 32, 64, 64, 128, 128]
+  hidden: 64
+train:
+  epochs: 2
+  batch_size: 32

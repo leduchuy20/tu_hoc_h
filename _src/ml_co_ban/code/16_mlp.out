@@ -1,0 +1,6 @@
+vòng     0 | loss 1.0986 | accuracy 0.463
+vòng  2500 | loss 0.2250 | accuracy 0.997
+vòng  5000 | loss 0.2158 | accuracy 1.000
+vòng  7500 | loss 0.2148 | accuracy 1.000
+vòng 10000 | loss 0.2146 | accuracy 1.000
+scikit-learn MLPClassifier accuracy: 1.0

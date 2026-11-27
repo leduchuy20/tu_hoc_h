@@ -1,0 +1,35 @@
+icon: ⌣
+t: Tập lồi và hàm lồi
+s: Nền tảng của tối ưu: vì sao bài toán lồi “dễ” còn bài toán không lồi thì khó
+pg: 282-298
+secs: Mục 23.1–23.4: tập lồi (định nghĩa, ví dụ: siêu phẳng, nửa không gian, norm ball, ellipsoid, polyhedron; giao của các tập lồi; tổ hợp lồi, bao lồi), hàm lồi (định nghĩa, tính chất, ví dụ, đường đồng mức, α-sublevel set), điều kiện bậc nhất và bậc hai.
+fx: Tập lồi | x, y ∈ C, 0 ≤ θ ≤ 1 ⇒ θx + (1 − θ)y ∈ C
+fx: Hàm lồi | f(θx + (1 − θ)y) ≤ θf(x) + (1 − θ)f(y), miền xác định lồi
+fx: Điều kiện bậc nhất | f(y) ≥ f(x) + ∇f(x)ᵀ(y − x) với mọi x, y
+fx: Điều kiện bậc hai | ∇²f(x) ⪰ 0 (Hessian nửa xác định dương) với mọi x
+q: Giao của hai tập lồi là gì? || Luôn rỗng || *Một tập lồi (có thể rỗng) || Không nhất thiết lồi || Một siêu phẳng || Nhờ đó miền khả thi gồm nhiều ràng buộc lồi vẫn là tập lồi.
+q: Hợp của hai tập lồi có luôn lồi không? || Có || *Không: hai hình tròn rời nhau hợp lại không lồi || Chỉ khi chúng giao nhau || Chỉ trong không gian hai chiều || Đoạn thẳng nối hai hình tròn đi ra ngoài hợp của chúng.
+q: f(x) = xᵀAx với A đối xứng là hàm lồi khi nào? || Khi A có định thức dương || *Khi A nửa xác định dương (mọi trị riêng ≥ 0) || Khi A khả nghịch || Luôn luôn || Hessian của xᵀAx là 2A.
+q: Điều kiện bậc nhất của hàm lồi nói gì về đường tiếp tuyến? || Tiếp tuyến cắt đồ thị tại hai điểm || *Đồ thị luôn nằm trên mọi tiếp tuyến (siêu phẳng tiếp xúc) || Tiếp tuyến luôn nằm ngang || Không nói gì || Hệ quả: nếu ∇f(x) = 0 thì f(y) ≥ f(x) với mọi y, tức x là cực tiểu toàn cục.
+q: Hàm nào sau đây KHÔNG lồi? || ‖x‖₂ || max(x₁, x₂) || log-sum-exp || *x₁·x₂ || x₁·x₂ là hàm “yên ngựa”: Hessian có một trị riêng âm.
+---
+<p class="lead">Phần VII là toán tối ưu, chuẩn bị cho SVM. Ý tưởng then chốt: nếu hàm mục tiêu lồi và miền ràng buộc lồi, mọi cực tiểu địa phương đều là cực tiểu toàn cục, và có thuật toán giải hiệu quả. Chương 23 xây dựng khái niệm “lồi”.</p>
+<h3>1. Tập lồi</h3>
+<p>Một tập là lồi nếu đoạn thẳng nối hai điểm bất kỳ của nó nằm trọn trong tập. Các ví dụ quan trọng:</p>
+<ul>
+<li><b>Siêu phẳng</b> aᵀx = b và <b>nửa không gian</b> aᵀx ≤ b.</li>
+<li><b>Norm ball</b> {x : ‖x − c‖ ≤ r} với mọi chuẩn p ≥ 1 (với p &lt; 1 thì không lồi).</li>
+<li><b>Ellipsoid</b> và <b>polyhedron</b> (giao của hữu hạn nửa không gian, chính là miền khả thi của LP).</li>
+</ul>
+<p>Giao của các tập lồi là tập lồi. <b>Tổ hợp lồi</b> của các điểm là tổng có trọng số không âm, tổng trọng số bằng 1; tập mọi tổ hợp lồi của một tập điểm là <b>bao lồi</b> (convex hull), tập lồi nhỏ nhất chứa chúng. Hai lớp dữ liệu tách được tuyến tính khi và chỉ khi bao lồi của chúng không giao nhau.</p>
+<h3>2. Hàm lồi</h3>
+<p>Hàm lồi khi dây cung nối hai điểm bất kỳ trên đồ thị luôn nằm trên đồ thị. Thử với các hàm khác nhau:</p>
+<div class="wg" data-wg="convexfn"></div>
+<p>Các tính chất hữu ích: tổng có trọng số không âm của các hàm lồi là lồi; f(Ax + b) lồi nếu f lồi; max của các hàm lồi là lồi. Ví dụ hay gặp: hàm tuyến tính, x², eˣ, −log x (x &gt; 0), mọi chuẩn, max, log-sum-exp.</p>
+<p><b>α-sublevel set</b> {x : f(x) ≤ α} của hàm lồi là tập lồi (điều ngược lại không đúng). Nhìn đường đồng mức (contour) của hàm hai biến cũng giúp đoán tính lồi.</p>
+<h3>3. Kiểm tra bằng đạo hàm</h3>
+<ul><li><b>Bậc nhất</b>: đồ thị nằm trên mọi tiếp tuyến. Hệ quả: điểm có gradient bằng 0 là cực tiểu toàn cục.</li><li><b>Bậc hai</b>: Hessian nửa xác định dương ở mọi điểm. Với hàm một biến: f″(x) ≥ 0.</li></ul>
+<h3>4. Code</h3>
+<p>Thử bất đẳng thức định nghĩa trên rất nhiều cặp điểm ngẫu nhiên: tìm được một phản ví dụ là đủ để kết luận <b>không</b> lồi; không tìm được chỉ gợi ý là lồi, chưa phải chứng minh.</p>
+<pre class="code">{{CODE:23_convex.py}}</pre>
+<pre class="code out">{{OUT:23_convex.py}}</pre>

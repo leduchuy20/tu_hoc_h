@@ -1,0 +1,36 @@
+icon: 🧠
+t: Multilayer perceptron và backpropagation
+s: Ghép nhiều lớp tuyến tính với hàm kích hoạt phi tuyến để vẽ được ranh giới bất kỳ
+pg: 193-211
+secs: Mục 16.1–16.6: biểu diễn hàm logic và XOR bằng nhiều perceptron, layer / unit / weight / bias, hàm kích hoạt (sigmoid, tanh, ReLU), backpropagation cho SGD và mini-batch, ví dụ dữ liệu xoắn ốc trên NumPy, tránh overfitting bằng weight decay.
+fx: Feedforward một lớp | z<sup>(l)</sup> = W<sup>(l)T</sup>a<sup>(l−1)</sup> + b<sup>(l)</sup>; a<sup>(l)</sup> = f(z<sup>(l)</sup>)
+fx: Lỗi ở lớp ra (softmax + cross-entropy) | e<sup>(L)</sup> = a<sup>(L)</sup> − y
+fx: Truyền lỗi ngược | e<sup>(l)</sup> = (W<sup>(l+1)</sup>e<sup>(l+1)</sup>) ⊙ f′(z<sup>(l)</sup>)
+fx: Gradient của trọng số | ∂J/∂W<sup>(l)</sup> = a<sup>(l−1)</sup>e<sup>(l)T</sup>; ∂J/∂b<sup>(l)</sup> = e<sup>(l)</sup>
+fx: ReLU | f(z) = max(0, z), f′(z) = 1 nếu z &gt; 0, ngược lại 0
+q: Vì sao cần hàm kích hoạt phi tuyến giữa các lớp? || Để tính nhanh hơn || *Không có nó, nhiều lớp tuyến tính ghép lại vẫn chỉ là một phép biến đổi tuyến tính || Để đầu ra nằm trong (0, 1) || Để giảm số tham số || W₂(W₁x) = (W₂W₁)x vẫn là một ma trận nhân x.
+q: Vì sao MLP không dùng hàm sgn như perceptron? || Vì sgn tính chậm || *Vì đạo hàm của sgn bằng 0 ở hầu hết mọi nơi, gradient không truyền ngược được || Vì sgn cho số âm || Vì sgn không xác định tại 0 nên không chạy được || Gradient descent cần một tín hiệu đạo hàm khác 0.
+q: Backpropagation thực chất là gì? || Một thuật toán tối ưu mới thay cho gradient descent || *Cách tính gradient hiệu quả bằng quy tắc chuỗi, đi từ lớp ra ngược về lớp vào và dùng lại kết quả trung gian || Cách khởi tạo trọng số || Cách chọn số lớp || Gradient tính được rồi vẫn dùng gradient descent để cập nhật.
+q: Ưu điểm chính của ReLU so với sigmoid ở các lớp ẩn là gì? || Đầu ra là xác suất || *Đạo hàm bằng 1 ở vùng dương nên gradient không bị thu nhỏ dần qua nhiều lớp, và tính rất rẻ || Luôn khả vi || Không bao giờ cho ra 0 || Sigmoid có đạo hàm tối đa 0,25 nên gradient dễ “biến mất” qua nhiều lớp.
+q: Cần ít nhất bao nhiêu lớp ẩn để biểu diễn hàm XOR bằng perceptron? || 0 || *1 lớp ẩn (ví dụ 2 unit) || 3 lớp ẩn || Không biểu diễn được || Sách xây XOR từ các perceptron AND, OR, NOT ghép thành hai tầng.
+---
+<p class="lead">Một perceptron chỉ vẽ được một đường thẳng. Ghép nhiều đường thẳng lại, rồi dùng chúng làm đầu vào cho tầng tiếp theo, ta vẽ được những ranh giới phức tạp tuỳ ý. Đó là multilayer perceptron (MLP), hay mạng nơ-ron truyền thẳng.</p>
+<h3>1. Từ XOR tới nhiều lớp</h3>
+<p>Một perceptron biểu diễn được AND, OR, NOT nhưng không biểu diễn được XOR. Tuy nhiên XOR(a, b) = AND(OR(a, b), NAND(a, b)): hai perceptron ở tầng đầu, một perceptron ở tầng sau. Ý tưởng chung: tầng ẩn biến đổi dữ liệu sang biểu diễn mới mà ở đó các lớp tách được tuyến tính.</p>
+<h3>2. Các thành phần</h3>
+<ul>
+<li><b>Layer</b>: lớp vào, các lớp ẩn, lớp ra. Số lớp của mạng thường đếm không tính lớp vào.</li>
+<li><b>Unit</b> (nơ-ron): mỗi unit tính một tổ hợp tuyến tính của lớp trước rồi qua hàm kích hoạt.</li>
+<li><b>Weights và biases</b>: mỗi cặp lớp liền nhau có một ma trận W<sup>(l)</sup> và vector b<sup>(l)</sup>.</li>
+<li><b>Hàm kích hoạt</b>: sigmoid và tanh trơn nhưng bão hoà ở hai đầu (đạo hàm gần 0); ReLU đơn giản, không bão hoà ở vùng dương, là lựa chọn mặc định hiện nay.</li>
+</ul>
+<h3>3. Backpropagation</h3>
+<p>Muốn dùng gradient descent, cần đạo hàm của loss theo <b>mọi</b> trọng số. Tính riêng từng cái thì rất tốn; quy tắc chuỗi cho phép tính lỗi e ở lớp ra trước, rồi truyền ngược về từng lớp, mỗi lớp chỉ cần một phép nhân ma trận và nhân từng phần tử với f′(z). Gradient của W ở mỗi lớp là tích ngoài của kích hoạt đầu vào lớp đó với lỗi của lớp đó.</p>
+<p>Widget dưới đây chạy đúng thuật toán đó (feedforward → loss → backpropagation → cập nhật) ngay trên trình duyệt. Thử số nơ-ron ẩn 0, 2, 4, 16 trên dữ liệu xoắn ốc:</p>
+<div class="wg" data-wg="mlp2d"></div>
+<h3>4. Code trên NumPy</h3>
+<p>Như Bài 15, mỗi điểm là một hàng. Từng dòng trong vòng lặp ứng với một công thức ở mục ∑ cuối bài.</p>
+<pre class="code">{{CODE:16_mlp.py}}</pre>
+<pre class="code out">{{OUT:16_mlp.py}}</pre>
+<p>Loss không giảm về 0 mà dừng quanh 0,21 vì có thêm số hạng weight decay λ/2·‖W‖²; accuracy trên dữ liệu train đạt 100% sau khoảng 5000 vòng. Tất nhiên 100% trên train chưa nói gì về dữ liệu mới: cần một tập validation như Bài 8.</p>
+<p class="now"><b>Liên hệ:</b> <a href="../train_model/train_model.html#/l/16">Train model, Bài 17</a> đi sâu vào forward / backward với đồ thị tính toán và cách PyTorch tự động làm việc này (autograd).</p>

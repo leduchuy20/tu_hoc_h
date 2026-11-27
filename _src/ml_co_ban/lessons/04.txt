@@ -1,0 +1,31 @@
+icon: 🎯
+t: Maximum likelihood và maximum a posteriori
+s: Ước lượng tham số từ dữ liệu: MLE, MAP, prior liên hợp
+pg: 52-62
+secs: Mục 4.1–4.4: ý tưởng MLE, giả sử độc lập và log-likelihood, ví dụ Bernoulli, Categorical, phân phối chuẩn; MAP, conjugate prior, hyperparameter, MAP giúp tránh overfitting.
+fx: MLE | θ* = argmax<sub>θ</sub> Σ<sub>i</sub> log p(x<sub>i</sub> | θ)
+fx: MAP | θ* = argmax<sub>θ</sub> [Σ<sub>i</sub> log p(x<sub>i</sub> | θ) + log p(θ)]
+fx: Đồng xu (n lần, k ngửa) | MLE: θ = k/n · MAP với Beta(a, b): θ = (k + a − 1)/(n + a + b − 2)
+fx: Phân phối chuẩn | μ<sub>MLE</sub> = (1/N)Σx<sub>i</sub> · σ²<sub>MLE</sub> = (1/N)Σ(x<sub>i</sub> − μ)²
+q: Vì sao thường tối đa log-likelihood thay vì likelihood? || Vì log làm thay đổi nghiệm || *Vì log biến tích thành tổng, dễ đạo hàm và tránh tràn số; nghiệm không đổi vì log đồng biến || Vì likelihood luôn âm || Vì sklearn yêu cầu || Tích của hàng nghìn xác suất nhỏ sẽ về 0 trên máy tính; tổng log thì không.
+q: Tung đồng xu 3 lần đều ngửa. MLE cho θ (xác suất ngửa) là? || 0,5 || 0,75 || *1 || 0 || k/n = 3/3 = 1: MLE tin tuyệt đối vào chút dữ liệu ít ỏi, một dạng overfitting.
+q: Cùng dữ liệu 3/3 ngửa, MAP với prior Beta(2, 2) cho θ bằng? || 1 || *0,8 || 0,5 || 0,6 || (k + a − 1)/(n + a + b − 2) = 4/5 = 0,8: prior kéo ước lượng về 0,5.
+q: Khi số lượng dữ liệu tăng rất lớn, MAP và MLE thế nào? || MAP luôn khác hẳn MLE || *Tiến lại gần nhau vì likelihood lấn át prior || MAP bằng prior || MLE không tồn tại || Prior chỉ đóng vai trò lớn khi dữ liệu ít.
+q: “Conjugate prior” nghĩa là gì? || Prior đồng nhất || *Prior mà posterior cùng họ phân phối với nó (ví dụ Beta cho Bernoulli) || Prior bằng likelihood || Prior không có tham số || Nhờ vậy posterior có công thức đóng: Beta(a, b) + dữ liệu → Beta(a + k, b + n − k).
+---
+<p class="lead">Mọi mô hình có tham số đều cần một nguyên tắc để chọn tham số từ dữ liệu. Chương 4 trình bày hai nguyên tắc nền tảng: <b>MLE</b> (chọn tham số làm dữ liệu “dễ xảy ra” nhất) và <b>MAP</b> (như MLE nhưng có thêm niềm tin ban đầu về tham số). Rất nhiều hàm mất mát trong sách hoá ra chính là âm log-likelihood.</p>
+<h3>1. Maximum likelihood</h3>
+<p>Giả sử dữ liệu x₁, …, x<sub>N</sub> được sinh độc lập từ một phân phối có tham số θ. Likelihood là xác suất của toàn bộ dữ liệu, coi như hàm của θ: tích các p(x<sub>i</sub> | θ). MLE chọn θ làm tích này lớn nhất. Trong thực tế ta tối đa <b>log-likelihood</b> (tổng các log): nghiệm không đổi vì log đồng biến, mà tổng thì dễ đạo hàm và không bị tràn số về 0.</p>
+<ul>
+<li>Đồng xu tung n lần, k ngửa: MLE là k/n, đúng như trực giác.</li>
+<li>Phân phối chuẩn: MLE của μ là trung bình mẫu, của σ² là trung bình bình phương độ lệch (chia N). Ước lượng σ² này hơi nhỏ hơn thực tế; chia N − 1 mới không chệch (xem code bên dưới).</li>
+<li>Liên hệ quan trọng: linear regression với nhiễu Gauss có MLE chính là tối thiểu tổng bình phương sai số; logistic regression là MLE với Bernoulli (Bài 7, 14).</li>
+</ul>
+<h3>2. Maximum a posteriori</h3>
+<p>MAP coi θ cũng là biến ngẫu nhiên có <b>prior</b> p(θ), và chọn θ làm <b>posterior</b> p(θ | dữ liệu) lớn nhất. Theo Bayes, posterior tỉ lệ với likelihood × prior, nên MAP = MLE cộng thêm số hạng log p(θ). Số hạng này đóng vai trò như <b>regularization</b>: kéo tham số về giá trị “hợp lý” khi dữ liệu ít.</p>
+<p>Khi prior và likelihood “hợp nhau” (<b>conjugate prior</b>, ví dụ Beta với Bernoulli), posterior có công thức đóng. Các tham số của prior (a, b) gọi là <b>hyperparameter</b>: không học từ dữ liệu mà do ta chọn.</p>
+<div class="wg" data-wg="coin"></div>
+<h3>3. Code: MLE và MAP</h3>
+<pre class="code">{{CODE:04_mle_map.py}}</pre>
+<pre class="code out">{{OUT:04_mle_map.py}}</pre>
+<p class="now"><b>Liên hệ:</b> weight decay (ℓ₂ regularization) trong các bài sau chính là MAP với prior Gauss trên trọng số; regularization ℓ₁ tương ứng prior Laplace. Khi đọc một hàm mất mát có “+ λ‖w‖²”, bạn có thể nghĩ: đây là MAP.</p>

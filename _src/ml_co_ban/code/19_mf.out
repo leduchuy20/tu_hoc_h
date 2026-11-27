@@ -1,0 +1,7 @@
+3653 đánh giá đã biết (15% ma trận): train 2873, test 780
+baseline (trung bình + độ lệch của user): RMSE test = 0.854
+K =  1, λ = 0.1: RMSE train 0.622 | test 0.805
+K =  3, λ = 0.1: RMSE train 0.331 | test 0.648
+K =  3, λ = 1.0: RMSE train 0.327 | test 0.522
+K = 10, λ = 0.1: RMSE train 0.077 | test 0.758
+K = 10, λ = 1.0: RMSE train 0.191 | test 0.611

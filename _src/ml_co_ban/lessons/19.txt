@@ -1,0 +1,25 @@
+icon: 🧩
+t: Matrix factorization
+s: Học đồng thời vector ẩn cho user và item sao cho tích của chúng khớp các đánh giá đã biết
+pg: 236-243
+secs: Mục 19.1–19.5: ý tưởng phân tích ma trận utility thành tích hai ma trận rank thấp, hàm mất mát trên các ô đã biết, tối ưu xen kẽ bằng gradient descent, thêm bias, ví dụ trên MovieLens 100k và 1M.
+fx: Mô hình | Y ≈ XW, X: M×K (item), W: K×N (user); ŷ<sub>mn</sub> = x<sub>m</sub>w<sub>n</sub>
+fx: Có bias | ŷ<sub>mn</sub> = x<sub>m</sub>w<sub>n</sub> + b<sub>m</sub> + d<sub>n</sub> + μ
+fx: Hàm mất mát | L = (1/2s) Σ<sub>(m,n) đã biết</sub> (x<sub>m</sub>w<sub>n</sub> − y<sub>mn</sub>)² + (λ/2)(‖X‖<sub>F</sub>² + ‖W‖<sub>F</sub>²)
+q: Vì sao gọi là “latent factor”? || Vì chúng được tính sau cùng || *Vì K chiều của vector item/user không được định nghĩa trước; mô hình tự học ra chúng từ dữ liệu || Vì chúng luôn bằng 0 || Vì chúng là thể loại phim || Sau khi học, các chiều này thường mang ý nghĩa mơ hồ như “mức độ hành động”.
+q: Hàm mất mát của matrix factorization tính trên những ô nào? || Mọi ô của ma trận || *Chỉ các ô đã biết đánh giá || Chỉ các ô trống || Chỉ đường chéo || Ô trống là thứ cần dự đoán, không phải dữ liệu.
+q: Cố định X, bài toán tìm W trở thành gì? || Bài toán không giải được || *Nhiều bài linear regression độc lập (mỗi user một bài), giống content-based nhưng X được học || Bài toán K-means || Bài toán phân loại || Đây là ý tưởng của tối ưu xen kẽ (alternating).
+q: Tăng K quá lớn mà λ rất nhỏ thường dẫn tới điều gì? || RMSE test giảm mãi || *Overfit: RMSE train rất nhỏ nhưng RMSE test tăng || Không hội tụ || Mô hình thành content-based || Trong code mẫu, K = 10 với λ = 0,1 có RMSE train 0,077 nhưng test 0,758.
+q: Ưu điểm của matrix factorization so với neighborhood-based CF? || Không cần dữ liệu || *Bộ nhớ chỉ cần K(M + N) số thay vì ma trận độ giống cỡ N², và thường chính xác hơn || Không cần huấn luyện || Giải quyết hoàn toàn cold start || Dự đoán một ô chỉ là tích vô hướng hai vector K chiều.
+---
+<p class="lead">Content-based cần item profile do con người xây; collaborative filtering không cần profile nhưng tốn bộ nhớ. Matrix factorization lấy cái hay của cả hai: <b>học</b> luôn profile cho item và “gu” cho user từ chính ma trận đánh giá.</p>
+<h3>1. Ý tưởng</h3>
+<p>Giả sử mỗi item có một vector ẩn x<sub>m</sub> (K chiều) và mỗi user có một vector ẩn w<sub>n</sub>, sao cho đánh giá ≈ tích vô hướng của chúng. Khi đó cả ma trận utility M×N xấp xỉ bằng tích hai ma trận mỏng M×K và K×N, với K nhỏ: ma trận có <b>rank thấp</b>. Giả sử này hợp lý vì sở thích con người được chi phối bởi một số ít yếu tố.</p>
+<h3>2. Tối ưu</h3>
+<p>Hàm mất mát chỉ cộng trên các ô đã biết, cộng thêm regularization cho cả X và W. Không lồi theo (X, W) cùng lúc, nhưng cố định một bên thì bên kia là bài least squares quen thuộc. Sách tối ưu xen kẽ bằng gradient descent; code dưới cập nhật cả hai cùng lúc, widget thì dùng SGD trên từng đánh giá. Thêm bias cho user và item (người dễ tính, phim được yêu thích chung) giúp mô hình tốt hơn đáng kể.</p>
+<div class="wg" data-wg="mfdemo"></div>
+<h3>3. Code</h3>
+<pre class="code">{{CODE:19_mf.py}}</pre>
+<pre class="code out">{{OUT:19_mf.py}}</pre>
+<p>Dữ liệu được sinh từ “sở thích thật” 3 chiều. K = 3 với λ vừa phải cho RMSE test tốt nhất (0,522, so với 0,854 của baseline chỉ dùng trung bình). K = 10 với λ nhỏ khớp train gần hoàn hảo nhưng test kém hơn: overfit; tăng λ lên 1 kéo test về lại 0,611.</p>
+<p class="now"><b>Bên lề:</b> matrix factorization nổi tiếng nhờ cuộc thi Netflix Prize (2006–2009). Các phiên bản hiện đại thay tích vô hướng bằng mạng nơ-ron, nhưng ý tưởng “mỗi user và item là một embedding” vẫn giữ nguyên.</p>

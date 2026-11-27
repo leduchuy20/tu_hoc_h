@@ -1,4 +1,4 @@
-"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|hub|all]
+"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|hub|all]
 - goc_tu : _src/goc_tu/{shell.html,style.css,data.js,app.js} -> goc_tu.html
 - word_form: _src/word_form/{shell.html,style.css,families.txt,nb.json,items.js,lessons.js,app.js} -> word_form/word_form.html
            (kiểm tra dữ liệu trước:  node _src/word_form/check_data.js)
@@ -7,6 +7,8 @@
 - hoc_cung_ai: _src/hoc_cung_ai/{shell.html,style.css,data.js,lessons.js,app.js} -> hoc_cung_ai/hoc_cung_ai.html
 - ai_giao_vien: _src/ai_giao_vien/{shell.html,style.css,data.js,lessons.js,app.js} -> ai_giao_vien/ai_giao_vien.html
 - noi_chuyen: _src/noi_chuyen/{shell.html,style.css,data.js,lessons.js,app.js} -> noi_chuyen/noi_chuyen.html
+- agent_tu_dong: _src/agent_tu_dong/{shell.html,style.css,data.js,lessons.js,app.js} -> agent_tu_dong/agent_tu_dong.html
+- train_model: _src/train_model/{shell.html,style.css,data.js,lessons.js,app.js} -> train_model/train_model.html
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -50,6 +52,47 @@ def noi_chuyen():
     s = rd("noi_chuyen","shell.html").replace("/*CSS*/", rd("noi_chuyen","style.css")).replace("/*APP*/", rd("noi_chuyen","app.js")).replace("/*DATA*/", d)
     os.makedirs(os.path.join(R,"noi_chuyen"), exist_ok=True)
     open(os.path.join(R,"noi_chuyen","noi_chuyen.html"),"w",encoding="utf8",newline="\n").write(s); print("noi_chuyen/noi_chuyen.html", len(s))
+def agent_tu_dong():
+    d = rd("agent_tu_dong","data.js") + "\n" + rd("agent_tu_dong","lessons.js")
+    s = rd("agent_tu_dong","shell.html").replace("/*CSS*/", rd("agent_tu_dong","style.css")).replace("/*APP*/", rd("agent_tu_dong","app.js")).replace("/*DATA*/", d)
+    os.makedirs(os.path.join(R,"agent_tu_dong"), exist_ok=True)
+    open(os.path.join(R,"agent_tu_dong","agent_tu_dong.html"),"w",encoding="utf8",newline="\n").write(s); print("agent_tu_dong/agent_tu_dong.html", len(s))
+def train_model():
+    import importlib.util
+    gspec = importlib.util.spec_from_file_location("glossary", os.path.join(R, "_src", "train_model", "glossary.py"))
+    gl = importlib.util.module_from_spec(gspec); gspec.loader.exec_module(gl)
+    d = rd("train_model","data.js") + "\n" + rd("train_model","lessons.js") + "\n" + gl.js()
+    s = rd("train_model","shell.html").replace("/*CSS*/", rd("train_model","style.css")).replace("/*APP*/", rd("train_model","app.js")).replace("/*DATA*/", d)
+    os.makedirs(os.path.join(R,"train_model"), exist_ok=True)
+    open(os.path.join(R,"train_model","train_model.html"),"w",encoding="utf8",newline="\n").write(s); print("train_model/train_model.html", len(s))
+    # Dự án minh hoạ: sinh notebook + đóng gói zip (cố định thời gian để zip không đổi giữa các lần dựng)
+    import importlib.util, zipfile
+    def pack(name, mkfile, nbname, skip):
+        spec = importlib.util.spec_from_file_location("mk_" + name, os.path.join(R, "_src", "train_model", mkfile))
+        mk = importlib.util.module_from_spec(spec); spec.loader.exec_module(mk)
+        proj = os.path.join(R, "train_model", name)
+        mk.build(os.path.join(proj, "notebooks", nbname))
+        files = []
+        for d, ds, fs in os.walk(proj):
+            ds[:] = sorted(x for x in ds if x not in skip and not x.endswith(".egg-info"))
+            files += [os.path.join(d, f) for f in sorted(fs) if not f.endswith((".pt", ".pyc", ".ttf", ".otf")) and f not in ("desktop.ini", "sanity_samples.png")]
+        with zipfile.ZipFile(os.path.join(R, "train_model", name + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+            for f in files:
+                zi = zipfile.ZipInfo(os.path.join(name, os.path.relpath(f, proj)).replace(os.sep, "/"), (2026, 1, 1, 0, 0, 0))
+                zi.compress_type = zipfile.ZIP_DEFLATED; zi.external_attr = (0o755 if f.endswith(".sh") else 0o644) << 16
+                z.writestr(zi, open(f, "rb").read())
+        print(f"train_model/{name}.zip", len(files), "file")
+    pack("du_an_cnn", "make_notebook.py", "du_an_cnn.ipynb", ("data", "runs", "splits", "__pycache__", ".pytest_cache"))
+    pack("du_an_ocr", "make_notebook_ocr.py", "du_an_ocr.ipynb", ("data", "data_quick", "runs", "__pycache__", ".pytest_cache"))
+def ml_co_ban():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mlcb_lessons", os.path.join(R, "_src", "ml_co_ban", "build_lessons.py"))
+    bl = importlib.util.module_from_spec(spec); spec.loader.exec_module(bl)
+    d = rd("ml_co_ban","data.js") + "\n" + bl.js()
+    app = rd("ml_co_ban","app.js").replace("/*WIDGETS*/", rd("ml_co_ban","widgets.js"))
+    s = rd("ml_co_ban","shell.html").replace("/*CSS*/", rd("ml_co_ban","style.css")).replace("/*APP*/", app).replace("/*DATA*/", d)
+    os.makedirs(os.path.join(R,"ml_co_ban"), exist_ok=True)
+    open(os.path.join(R,"ml_co_ban","ml_co_ban.html"),"w",encoding="utf8",newline="\n").write(s); print("ml_co_ban/ml_co_ban.html", len(s))
 def hub():
     s = rd("hub","hub_shell.html").replace("/*CH*/", json.dumps(json.loads(rd("hub","ch.json")), ensure_ascii=False))
     open(os.path.join(R,"index.html"),"w",encoding="utf8").write(s); print("index.html", len(s))
@@ -65,6 +108,9 @@ if w in ("prompt_de_tai","all"): prompt_de_tai()
 if w in ("hoc_cung_ai","all"): hoc_cung_ai()
 if w in ("ai_giao_vien","all"): ai_giao_vien()
 if w in ("noi_chuyen","all"): noi_chuyen()
+if w in ("agent_tu_dong","all"): agent_tu_dong()
+if w in ("train_model","all"): train_model()
+if w in ("ml_co_ban","all"): ml_co_ban()
 if w in ("hub","all"): hub()
 import finalize  # cùng thư mục _src
 finalize.main()

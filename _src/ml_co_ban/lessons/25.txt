@@ -1,0 +1,28 @@
+icon: ⚖️
+t: Duality
+s: Hàm đối ngẫu Lagrange, chặn dưới cho giá trị tối ưu, và điều kiện KKT
+pg: 317-325
+secs: Mục 25.1–25.5: Lagrangian, hàm đối ngẫu Lagrange và chặn dưới của giá trị tối ưu, bài toán đối ngẫu, weak duality, strong duality và điều kiện Slater, complementary slackness, hệ điều kiện KKT.
+fx: Lagrangian | L(x, λ, ν) = f₀(x) + Σ<sub>i</sub> λ<sub>i</sub>f<sub>i</sub>(x) + Σ<sub>j</sub> ν<sub>j</sub>h<sub>j</sub>(x)
+fx: Hàm đối ngẫu | g(λ, ν) = inf<sub>x</sub> L(x, λ, ν), luôn lõm; g(λ, ν) ≤ p* khi λ ⪰ 0
+fx: Bài toán đối ngẫu | d* = max<sub>λ⪰0, ν</sub> g(λ, ν); weak duality: d* ≤ p*
+fx: Điều kiện KKT | f<sub>i</sub>(x*) ≤ 0, h<sub>j</sub>(x*) = 0, λ* ⪰ 0, λ<sub>i</sub>*f<sub>i</sub>(x*) = 0, ∇f₀(x*) + Σλ<sub>i</sub>*∇f<sub>i</sub>(x*) + Σν<sub>j</sub>*∇h<sub>j</sub>(x*) = 0
+q: Hàm đối ngẫu g(λ, ν) có tính chất gì, kể cả khi bài toán gốc không lồi? || Luôn lồi || *Luôn lõm, nên bài toán đối ngẫu (cực đại g) luôn là bài toán lồi || Luôn tuyến tính || Không xác định || g là infimum của các hàm affine theo (λ, ν).
+q: Weak duality khẳng định điều gì? || d* = p* || *d* ≤ p*: giá trị đối ngẫu luôn là chặn dưới của giá trị tối ưu gốc || d* ≥ p* || p* = 0 || Đúng với mọi bài toán, lồi hay không.
+q: Điều kiện Slater có vai trò gì? || Đảm bảo bài toán có nghiệm duy nhất || *Với bài toán lồi, nếu tồn tại điểm khả thi chặt (các bất đẳng thức thoả nghiêm ngặt) thì strong duality d* = p* đúng || Đảm bảo hàm lồi || Đảm bảo λ = 0 || Đây chính là điều sách kiểm tra trước khi giải SVM.
+q: Complementary slackness λᵢ*fᵢ(x*) = 0 nghĩa là gì? || Mọi λ đều bằng 0 || *Ràng buộc nào không “chặn” nghiệm (fᵢ(x*) < 0) thì nhân tử tương ứng bằng 0 || Mọi ràng buộc đều chặt || Bài toán vô nghiệm || Trong SVM, chỉ support vector mới có λ > 0.
+q: Với bài toán lồi khả vi thoả Slater, điều kiện KKT là gì đối với nghiệm? || Chỉ là điều kiện cần || *Vừa cần vừa đủ: (x*, λ*, ν*) thoả KKT khi và chỉ khi là nghiệm của hai bài toán gốc và đối ngẫu || Không liên quan || Chỉ đúng với LP || Vì vậy giải hệ KKT là một cách tìm nghiệm.
+---
+<p class="lead">Đối ngẫu cho phép nhìn một bài toán tối ưu có ràng buộc từ phía “ngược lại”. Với SVM, bài toán đối ngẫu dễ giải hơn và mở đường cho kernel trick.</p>
+<h3>1. Lagrangian và hàm đối ngẫu</h3>
+<p>Thay vì bắt buộc ràng buộc, ta “phạt” chúng: cộng λ<sub>i</sub>f<sub>i</sub>(x) vào hàm mục tiêu với λ<sub>i</sub> ≥ 0. Trên miền khả thi f<sub>i</sub>(x) ≤ 0 nên Lagrangian không lớn hơn f₀. Lấy cực tiểu theo x (không ràng buộc) ta được g(λ), và g(λ) ≤ p* với mọi λ ≥ 0: mỗi λ cho một chặn dưới. Bài toán đối ngẫu tìm chặn dưới tốt nhất.</p>
+<div class="wg" data-wg="duality"></div>
+<h3>2. Weak và strong duality</h3>
+<ul><li><b>Weak duality</b> d* ≤ p* luôn đúng; hiệu p* − d* gọi là <b>duality gap</b>.</li><li><b>Strong duality</b> d* = p* không luôn đúng, nhưng với bài toán lồi thoả <b>điều kiện Slater</b> (có một điểm làm mọi bất đẳng thức không affine thoả chặt) thì đúng.</li></ul>
+<h3>3. KKT</h3>
+<p>Khi strong duality đúng và các hàm khả vi, nghiệm (x*, λ*, ν*) phải thoả bốn nhóm điều kiện: khả thi ở bài toán gốc, khả thi ở bài toán đối ngẫu (λ* ⪰ 0), <b>complementary slackness</b>, và gradient của Lagrangian theo x bằng 0. Với bài toán lồi, KKT còn là điều kiện đủ. Nhiều bài toán (như SVM) được giải bằng cách viết hệ KKT rồi suy ra nghiệm.</p>
+<h3>4. Code</h3>
+<pre class="code">{{CODE:25_duality.py}}</pre>
+<pre class="code out">{{OUT:25_duality.py}}</pre>
+<p>Mọi g(λ) đều không vượt p* = 0,8; g đạt cực đại đúng bằng 0,8 tại λ* = 0,8 (duality gap bằng 0, vì bài toán lồi và có điểm khả thi chặt). Bốn điều kiện KKT đều thoả tại (x*, λ*).</p>
+<p>Phụ lục A của sách (trang 379–382) ôn lại phương pháp nhân tử Lagrange cho ràng buộc đẳng thức, nên đọc trước nếu phần này còn lạ.</p>

@@ -1,0 +1,19 @@
+# Ablation: giống resnet18_ft nhưng TẮT augmentation. Chỉ đổi đúng một yếu tố để đo tác dụng của augmentation.
+name: resnet18_ft_noaug
+data:
+  img_size: 128
+  hflip: false
+  vflip: false
+  rotate90: false
+model:
+  arch: resnet18
+  pretrained: true
+train:
+  epochs: 12
+  freeze_epochs: 2
+  batch_size: 128
+  lr: 3.0e-4
+  head_lr_mult: 10.0
+  weight_decay: 1.0e-4
+  label_smoothing: 0.1
+  patience: 4

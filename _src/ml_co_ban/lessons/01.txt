@@ -1,0 +1,43 @@
+icon: 🔢
+t: Ôn tập đại số tuyến tính
+s: Vector, ma trận, định thức, hạng, trị riêng, chuẩn
+pg: 12-29
+secs: Mục 1.1–1.14: ký hiệu, chuyển vị, nhân ma trận, nghịch đảo, định thức, không gian sinh, hạng, ma trận trực giao, trị riêng, chéo hoá, ma trận xác định dương, chuẩn.
+fx: Nhân ma trận | (AB)<sub>ij</sub> = Σ<sub>k</sub> a<sub>ik</sub>b<sub>kj</sub>, cần A ∈ ℝ<sup>m×n</sup>, B ∈ ℝ<sup>n×p</sup>
+fx: Chuyển vị, nghịch đảo của tích | (AB)<sup>T</sup> = B<sup>T</sup>A<sup>T</sup> · (AB)<sup>−1</sup> = B<sup>−1</sup>A<sup>−1</sup>
+fx: Trị riêng, vector riêng | Av = λv, v ≠ 0
+fx: Chéo hoá ma trận đối xứng | A = UΛU<sup>T</sup>, U trực giao (U<sup>T</sup>U = I)
+fx: Xác định dương | x<sup>T</sup>Ax &gt; 0 với mọi x ≠ 0 ⇔ mọi trị riêng &gt; 0 (A đối xứng)
+fx: Chuẩn | ‖x‖<sub>1</sub> = Σ|x<sub>i</sub>| · ‖x‖<sub>2</sub> = √(Σx<sub>i</sub>²) · ‖A‖<sub>F</sub> = √trace(A<sup>T</sup>A)
+q: A có shape (3, 4), B có shape (4, 2). Tích AB có shape nào? || *(3, 2) || (4, 4) || (3, 4) || Không nhân được || Số cột của A phải bằng số hàng của B (4 = 4); kết quả lấy số hàng của A và số cột của B.
+q: Trong NumPy, A * B với hai ma trận cùng shape là gì? || Nhân ma trận || *Nhân từng phần tử (Hadamard) || Tích vô hướng || Lỗi || Nhân ma trận dùng A @ B; dấu * nhân từng phần tử tương ứng.
+q: det(A) = 0 nói lên điều gì? || A là ma trận đơn vị || *A suy biến: không có nghịch đảo, các cột phụ thuộc tuyến tính || A xác định dương || A trực giao || Phép biến đổi ép mặt phẳng (không gian) xuống ít chiều hơn nên không “gỡ” ngược được.
+q: v là vector riêng của A ứng với λ = 3. Av bằng gì? || v || *3v || v + 3 || 3A || Định nghĩa: Av = λv, A chỉ co giãn v theo hệ số λ.
+q: Ma trận trực giao Q có tính chất nào? || det(Q) = 0 || *QᵀQ = I, giữ nguyên độ dài vector || Mọi phần tử dương || Q luôn bằng ma trận đơn vị || Q⁻¹ = Qᵀ; phép biến đổi bởi Q là phép quay hoặc phản xạ, không làm thay đổi độ dài.
+---
+<p class="lead">Trong machine learning, một điểm dữ liệu là một <b>vector</b>, cả tập dữ liệu là một <b>ma trận</b>, còn mô hình phần lớn là các phép nhân ma trận. Chương 1 ôn lại đúng những công cụ đó. Bài này nhấn vào cách <b>nhìn</b> chúng bằng hình học, rồi kiểm chứng bằng NumPy.</p>
+<p class="tip">💡 Tác giả gợi ý Phần I có thể đọc lướt, rồi quay lại khi gặp công thức khó ở các chương sau. Nếu bạn đã học Đại số tuyến tính ở đại học, hãy làm quiz cuối bài trước; đạt thì sang bài 2.</p>
+<h3>1. Vector, ma trận và quy ước của sách</h3>
+<ul>
+<li>Sách viết vector là <b>vector cột</b> x ∈ ℝ<sup>d</sup>; ma trận dữ liệu thường xếp mỗi điểm là một <b>cột</b>. NumPy và scikit-learn lại quen xếp mỗi điểm là một <b>hàng</b> (<code>X.shape == (N, d)</code>). Khi chép công thức từ sách sang code, hãy để ý chuyển vị.</li>
+<li><b>Nhân ma trận</b> AB chỉ làm được khi số cột của A bằng số hàng của B, và nói chung AB ≠ BA. Một cách nhìn hữu ích: mỗi cột của AB là tổ hợp tuyến tính các cột của A.</li>
+<li><b>Ma trận đơn vị</b> I giữ nguyên mọi vector; <b>nghịch đảo</b> A<sup>−1</sup> “gỡ” phép biến đổi A. Chỉ ma trận vuông có định thức khác 0 mới có nghịch đảo.</li>
+</ul>
+<h3>2. Ma trận là một phép biến đổi</h3>
+<p>Nhân một ma trận 2×2 với mọi điểm của mặt phẳng sẽ kéo, xoay, lật hoặc ép cả mặt phẳng. Hai cột của ma trận chính là ảnh của hai vector đơn vị e₁, e₂. Kéo các thanh trượt hoặc chọn mẫu:</p>
+<div class="wg" data-wg="lintrans"></div>
+<ul>
+<li><b>Định thức</b> là hệ số phóng đại diện tích (thể tích ở nhiều chiều); dấu âm nghĩa là có lật.</li>
+<li><b>Hạng</b> là số chiều của không gian ảnh, cũng là số cột độc lập tuyến tính. Hạng nhỏ hơn số cột nghĩa là có cột “thừa”, là tổ hợp của các cột khác.</li>
+<li><b>Vector riêng</b> là hướng mà phép biến đổi chỉ co giãn chứ không xoay; hệ số co giãn là <b>trị riêng</b>. Đây là chìa khoá của PCA (Bài 21) và nhiều thuật toán khác.</li>
+</ul>
+<h3>3. Không gian sinh, cơ sở, trực giao</h3>
+<p>Tập mọi tổ hợp tuyến tính của một nhóm vector là <b>không gian sinh</b> (span) của chúng. Một <b>cơ sở</b> là nhóm vector độc lập tuyến tính sinh ra cả không gian; cùng một vector sẽ có toạ độ khác nhau trong các cơ sở khác nhau. Cơ sở <b>trực chuẩn</b> (các vector dài 1, vuông góc từng đôi) đặc biệt tiện: ma trận U xếp các vector đó thành cột là <b>ma trận trực giao</b>, U<sup>T</sup>U = I, nên U<sup>−1</sup> = U<sup>T</sup>, và nhân với U không làm thay đổi độ dài (chỉ quay hoặc lật).</p>
+<h3>4. Ma trận đối xứng và xác định dương</h3>
+<p>Ma trận đối xứng (A = A<sup>T</sup>) xuất hiện khắp nơi trong ML: ma trận hiệp phương sai, X<sup>T</sup>X trong linear regression, Hessian. Chúng có hai tính chất rất đẹp: trị riêng luôn là số thực, và luôn chọn được các vector riêng trực chuẩn, nên A = UΛU<sup>T</sup>. Nếu thêm điều kiện x<sup>T</sup>Ax &gt; 0 với mọi x ≠ 0 thì A là <b>xác định dương</b>: mọi trị riêng dương, và hàm bậc hai x<sup>T</sup>Ax có hình “cái bát” với một đáy duy nhất. Đây là lý do nhiều hàm mất mát có nghiệm duy nhất.</p>
+<h3>5. Chuẩn: đo độ dài</h3>
+<p>Chuẩn ℓ₂ là độ dài Euclid quen thuộc; ℓ₁ là tổng trị tuyệt đối (dùng trong regularization tạo nghiệm thưa); ℓ<sub>∞</sub> là thành phần lớn nhất. Với ma trận, chuẩn Frobenius coi ma trận như một vector dài và lấy ℓ₂ của nó; nó liên hệ với <b>vết</b> (trace, tổng đường chéo) qua ‖A‖<sub>F</sub>² = trace(A<sup>T</sup>A).</p>
+<h3>6. Kiểm chứng bằng NumPy</h3>
+<pre class="code">{{CODE:01_linalg.py}}</pre>
+<pre class="code out">{{OUT:01_linalg.py}}</pre>
+<p class="now"><b>Mẹo thực hành:</b> với ma trận đối xứng hãy dùng <code>np.linalg.eigh</code> (nhanh hơn, kết quả là số thực, vector riêng trực chuẩn) thay vì <code>eig</code>. Giải hệ phương trình bằng <code>np.linalg.solve</code> thay vì nhân với <code>inv</code>.</p>

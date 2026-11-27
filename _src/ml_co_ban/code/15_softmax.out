@@ -1,0 +1,4 @@
+softmax([1, 2, 3])      = [[0.09  0.245 0.665]]
+softmax([1001,1002,1003])= [[0.09  0.245 0.665]] (bản không trừ max sẽ ra nan)
+tự viết: loss = 0.030, accuracy = 0.982
+scikit-learn: accuracy = 0.982
