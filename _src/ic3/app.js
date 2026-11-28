@@ -13,7 +13,7 @@ let ST = get("stat", {}), FLAG = get("flag", {});
 /* ---------- hai bộ câu hỏi ---------- */
 const T1 = "IC3 LV2 TRAINING 1", T2 = "IC3 LV2 TRAINING 2", T3 = "IC3 LV2 TRAINING 3", T4 = "IC3 LV2 TRAINING 4", T5 = "IC3 LV2 TRAINING 5", T6 = "IC3 LV2 TRAINING 6";
 const SETS = {
-  bs: { id: "bs", icon: "📚", name: "Training bổ sung", d: "Câu hỏi từ file ghi chú “Note câu hỏi OT IC3_Level 2” (PDF) và ảnh chụp đề trong thư mục ic3_lv2, bỏ câu trùng, kèm giải thích và ý kiến về các câu chưa chắc." },
+  bs: { id: "bs", icon: "📚", name: "Training bổ sung", d: "Câu hỏi từ file ghi chú “Note câu hỏi OT IC3_Level 2” (PDF), ảnh chụp đề trong thư mục ic3_lv2 và ảnh chụp phần mềm luyện IIG, bỏ câu trùng, kèm giải thích và ý kiến về các câu chưa chắc." },
   t1: { id: "t1", icon: "🖨️", name: T1, d: "Bộ 45 câu “TRAINING 01” lấy từ video quay màn hình phần mềm luyện, giữ đúng thứ tự trên phần mềm. Nặng về phần cứng (máy in, CPU, GPU, USB, HDMI), cài đặt Windows, lịch Outlook / Google và đám mây." },
   t2: { id: "t2", icon: "✉️", name: T2, d: "Bộ 45 câu “TRAINING 02” lấy từ video quay màn hình phần mềm luyện, giữ đúng thứ tự trên phần mềm. Nặng về email (To / Cc / Bcc), giao tiếp và họp trực tuyến, trợ năng, trình duyệt, cáp mạng, dịch vụ phát trực tuyến." },
   t3: { id: "t3", icon: "🎬", name: T3, d: "Bộ 45 câu “TRAINING 03” lấy từ video quay màn hình phần mềm luyện, giữ đúng thứ tự và cách viết trên phần mềm." },
@@ -73,8 +73,11 @@ function qHTML(q, lay, s, reveal) {
     b = q.it.map((x, i) => `<div class="yn"><div>${esc(x[0])}</div><div class="seg">${q.L.map(l => { const sel = s[i] === l, cls = reveal ? (l === x[1] ? (sel ? "right" : "") : sel ? "wrong" : "") : sel ? "sel" : "";
       return `<button data-y="${i}" data-l="${esc(l)}" class="${cls}" ${reveal ? "disabled" : ""}>${reveal && l === x[1] ? "✓ " : ""}${esc(l)}</button>`; }).join("")}</div></div>`).join("");
   } else if (q.type === "match") {
-    b = q.m.map((x, i) => { const v = s[i], cls = reveal ? (v === x[1] ? "right" : "wrong") : "";
-      return `<div class="mrow"><div><b>${esc(x[0])}</b></div><div><select data-m="${i}" class="${cls}" ${reveal ? "disabled" : ""} aria-label="Ghép với: ${esc(x[0])}"><option value="">— chọn —</option>${lay.opts.map(o => `<option ${v === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>${reveal && v !== x[1] ? `<div class="fix">✓ Đúng: ${esc(x[1])}</div>` : ""}</div>`; }).join("");
+    // ô chọn tự làm (thay <select>) để lựa chọn dài được xuống dòng, đọc được hết
+    const used = {}; q.m.forEach((_, i) => { if (s[i]) used[s[i]] = i + 1; });
+    b = q.m.map((x, i) => { const v = s[i], cls = reveal ? (v === x[1] ? "right" : "wrong") : v ? "set" : "", open = !reveal && OPENM === q.id + ":" + i;
+      return `<div class="mrow"><div><b>${esc(x[0])}</b></div><div class="mcell"><button class="mpick ${cls} ${open ? "open" : ""}" data-mo="${i}" ${reveal ? "disabled" : ""} aria-expanded="${open}" aria-label="Ghép với: ${esc(x[0])}"><span>${v ? esc(v) : "— chọn —"}</span>${reveal ? "" : `<i aria-hidden="true">${open ? "▴" : "▾"}</i>`}</button>
+      ${open ? `<div class="mlist" role="listbox">${lay.opts.map(o => `<button role="option" class="${v === o ? "cur" : ""}" data-mp="${i}" data-v="${esc(o)}" aria-selected="${v === o}">${esc(o)}${used[o] && used[o] !== i + 1 ? `<small>đang ghép ở dòng ${used[o]}</small>` : ""}</button>`).join("")}${v ? `<button class="clr" data-mp="${i}" data-v="">✕ Bỏ chọn</button>` : ""}</div>` : ""}</div>${reveal && v !== x[1] ? `<div class="fix">✓ Đúng: ${esc(x[1])}</div>` : ""}</div>`; }).join("");
   } else if (q.type === "hot") b = q.hot === "attr" ? attrHTML(q, s, reveal) : q.hot === "google" ? googleHTML(q, s, reveal) : q.hot === "word" ? wordHTML(q, s, reveal) : q.hot === "olk" ? olkHTML(q, s, reveal) : calHTML(s, reveal);
   return `<div class="qbox"><div class="qtext">${esc(q.q)}</div><div class="qbody" data-q="${q.id}">${q.fig ? FIG[q.fig] : ""}${b}</div></div>`;
 }
@@ -129,17 +132,24 @@ function wordHTML(q, s, reveal) {
   <div class="wribbon">${grp("Proofing", z("spell", "ABC✓<br>Spelling &amp; Grammar") + z("thes", "Thesaurus") + z("wc", "Word Count"))}${grp("Speech", z("read", "A)) Read Aloud"))}${grp("Accessibility", z("acc", "Check Accessibility"))}${grp("Language", z("tr", "Translate") + z("lang", "Language"))}${grp("Comments", z("newc", "New Comment") + z("delc", "Delete"))}${grp("Tracking", z("track", "Track Changes") + z("markup", "All Markup ⌄") + z("pane", "Reviewing Pane ⌄"))}${grp("Changes", z("accept", "✓ Accept") + z("reject", "✕ Reject") + z("prev", "Previous") + z("next", "Next"))}${grp("Compare", z("cmp", "Compare"))}${grp("Protect", z("restrict", "Restrict Editing"))}</div>
   <div class="wdoc">Bài luận của em nói về lợi ích của việc đọc sách. <del>Đọc sách giúp chúng ta rất là nhiều điều.</del> <ins>Đọc sách mở rộng hiểu biết và rèn khả năng tập trung.</ins> Mỗi ngày em dành <del>một ít</del> <ins>ba mươi phút</ins> để đọc.</div></div>`;
 }
+let OPENM = null, OUTSIDE = null; // ô ghép nối đang mở: "idCâu:dòng"
 function bindQ(root, q, getS, setS, onChange) {
+  OPENM = null;
+  if (OUTSIDE) document.removeEventListener("click", OUTSIDE);
+  OUTSIDE = e => { if (OPENM && !e.target.closest("[data-mo],[data-mp]")) { OPENM = null; onChange(); } }; // bấm ra ngoài thì đóng danh sách
+  document.addEventListener("click", OUTSIDE);
+  root.addEventListener("keydown", e => { if (e.key === "Escape" && OPENM) { OPENM = null; onChange(); } });
   root.addEventListener("click", e => {
-    const o = e.target.closest("[data-o]"), y = e.target.closest("[data-y]"), z = e.target.closest("[data-z]");
+    const o = e.target.closest("[data-o]"), y = e.target.closest("[data-y]"), z = e.target.closest("[data-z]"), mo = e.target.closest("[data-mo]"), mp = e.target.closest("[data-mp]");
     let s = getS();
+    if (mo && !mo.disabled) { const k = q.id + ":" + mo.dataset.mo; OPENM = OPENM === k ? null : k; onChange(); const el = root.querySelector(`[data-mo="${mo.dataset.mo}"]`); if (el) el.focus(); return; }
+    if (mp) { const i = mp.dataset.mp; OPENM = null; setS({ ...s, [i]: mp.dataset.v }); onChange(); const el = root.querySelector(`[data-mo="${i}"]`); if (el) el.focus(); return; }
     if (o && !o.disabled) { const i = +o.dataset.o; if (q.type === "one") s = i; else { s = s.includes(i) ? s.filter(x => x !== i) : s.length < q.n ? [...s, i] : (toast(`Chỉ chọn ${q.n} đáp án: bỏ bớt một đáp án trước`), s); } }
     else if (y && !y.disabled) s = { ...s, [y.dataset.y]: y.dataset.l };
     else if (z && !z.disabled) s = z.dataset.z;
     else return;
     setS(s); onChange();
   });
-  root.addEventListener("change", e => { const m = e.target.closest("[data-m]"); if (m) { setS({ ...getS(), [m.dataset.m]: m.value }); onChange(true); } });
 }
 function correctText(q) {
   if (q.type === "one") return esc(q.o[q.a]);
@@ -149,7 +159,7 @@ function correctText(q) {
   if (q.type === "hot") return q.hot === "attr" ? "Ô <b>Mã hóa nội dung để bảo vệ dữ liệu</b>" : q.hot === "google" ? "Nút <b>Công cụ</b> → Mọi lúc → <b>Năm qua</b>" : q.hot === "word" ? "Nút <b>Accept</b> (nhóm Changes, thẻ Review)" : q.hot === "olk" ? "Nút <b>Share Calendar</b> (nhóm Manage Calendars, thẻ Home)" : "Ô lặp lại “Không lặp lại” → chọn <b>Hằng tuần vào Thứ Tư</b>";
 }
 const extraHTML = q => `${q.warn ? `<div class="warn"><b>⚠️ Lưu ý:</b> ${esc(q.warn)}</div>` : ""}${q.me ? `<div class="me"><b>💡 Ý kiến của Claude:</b> ${esc(q.me)}</div>` : ""}${q.note ? `<p class="muted small" style="margin:8px 0 0">✔ Xác nhận: ${esc(q.note)}.</p>` : ""}`;
-const srcOf = q => typeof q.src === "number" ? "pdf" : "lv2";
+const srcOf = q => typeof q.src === "number" ? "pdf" : /IIG/.test(q.src) ? "iig" : "lv2";
 const srcText = q => { const k = setOf(q); if (isTr(k)) return `${SETS[k].name} · câu ${q[k]}` + (q.alsoBs ? " · cũng có trong Training bổ sung" : "");
   return (typeof q.src === "number" ? `Ảnh số ${q.src} trong file PDF` : esc(q.src)) + (q.alsoT1 ? ` · cũng có trong ${T1} (câu ${q.alsoT1})` : "") + (q.alsoT2 ? ` · cũng có trong ${T2} (câu ${q.alsoT2})` : "") + (q.alsoT3 ? ` · cũng có trong ${T3} (câu ${q.alsoT3})` : "") + (q.alsoT4 ? ` · cũng có trong ${T4} (câu ${q.alsoT4})` : "") + (q.alsoT5 ? ` · cũng có trong ${T5} (câu ${q.alsoT5})` : "") + (q.alsoT6 ? ` · cũng có trong ${T6} (câu ${q.alsoT6})` : ""); };
 const fbHTML = (q, ok) => `<div class="fb ${ok ? "ok" : "no"}"><b class="h">${ok ? "✅ Chính xác" : "❌ Chưa đúng"}</b>${ok ? "" : `<div class="ans">${correctText(q)}</div>`}<div>${esc(q.why)}</div></div>${extraHTML(q)}`;
@@ -170,7 +180,7 @@ function renderLanding() {
     <div class="row" style="margin-top:14px"><a class="btn acc" href="#/${S.id}">Mở bộ này →</a><a class="btn" href="#/${S.id}/hoc/all">▶ Luyện</a><a class="btn" href="#/${S.id}/thi">⏱️ Thi thử</a></div></div>`; }).join("")}</div>
   <p style="margin-top:18px"><a class="btn" href="#/ly-thuyet">📖 Ghi chú lý thuyết</a></p>
   <h2>Ghi chú về tài liệu</h2><div class="card small"><ul style="margin:0;padding-left:20px">
-  <li><b>Training bổ sung</b> (${qsOf("bs").length} câu): file PDF (55 ảnh, còn 45 câu sau khi bỏ trùng) và 27 ảnh chụp đề trong thư mục ic3_lv2 (thêm 10 câu). Các bản khác nhau của cùng một câu (rắn, header / footer, CPU / GPU, RSI…) được giữ cả, vì đề thi có thể ra bản nào cũng được.</li>
+  <li><b>Training bổ sung</b> (${qsOf("bs").length} câu): file PDF (55 ảnh, còn 45 câu sau khi bỏ trùng) 27 ảnh chụp đề trong thư mục ic3_lv2 (thêm 10 câu) và 13 câu từ ảnh chụp phần mềm luyện IIG Việt Nam. Các bản khác nhau của cùng một câu (rắn, header / footer, CPU / GPU, RSI…) được giữ cả, vì đề thi có thể ra bản nào cũng được.</li>
   <li><b>${T1}</b>, <b>${T2}</b>, <b>${T3}</b>, <b>${T4}</b>, <b>${T5}</b> (mỗi bộ 45 câu) và <b>${T6}</b> (11 câu): chép từ video, đúng thứ tự trên phần mềm. Câu trùng nội dung với Training bổ sung (1 câu ở TRAINING 1, 3 câu ở TRAINING 2, 9 câu ở TRAINING 3, 7 câu ở TRAINING 4, 9 câu ở TRAINING 5, 3 câu ở TRAINING 6) vẫn được giữ trong cả hai nơi (theo cách viết của từng nguồn), mỗi bộ chấm và lưu tiến độ riêng.</li>
   <li>Ở các ảnh có chấm điểm (đỏ = chọn sai, xanh = đúng), đáp án ở đây là đáp án ĐÚNG suy ra từ kết quả chấm. Video TRAINING 3 quay ở chế độ xem đáp án nên câu nào cũng thấy đáp án đúng.</li>
   <li>${QS.filter(q => q.warn).length} câu có dấu ⚠️ (đáp án chưa chắc chắn, mâu thuẫn hoặc ảnh không hiện kết quả chấm). Câu có “💡 Ý kiến của Claude” nói nên chọn gì khi thi; câu còn phân vân thì nên hỏi lại giáo viên.</li>
@@ -281,7 +291,7 @@ function renderReview(k) {
   return `${setHead(k, "xem")}<h1>Câu hỏi và đáp án</h1><p class="lead">Đọc lướt để ghi nhớ, hoặc tìm một câu bạn vừa gặp.</p>
   <input class="search" id="xq" placeholder="Tìm: macro, Cc, RSI, mã hoá…" value="${esc(XQ)}" aria-label="Tìm câu hỏi">
   <div class="row" style="margin-bottom:8px"><button class="chip ${XT ? "" : "on"}" data-xt="">Mọi chủ đề</button>${TOPICS.filter(t => qs.some(q => q.t === t.id)).map(t => `<button class="chip ${XT === t.id ? "on" : ""}" data-xt="${t.id}">${t.icon} ${esc(t.t)}</button>`).join("")}</div>
-  ${k === "bs" ? `<div class="row" style="margin-bottom:8px"><span class="muted small">Nguồn:</span>${[["", "Tất cả"], ["pdf", "File PDF"], ["lv2", "Ảnh ic3_lv2"]].map(([x, t]) => `<button class="chip ${XS === x ? "on" : ""}" data-xs="${x}">${t}</button>`).join("")}</div>` : ""}
+  ${k === "bs" ? `<div class="row" style="margin-bottom:8px"><span class="muted small">Nguồn:</span>${[["", "Tất cả"], ["pdf", "File PDF"], ["lv2", "Ảnh ic3_lv2"], ["iig", "Ảnh phần mềm IIG"]].map(([x, t]) => `<button class="chip ${XS === x ? "on" : ""}" data-xs="${x}">${t}</button>`).join("")}</div>` : ""}
   <p class="muted small">${list.length} câu</p>
   ${list.map(q => `<details class="rv"><summary>${isTr(k) ? `<span class="muted">${q[k]}.</span> ` : ""}${q.warn ? "⚠️ " : ""}${isOk(q.id) ? "✅ " : isWrong(q.id) ? "❌ " : ""}${esc(q.q)}</summary><div class="in"><span class="qtag">${TYPE[q.type]}</span><div class="ans" style="margin-top:8px">${correctText(q)}</div><p style="margin:.4em 0 0">${esc(q.why)}</p>${extraHTML(q)}<p class="muted small" style="margin:.5em 0 0">Nguồn: ${srcText(q)} · ${flagBtn(q.id)}</p></div></details>`).join("")}`;
 }

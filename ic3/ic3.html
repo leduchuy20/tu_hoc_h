@@ -38,8 +38,8 @@ h1{font-size:30px;line-height:1.2;margin:.2em 0 .3em}h2{font-size:22px;margin:1.
 /* câu hỏi */
 .qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mut);font-size:14px;margin-bottom:8px;flex-wrap:wrap}
 .qtag{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--soft);font-weight:700;font-size:13px}
-.qbox{background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--sh)}
-.qtext{background:#e27522;color:#fff;padding:16px 18px;font-weight:600;font-size:17px;line-height:1.5}
+.qbox{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh)}
+.qtext{background:#e27522;color:#fff;border-radius:17px 17px 0 0;padding:16px 18px;font-weight:600;font-size:17px;line-height:1.5}
 body.dark .qtext{background:#9a4b12}
 .qbody{padding:16px 18px}
 .opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);cursor:pointer;line-height:1.5}
@@ -52,8 +52,12 @@ body.dark .qtext{background:#9a4b12}
 .seg button+button{border-left:1.5px solid var(--line)}.seg button.sel{background:var(--acc);color:#fff}body.dark .seg button.sel{color:#0f1512}
 .seg button.right{background:var(--ok-bg);color:var(--ok)}.seg button.wrong{background:var(--bad-bg);color:var(--bad)}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}.mrow:last-child{border-bottom:0}
-.mrow select{width:100%;padding:9px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:15px}
-.mrow select.right{border-color:var(--ok);background:var(--ok-bg)}.mrow select.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.mpick{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:15px;line-height:1.45;cursor:pointer;overflow-wrap:anywhere}
+.mpick span{min-width:0}.mpick i{font-style:normal;color:var(--mut);flex:none}.mpick.set{border-color:var(--acc)}.mpick.open{border-color:var(--acc);border-radius:10px 10px 0 0}
+.mpick.right{border-color:var(--ok);background:var(--ok-bg)}.mpick.wrong{border-color:var(--bad);background:var(--bad-bg)}.mpick:disabled{cursor:default;color:var(--ink)}
+.mcell{position:relative}.mlist{position:absolute;left:0;right:0;top:100%;z-index:30;max-height:min(60vh,420px);overflow:auto;border:1.5px solid var(--acc);border-top:0;border-radius:0 0 10px 10px;background:var(--paper);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.mlist button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:15px;line-height:1.45;cursor:pointer;overflow-wrap:anywhere}
+.mlist button:hover,.mlist button:focus-visible{background:var(--soft)}.mlist button.cur{background:var(--acc-bg);font-weight:600}.mlist button small{display:block;color:var(--mut);font-size:12.5px;font-weight:400}.mlist .clr{color:var(--mut);font-size:14px}
 .mrow .fix{grid-column:2;font-size:14px;color:var(--ok);font-weight:600}
 @media(max-width:560px){.mrow{grid-template-columns:1fr}.mrow .fix{grid-column:1}.yn{grid-template-columns:1fr}.qtext{font-size:16px}h1{font-size:25px}}
 .fb{margin-top:14px;padding:14px 16px;border-radius:14px;border:1.5px solid}.fb.ok{border-color:var(--ok);background:var(--ok-bg)}.fb.no{border-color:var(--bad);background:var(--bad-bg)}
@@ -298,10 +302,10 @@ const QS = [
   m: [["Cá nhân hoá nội dung", "Tạo nội dung cụ thể, cải thiện mức độ tương tác của người dùng"], ["Tự động hoá các tác vụ lặp đi lặp lại", "Giúp người dùng máy tính có thêm thời gian để tập trung vào các hoạt động mang tính chiến lược hơn"], ["Các vấn đề đạo đức", "Tái tạo những thiên kiến (biases) tồn tại trong dữ liệu mà nó phân tích"]],
   why: "Hai mặt tích cực (cá nhân hoá, tự động hoá) và một mặt tiêu cực: AI học từ dữ liệu nên lặp lại thiên kiến có sẵn trong dữ liệu đó." },
 { id: "airisk", t: "ai", type: "match", src: 8, q: "Ghép nối các mô tả về AI với cách gọi tương ứng.",
-  m: [["AI có thể hiểu sai về nguồn gốc và mục đích của nội dung.", "Thiếu hiểu biết về ngữ cảnh."], ["AI có thể thiếu hiểu biết về chuẩn mực đạo đức, khía cạnh văn hoá.", "Lừa dối và thiếu minh bạch."], ["AI có thể phân biệt đối xử.", "Quảng bá thông tin sai lệch"]],
-  why: "Đáp án suy từ kết quả chấm của phần mềm luyện thi trong ảnh chụp (số hiện cạnh mỗi ô phải là số của ô trái đúng; cách đọc này đã khớp ở các câu ghép khác).",
-  warn: "Hai nguồn trong tài liệu của bạn cho đáp án khác nhau. Phần mềm luyện thi: hiểu sai nguồn gốc → Thiếu hiểu biết ngữ cảnh; đạo đức / văn hoá → Lừa dối và thiếu minh bạch; phân biệt đối xử → Quảng bá thông tin sai lệch. Slide sách “Chủ đề 7: An toàn và bảo mật” (ảnh mới trong thư mục ic3_lv2, xem câu “Di chuyển các thách thức về đạo đức của Trí tuệ nhân tạo…”): chuẩn mực văn hoá → Thiếu hiểu biết về bối cảnh; phân biệt đối xử → Quảng bá quan điểm thiên vị có hại; người nghe hiểu sai nguồn gốc và mục đích → Lừa dối và thiếu minh bạch.",
-  me: "Cặp chắc chắn: phân biệt đối xử → Quảng bá (cả hai nguồn khớp). Hai cặp còn lại mình nghiêng về bản trong sách vì nó hợp lý: AI thiếu minh bạch nên người đọc hiểu sai nguồn gốc nội dung; AI không hiểu văn hoá là thiếu hiểu biết bối cảnh. Câu tiếng Việt trên phần mềm có vẻ dịch lệch (“AI hiểu sai” thay vì “người nghe hiểu sai”). Trang này vẫn chấm theo phần mềm vì đó là chỗ bạn luyện; khi thi, nếu câu hỏi dùng chữ giống sách thì ghép theo sách." },
+  m: [["AI có thể hiểu sai về nguồn gốc và mục đích của nội dung.", "Lừa dối và thiếu minh bạch."], ["AI có thể thiếu hiểu biết về chuẩn mực đạo đức, khía cạnh văn hoá.", "Thiếu hiểu biết về ngữ cảnh."], ["AI có thể phân biệt đối xử.", "Quảng bá thông tin sai lệch"]],
+  why: "Ghép theo định nghĩa trong sách (“Chủ đề 7: An toàn và bảo mật”). Thiếu hiểu biết về ngữ cảnh / bối cảnh: AI không hiểu chuẩn mực xã hội, khía cạnh văn hoá. Lừa dối và thiếu minh bạch: AI không công khai rõ ràng nên người xem hiểu sai nguồn gốc và mục đích của nội dung. Quảng bá thông tin sai lệch / quan điểm thiên vị: AI duy trì khuôn mẫu, phân biệt đối xử.",
+  warn: "Phần mềm luyện thi (ảnh có chấm điểm trong file PDF) ghép ngược 2 cặp đầu: hiểu sai nguồn gốc → Thiếu hiểu biết về ngữ cảnh; đạo đức / văn hoá → Lừa dối và thiếu minh bạch. Trang này chấm theo sách.",
+  me: "Mình chọn theo sách vì định nghĩa của từng thuật ngữ trong sách khớp với bản gốc tiếng Anh (Lack of contextual understanding, Deception and lack of transparency, Promotion of harmful biased views); câu trên phần mềm có vẻ dịch lệch (“AI hiểu sai” thay vì “người xem hiểu sai”). Cặp “phân biệt đối xử → Quảng bá…” thì cả hai nguồn giống nhau nên chắc chắn. Nếu được, hỏi lại giáo viên về 2 cặp đầu." },
 { id: "aicontent", t: "ai", type: "one", src: 50, q: "Một công ty nội dung (TechTrends) muốn nâng cao độ chính xác và tính nhất quán của nội dung, đồng thời tạo sự khác biệt so với đối thủ, nên đang nghiên cứu tích hợp công cụ AI vào quy trình sáng tạo nội dung. AI có thể giúp các nhà sáng tạo nội dung đạt mục tiêu như thế nào?",
   o: ["Bằng cách cung cấp dữ liệu đầu vào có thiên kiến, dẫn đến nội dung chỉ tập trung vào các quan điểm cụ thể.", "Bằng cách phân tích dữ liệu và tạo ra những hiểu biết sâu sắc để giúp tạo ra nội dung.", "Bằng cách phân tích nội dung của đối thủ cạnh tranh và sao chép phong cách của họ, TechTrends sẽ phù hợp với các xu hướng phổ biến.", "Bằng cách thay thế sự sáng tạo của con người và phong cách viết độc đáo bằng nội dung được tạo ra theo công thức và chuẩn hóa bởi trí tuệ nhân tạo - AI."], a: 1,
   why: "AI hỗ trợ (phân tích dữ liệu, gợi ý) chứ không thay con người. Sao chép đối thủ thì không tạo khác biệt; dữ liệu thiên kiến thì giảm độ chính xác." },
@@ -343,6 +347,53 @@ const QS = [
   why: "Theo slide sách: không hiểu văn hoá, xã hội = thiếu hiểu biết bối cảnh; duy trì khuôn mẫu, phân biệt đối xử = quảng bá quan điểm thiên vị; thiếu minh bạch làm người nghe hiểu sai nguồn gốc nội dung = lừa dối; nội dung giả mạo hình ảnh / video = deepfake.",
   me: "Đây là bản gốc trong sách của câu “Ghép nối các mô tả về AI với cách gọi tương ứng”. Slide xếp sẵn ô trái (số 2, 1, 3, 4) cạnh ô phải A, B, C, D, mình hiểu đó là đáp án. Bản này hợp lý hơn bản trên phần mềm luyện thi." }
 ,
+/* ---------- Bổ sung từ ảnh chụp phần mềm luyện IIG Việt Nam (người dùng gửi 29/11/2026) ---------- */
+{ id: "iigauto", t: "app", type: "one", src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Trong Công nghệ thông tin, thuật ngữ chính xác cho việc sử dụng phần mềm để tạo ra các hướng dẫn và quy trình lặp lại giúp thay thế sự tương tác của con người là gì?",
+  o: ["Không đồng bộ (Asynchronous)", "Tự động hóa (Automation)", "Người máy học (Robotics)", "Bảo mật (Security)"], a: 1,
+  why: "Dùng phần mềm để các bước lặp đi lặp lại tự chạy thay cho con người là tự động hoá (macro, script, quy trình tự động). Robotics là chế tạo người máy (phần cứng).",
+  warn: "Ảnh chụp chưa hiện kết quả chấm; đáp án là lựa chọn trong ảnh.",
+  me: "Mình đồng ý: định nghĩa trong câu chính là Automation. Các lựa chọn còn lại không liên quan đến việc thay thao tác lặp của con người." },
+{ id: "iigproc", t: "hw", type: "one", src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "CPU, Card đồ họa và Card mạng là loại thiết bị nào?",
+  o: ["Thiết bị xuất (Output Device)", "Thiết bị nhập (Input Device)", "Thiết bị lưu trữ (Storage Device)", "Thiết bị xử lý (Processing Device)"], a: 3,
+  why: "CPU, card đồ hoạ (GPU) và card mạng đều có chip riêng để xử lý dữ liệu bên trong máy (tính toán, dựng hình, xử lý gói tin mạng). Chúng không phải thiết bị nhập như bàn phím, xuất như màn hình hay lưu trữ như ổ cứng.",
+  warn: "Ảnh chụp chưa hiện kết quả chấm; đáp án là lựa chọn trong ảnh.",
+  me: "Mình đồng ý chọn Thiết bị xử lý. Card mạng đôi khi được xếp là thiết bị giao tiếp (communication device), nhưng trong bốn lựa chọn của đề thì “xử lý” là hợp nhất." },
+{ id: "iigclouddis", t: "hw", type: "multi", n: 3, src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Khi mô tả điện toán đám mây, tùy chọn nào sau đây sẽ được coi là nhược điểm? (Chọn 3)",
+  o: ["Tính di động (Mobility)", "Độ tin cậy (Reliability)", "Bảo mật (Security)", "Hỗ trợ máy tính để bàn (Desktop Support)", "Dung lượng lưu trữ (Storage Capacity)", "Kết nối (Connectivity)"], a: [2, 3, 5],
+  why: "Nhược điểm: dữ liệu nằm ở máy chủ của người khác (lo ngại bảo mật), phải có Internet mới dùng được (kết nối), và một số ứng dụng đám mây hỗ trợ kém cho phần mềm cài trên máy tính để bàn. Di động, dung lượng lớn, độ tin cậy cao là ưu điểm.",
+  me: "Đáp án theo dấu ✓ của phần mềm. Lưu ý “Bảo mật” ở đây là nhược điểm, nhưng ở câu ưu điểm ngay sau, “Bảo mật” cũng không được tính là ưu điểm." },
+{ id: "iigcloudadv", t: "hw", type: "multi", n: 3, src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Khi mô tả điện toán đám mây, điều nào sau đây sẽ được xem là ưu điểm? (Chọn 3)",
+  o: ["Bảo mật (Security)", "Hỗ trợ tốt hơn (Better Support)", "Tính di động (Mobility)", "Tiết kiệm chi phí (Cost Saving)", "Băng thông cao hơn (Higher Bandwidth)", "Sao lưu và Khôi phục (Back-up and Restore)"], a: [2, 3, 5],
+  why: "Ưu điểm: dùng ở mọi nơi, mọi thiết bị (di động); không phải mua máy chủ, trả theo nhu cầu (tiết kiệm chi phí); dữ liệu được sao lưu, khôi phục dễ. Đám mây không làm băng thông của bạn cao hơn, và “hỗ trợ tốt hơn” không phải ưu điểm đề tính." },
+{ id: "iigculture", t: "com", type: "yn", L: ["Đúng", "Sai"], src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Đối với mỗi phát biểu sau đây, hãy chọn Đúng nếu tuỳ chọn thể hiện mức độ nhạy cảm với sự đa dạng văn hóa hoặc Sai nếu không.",
+  it: [["Chú ý đến những định kiến và thành kiến của chính bạn.", "Đúng"], ["Đặt câu hỏi thay vì đưa ra giả định.", "Đúng"], ["Mua một bộ quần áo thiêng liêng của một nền văn hóa khác và mặc bộ quần áo đó để thể hiện tình bạn giữa hai nền văn hoá.", "Sai"], ["Đăng nhiều câu chuyện về một nền văn hóa khác trên các trang mạng xã hội của bạn.", "Sai"]],
+  why: "Nhạy cảm văn hoá là tự nhìn lại định kiến của mình và hỏi thay vì đoán. Mặc trang phục thiêng liêng của văn hoá khác có thể bị coi là xúc phạm (chiếm dụng văn hoá); đăng nhiều chuyện về văn hoá khác không cho thấy bạn tôn trọng hay hiểu họ. Trong ảnh hai dòng cuối bị chọn “Đúng” và bị chấm sai." },
+{ id: "iigcredible", t: "info", type: "yn", L: ["Đúng", "Sai"], src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Bạn đang tìm kiếm các dữ kiện để hỗ trợ một bài thuyết trình mà bạn đang xây dựng cho lớp khoa học của mình. Bạn tìm thấy một nghiên cứu khoa học liên quan đến chủ đề của bạn. Làm thế nào để bạn biết liệu nghiên cứu này có đáng tin cậy hay không? Đối với mỗi phát biểu, hãy chọn Đúng nếu bạn thấy tiêu chí là nên cân nhắc hoặc Sai nếu không.",
+  it: [["Chuyên môn và uy tín của nhà báo.", "Đúng"], ["Có bao nhiêu người đã chia sẻ nghiên cứu trên mạng xã hội.", "Sai"], ["Bạn có thể tìm và truy cập các nguồn.", "Đúng"], ["Nhà báo sử dụng kiến thức địa phương.", "Đúng"]],
+  why: "Nên xem người viết có chuyên môn, uy tín không; nguồn trích dẫn có kiểm tra được không; người viết có hiểu biết thực tế tại chỗ không. Lượt chia sẻ trên mạng xã hội không nói lên độ tin cậy (giống câu “mức độ phổ biến” = Không). Trong ảnh dòng cuối bị chọn “Sai” và bị chấm sai." },
+{ id: "iigforms", t: "app", type: "yn", L: ["Đúng", "Sai"], src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Khi điền vào biểu mẫu, điều nào sau đây là đúng? Đối với mỗi phát biểu về việc điền vào biểu mẫu, hãy chọn Đúng nếu phát biểu là đúng hoặc Sai nếu sai.",
+  it: [["Khi được chọn nhiều hộp kiểm (Check Box) trong bộ chọn, bạn chỉ có thể chọn một.", "Sai"], ["Nếu bạn giữ phím Ctrl, bạn có thể chọn nhiều mục từ danh sách thả xuống.", "Đúng"], ["Sau khi điền vào biểu mẫu, câu trả lời của bạn sẽ không được ghi lại cho đến khi bạn nhấp vào nút gửi.", "Đúng"], ["Khi được chọn nhiều tùy chọn (Option/Radio) trong bộ chọn, nếu bạn giữ phím Ctrl, bạn có thể chọn nhiều hơn một.", "Sai"]],
+  why: "Hộp kiểm (vuông) cho chọn nhiều; nút tuỳ chọn / radio (tròn) chỉ chọn được một, giữ Ctrl cũng vậy. Danh sách cho phép chọn nhiều thì giữ Ctrl để chọn thêm. Biểu mẫu chỉ được ghi nhận khi bấm Gửi (Submit). Trong ảnh dòng 2 bị chọn “Sai” và bị chấm sai.",
+  me: "Dòng 2 theo đáp án là Đúng. Ngoài đời, danh sách thả xuống thông thường chỉ chọn một mục; chỉ loại danh sách cho chọn nhiều (multi-select) mới giữ Ctrl được. Khi thi chọn theo đề: Đúng." },
+{ id: "iigcommunity", t: "info", type: "multi", n: 2, src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Hai tài nguyên nào là tài nguyên cộng đồng có thể giúp bạn sử dụng một tính năng trong chương trình phần mềm tốt hơn? (Chọn 2)",
+  o: ["Blogs", "Diễn đàn (Forums)", "Hướng dẫn cài đặt (Installation Instructions)", "Wikipedia"], a: [0, 1],
+  why: "Blog và diễn đàn là nơi người dùng chia sẻ mẹo, cách dùng tính năng. Hướng dẫn cài đặt chỉ nói cách cài; Wikipedia là bách khoa toàn thư chung, không hướng dẫn dùng phần mềm. Trong ảnh Wikipedia bị chọn và bị chấm sai.",
+  me: "Câu này cho thấy diễn đàn chuyên về phần mềm được tính là hữu ích (giống câu 20 của TRAINING 3), khác với câu “tìm trợ giúp cho dự án AI” nơi “diễn đàn trực tuyến” chung chung bị tính là Không." },
+{ id: "iigsurvey", t: "info", type: "multi", n: 3, src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Bạn đang tạo một cuộc khảo sát để thu thập phản hồi từ bạn bè về một Blog mới mà bạn muốn xuất bản về trượt ván. Ba câu hỏi nào là thích hợp để hỏi trong một cuộc khảo sát để giúp bạn tạo một Blog mới? (Chọn 3)",
+  o: ["Thương hiệu yêu thích của ván trượt", "Đề xuất tiêu đề", "Công viên trượt tuyết yêu thích", "Thủ thuật họ muốn học", "Phim lướt sóng hay nhất", "Họ sẽ trả bao nhiêu cho một ván trượt"], a: [0, 1, 3],
+  why: "Câu hỏi phải phục vụ nội dung blog về trượt ván: thương hiệu ván, tên blog, kỹ thuật muốn học. Trượt tuyết, lướt sóng là môn khác; giá sẵn sàng trả là câu hỏi bán hàng. Trong ảnh “công viên trượt tuyết” bị chọn và bị chấm sai." },
+{ id: "iigpwd", t: "app", type: "match", src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Bạn muốn thực hiện bảo vệ bằng mật khẩu trên tập tin Microsoft Office của mình. Thứ tự các bước bạn nên thực hiện để bảo vệ bằng mật khẩu tập tin Word, Excel hoặc PowerPoint là gì? (Chọn bước tương ứng cho từng vị trí)",
+  m: [["Bước 1", "Chọn Tab File"], ["Bước 2", "Mở bảng Info"], ["Bước 3", "Chọn nút Protect"], ["Bước 4", "Chọn Encrypt With Password"], ["Bước 5", "Nhập mật khẩu hai lần"], ["Bước 6", "Bấm OK"]],
+  why: "File › Info › Protect Document (Protect Workbook / Protect Presentation) › Encrypt with Password › nhập mật khẩu, nhập lại để xác nhận › OK. Ảnh chụp có cả 6 bước được chấm đúng." },
+{ id: "iigsoftball", t: "app", type: "match", src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Bạn đang chuẩn bị một sổ tính để giữ số liệu thống kê về người chơi cho đội bóng mềm của mình. Đối với mỗi trò chơi, bạn muốn ghi lại số lượt truy cập, số lượt chạy, và các lỗi cho mỗi người chơi. Thứ tự các bước được khuyến nghị mà bạn nên thực hiện để chuẩn bị sổ tính này là gì? (Chọn bước tương ứng cho từng vị trí)",
+  m: [["Bước 1", "Tạo một trang tính."], ["Bước 2", "Tạo tiêu đề cột cho Người chơi, Lượt truy cập, Lượt chạy và Lỗi."], ["Bước 3", "Điền tên vào cột Người chơi."], ["Bước 4", "Sao chép trang tính cho mỗi trò chơi"]],
+  why: "Tạo trang tính → đặt tiêu đề cột → điền danh sách người chơi → khi trang mẫu đã xong mới sao chép cho từng trận. Đáp án suy từ kết quả chấm trong ảnh (số cạnh ô bên phải là số của ô trái đúng)." },
+{ id: "iigslides", t: "app", type: "match", src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Bạn đang chuẩn bị một bài trình chiếu Slide cho lớp Lịch sử Hoa Kỳ của mình. Bạn đã được chỉ định một nhân vật lịch sử để báo cáo với các bạn cùng lớp. Thứ tự các bước được khuyến nghị bạn nên thực hiện để tạo bài trình chiếu Slide là gì? (Chọn bước tương ứng cho từng vị trí)",
+  m: [["Bước 1", "Tạo một dàn ý có cấu trúc"], ["Bước 2", "Nhập dàn ý vào bản trình chiếu"], ["Bước 3", "Chọn một thiết kế"], ["Bước 4", "Tạo trang tiêu đề"], ["Bước 5", "Áp dụng bố cục trang chiếu (Slide Layouts) cho nội dung"], ["Bước 6", "Thêm đồ họa, biểu đồ và hiệu ứng cho các đối tượng (Animations)"], ["Bước 7", "Áp dụng hiệu ứng chuyển tiếp Slide (Transitions)"]],
+  why: "Nội dung trước, hình thức sau: lên dàn ý → đưa vào PowerPoint → chọn thiết kế → trang tiêu đề → bố cục từng trang → đồ hoạ và hiệu ứng đối tượng → cuối cùng là hiệu ứng chuyển trang. Đáp án suy từ kết quả chấm trong ảnh (số cạnh ô bên phải là số của ô trái đúng)." },
+{ id: "iigtrack", t: "app", type: "match", src: "Ảnh chụp phần mềm IIG (29/11/2026)", q: "Bạn đã tạo một tài liệu trong phần mềm Microsoft Word và đã quyết định chia sẻ nó với nhóm của bạn để họ có thể chỉnh sửa nó. Bạn muốn theo dõi bất kỳ thay đổi nào họ thực hiện đối với tài liệu. Thứ tự các bước được khuyến nghị mà bạn nên thực hiện để theo dõi các thay đổi trong tài liệu là gì? (Chọn bước tương ứng cho từng vị trí)",
+  m: [["Bước 1", "Từ Tab Review, hãy bật Track Changes"], ["Bước 2", "Lưu tài liệu và chia sẻ nó với nhóm của bạn"], ["Bước 3", "Chọn cách bạn muốn Đánh dấu (Markup) được hiển thị."], ["Bước 4", "Chọn Accept (đồng ý) hay Reject (không đồng ý) với các thay đổi."]],
+  why: "Phải bật Track Changes TRƯỚC khi chia sẻ, để mọi chỉnh sửa của nhóm đều được ghi lại; sau đó chọn cách hiện đánh dấu để xem, cuối cùng chấp nhận hoặc từ chối. Đáp án suy từ kết quả chấm trong ảnh." },
 /* ---------- Bộ IC3 LV2 TRAINING 3 (video “TRAINING 03 (26270T)”, 45 câu, chế độ xem đáp án) ---------- */
 { id: "t3mail", t: "com", t3: 1, type: "one", q: "Bạn hãy cho biết, hình thức giao tiếp nào sau đây là phù hợp nhất với những tin nhắn dài và để gửi tập tin?",
   o: ["Thư điện tử (Email)", "Tin nhắn ngắn (SMS)", "Hội nghị truyền hình (Video Conferencing)", "Tin nhắn tức thời (IM)"], a: 0,
@@ -1077,7 +1128,7 @@ let ST = get("stat", {}), FLAG = get("flag", {});
 /* ---------- hai bộ câu hỏi ---------- */
 const T1 = "IC3 LV2 TRAINING 1", T2 = "IC3 LV2 TRAINING 2", T3 = "IC3 LV2 TRAINING 3", T4 = "IC3 LV2 TRAINING 4", T5 = "IC3 LV2 TRAINING 5", T6 = "IC3 LV2 TRAINING 6";
 const SETS = {
-  bs: { id: "bs", icon: "📚", name: "Training bổ sung", d: "Câu hỏi từ file ghi chú “Note câu hỏi OT IC3_Level 2” (PDF) và ảnh chụp đề trong thư mục ic3_lv2, bỏ câu trùng, kèm giải thích và ý kiến về các câu chưa chắc." },
+  bs: { id: "bs", icon: "📚", name: "Training bổ sung", d: "Câu hỏi từ file ghi chú “Note câu hỏi OT IC3_Level 2” (PDF), ảnh chụp đề trong thư mục ic3_lv2 và ảnh chụp phần mềm luyện IIG, bỏ câu trùng, kèm giải thích và ý kiến về các câu chưa chắc." },
   t1: { id: "t1", icon: "🖨️", name: T1, d: "Bộ 45 câu “TRAINING 01” lấy từ video quay màn hình phần mềm luyện, giữ đúng thứ tự trên phần mềm. Nặng về phần cứng (máy in, CPU, GPU, USB, HDMI), cài đặt Windows, lịch Outlook / Google và đám mây." },
   t2: { id: "t2", icon: "✉️", name: T2, d: "Bộ 45 câu “TRAINING 02” lấy từ video quay màn hình phần mềm luyện, giữ đúng thứ tự trên phần mềm. Nặng về email (To / Cc / Bcc), giao tiếp và họp trực tuyến, trợ năng, trình duyệt, cáp mạng, dịch vụ phát trực tuyến." },
   t3: { id: "t3", icon: "🎬", name: T3, d: "Bộ 45 câu “TRAINING 03” lấy từ video quay màn hình phần mềm luyện, giữ đúng thứ tự và cách viết trên phần mềm." },
@@ -1137,8 +1188,11 @@ function qHTML(q, lay, s, reveal) {
     b = q.it.map((x, i) => `<div class="yn"><div>${esc(x[0])}</div><div class="seg">${q.L.map(l => { const sel = s[i] === l, cls = reveal ? (l === x[1] ? (sel ? "right" : "") : sel ? "wrong" : "") : sel ? "sel" : "";
       return `<button data-y="${i}" data-l="${esc(l)}" class="${cls}" ${reveal ? "disabled" : ""}>${reveal && l === x[1] ? "✓ " : ""}${esc(l)}</button>`; }).join("")}</div></div>`).join("");
   } else if (q.type === "match") {
-    b = q.m.map((x, i) => { const v = s[i], cls = reveal ? (v === x[1] ? "right" : "wrong") : "";
-      return `<div class="mrow"><div><b>${esc(x[0])}</b></div><div><select data-m="${i}" class="${cls}" ${reveal ? "disabled" : ""} aria-label="Ghép với: ${esc(x[0])}"><option value="">— chọn —</option>${lay.opts.map(o => `<option ${v === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>${reveal && v !== x[1] ? `<div class="fix">✓ Đúng: ${esc(x[1])}</div>` : ""}</div>`; }).join("");
+    // ô chọn tự làm (thay <select>) để lựa chọn dài được xuống dòng, đọc được hết
+    const used = {}; q.m.forEach((_, i) => { if (s[i]) used[s[i]] = i + 1; });
+    b = q.m.map((x, i) => { const v = s[i], cls = reveal ? (v === x[1] ? "right" : "wrong") : v ? "set" : "", open = !reveal && OPENM === q.id + ":" + i;
+      return `<div class="mrow"><div><b>${esc(x[0])}</b></div><div class="mcell"><button class="mpick ${cls} ${open ? "open" : ""}" data-mo="${i}" ${reveal ? "disabled" : ""} aria-expanded="${open}" aria-label="Ghép với: ${esc(x[0])}"><span>${v ? esc(v) : "— chọn —"}</span>${reveal ? "" : `<i aria-hidden="true">${open ? "▴" : "▾"}</i>`}</button>
+      ${open ? `<div class="mlist" role="listbox">${lay.opts.map(o => `<button role="option" class="${v === o ? "cur" : ""}" data-mp="${i}" data-v="${esc(o)}" aria-selected="${v === o}">${esc(o)}${used[o] && used[o] !== i + 1 ? `<small>đang ghép ở dòng ${used[o]}</small>` : ""}</button>`).join("")}${v ? `<button class="clr" data-mp="${i}" data-v="">✕ Bỏ chọn</button>` : ""}</div>` : ""}</div>${reveal && v !== x[1] ? `<div class="fix">✓ Đúng: ${esc(x[1])}</div>` : ""}</div>`; }).join("");
   } else if (q.type === "hot") b = q.hot === "attr" ? attrHTML(q, s, reveal) : q.hot === "google" ? googleHTML(q, s, reveal) : q.hot === "word" ? wordHTML(q, s, reveal) : q.hot === "olk" ? olkHTML(q, s, reveal) : calHTML(s, reveal);
   return `<div class="qbox"><div class="qtext">${esc(q.q)}</div><div class="qbody" data-q="${q.id}">${q.fig ? FIG[q.fig] : ""}${b}</div></div>`;
 }
@@ -1193,17 +1247,24 @@ function wordHTML(q, s, reveal) {
   <div class="wribbon">${grp("Proofing", z("spell", "ABC✓<br>Spelling &amp; Grammar") + z("thes", "Thesaurus") + z("wc", "Word Count"))}${grp("Speech", z("read", "A)) Read Aloud"))}${grp("Accessibility", z("acc", "Check Accessibility"))}${grp("Language", z("tr", "Translate") + z("lang", "Language"))}${grp("Comments", z("newc", "New Comment") + z("delc", "Delete"))}${grp("Tracking", z("track", "Track Changes") + z("markup", "All Markup ⌄") + z("pane", "Reviewing Pane ⌄"))}${grp("Changes", z("accept", "✓ Accept") + z("reject", "✕ Reject") + z("prev", "Previous") + z("next", "Next"))}${grp("Compare", z("cmp", "Compare"))}${grp("Protect", z("restrict", "Restrict Editing"))}</div>
   <div class="wdoc">Bài luận của em nói về lợi ích của việc đọc sách. <del>Đọc sách giúp chúng ta rất là nhiều điều.</del> <ins>Đọc sách mở rộng hiểu biết và rèn khả năng tập trung.</ins> Mỗi ngày em dành <del>một ít</del> <ins>ba mươi phút</ins> để đọc.</div></div>`;
 }
+let OPENM = null, OUTSIDE = null; // ô ghép nối đang mở: "idCâu:dòng"
 function bindQ(root, q, getS, setS, onChange) {
+  OPENM = null;
+  if (OUTSIDE) document.removeEventListener("click", OUTSIDE);
+  OUTSIDE = e => { if (OPENM && !e.target.closest("[data-mo],[data-mp]")) { OPENM = null; onChange(); } }; // bấm ra ngoài thì đóng danh sách
+  document.addEventListener("click", OUTSIDE);
+  root.addEventListener("keydown", e => { if (e.key === "Escape" && OPENM) { OPENM = null; onChange(); } });
   root.addEventListener("click", e => {
-    const o = e.target.closest("[data-o]"), y = e.target.closest("[data-y]"), z = e.target.closest("[data-z]");
+    const o = e.target.closest("[data-o]"), y = e.target.closest("[data-y]"), z = e.target.closest("[data-z]"), mo = e.target.closest("[data-mo]"), mp = e.target.closest("[data-mp]");
     let s = getS();
+    if (mo && !mo.disabled) { const k = q.id + ":" + mo.dataset.mo; OPENM = OPENM === k ? null : k; onChange(); const el = root.querySelector(`[data-mo="${mo.dataset.mo}"]`); if (el) el.focus(); return; }
+    if (mp) { const i = mp.dataset.mp; OPENM = null; setS({ ...s, [i]: mp.dataset.v }); onChange(); const el = root.querySelector(`[data-mo="${i}"]`); if (el) el.focus(); return; }
     if (o && !o.disabled) { const i = +o.dataset.o; if (q.type === "one") s = i; else { s = s.includes(i) ? s.filter(x => x !== i) : s.length < q.n ? [...s, i] : (toast(`Chỉ chọn ${q.n} đáp án: bỏ bớt một đáp án trước`), s); } }
     else if (y && !y.disabled) s = { ...s, [y.dataset.y]: y.dataset.l };
     else if (z && !z.disabled) s = z.dataset.z;
     else return;
     setS(s); onChange();
   });
-  root.addEventListener("change", e => { const m = e.target.closest("[data-m]"); if (m) { setS({ ...getS(), [m.dataset.m]: m.value }); onChange(true); } });
 }
 function correctText(q) {
   if (q.type === "one") return esc(q.o[q.a]);
@@ -1213,7 +1274,7 @@ function correctText(q) {
   if (q.type === "hot") return q.hot === "attr" ? "Ô <b>Mã hóa nội dung để bảo vệ dữ liệu</b>" : q.hot === "google" ? "Nút <b>Công cụ</b> → Mọi lúc → <b>Năm qua</b>" : q.hot === "word" ? "Nút <b>Accept</b> (nhóm Changes, thẻ Review)" : q.hot === "olk" ? "Nút <b>Share Calendar</b> (nhóm Manage Calendars, thẻ Home)" : "Ô lặp lại “Không lặp lại” → chọn <b>Hằng tuần vào Thứ Tư</b>";
 }
 const extraHTML = q => `${q.warn ? `<div class="warn"><b>⚠️ Lưu ý:</b> ${esc(q.warn)}</div>` : ""}${q.me ? `<div class="me"><b>💡 Ý kiến của Claude:</b> ${esc(q.me)}</div>` : ""}${q.note ? `<p class="muted small" style="margin:8px 0 0">✔ Xác nhận: ${esc(q.note)}.</p>` : ""}`;
-const srcOf = q => typeof q.src === "number" ? "pdf" : "lv2";
+const srcOf = q => typeof q.src === "number" ? "pdf" : /IIG/.test(q.src) ? "iig" : "lv2";
 const srcText = q => { const k = setOf(q); if (isTr(k)) return `${SETS[k].name} · câu ${q[k]}` + (q.alsoBs ? " · cũng có trong Training bổ sung" : "");
   return (typeof q.src === "number" ? `Ảnh số ${q.src} trong file PDF` : esc(q.src)) + (q.alsoT1 ? ` · cũng có trong ${T1} (câu ${q.alsoT1})` : "") + (q.alsoT2 ? ` · cũng có trong ${T2} (câu ${q.alsoT2})` : "") + (q.alsoT3 ? ` · cũng có trong ${T3} (câu ${q.alsoT3})` : "") + (q.alsoT4 ? ` · cũng có trong ${T4} (câu ${q.alsoT4})` : "") + (q.alsoT5 ? ` · cũng có trong ${T5} (câu ${q.alsoT5})` : "") + (q.alsoT6 ? ` · cũng có trong ${T6} (câu ${q.alsoT6})` : ""); };
 const fbHTML = (q, ok) => `<div class="fb ${ok ? "ok" : "no"}"><b class="h">${ok ? "✅ Chính xác" : "❌ Chưa đúng"}</b>${ok ? "" : `<div class="ans">${correctText(q)}</div>`}<div>${esc(q.why)}</div></div>${extraHTML(q)}`;
@@ -1234,7 +1295,7 @@ function renderLanding() {
     <div class="row" style="margin-top:14px"><a class="btn acc" href="#/${S.id}">Mở bộ này →</a><a class="btn" href="#/${S.id}/hoc/all">▶ Luyện</a><a class="btn" href="#/${S.id}/thi">⏱️ Thi thử</a></div></div>`; }).join("")}</div>
   <p style="margin-top:18px"><a class="btn" href="#/ly-thuyet">📖 Ghi chú lý thuyết</a></p>
   <h2>Ghi chú về tài liệu</h2><div class="card small"><ul style="margin:0;padding-left:20px">
-  <li><b>Training bổ sung</b> (${qsOf("bs").length} câu): file PDF (55 ảnh, còn 45 câu sau khi bỏ trùng) và 27 ảnh chụp đề trong thư mục ic3_lv2 (thêm 10 câu). Các bản khác nhau của cùng một câu (rắn, header / footer, CPU / GPU, RSI…) được giữ cả, vì đề thi có thể ra bản nào cũng được.</li>
+  <li><b>Training bổ sung</b> (${qsOf("bs").length} câu): file PDF (55 ảnh, còn 45 câu sau khi bỏ trùng) 27 ảnh chụp đề trong thư mục ic3_lv2 (thêm 10 câu) và 13 câu từ ảnh chụp phần mềm luyện IIG Việt Nam. Các bản khác nhau của cùng một câu (rắn, header / footer, CPU / GPU, RSI…) được giữ cả, vì đề thi có thể ra bản nào cũng được.</li>
   <li><b>${T1}</b>, <b>${T2}</b>, <b>${T3}</b>, <b>${T4}</b>, <b>${T5}</b> (mỗi bộ 45 câu) và <b>${T6}</b> (11 câu): chép từ video, đúng thứ tự trên phần mềm. Câu trùng nội dung với Training bổ sung (1 câu ở TRAINING 1, 3 câu ở TRAINING 2, 9 câu ở TRAINING 3, 7 câu ở TRAINING 4, 9 câu ở TRAINING 5, 3 câu ở TRAINING 6) vẫn được giữ trong cả hai nơi (theo cách viết của từng nguồn), mỗi bộ chấm và lưu tiến độ riêng.</li>
   <li>Ở các ảnh có chấm điểm (đỏ = chọn sai, xanh = đúng), đáp án ở đây là đáp án ĐÚNG suy ra từ kết quả chấm. Video TRAINING 3 quay ở chế độ xem đáp án nên câu nào cũng thấy đáp án đúng.</li>
   <li>${QS.filter(q => q.warn).length} câu có dấu ⚠️ (đáp án chưa chắc chắn, mâu thuẫn hoặc ảnh không hiện kết quả chấm). Câu có “💡 Ý kiến của Claude” nói nên chọn gì khi thi; câu còn phân vân thì nên hỏi lại giáo viên.</li>
@@ -1345,7 +1406,7 @@ function renderReview(k) {
   return `${setHead(k, "xem")}<h1>Câu hỏi và đáp án</h1><p class="lead">Đọc lướt để ghi nhớ, hoặc tìm một câu bạn vừa gặp.</p>
   <input class="search" id="xq" placeholder="Tìm: macro, Cc, RSI, mã hoá…" value="${esc(XQ)}" aria-label="Tìm câu hỏi">
   <div class="row" style="margin-bottom:8px"><button class="chip ${XT ? "" : "on"}" data-xt="">Mọi chủ đề</button>${TOPICS.filter(t => qs.some(q => q.t === t.id)).map(t => `<button class="chip ${XT === t.id ? "on" : ""}" data-xt="${t.id}">${t.icon} ${esc(t.t)}</button>`).join("")}</div>
-  ${k === "bs" ? `<div class="row" style="margin-bottom:8px"><span class="muted small">Nguồn:</span>${[["", "Tất cả"], ["pdf", "File PDF"], ["lv2", "Ảnh ic3_lv2"]].map(([x, t]) => `<button class="chip ${XS === x ? "on" : ""}" data-xs="${x}">${t}</button>`).join("")}</div>` : ""}
+  ${k === "bs" ? `<div class="row" style="margin-bottom:8px"><span class="muted small">Nguồn:</span>${[["", "Tất cả"], ["pdf", "File PDF"], ["lv2", "Ảnh ic3_lv2"], ["iig", "Ảnh phần mềm IIG"]].map(([x, t]) => `<button class="chip ${XS === x ? "on" : ""}" data-xs="${x}">${t}</button>`).join("")}</div>` : ""}
   <p class="muted small">${list.length} câu</p>
   ${list.map(q => `<details class="rv"><summary>${isTr(k) ? `<span class="muted">${q[k]}.</span> ` : ""}${q.warn ? "⚠️ " : ""}${isOk(q.id) ? "✅ " : isWrong(q.id) ? "❌ " : ""}${esc(q.q)}</summary><div class="in"><span class="qtag">${TYPE[q.type]}</span><div class="ans" style="margin-top:8px">${correctText(q)}</div><p style="margin:.4em 0 0">${esc(q.why)}</p>${extraHTML(q)}<p class="muted small" style="margin:.5em 0 0">Nguồn: ${srcText(q)} · ${flagBtn(q.id)}</p></div></details>`).join("")}`;
 }

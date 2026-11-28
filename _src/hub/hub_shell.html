@@ -212,7 +212,7 @@ const COURSES = [
     read() { const d = get("mosppt-done", {}), done = {}; Object.keys(CH.mpS).forEach(c => { if (CH.mpS[c].every(x => d["l:" + x])) done[c] = 1; });
       const q = get("mosppt-quiz", null); return { done, extra: [Object.keys(d).filter(k => k.startsWith("t:") && d[k]).length + "/" + CH.mpT.task + " task đã làm", "Quiz: " + (q ? q.best + "/" + CH.mpT.quiz : "chưa làm")] }; } },
   { id: "ic3", group: "Tin học văn phòng (MOS)", icon: "🎓", c: "#15803d", name: "IC3 Level 2 – Ôn câu hỏi",
-    desc: "Bảy bộ tách riêng: Training bổ sung (55 câu từ file ghi chú và ảnh chụp đề), IC3 LV2 TRAINING 1 – 5 (mỗi bộ 45 câu) và TRAINING 6 (11 câu) từ video, đúng thứ tự · giải thích, ý kiến về các câu chưa chắc, luyện theo chủ đề, thi thử tính giờ, ôn câu sai, tra đáp án, lý thuyết",
+    desc: "Bảy bộ tách riêng: Training bổ sung (68 câu từ file ghi chú và ảnh chụp đề), IC3 LV2 TRAINING 1 – 5 (mỗi bộ 45 câu) và TRAINING 6 (11 câu) từ video, đúng thứ tự · giải thích, ý kiến về các câu chưa chắc, luyện theo chủ đề, thi thử tính giờ, ôn câu sai, tra đáp án, lý thuyết",
     file: "ic3/ic3.html", list: CH.ic3, href: id => "ic3/ic3.html#/" + id, unit: "bộ", rule: "làm đúng mọi câu của bộ (lần làm gần nhất)",
     read() { const sd = get("ic3:setdone", {}) || {}, sm = get("ic3:sum", {}) || {}, done = {}; Object.keys(sd).forEach(k => { if (sd[k]) done[k] = true; });
       const f = k => sm[k] ? sm[k].ok + "/" + sm[k].total : "0", b = k => { const x = get("ic3:best:" + k, null); return x ? x.pct + "%" : "chưa thi"; };
