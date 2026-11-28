@@ -211,6 +211,11 @@ const COURSES = [
     file: "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/khoa.html", list: CH.mp, href: id => "MOS/powerpoint/POWERPOINT/Hoc MOS PowerPoint/khoa.html#" + id, unit: "chương", rule: "đánh dấu “Đã học” mọi bài của chương",
     read() { const d = get("mosppt-done", {}), done = {}; Object.keys(CH.mpS).forEach(c => { if (CH.mpS[c].every(x => d["l:" + x])) done[c] = 1; });
       const q = get("mosppt-quiz", null); return { done, extra: [Object.keys(d).filter(k => k.startsWith("t:") && d[k]).length + "/" + CH.mpT.task + " task đã làm", "Quiz: " + (q ? q.best + "/" + CH.mpT.quiz : "chưa làm")] }; } },
+  { id: "ic3", group: "Tin học văn phòng (MOS)", icon: "🎓", c: "#15803d", name: "IC3 Level 2 – Ôn câu hỏi",
+    desc: "55 câu từ file ghi chú và ảnh chụp đề ôn thi IC3 Level 2, có giải thích và ý kiến về các câu chưa chắc · luyện theo 6 chủ đề, thi thử tính giờ, ôn câu sai, tra đáp án, lý thuyết Creative Commons, WAV / WMA",
+    file: "ic3/ic3.html", list: CH.ic3, href: id => "ic3/ic3.html#/hoc/" + id, unit: "chủ đề", rule: "làm đúng mọi câu của chủ đề (lần làm gần nhất)",
+    read() { const td = get("ic3:topicdone", {}) || {}, sm = get("ic3:sum", null), b = get("ic3:best", null), done = {}; Object.keys(td).forEach(k => { if (td[k]) done[k] = true; });
+      return { done, extra: ["Đúng " + (sm ? sm.ok + "/" + sm.total : "0/45") + " câu", "Thi thử tốt nhất: " + (b ? b.pct + "%" : "chưa thi")] }; } },
   { id: "tlhh", group: "Tâm lý & sư phạm", icon: "🧠", c: "#7c3aed", name: "Tâm lý học hành vi",
     desc: "Từ cơ bản đến nâng cao: điều kiện hoá, thiên kiến, động lực, cảm xúc, thói quen…",
     file: "tam_ly_hoc/tam_ly_hoc_hanh_vi.html", list: CH.k1, href: id => "tam_ly_hoc/tam_ly_hoc_hanh_vi.html#" + id, unit: "bài", rule: "đánh dấu hoàn thành bài",
@@ -376,7 +381,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {

@@ -1,4 +1,4 @@
-"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|hub|all]
+"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|ic3|hub|all]
 - goc_tu : _src/goc_tu/{shell.html,style.css,data.js,app.js} -> goc_tu.html
 - word_form: _src/word_form/{shell.html,style.css,families.txt,nb.json,items.js,lessons.js,app.js} -> word_form/word_form.html
            (kiểm tra dữ liệu trước:  node _src/word_form/check_data.js)
@@ -11,6 +11,7 @@
 - train_model: _src/train_model/{shell.html,style.css,data.js,lessons.js,app.js} -> train_model/train_model.html
 - trien_khai: _src/trien_khai/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> trien_khai/trien_khai.html + app_ocr.zip
 - iot: _src/iot/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> iot/iot.html + tram_moi_truong.zip
+- ic3    : _src/ic3/{shell.html,style.css,data.js,app.js} -> ic3/ic3.html (ngân hàng 45 câu IC3 Level 2)
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -59,6 +60,10 @@ def agent_tu_dong():
     s = rd("agent_tu_dong","shell.html").replace("/*CSS*/", rd("agent_tu_dong","style.css")).replace("/*APP*/", rd("agent_tu_dong","app.js")).replace("/*DATA*/", d)
     os.makedirs(os.path.join(R,"agent_tu_dong"), exist_ok=True)
     open(os.path.join(R,"agent_tu_dong","agent_tu_dong.html"),"w",encoding="utf8",newline="\n").write(s); print("agent_tu_dong/agent_tu_dong.html", len(s))
+def ic3():
+    s = rd("ic3","shell.html").replace("/*CSS*/", rd("ic3","style.css")).replace("/*APP*/", rd("ic3","app.js")).replace("/*DATA*/", rd("ic3","data.js"))
+    os.makedirs(os.path.join(R,"ic3"), exist_ok=True)
+    open(os.path.join(R,"ic3","ic3.html"),"w",encoding="utf8",newline="\n").write(s); print("ic3/ic3.html", len(s))
 def train_model():
     import importlib.util
     gspec = importlib.util.spec_from_file_location("glossary", os.path.join(R, "_src", "train_model", "glossary.py"))
@@ -153,6 +158,7 @@ if w in ("train_model","all"): train_model()
 if w in ("ml_co_ban","all"): ml_co_ban()
 if w in ("trien_khai","all"): trien_khai()
 if w in ("iot","all"): iot()
+if w in ("ic3","all"): ic3()
 if w in ("hub","all"): hub()
 import finalize  # cùng thư mục _src
 finalize.main()
