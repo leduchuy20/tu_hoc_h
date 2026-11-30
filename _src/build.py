@@ -1,4 +1,4 @@
-"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|ic3|hub|all]
+"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|ic3|tap_trung|hub|all]
 - goc_tu : _src/goc_tu/{shell.html,style.css,data.js,app.js} -> goc_tu.html
 - word_form: _src/word_form/{shell.html,style.css,families.txt,nb.json,items.js,lessons.js,app.js} -> word_form/word_form.html
            (kiểm tra dữ liệu trước:  node _src/word_form/check_data.js)
@@ -12,6 +12,7 @@
 - trien_khai: _src/trien_khai/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> trien_khai/trien_khai.html + app_ocr.zip
 - iot: _src/iot/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> iot/iot.html + tram_moi_truong.zip
 - ic3    : _src/ic3/{shell.html,style.css,data.js,app.js} -> ic3/ic3.html (ngân hàng 45 câu IC3 Level 2)
+- tap_trung: _src/tap_trung/{shell.html,style.css,data.js,l1-l4.js,app1-app3.js} -> tap_trung/tap_trung.html
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -60,6 +61,12 @@ def agent_tu_dong():
     s = rd("agent_tu_dong","shell.html").replace("/*CSS*/", rd("agent_tu_dong","style.css")).replace("/*APP*/", rd("agent_tu_dong","app.js")).replace("/*DATA*/", d)
     os.makedirs(os.path.join(R,"agent_tu_dong"), exist_ok=True)
     open(os.path.join(R,"agent_tu_dong","agent_tu_dong.html"),"w",encoding="utf8",newline="\n").write(s); print("agent_tu_dong/agent_tu_dong.html", len(s))
+def tap_trung():
+    d = "\n".join(rd("tap_trung", f) for f in ("data.js","l1.js","l2.js","l3.js","l4.js"))
+    a = "\n".join(rd("tap_trung", f) for f in ("app1.js","app2.js","app3.js"))
+    s = rd("tap_trung","shell.html").replace("/*CSS*/", rd("tap_trung","style.css")).replace("/*DATA*/", d).replace("/*APP*/", a)
+    os.makedirs(os.path.join(R,"tap_trung"), exist_ok=True)
+    open(os.path.join(R,"tap_trung","tap_trung.html"),"w",encoding="utf8",newline="\n").write(s); print("tap_trung/tap_trung.html", len(s))
 def ic3():
     s = rd("ic3","shell.html").replace("/*CSS*/", rd("ic3","style.css")).replace("/*APP*/", rd("ic3","app.js")).replace("/*DATA*/", rd("ic3","data.js"))
     os.makedirs(os.path.join(R,"ic3"), exist_ok=True)
@@ -159,6 +166,7 @@ if w in ("ml_co_ban","all"): ml_co_ban()
 if w in ("trien_khai","all"): trien_khai()
 if w in ("iot","all"): iot()
 if w in ("ic3","all"): ic3()
+if w in ("tap_trung","all"): tap_trung()
 if w in ("hub","all"): hub()
 import finalize  # cùng thư mục _src
 finalize.main()

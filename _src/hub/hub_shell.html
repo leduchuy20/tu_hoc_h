@@ -275,6 +275,12 @@ const COURSES = [
     file: "trien_khai/trien_khai.html", list: CH.tkm, href: id => "trien_khai/trien_khai.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
     read() { const q = get("tkm:quiz", {}) || {}, pj = get("tkm:proj", {}) || {}, ck = get("tkm:check", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("tkm:last", null);
       return { done, last: l === null ? null : String(l), extra: ["Dự án App OCR: " + Object.values(pj).filter(Boolean).length + "/10 bước", "Checklist triển khai: " + Object.values(ck).filter(Boolean).length + "/18 mục"] }; } },
+  { id: "ttn", group: "Kỹ năng", icon: "🎯", c: "#3b5bdb", name: "Tập trung giữa tiếng ồn",
+    desc: "24 bài: não chú ý thế nào, vì sao tiếng người nói gây phân tâm nhất, kiểm soát môi trường, điện thoại, làm việc sâu, ngủ, vận động, chánh niệm, mẹo thân thiện ADHD · phòng luyện 8 cấp tiếng ồn tạo trên trang × 5 bài đo (SART, Flanker, trừ 7, nhớ dãy số, đọc hiểu), phiên tập trung có âm nền, lộ trình 4 tuần",
+    file: "tap_trung/tap_trung.html", list: CH.ttn, href: id => "tap_trung/tap_trung.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
+    read() { const q = get("ttn:quiz", {}) || {}, lab = get("ttn:lab", {}) || {}, runs = lab.runs || [], fo = get("ttn:focus", []) || [], pl = get("ttn:plan", {}) || {}, done = {}; Object.keys(q).forEach(k => { if (q[k] >= 70) done[k] = true; }); const l = get("ttn:last", null);
+      let m = 1; const c1 = {}; runs.forEach(r => { if (r.l === 1) c1[r.t] = (c1[r.t] || 0) + 1; }); if (Object.values(c1).some(n => n >= 2)) m = 2; for (let k = 2; k <= 7; k++) if (m >= k && runs.some(r => r.l === k && r.rel != null && r.rel >= .9)) m = k + 1;
+      return { done, last: l === null ? null : String(l), extra: ["Phòng luyện: cấp " + Math.min(8, m) + "/8 · " + runs.length + " lượt đo", "Phiên tập trung: " + fo.length + " phiên · " + fo.reduce((a, f) => a + (f.min || 0), 0) + " phút", "Lộ trình: " + Object.keys(pl.done || {}).length + "/28 ngày"] }; } },
   { id: "iot", group: "Kỹ năng", icon: "📡", c: "#c2410c", name: "IoT từ số 0",
     desc: "20 bài từ định luật Ohm, chân GPIO tới hệ thống hoàn chỉnh: ESP32 + MicroPython (có bản C++), cảm biến, relay, Wi-Fi, MQTT, server Python + SQLite, dashboard thời gian thực, cảnh báo, ngủ sâu, bảo mật, OTA · dự án trạm môi trường chạy trên Wokwi hoặc ngay trên máy, không cần mua phần cứng",
     file: "iot/iot.html", list: CH.iot, href: id => "iot/iot.html#/l/" + id, unit: "bài", rule: "quiz cuối bài đạt ≥ 70%",
@@ -382,7 +388,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rend
 window.addEventListener("storage", () => render(false));
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
-const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "hub:"];
+const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"];
 const ownKey = k => PREFIXES.some(p => k.startsWith(p));
 const msg = (t, cls) => { const m = document.getElementById("syncMsg"); m.textContent = t; m.className = "msg " + (cls || ""); };
 document.getElementById("exBtn").onclick = () => {
