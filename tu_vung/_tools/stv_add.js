@@ -829,6 +829,7 @@ function viewEnrich(scope, id) {
     <div class="row"><button class="btn acc" data-ea="estart" ${running || !need.length ? "disabled" : ""}>▶ Bắt đầu bổ sung</button><button class="btn ghost" data-ea="estop" ${running ? "" : "disabled"}>⏸ Dừng</button></div>`}
     <div id="eprog"></div>
     ${usageLine() ? `<div class="muted" style="font-size:12.5px">Đã dùng tới nay: ${usageLine()}</div>` : ""}
+    <div id="ecloud"></div>
   </div>
   ${need.length && need.length < S.ws.length ? "" : ""}
   <p class="muted" style="font-size:13px;margin-top:14px">Mẹo: không cần bổ sung cả sổ một lúc — bật “🤖 Tự bổ sung AI cho thẻ khi ôn” ở trang Tổng quan, mỗi phiên ôn sẽ tự bổ sung đúng những thẻ bạn sắp học. Phần AI tự đồng bộ lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng.</p></div>`;
@@ -845,8 +846,25 @@ function drawJob() {
 }
 function bindEnrich() {
   const sc = $("#escope"); if (sc) sc.onchange = () => { location.hash = "#/enrich/" + sc.value; };
-  drawJob();
+  drawJob(); cloudCompare();
 }
+async function cloudCompare() {   // so số từ có phần AI: máy này ↔ Firebase
+  const el = $("#ecloud"), C = window.GTHCloud; if (!el || !C || !C.auth || !C.auth()) return;
+  el.innerHTML = `<div class="muted" style="font-size:13px"><span class="spin"></span> Đang so với Firebase…</div>`;
+  try {
+    if (AUTO_READY) await AUTO_READY;
+    const tot = await C.count("stvx"), del = await C.count("stvx", true), cloud = tot - del, local = Object.keys(AUTO).length, dirty = (JSON.parse(lget("cloud:xdirty", "[]")) || []).length;
+    const okk = cloud === local && !dirty;
+    el.innerHTML = `<div class="note ${okk ? "ok" : "warn"}" style="font-size:14px">☁️ Phần AI trên <b>Firebase: ${fmt(cloud)}</b> từ · trên <b>máy này: ${fmt(local)}</b> từ${dirty ? ` · ${dirty} từ đang chờ đẩy lên` : ""}. ${okk ? "Khớp ✓" : `Chưa khớp — <a href="#" data-aa="ecsync">⤵ đồng bộ lại toàn bộ phần AI</a> (đẩy phần máy này có mà mây thiếu, kéo phần mây có mà máy thiếu).`}</div>`;
+  } catch (e) { el.innerHTML = `<div class="muted" style="font-size:13px">Không so được với Firebase: ${esc(C.vnErr(e))}</div>`; }
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-aa=ecsync]"); if (!t) return; e.preventDefault();
+  const C = window.GTHCloud; if (!C) return;
+  t.outerHTML = `<span class="spin"></span> đang đồng bộ lại…`;
+  try { lput("cloud:pull2:stvx", null); lput("cloud:pull2:stvi", null); await cloudIDB(C, "full"); await cloudIDB(C, "quick"); } catch (er) { toast("Lỗi: " + C.vnErr(er)); }
+  cloudCompare();
+});
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-ea]"); if (!t) return;
   if (t.dataset.ea === "estart") {
@@ -875,21 +893,26 @@ const ownImg = k => !!(MINE[k] && MINE[k].img && MINE[k].img.src === "own");
 async function cloudIDB(C, mode) {
   if (!C.auth() || !C.cfg()) return;
   if (AUTO_READY) await AUTO_READY;
-  if (!lget("cloud:xinit", "")) { Object.keys(AUTO).forEach(markX); Object.keys(MINE).filter(ownImg).forEach(markI); lput("cloud:xinit", "1"); }   // lần đầu: đẩy hết
   let changed = 0;
   if (mode !== "quick") {
     for (const coll of ["stvx", "stvi"]) {
-      const pk = "cloud:pull:" + coll; let since = lget(pk, "");
-      for (const d of await C.query(coll, since)) {
-        const k = d.id;
+      // mốc kéo {s, n}; khoá đổi tên “pull2” (02/12/2026) để mọi máy kéo lại TOÀN BỘ một lần sau lỗi phân trang cũ
+      const pk = "cloud:pull2:" + coll; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
+      const full = !mark, seen = new Set();
+      const res = await C.query(coll, mark);
+      for (const d of res.docs) {
+        const k = d.id; seen.add(k);
         if (coll === "stvx") {
           if (d.del) { if (AUTO[k]) { delete AUTO[k]; await IDB.xdel(k).catch(() => {}); changed++; } }
           else { let rec = null; try { rec = JSON.parse(d.v); } catch (e) {} if (rec && (!AUTO[k] || (AUTO[k].at || 0) < (rec.at || 0))) { AUTO[k] = rec; await IDB.xput(k, rec).catch(() => {}); changed++; } }
         } else if (d.del) { if (!ownImg(k)) { await IDB.del(k).catch(() => {}); delete URLC[k]; changed++; } }
         else { try { await IDB.put(k, await (await fetch(d.v)).blob()); delete URLC[k]; changed++; } catch (e) {} }
-        since = d.s || since;
       }
-      lput(pk, since);
+      if (res.mark) lput(pk, JSON.stringify(res.mark));
+      if (full) {   // vừa kéo toàn bộ → thứ gì máy này có mà mây chưa có thì đẩy lên (không bao giờ xoá dữ liệu trên máy vì mây thiếu)
+        if (coll === "stvx") Object.keys(AUTO).filter(k => !seen.has(k)).forEach(markX);
+        else Object.keys(MINE).filter(k => ownImg(k) && !seen.has(k)).forEach(markI);
+      }
     }
   }
   for (const [key, coll] of [[XD, "stvx"], [IDR, "stvi"]]) {

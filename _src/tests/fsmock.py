@@ -50,13 +50,27 @@ class FB:
                 for tr in w.get("updateTransforms", []): d["fields"][tr["fieldPath"]] = {"timestampValue": t}
                 self.docs[d["name"]] = d; res.append({"updateTime": t})
             return self.ok(route, {"writeResults": res, "commitTime": t})
-        if path.endswith(":runQuery"):
-            parent = path[:-len(":runQuery")]
+        if path.endswith(":runQuery") or path.endswith(":runAggregationQuery"):
+            agg = path.endswith(":runAggregationQuery")
+            parent = path[:-len(":runAggregationQuery" if agg else ":runQuery")]
             if not allowed(parent): return self.err(route, 403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
-            sq = json.loads(req.post_data)["structuredQuery"]; coll = sq["from"][0]["collectionId"]
-            since = sq.get("where", {}).get("fieldFilter", {}).get("value", {}).get("timestampValue", "")
-            ds = [d for n, d in self.docs.items() if n.startswith(parent + "/" + coll + "/") and n.count("/") == (parent + "/" + coll + "/x").count("/") and d["fields"].get("s", {}).get("timestampValue", "") > since]
-            ds.sort(key=lambda d: d["fields"]["s"]["timestampValue"]); ds = ds[: sq.get("limit", 300)]
+            body = json.loads(req.post_data); sq = body["structuredAggregationQuery"]["structuredQuery"] if agg else body["structuredQuery"]
+            coll = sq["from"][0]["collectionId"]
+            ds = [d for n, d in self.docs.items() if n.startswith(parent + "/" + coll + "/") and n.count("/") == (parent + "/" + coll + "/x").count("/")]
+            ff = sq.get("where", {}).get("fieldFilter")
+            if ff:
+                fp, op, val = ff["field"]["fieldPath"], ff["op"], ff["value"]
+                key = list(val)[0]
+                def get(d): v = d["fields"].get(fp); return v.get(key) if v else None
+                if op == "GREATER_THAN": ds = [d for d in ds if get(d) is not None and get(d) > val[key]]
+                elif op == "EQUAL": ds = [d for d in ds if get(d) == val[key]]
+            if agg: return self.ok(route, [{"result": {"aggregateFields": {"n": {"integerValue": str(len(ds))}}}, "readTime": self.ts()}])
+            ds.sort(key=lambda d: (d["fields"].get("s", {}).get("timestampValue", ""), d["name"]))
+            sa = sq.get("startAt")
+            if sa:
+                cs, cn = sa["values"][0]["timestampValue"], sa["values"][1]["referenceValue"]
+                ds = [d for d in ds if ((d["fields"]["s"]["timestampValue"], d["name"]) > (cs, cn)) or (sa.get("before") and (d["fields"]["s"]["timestampValue"], d["name"]) == (cs, cn))]
+            ds = ds[: sq.get("limit", 300)]
             return self.ok(route, [{"document": d, "readTime": self.ts()} for d in ds] or [{"readTime": self.ts()}])
         if not allowed(path): return self.err(route, 403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
         if req.method == "GET":

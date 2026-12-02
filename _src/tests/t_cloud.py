@@ -145,6 +145,25 @@ with sync_playwright() as p:
     ok(w < 70, "điện thoại: đã lưu thì nhãn gọn (chỉ ✓, %d px)" % w)
     pm.evaluate("() => { SRS.eta = {r:1,i:1,e:2.5,l:0,d:today()+1}; saveSRS(); }")
     ok("Chưa lưu" in pm.inner_text("#cloudBadge"), "điện thoại: chưa lưu thì hiện chữ")
+
+    # ---------- nhiều từ trong một lần ghi (lỗi phân trang cũ: bỏ sót 100 từ / lần ghi 400 từ) ----------
+    E, pe = device(b, "E"); pe.goto(STV); pe.wait_for_timeout(300)
+    pe.evaluate("async () => { for (const w of WORDS.slice(100, 900)) await IDB.xput(w.k, {w:w.w, at:7000, auto:1, ai:{examples:[]}, emoji:'🧩'}); }")
+    login(pe, "nhieu@test.vn", "matkhau123", True); pe.wait_for_timeout(2500); pe.goto(STV); pe.wait_for_timeout(7000)
+    uidE = fb.users["nhieu@test.vn"][1]
+    ok(len(fb.coll(uidE, "stvx")) == 800, "đẩy đủ 800 từ có phần AI (%d)" % len(fb.coll(uidE, "stvx")))
+    F, pf = device(b, "F"); login(pf, "nhieu@test.vn", "matkhau123", False); pf.wait_for_timeout(2500); pf.goto(STV); pf.wait_for_timeout(8000)
+    ok(pf.evaluate("Object.keys(AUTO).length") == 800, "máy khác kéo về đủ 800 / 800 (%d)" % pf.evaluate("Object.keys(AUTO).length"))
+    pf.goto(STV + "#/enrich/all"); pf.wait_for_timeout(2500)
+    ok("Firebase: 800" in pf.inner_text("#ecloud") and "máy này: 800" in pf.inner_text("#ecloud") and "Khớp" in pf.inner_text("#ecloud"), "trang Bổ sung AI so với Firebase: " + pf.inner_text("#ecloud")[:90])
+    pf.evaluate("async () => { for (const k of Object.keys(AUTO).slice(0, 5)) { await IDB.xdel(k); delete AUTO[k]; } }")   # giả lập máy thiếu 5 từ
+    pf.goto(STV + "#/"); pf.wait_for_timeout(200); pf.goto(STV + "#/enrich/all"); pf.wait_for_timeout(2500)
+    ok("Chưa khớp" in pf.inner_text("#ecloud"), "phát hiện máy này thiếu so với Firebase")
+    pf.click("[data-aa=ecsync]"); pf.wait_for_timeout(5000)
+    ok("Khớp" in pf.inner_text("#ecloud"), "bấm đồng bộ lại → khớp: " + pf.inner_text("#ecloud")[:80])
+    pf.goto(HUB); pf.wait_for_timeout(1500); pf.click("[data-cl=resync]"); pf.wait_for_timeout(4000)
+    ok("khớp với Firebase" in pf.inner_text("#cloudBox") or "Đã tải" in pf.inner_text("body"), "nút Lấy lại toàn bộ từ Firebase chạy")
+    ok(len(fb.coll(uidE, "stvx")) == 800, "lấy lại toàn bộ không ghi trùng / không mất trên mây")
     # giao diện điện thoại
     C2, pc = device(b, "C", (390, 844)); pc.goto(HUB); pc.wait_for_timeout(500)
     pc.locator("#cloud").scroll_into_view_if_needed(); pc.screenshot(path="/tmp/cloud_m.png", full_page=False)
