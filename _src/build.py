@@ -1,4 +1,4 @@
-"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|ic3|tap_trung|hub|all]
+"""Dựng lại các file HTML từ mã nguồn trong _src.  Chạy:  python _src/build.py [goc_tu|word_form|prompt_slide|prompt_de_tai|hoc_cung_ai|ai_giao_vien|noi_chuyen|agent_tu_dong|train_model|ml_co_ban|trien_khai|iot|ic3|tap_trung|tu_vung|hub|all]
 - goc_tu : _src/goc_tu/{shell.html,style.css,data.js,app.js} -> goc_tu.html
 - word_form: _src/word_form/{shell.html,style.css,families.txt,nb.json,items.js,lessons.js,app.js} -> word_form/word_form.html
            (kiểm tra dữ liệu trước:  node _src/word_form/check_data.js)
@@ -13,6 +13,7 @@
 - iot: _src/iot/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> iot/iot.html + tram_moi_truong.zip
 - ic3    : _src/ic3/{shell.html,style.css,data.js,app.js} -> ic3/ic3.html (ngân hàng 45 câu IC3 Level 2)
 - tap_trung: _src/tap_trung/{shell.html,style.css,data.js,l1-l4.js,app1-app3.js} -> tap_trung/tap_trung.html
+- tu_vung: _src/tu_vung_data/stv_data.json + tu_vung/_tools/{stv_shell.html,stv_app.js,stv_add.js} + chỉ mục liên khoá (xlink.notebook_xi) -> tu_vung/so_tu_vung.html
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -145,6 +146,13 @@ def iot():
             zi.compress_type = zipfile.ZIP_DEFLATED; zi.external_attr = 0o644 << 16
             z.writestr(zi, open(f, "rb").read())
     print("iot/tram_moi_truong.zip", len(files), "file")
+def tu_vung():
+    T = os.path.join(R, "tu_vung", "_tools"); r = lambda f: open(os.path.join(T, f), encoding="utf8").read()
+    import xlink
+    xi = json.dumps(xlink.notebook_xi(), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    data = rd("tu_vung_data", "stv_data.json").strip()
+    s = r("stv_shell.html").replace("/*DATA*/", data).replace("/*XI*/", xi).replace("/*APP*/", r("stv_app.js") + "\n" + r("stv_add.js"))
+    open(os.path.join(R, "tu_vung", "so_tu_vung.html"), "w", encoding="utf8", newline="\n").write(s); print("tu_vung/so_tu_vung.html", len(s))
 def hub():
     s = rd("hub","hub_shell.html").replace("/*CH*/", json.dumps(json.loads(rd("hub","ch.json")), ensure_ascii=False))
     open(os.path.join(R,"index.html"),"w",encoding="utf8").write(s); print("index.html", len(s))
@@ -167,6 +175,7 @@ if w in ("trien_khai","all"): trien_khai()
 if w in ("iot","all"): iot()
 if w in ("ic3","all"): ic3()
 if w in ("tap_trung","all"): tap_trung()
+if w in ("tu_vung","all"): tu_vung()
 if w in ("hub","all"): hub()
 import finalize  # cùng thư mục _src
 finalize.main()

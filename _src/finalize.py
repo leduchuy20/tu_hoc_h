@@ -4,6 +4,8 @@ Việc nó làm cho từng trang trong PAGES:
   1. Khối <!-- PWA START … END --> trong <head>: manifest, icon, theme-color, đăng ký service worker (chỉ khi chạy qua http/https).
   2. Khối <!-- HUB-BACK START … END --> trước </body>: nút "← 🏠 Trang chủ" (trừ index.html); trên điện thoại tự ẩn khi cuộn xuống.
   3. Khối <!-- MOBILE-FIX START … END --> trước </body>: CSS chung cho điện thoại + CSS riêng từng trang (PER_PAGE).
+  3b. Khối <!-- CLOUD START … END --> trước </body>: đồng bộ đám mây Firebase (_src/cloud.js; prefix lấy từ PREFIXES trong _src/hub/hub_shell.html,
+      cấu hình mặc định từ _src/cloud_config.json nếu có).
   4. Ghi lại sw.js: danh sách file cache offline + VERSION = băm nội dung các trang (đổi nội dung → app tự cập nhật cache).
 build.py tự gọi file này. Sau khi dựng so_tu_vung.html bằng tu_vung/_tools hoặc sửa tay một trang, chạy lại file này.
 Thêm khoá mới: thêm đường dẫn vào PAGES (và CORE_EXTRA nếu có file phụ cần chạy offline).
@@ -111,6 +113,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <!-- MOBILE-FIX END -->
 """
 
+def cloud_block():
+    src = open(os.path.join(R, "_src", "cloud.js"), encoding="utf8").read()
+    hub = open(os.path.join(R, "_src", "hub", "hub_shell.html"), encoding="utf8").read()
+    m = re.search(r"const PREFIXES = (\[[^\]]*\]);", hub)
+    if not m: raise SystemExit("Không thấy PREFIXES trong hub_shell.html")
+    cf = os.path.join(R, "_src", "cloud_config.json")
+    cfg = json.dumps(json.load(open(cf, encoding="utf8"))) if os.path.isfile(cf) else "null"
+    src = src.replace("__PREFIXES__", m.group(1)).replace("__CFG__", cfg)
+    if "</script" in src.lower(): raise SystemExit("cloud.js không được chứa </script>")
+    return "<!-- CLOUD START · đồng bộ đám mây Firebase (tạo bởi _src/finalize.py từ _src/cloud.js) -->\n<script>\n" + src + "\n</script>\n<!-- CLOUD END -->\n"
+
 def strip(s, tag):
     return re.sub(r"<!-- " + tag + r" START.*?<!-- " + tag + r" END -->\n?", "", s, flags=re.S)
 
@@ -120,18 +133,19 @@ def main():
     except Exception as e:
         print("xlink lỗi (bỏ qua):", e)
     h = hashlib.sha1()
+    CLOUD = cloud_block()
     for rel in PAGES:
         p = os.path.join(R, rel)
         if not os.path.exists(p):
             print("THIẾU", rel); continue
         s = open(p, encoding="utf8").read()
-        for t in ("PWA", "HUB-BACK", "MOBILE-FIX"):
+        for t in ("PWA", "HUB-BACK", "MOBILE-FIX", "CLOUD"):
             s = strip(s, t)
         up = "../" * rel.count("/")
         i = s.lower().find("</head>")
         if i < 0: raise SystemExit("THIẾU </head>: " + rel)
         s = s[:i] + PWA.replace("{R}", up) + s[i:]
-        tail = MOBILE.replace("{PER}", PER_PAGE.get(rel, ""))
+        tail = CLOUD + MOBILE.replace("{PER}", PER_PAGE.get(rel, ""))
         if rel != "index.html":
             tail = HUB_BACK.replace("{HREF}", up + "index.html") + tail
         i = s.lower().rfind("</body>")

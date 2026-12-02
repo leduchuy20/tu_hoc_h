@@ -107,6 +107,17 @@ details[open] summary::before{transform:rotate(90deg)}
 .sync .row{display:flex;flex-wrap:wrap;gap:8px}
 .sync .msg{font-size:14px;font-weight:600;min-height:20px}
 .sync .msg.ok{color:var(--ok)}.sync .msg.err{color:#b91c1c}
+.cloud{margin-top:38px}.cloud + .sync{margin-top:16px}
+#cloudBox{display:grid;gap:10px;min-width:0}
+.cloud>*,#cloudBox>*,#cloudBox li{min-width:0;overflow-wrap:anywhere}
+#cloudBox p{margin:0}
+#cloudBox .cl-steps{margin:0;padding-left:22px;display:grid;gap:8px;font-size:14.5px;color:var(--muted)}
+#cloudBox .cl-steps b{color:var(--ink)}
+#cloudBox .cl-pre{max-width:100%;white-space:pre;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:12.5px;overflow:auto;margin:8px 0;color:var(--ink)}
+#cloudBox .cl-note{font-size:13px}
+#cloudBox textarea,#cloudBox input{font:inherit;color:inherit;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--paper);width:100%}
+#cloudBox .row input{flex:1 1 200px;width:auto}
+#cloudBox a{color:var(--acc)}
 @media (max-width:600px){
   .wrap{padding-bottom:110px}
   .bars{gap:3px}.bars div:nth-child(even) span{visibility:hidden}
@@ -127,6 +138,11 @@ details[open] summary::before{transform:rotate(90deg)}
     <button class="icon-btn" id="theme" title="Đổi giao diện sáng/tối">🌙</button>
   </header>
   <div id="app"></div>
+  <section class="card sync cloud" id="cloud">
+    <h3>☁️ Lưu trữ đám mây (Firebase)</h3>
+    <p>Lưu <b>toàn bộ</b> tiến độ mọi khoá, từ vựng tự thêm và phần AI vào database Firebase của riêng bạn: xoá trình duyệt hay đổi máy không mất gì, máy tính và điện thoại dùng chung một tiến độ.</p>
+    <div id="cloudBox"><p class="cl-note">Đang tải…</p></div>
+  </section>
   <section class="card sync" id="sync">
     <h3>💾 Sao lưu & chuyển tiến độ</h3>
     <p>Tiến độ lưu riêng trong từng trình duyệt — máy tính, điện thoại và bản mở bằng file trên máy là ba nơi khác nhau. Xuất ra file <code>.json</code> ở nơi này rồi nhập ở nơi kia để học tiếp đúng chỗ.</p>
@@ -176,11 +192,11 @@ const COURSES = [
     file: "japan/TiengNhat_N5.html", list: CH.jp, href: id => "japan/TiengNhat_N5.html#" + id, unit: "chương", rule: "bấm “Đánh dấu đã học xong”",
     read() { return { done: get("jpN5:done", {}), extra: [countKeys("jpN5:quiz:") + " bài quiz đã làm"] }; } },
   { id: "stv", group: "Ngôn ngữ", icon: "📒", c: "#0f766e", name: "Sổ từ vựng",
-    desc: "Từ vựng ghi chép hằng ngày (PDF) · flashcard SRS, quiz, tra cứu, nối với Gốc từ",
+    desc: "Từ vựng ghi chép hằng ngày (PDF) + từ bạn tự thêm (AI giải nghĩa, ảnh minh hoạ) · flashcard SRS, quiz, tra cứu, nối với Gốc từ",
     file: "tu_vung/so_tu_vung.html", list: CH.stv, href: id => "tu_vung/so_tu_vung.html#/srs/month/" + id, unit: "tháng", rule: "đã học hết từ của tháng (SRS)",
     read() { const S = get("stv:summary", null), done = {}; if (!S) return { done, extra: ["Mở khoá học để bắt đầu"] };
       Object.keys(S.months).forEach(m => { const x = S.months[m]; if (x.total && x.learned >= x.total) done[m] = 1; });
-      const ex = [S.learned + "/" + S.total + " từ đã học", S.known + " từ đã thuộc"]; if (S.due) ex.unshift("🔁 " + S.due + " thẻ đến hạn ôn");
+      const ex = [S.learned + "/" + S.total + " từ đã học", S.known + " từ đã thuộc"]; if (S.due) ex.unshift("🔁 " + S.due + " thẻ đến hạn ôn"); if (S.mine || S.extra) ex.push("⭐ " + (S.mine || 0) + " từ tự thêm" + (S.extra ? ", " + S.extra + " từ bổ sung" : "")); if (S.auto) ex.push("🤖 " + S.auto + " từ đã bổ sung AI");
       return { done, extra: ex }; } },
   { id: "wf", group: "Ngôn ngữ", icon: "🔤", c: "#0e7490", name: "Word form — Dạng từ",
     desc: "Vị trí từ loại, hậu tố, tiền tố phủ định, cặp từ dễ nhầm · luyện điền từ có gợi ý, ôn họ từ SRS, game ghép hậu tố",

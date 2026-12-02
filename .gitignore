@@ -25,3 +25,6 @@ _src/ml_co_ban/*.pdf
 # Tài liệu gốc ôn IC3 (PDF 15 MB, ảnh chụp đề): chỉ giữ trên máy, trang web đã chép lại nội dung
 ic3_lv2/
 /Note câu hỏi OT IC3_Level 2.pdf
+
+# file Xuất “Từ của tôi” (dữ liệu cá nhân, kèm ảnh)
+tu-cua-toi-*.json

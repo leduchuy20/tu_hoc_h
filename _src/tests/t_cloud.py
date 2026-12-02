@@ -1,0 +1,114 @@
+"""Test đồng bộ đám mây (Firebase giả lập trong fsmock.py): 2 thiết bị, gộp, điều kiện updateTime, IndexedDB của Sổ từ vựng.
+Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, rồi  python _src/tests/t_cloud.py"""
+import json, sys, os, re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fsmock import FB
+from playwright.sync_api import sync_playwright
+ROOT = "http://localhost:8765/goc_tu_hoc/"
+HUB, STV, WF = ROOT + "index.html", ROOT + "tu_vung/so_tu_vung.html", ROOT + "word_form/word_form.html"
+CFG = 'const firebaseConfig = {\n  apiKey: "AIzaFAKE",\n  authDomain: "gth-test.firebaseapp.com",\n  projectId: "gth-test",\n  storageBucket: "x"\n};'
+errs = []
+def ok(c, m):
+    print(("PASS " if c else "FAIL ") + m)
+    if not c: errs.append(m)
+fb = FB()
+def device(b, name, vp=(1200, 900)):
+    ctx = b.new_context(viewport={"width": vp[0], "height": vp[1]})
+    fb.setup(ctx); ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
+    pg = ctx.new_page(); pg.errs = []
+    pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+    return ctx, pg
+def login(pg, email, pw, create):
+    pg.goto(HUB); pg.wait_for_selector("#cloudBox textarea, #cloudBox #clEmail, #cloudBox [data-cl=sync]", timeout=5000)
+    if pg.locator("#clCfg").count():
+        pg.fill("#clCfg", CFG); pg.click("[data-cl=cfg]"); pg.wait_for_selector("#clEmail")
+    pg.fill("#clEmail", email); pg.fill("#clPw", pw); pg.click("[data-cl=up]" if create else "[data-cl=in]")
+def ls(pg, k): return pg.evaluate("k => localStorage.getItem(k)", k)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # ---------- Máy A: đã có tiến độ ----------
+    A, pa = device(b, "A")
+    pa.goto(STV); pa.wait_for_timeout(300)
+    pa.evaluate("""() => { const t = today();
+      localStorage.setItem('stv:srs', JSON.stringify({step:{r:2,i:3,e:2.5,l:0,d:t+3}, word:{r:1,i:1,e:2.5,l:0,d:t}}));
+      localStorage.setItem('wf:quiz', JSON.stringify({"0": 80, "1": 60}));
+      localStorage.setItem('stv:mine', JSON.stringify({gizmo:{w:'gizmo',at:1000,s:[['n','','đồ chơi']],img:{src:'own',idb:true}}}));
+      localStorage.setItem('aikey:deepseek','sk-SECRET'); localStorage.setItem('npaz-done', JSON.stringify({ch1:true})); }""")
+    # IndexedDB: phần AI 3 từ + ảnh của mình
+    pa.evaluate("""async () => { for (const k of ['step','word','glamour']) await IDB.xput(k, {w:k, at: 5000, auto:1, ai:{examples:[{en:'A '+k, vi:'x'}]}, emoji:'🧩'});
+      const c = document.createElement('canvas'); c.width = 60; c.height = 40; c.getContext('2d').fillRect(0,0,60,40);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg')); await IDB.put('gizmo', b); }""")
+    pa.reload(); pa.wait_for_timeout(500)
+    ok(pa.evaluate("Object.keys(AUTO).length") == 3, "máy A có 3 từ AI trong IndexedDB")
+    login(pa, "huy@test.vn", "123", True); pa.wait_for_timeout(500)
+    ok("ít nhất 6" in pa.inner_text("#cloudBox"), "mật khẩu ngắn → báo lỗi: " + pa.inner_text("#cloudBox .msg")[:60])
+    pa.fill("#clPw", "matkhau123"); pa.click("[data-cl=up]"); pa.wait_for_timeout(1500)
+    t = pa.inner_text("#cloudBox")
+    ok("Đang đồng bộ với" in t and "huy@test.vn" in t, "máy A tạo tài khoản + đồng bộ")
+    kv = fb.kv("uid1")
+    ok("stv:srs" in kv and "wf:quiz" in kv and "npaz-done" in kv and "stv:mine" in kv, "đã đẩy tiến độ lên mây (%d khoá)" % len(kv))
+    ok(not any(k.startswith(("aikey:", "cloud:")) for k in kv), "không đẩy API key / khoá cloud:")
+    ok(all("~" in n or ":" not in n for n in [d["name"].split("/")[-1] for d in kv.values()]), "id doc không chứa dấu :")
+    # mở Sổ từ vựng → đẩy IndexedDB
+    pa.goto(STV); pa.wait_for_timeout(2500)
+    ok(len(fb.coll("uid1", "stvx")) == 3 and len(fb.coll("uid1", "stvi")) == 1, "đẩy phần AI (%d) + ảnh của mình (%d)" % (len(fb.coll("uid1", "stvx")), len(fb.coll("uid1", "stvi"))))
+    # ---------- Máy B: điện thoại mới ----------
+    B, pb = device(b, "B", (390, 844))
+    pb.goto(STV); pb.wait_for_timeout(300)   # trang tạo dữ liệu mặc định (stv:summary…)
+    login(pb, "huy@test.vn", "sai-mat-khau", False); pb.wait_for_timeout(800)
+    ok("Sai email hoặc mật khẩu" in pb.inner_text("#cloudBox"), "sai mật khẩu → báo lỗi")
+    pb.fill("#clPw", "matkhau123"); pb.click("[data-cl=in]"); pb.wait_for_timeout(2500)
+    ok(json.loads(ls(pb, "stv:srs") or "{}").get("step", {}).get("r") == 2, "máy B kéo tiến độ Sổ từ vựng về")
+    ok(json.loads(ls(pb, "wf:quiz") or "{}").get("0") == 80 and json.loads(ls(pb, "npaz-done") or "{}").get("ch1"), "máy B có tiến độ Word form + Ngữ pháp")
+    ok(ls(pb, "aikey:deepseek") is None, "API key không sang máy B")
+    pb.goto(STV); pb.wait_for_timeout(3000)
+    ok(pb.evaluate("Object.keys(AUTO).length") == 3 and pb.evaluate("!!KEY.gizmo && KEY.gizmo.mine"), "máy B có phần AI + từ tự thêm")
+    ok(pb.evaluate("IDB.get('gizmo').then(b => !!b && b.size > 100)"), "máy B có ảnh của mình")
+    pb.goto(STV + "#/w/gizmo"); pb.wait_for_timeout(800)
+    ok((pb.get_attribute(".wp img.pic", "src") or "").startswith("blob:"), "ảnh hiện trên trang từ ở máy B")
+    # ---------- hai máy cùng học, rồi đồng bộ ----------
+    pa.goto(STV); pa.wait_for_timeout(1500); pb.goto(STV); pb.wait_for_timeout(1500)
+    pa.evaluate("() => { SRS.alpha = {r:1,i:1,e:2.5,l:0,d:today()+1}; SRS.word = {r:3,i:7,e:2.6,l:0,d:today()+7}; saveSRS(); }")
+    pb.evaluate("() => { SRS.beta = {r:1,i:1,e:2.5,l:0,d:today()+1}; SRS.word = {r:2,i:3,e:2.5,l:0,d:today()+3}; saveSRS(); }")
+    pa.evaluate("GTHCloud.push()"); pa.wait_for_timeout(800)
+    n_before = len([c for c in fb.calls if c[1].endswith(":commit")])
+    pb.evaluate("GTHCloud.push().catch(e => window.__e = String(e))"); pb.wait_for_timeout(2500)   # điều kiện updateTime hỏng → đồng bộ đủ + gộp → tải lại
+    pb.wait_for_timeout(1500)
+    srs_b = json.loads(ls(pb, "stv:srs")); srs_cloud = json.loads(fb.kv("uid1")["stv:srs"]["fields"]["v"]["stringValue"])
+    ok("alpha" in srs_b and "beta" in srs_b and srs_b["word"]["r"] == 3, "máy B gộp: có thẻ của cả hai máy, thẻ 'word' lấy bản đã ôn nhiều hơn")
+    ok("alpha" in srs_cloud and "beta" in srs_cloud, "trên mây đã là bản gộp")
+    pa.goto(HUB); pa.click("[data-cl=sync]"); pa.wait_for_timeout(2500)
+    ok("beta" in json.loads(ls(pa, "stv:srs")), "máy A nhận thẻ của máy B")
+    # xoá phần AI ở A → B mất theo
+    pa.goto(STV + "#/w/step"); pa.wait_for_timeout(1500)
+    pa.click("[data-aa=del]"); pa.click("[data-aa=del]"); pa.wait_for_timeout(400)
+    pa.evaluate("GTH_CLOUD_HOOKS[0](GTHCloud, 'quick')"); pa.wait_for_timeout(800)
+    ok(fb.coll("uid1", "stvx").get("step", {}).get("fields", {}).get("del", {}).get("booleanValue") is True, "xoá phần AI → ghi dấu xoá lên mây")
+    pb.goto(HUB); pb.click("[data-cl=sync]"); pb.wait_for_timeout(1200); pb.goto(STV); pb.wait_for_timeout(2500)
+    ok(pb.evaluate("!AUTO.step"), "máy B cũng xoá phần AI đó")
+    # khoá lớn (> 300.000 ký tự) được chia phần
+    big = "x" * 650000
+    pa.goto(HUB); pa.evaluate("v => localStorage.setItem('hca:log', JSON.stringify([v]))", big); pa.click("[data-cl=sync]"); pa.wait_for_timeout(2000)
+    ok("hca:log@2" in fb.kv("uid1") and fb.kv("uid1")["hca:log"]["fields"]["n"]["integerValue"] == "3", "khoá lớn chia 3 phần")
+    pb.goto(HUB); pb.click("[data-cl=sync]"); pb.wait_for_timeout(2500)
+    ok(len(ls(pb, "hca:log") or "") == len(json.dumps([big])), "máy B ghép lại đủ khoá lớn")
+    # Rules sai
+    fb.deny = True; pa.goto(HUB); pa.click("[data-cl=sync]"); pa.wait_for_timeout(1200)
+    ok("Rules" in pa.inner_text("#cloudBox"), "Firestore từ chối → nhắc dán Rules: " + pa.inner_text("#cloudBox .msg.err")[:70])
+    fb.deny = False
+    # đăng xuất giữ dữ liệu
+    pb.goto(HUB); pb.click("[data-cl=out]"); pb.wait_for_timeout(300)
+    ok(ls(pb, "stv:srs") and ls(pb, "cloud:auth") is None and pb.locator("#clEmail").count() == 1, "đăng xuất: còn dữ liệu, hiện ô đăng nhập")
+    # trang khác (Word form) cũng có đồng bộ
+    pa.goto(WF); pa.wait_for_timeout(800)
+    ok(pa.evaluate("!!window.GTHCloud && !!GTHCloud.auth()"), "Word form cũng chạy đồng bộ")
+    pa.evaluate("localStorage.setItem('wf:quiz', JSON.stringify({'0': 80, '1': 60, '2': 90}))"); pa.evaluate("GTHCloud.push()"); pa.wait_for_timeout(800)
+    ok('"2": 90' in fb.kv("uid1")["wf:quiz"]["fields"]["v"]["stringValue"] or '"2":90' in fb.kv("uid1")["wf:quiz"]["fields"]["v"]["stringValue"], "Word form: thay đổi được đẩy lên")
+    # giao diện điện thoại
+    C2, pc = device(b, "C", (390, 844)); pc.goto(HUB); pc.wait_for_timeout(500)
+    pc.locator("#cloud").scroll_into_view_if_needed(); pc.screenshot(path="/tmp/cloud_m.png", full_page=False)
+    ok(pc.evaluate("document.documentElement.scrollWidth") <= 392, "trang tổng không tràn ngang trên điện thoại")
+    for pg, n in [(pa, "A"), (pb, "B"), (pc, "C")]:
+        ok(not pg.errs, "máy %s không lỗi JS %s" % (n, "; ".join(pg.errs[:3])))
+    b.close()
+print("\n%d lỗi" % len(errs)); sys.exit(1 if errs else 0)

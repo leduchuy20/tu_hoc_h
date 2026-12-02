@@ -112,5 +112,24 @@ def main():
     c = lambda k: sum(1 for v in XL.values() if v[k])
     print(f"xlink: {len(XL)} mục Passage có link (họ từ {c(0)}, gốc từ {c(1)}, sổ {c(2)}); {len(OX)} dạng từ trong Word form có đoạn Passage")
 
+def notebook_xi():
+    """Chỉ mục liên khoá cho Sổ từ vựng (từ tự thêm): {"f": {từ: họ từ Word form}, "g": {từ: "bài/mục" Gốc từ}, "o": {từ: đoạn Passage}}.
+    build.py tu_vung nhúng vào <script id="xi">; trang dùng để báo từ mới có ở khoá nào."""
+    wf, gt = word_form_index(), goc_tu_index()
+    ox = {}
+    if os.path.exists(PX):
+        _, D = load_passage()
+        first = {}
+        for p in D["paras"]:
+            for w in p["w"]: first.setdefault(w["a"], p["n"])
+        for a, d in D["dict"].items():
+            for h in heads(d["w"]):
+                if re.fullmatch(r"[a-z][a-z' -]*", h): ox.setdefault(h, [a, first.get(a, 0)])
+    # gọn: f = họ từ (1 nếu khoá họ từ trùng chính từ đó), g = "bài/mục" Gốc từ, o = số đoạn Passage hoặc [alias, số đoạn] nếu alias khác từ
+    xi = {"f": {w: (1 if k == w else k) for w, k in wf.items()},
+          "g": dict(gt),
+          "o": {w: (n if a == w else [a, n]) for w, (a, n) in ox.items()}}
+    return xi
+
 if __name__ == "__main__":
     main()
