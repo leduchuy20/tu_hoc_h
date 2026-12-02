@@ -196,7 +196,7 @@ const COURSES = [
     file: "tu_vung/so_tu_vung.html", list: CH.stv, href: id => "tu_vung/so_tu_vung.html#/srs/month/" + id, unit: "tháng", rule: "đã học hết từ của tháng (SRS)",
     read() { const S = get("stv:summary", null), done = {}; if (!S) return { done, extra: ["Mở khoá học để bắt đầu"] };
       Object.keys(S.months).forEach(m => { const x = S.months[m]; if (x.total && x.learned >= x.total) done[m] = 1; });
-      const ex = [S.learned + "/" + S.total + " từ đã học", S.known + " từ đã thuộc"]; if (S.due) ex.unshift("🔁 " + S.due + " thẻ đến hạn ôn"); if (S.mine || S.extra) ex.push("⭐ " + (S.mine || 0) + " từ tự thêm" + (S.extra ? ", " + S.extra + " từ bổ sung" : "")); if (S.auto) ex.push("🤖 " + S.auto + " từ đã bổ sung AI");
+      const ex = [S.learned + "/" + S.total + " từ đã học", S.known + " từ đã thuộc"]; if (S.due) ex.unshift("🔁 " + S.due + " thẻ đến hạn ôn"); if (S.auto) ex.push("🤖 " + S.auto + " từ đã bổ sung AI");
       return { done, extra: ex }; } },
   { id: "wf", group: "Ngôn ngữ", icon: "🔤", c: "#0e7490", name: "Word form — Dạng từ",
     desc: "Vị trí từ loại, hậu tố, tiền tố phủ định, cặp từ dễ nhầm · luyện điền từ có gợi ý, ôn họ từ SRS, game ghép hậu tố",

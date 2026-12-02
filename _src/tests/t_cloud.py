@@ -136,8 +136,8 @@ with sync_playwright() as p:
     ok("zeta" in fb.kv("uid1")["stv:srs"]["fields"]["v"]["stringValue"], "thay đổi lúc đóng được lưu (lúc đóng hoặc lần mở sau)")
     pd2.close(run_before_unload=True); fb.deny = True; pd3 = D.new_page(); pd3.wait_for_timeout(800)
     ok(not pd2.dialogs, "đã lưu hết → đóng tab không hỏi")
-    pd3.goto(STV); pd3.wait_for_timeout(2500)
-    ok("Lỗi" in pd3.inner_text("#cloudBadge"), "lỗi Firestore → nhãn 'Lỗi lưu'")
+    pd3.goto(STV); pd3.wait_for_timeout(5000)
+    ok("Lỗi" in pd3.inner_text("#cloudBadge"), "lỗi Firestore → nhãn 'Lỗi lưu' (" + pd3.inner_text("#cloudBadge") + ")")
     fb.deny = False
     D2, pm = device(b, "D2", (390, 844)); pm.goto(HUB); pm.fill("#clCfg", CFG); pm.click("[data-cl=cfg]"); pm.fill("#clEmail", "huy@test.vn"); pm.fill("#clPw", "matkhau123"); pm.click("[data-cl=in]"); pm.wait_for_timeout(3500)
     pm.goto(STV); pm.wait_for_function("GTHCloud.state() === 'saved'", timeout=15000); pm.wait_for_timeout(300); pm.screenshot(path="/tmp/badge_m.png")

@@ -199,6 +199,45 @@ body.dark .aibadge{background:#2c2147;color:#c4b0ff}
 .xl a{font-size:13px;font-weight:700;text-decoration:none;padding:3px 10px;border-radius:99px;border:1px solid var(--line)}
 .xl a:hover{border-color:var(--acc);color:var(--acc)}
 @media (max-width:800px){.srow{grid-template-columns:1fr 1fr 34px}.srow .vi{grid-column:1/-1;order:5}}
+/* ===== 📚 Từ của tôi (thư viện) ===== */
+.lsearch{display:flex;align-items:center;gap:10px;padding:2px 6px 2px 16px;border:1.5px solid var(--line);border-radius:16px;background:var(--paper);margin:10px 0;box-shadow:var(--shadow)}
+.lsearch:focus-within{border-color:var(--acc)}
+.lsearch input{border:0;flex:1;font-size:17px;padding:12px 4px;background:transparent;outline:none;min-width:0}
+.stchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.stchips::-webkit-scrollbar{display:none}
+.stchips button{flex:none;border:1px solid var(--line);background:var(--paper);padding:7px 13px;border-radius:999px;cursor:pointer;font-weight:700;font-size:13.5px;color:var(--muted)}
+.stchips button b{color:var(--ink);margin-left:3px}
+.stchips button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}.stchips button.on b{color:var(--bg)}
+.lfil{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.lfil select{font-size:14px;padding:7px 10px}
+.vt{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vt button{border:0;background:var(--paper);padding:6px 11px;cursor:pointer;font-size:16px;color:var(--muted)}
+.vt button.on{background:var(--soft);color:var(--ink)}
+.lbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px;font-size:14.5px}
+a.btn.dis{opacity:.4;pointer-events:none}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.wc{display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
+.wc:hover{transform:translateY(-3px);border-color:var(--acc)}
+.wc .ph{aspect-ratio:16/10;display:grid;place-items:center;background:var(--soft);overflow:hidden}
+.wc .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.wc .ph .em{font-size:52px;line-height:1}
+.wc .ph .lt{font-size:34px;font-weight:800;opacity:.45}
+.wc .ph.noimg{aspect-ratio:auto;height:74px}.wc .ph.noimg .em{font-size:40px}
+.pc-n{background:var(--p-bg)!important;color:var(--p)}.pc-v{background:var(--r-bg)!important;color:var(--r)}.pc-adj{background:var(--s-bg)!important;color:var(--s)}.pc-adv{background:var(--b-bg)!important;color:var(--b)}
+.wc .bd{padding:10px 13px 12px;display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.wc .hw{font-weight:800;font-size:19px;letter-spacing:-.01em;display:flex;align-items:center;gap:4px;overflow-wrap:anywhere}
+.wc .ipa{font-size:13px}
+.wc .mn{font-size:14px;line-height:1.4;flex:1;max-height:4.3em;overflow:hidden}
+.wc .mn .pos{font-size:10.5px;padding:0 6px}
+.wc .ft{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.stt{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.stt.ok{background:color-mix(in srgb,var(--ok) 16%,var(--paper));color:var(--ok)}
+.stt.due{background:color-mix(in srgb,var(--acc2) 16%,var(--paper));color:var(--acc2)}
+.stt.lrn{background:var(--acc-soft);color:var(--acc)}
+.stt.hard{background:color-mix(in srgb,var(--bad) 12%,var(--paper));color:var(--bad)}
+.wc .dt{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.lbk{margin-top:22px;padding:14px 18px}.lbk summary{cursor:pointer;font-weight:700}.lbk p{margin:8px 0}
+@media (max-width:640px){.lib{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wc .hw{font-size:16px}.wc .mn{font-size:13px}.wc .ph .em{font-size:40px}.wc .ph.noimg{height:58px}.wc .ph.noimg .em{font-size:32px}.wc .bd{padding:8px 10px 10px}.vt{margin-left:0}.lfil select{flex:1 1 140px}}
 @media (max-width:800px){.hero{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.wi{grid-template-columns:1fr}.rate{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -220,10 +259,9 @@ body.dark .aibadge{background:#2c2147;color:#c4b0ff}
   <nav class="nav">
     <a href="#/" data-r="">Tổng quan</a>
     <a href="#/add" data-r="add">➕ Thêm từ</a>
-    <a href="#/mine" data-r="mine">⭐ Từ của tôi</a>
+    <a href="#/mine" data-r="mine">📚 Từ của tôi</a>
     <a href="#/srs" data-r="srs">Ôn tập<span class="badge" id="dueBadge" hidden></span></a>
     <a href="#/quiz" data-r="quiz">Quiz</a>
-    <a href="#/browse" data-r="browse">Tra cứu</a>
     <a href="#/roots" data-r="roots">Gốc từ</a>
     <a href="../index.html">↩ Góc tự học</a>
   </nav>
@@ -236,14 +274,15 @@ body.dark .aibadge{background:#2c2147;color:#c4b0ff}
 "use strict";
 /* ================= dữ liệu ================= */
 const D = JSON.parse(document.getElementById("data").textContent);
-const DAYS = D.days;                       // [tháng, ngày, ngày2?]
+const DAYS = D.days;                       // [tháng, ngày, ngày2?] — sau các ngày trong sổ PDF là “ngày ảo” của từ bạn tự thêm (syncMine)
+const BASE_DAYS = DAYS.length;
 const WORDS = D.words.map((x, i) => ({ i, w: x[0], k: x[0].toLowerCase(), s: x[1], t: x[2] || [], bd: x[3] || null }));
 const KEY = {}; WORDS.forEach(w => KEY[w.k] = w);
 const POSN = { n: "danh từ", v: "động từ", adj: "tính từ", adv: "trạng từ", phr: "cụm từ", phrv: "cụm động từ", idiom: "thành ngữ", prep: "giới từ", conj: "liên từ", pron: "đại từ", det: "từ hạn định", excl: "thán từ" };
 const DAYW = DAYS.map(() => []);           // từ theo ngày
 WORDS.forEach(w => { const ds = new Set(); w.s.forEach(s => s[3].forEach(d => ds.add(d))); w.days = [...ds].sort((a, b) => a - b); w.first = w.days[0]; w.days.forEach(d => DAYW[d].push(w)); });
 const MONTHS = [...new Set(DAYS.map(d => d[0]))];
-const monthOf = di => (DAYS[di] || [])[0];   // từ tự thêm có first = 1e9 → undefined
+const monthOf = di => (DAYS[di] || [])[0];
 const MONW = {}; MONTHS.forEach(m => MONW[m] = WORDS.filter(w => monthOf(w.first) === m));
 const dayLabel = di => { const [m, d, d2] = DAYS[di]; return (d2 ? d + "–" + d2 : d) + "/" + m; };
 const GT = "../goc_tu.html";
@@ -265,10 +304,21 @@ function syncMine() {
   WORDS.forEach(w => { w.x = MINE[w.k] || AUTO[w.k] || null; });
   Object.keys(MINE).sort((a, b) => (MINE[a].at || 0) - (MINE[b].at || 0)).forEach(k => {
     const m = MINE[k]; if (KEY[k]) return;
-    const w = { i: WORDS.length, w: m.w, k, s: (m.s || []).map(x => [x[0] || "", x[1] || "", x[2] || "", []]), t: m.t || [], bd: null, days: [], first: 1e9, mine: true, x: m };
+    const w = { i: WORDS.length, w: m.w, k, s: (m.s || []).map(x => [x[0] || "", x[1] || "", x[2] || "", []]), t: m.t || [], bd: null, days: [], first: 0, mine: true, x: m };
     if (!w.s.length) w.s.push(["", "", "(chưa có nghĩa)", []]);
     WORDS.push(w); KEY[k] = w;
   });
+  // từ tự thêm nằm chung lịch với từ trong sổ: mỗi ngày thêm từ = một “ngày” mới sau ngày cuối của sổ PDF
+  DAYS.length = BASE_DAYS; DAYW.length = BASE_DAYS;
+  const dayIdx = {};
+  WORDS.filter(w => w.mine).forEach(w => {
+    const d = new Date(w.x.at || Date.now()), key = (d.getMonth() + 1) + "-" + d.getDate();
+    if (dayIdx[key] === undefined) { dayIdx[key] = DAYS.length; DAYS.push([d.getMonth() + 1, d.getDate()]); DAYW.push([]); }
+    const di = dayIdx[key]; w.days = [di]; w.first = di; w.s.forEach(x => { x[3] = [di]; }); DAYW[di].push(w);
+  });
+  MONTHS.splice(0, MONTHS.length, ...new Set(DAYS.map(d => d[0])));
+  Object.keys(MONW).forEach(m => { delete MONW[m]; });
+  MONTHS.forEach(m => { MONW[m] = WORDS.filter(w => monthOf(w.first) === m); });
 }
 syncMine();
 function newLog() { const l = get("newlog", { d: today(), n: 0 }); return l.d === today() ? l : { d: today(), n: 0 }; }
@@ -307,7 +357,7 @@ function confetti() {
 }
 function wordRow(w) {
   const s = st(w);
-  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${w.mine ? `<span class="pos" title="Từ bạn tự thêm">⭐ tự thêm</span>` : MINE[w.k] ? `<span class="pos" title="Có thông tin bạn bổ sung">⭐ bổ sung</span>` : w.x ? `<span class="pos" title="AI đã tự bổ sung ví dụ, mẹo nhớ…">🤖</span>` : ""}${rowPic(w)}</div>
+  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}</div>
     <div class="senses">${w.s.map(x => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
 }
 
@@ -319,8 +369,8 @@ function viewHome() {
   return `<div class="view">
   <div class="kicker">📒 Khoá học · Góc tự học</div>
   <h1>Sổ từ vựng của bạn</h1>
-  <p class="muted" style="max-width:720px;margin-top:0">${fmt(WORDS.filter(w => !w.mine).length)} từ được gộp từ ${DAYS.length} ngày ghi chép (${dayLabel(0)} → ${dayLabel(DAYS.length - 1)})${WORDS.some(w => w.mine) ? `, cộng ${fmt(WORDS.filter(w => w.mine).length)} từ bạn tự thêm` : ""}. Từ xuất hiện nhiều lần được gộp thành một thẻ nhiều nghĩa; ${fmt(WORDS.filter(w => w.t.length).length)} từ được nối với khoá <a href="${GT}">Gốc từ</a>.</p>
-  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a>${WORDS.some(isMine) ? `<a class="btn sm ghost" href="#/mine">⭐ Từ của tôi (${WORDS.filter(isMine).length})</a>` : ""}<a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI cho từ cũ (${fmt(WORDS.filter(w => !w.mine && w.x).length)}/${fmt(WORDS.filter(w => !w.mine).length)})</a></div>
+  <p class="muted" style="max-width:720px;margin-top:0">${fmt(WORDS.length)} từ ghi trong ${DAYS.length} ngày (${dayLabel(0)} → ${dayLabel(DAYS.length - 1)}). Từ xuất hiện nhiều lần được gộp thành một thẻ nhiều nghĩa; ${fmt(WORDS.filter(w => w.t.length).length)} từ được nối với khoá <a href="${GT}">Gốc từ</a>.</p>
+  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a><a class="btn sm ghost" href="#/mine">📚 Từ của tôi (${fmt(WORDS.length)})</a><a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI (${fmt(WORDS.filter(w => w.x && w.x.ai).length)}/${fmt(WORDS.length)})</a></div>
   <section class="hero">
     <div class="card today">
       <div class="kicker">Hôm nay</div>
@@ -377,7 +427,7 @@ function viewWord(k) {
   return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
   <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
     <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s ? ` · ôn lại ${s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày"}` : ""}</span></div>
-    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}</div>`).join("")}${w.mine ? `<div class="dl muted" style="font-size:12.5px;margin-top:6px">⭐ Bạn tự thêm ngày ${addedLabel(w.x)}</div>` : ""}</div>
+    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}</div>`).join("")}</div>
     ${xInfo(w)}
     ${pz}
     ${w.t.length ? `<div class="kicker" style="margin-top:14px">Gốc từ liên quan</div><div class="chips" style="margin:6px 0">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
@@ -442,12 +492,12 @@ function buildSession(scope, id) {
   let pool = WORDS; let title = "Ôn tập hôm nay";
   if (scope === "day") { pool = DAYW[+id] || []; title = "Ngày " + dayLabel(+id); }
   if (scope === "month") { pool = MONW[+id] || []; title = "Tháng " + id; }
-  if (scope === "mine") { pool = WORDS.filter(isMine); title = "Từ của tôi"; }
+  if (scope === "list" || scope === "mine") { pool = libList(); title = "Từ đang lọc · " + libLabel(); }
   const due = pool.filter(isDue).sort((a, b) => SRS[a.k].d - SRS[b.k].d);
   let fresh = pool.filter(w => !SRS[w.k]);
   if (PREF.order === "rand") shuffle(fresh); else fresh.sort((a, b) => a.first - b.first || a.i - b.i);
   fresh.sort((a, b) => (+!!b.mine - +!!a.mine) || (a.mine ? (a.x.at || 0) - (b.x.at || 0) : 0));   // từ bạn tự thêm được học trước
-  const lim = scope === "all" ? Math.max(0, PREF.newPer - newLog().n) : scope === "day" || scope === "mine" ? fresh.length : Math.max(PREF.newPer, 10);
+  const lim = scope === "all" ? Math.max(0, PREF.newPer - newLog().n) : scope === "day" || scope === "list" || scope === "mine" ? fresh.length : Math.max(PREF.newPer, 10);
   fresh = fresh.slice(0, lim);
   const q = [...due.map(w => ({ w, nw: false })), ...fresh.map(w => ({ w, nw: true }))];
   // xen kẽ thẻ mới vào giữa thẻ ôn cho đỡ chán
@@ -486,7 +536,7 @@ function flip() {
   $(".fc [data-act=flip]")?.remove();
   $("#ans").innerHTML = `<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
     ${w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:16px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : ""}
-    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${w.mine ? "⭐ Tự thêm " + addedLabel(w.x) : "Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}">chi tiết</a></div></div>`;
+    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}">chi tiết</a></div></div>`;
   hydrateImgs();
   $("#rates").innerHTML = `<div class="rate">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].map(([q, l]) => `<button class="r${q}" data-rate="${q}">${l}<small>${ivLabel(next(s0, q).i)}</small></button>`).join("")}</div>`;
   if (c.dir === "vi" && PREF.auto) speak(w.w);
@@ -501,14 +551,14 @@ function rate(q) {
 
 /* ================= QUIZ ================= */
 let QZ = null; const QS = { scope: "all", id: "", dir: "en", n: 10 };
-function scopeWords(scope, id) { return scope === "mine" ? WORDS.filter(isMine) : scope === "day" ? DAYW[+id] || [] : scope === "month" ? MONW[+id] || [] : scope === "learned" ? WORDS.filter(w => SRS[w.k]) : WORDS; }
+function scopeWords(scope, id) { return scope === "list" || scope === "mine" ? libList() : scope === "day" ? DAYW[+id] || [] : scope === "month" ? MONW[+id] || [] : scope === "learned" ? WORDS.filter(w => SRS[w.k]) : WORDS; }
 function viewQuiz(scope, id) {
   if (scope) { QS.scope = scope; QS.id = id; }
   const pool = scopeWords(QS.scope, QS.id), best = get("quiz", { n: 0, best: 0 });
-  const scLabel = QS.scope === "day" ? "Ngày " + dayLabel(+QS.id) : QS.scope === "month" ? "Tháng " + QS.id : QS.scope === "learned" ? "Từ đã học" : QS.scope === "mine" ? "Từ của tôi" : "Toàn bộ sổ";
+  const scLabel = QS.scope === "day" ? "Ngày " + dayLabel(+QS.id) : QS.scope === "month" ? "Tháng " + QS.id : QS.scope === "learned" ? "Từ đã học" : QS.scope === "list" || QS.scope === "mine" ? "Từ đang lọc · " + libLabel() : "Toàn bộ sổ";
   return `<div class="view quiz"><div class="kicker">📝 Quiz trắc nghiệm</div><h1 style="font-size:32px">Kiểm tra từ vựng</h1>
   <div class="card setup">
-    <label>Phạm vi <div class="seg" data-seg="scope">${[["all", "Toàn bộ sổ"], ["learned", "Từ đã học"], ["mine", "⭐ Từ của tôi"]].map(([v, l]) => `<button class="${QS.scope === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}${QS.scope === "day" || QS.scope === "month" ? `<button class="on" data-v="${QS.scope}">${scLabel}</button>` : ""}
+    <label>Phạm vi <div class="seg" data-seg="scope">${[["all", "Toàn bộ sổ"], ["learned", "Từ đã học"], ["list", "📚 Từ đang lọc"]].map(([v, l]) => `<button class="${QS.scope === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}${QS.scope === "day" || QS.scope === "month" ? `<button class="on" data-v="${QS.scope}">${scLabel}</button>` : ""}
       <select id="qm"><option value="">Chọn tháng…</option>${MONTHS.map(m => `<option value="${m}" ${QS.scope === "month" && QS.id == m ? "selected" : ""}>Tháng ${m}</option>`).join("")}</select></div></label>
     <label>Kiểu câu hỏi <div class="seg" data-seg="dir">${[["en", "Anh → Việt"], ["vi", "Việt → Anh"], ["mix", "Trộn"]].map(([v, l]) => `<button class="${QS.dir === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></label>
     <label>Số câu <div class="seg" data-seg="n">${[10, 20, 30].map(v => `<button class="${QS.n === v ? "on" : ""}" data-v="${v}">${v} câu</button>`).join("")}</div></label>
@@ -561,18 +611,18 @@ function route() {
   const [, a, b, c] = (location.hash || "#/").split("/"); const app = $("#app");
   if (a === "day") app.innerHTML = viewDay(+b);
   else if (a === "w") app.innerHTML = viewWord(b || "");
-  else if (a === "browse") { app.innerHTML = viewBrowse(); bindBrowse(); }
+  else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
   else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }
   else if (a === "add") { app.innerHTML = viewAdd(b ? decodeURIComponent(b) : "", c); bindAdd(); }
-  else if (a === "mine") { app.innerHTML = viewMine(); bindMine(); }
+  else if (a === "mine") { app.innerHTML = viewMine(b ? decodeURIComponent(b) : null); bindMine(); }
   else if (a === "ai") { app.innerHTML = viewAI(); bindAI(); }
   else app.innerHTML = viewHome();
   hydrateImgs();
   $$(".nav a[data-r]").forEach(x => x.classList.toggle("on", x.dataset.r === (a || "") || (a === "ai" && x.dataset.r === "add") || (a === "enrich" && x.dataset.r === "")));
-  if (!(a === "browse")) window.scrollTo(0, 0);
+  if (!(a === "mine" && LIBKEEP)) window.scrollTo(0, 0);
   if (a === "" || !a) { const m = sessionStorage.getItem("stvScroll"); if (m) { sessionStorage.removeItem("stvScroll"); } }
 }
 document.addEventListener("click", e => {
@@ -694,7 +744,7 @@ function picTag(k, cls = "pic") { return `<img class="${cls}" data-ik="${esc(k)}
 function rowPic(w) { const m = w.x; if (!m) return ""; if (m.img) return `<img class="thumb" data-ik="${esc(w.k)}" alt="" style="margin-left:auto">`; if (m.emoji) return `<span style="margin-left:auto;font-size:28px">${esc(m.emoji)}</span>`; return ""; }
 async function hydrateImgs() {
   for (const im of $$("img[data-ik]:not([src])")) {
-    const k = im.dataset.ik, m = ED && ED.k === k && im.closest("#ed") ? ED.img : (MINE[k] || {}).img;
+    const k = im.dataset.ik, m = ED && ED.k === k && im.closest("#ed") ? ED.img : (MINE[k] || AUTO[k] || {}).img;
     if (!m) { im.remove(); continue; }
     let src = "";
     if (m.idb) { try { if (!URLC[k]) { const b = await IDB.get(k); if (b) URLC[k] = URL.createObjectURL(b); } src = URLC[k] || ""; } catch (e) {} }
@@ -702,7 +752,7 @@ async function hydrateImgs() {
     if (src) im.src = src; else im.remove();
   }
 }
-document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && im.dataset && im.dataset.ik !== undefined) { const m = MINE[im.dataset.ik]; if (m && m.emoji && !im.classList.contains("thumb")) im.insertAdjacentHTML("afterend", `<div class="emo">${esc(m.emoji)}</div>`); im.remove(); } }, true);
+document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && im.dataset && im.dataset.ik !== undefined) { const m = MINE[im.dataset.ik] || AUTO[im.dataset.ik]; if (m && m.emoji && !im.classList.contains("thumb")) im.insertAdjacentHTML("afterend", im.closest(".ph") ? `<span class="em">${esc(m.emoji)}</span>` : `<div class="emo">${esc(m.emoji)}</div>`); im.remove(); } }, true);
 function credit(img) {
   if (!img || img.src === "own") return img ? `<span class="credit">Ảnh của bạn</span>` : "";
   const src = img.src === "openverse" ? "Openverse" : "Wikimedia Commons";
@@ -1150,35 +1200,87 @@ document.addEventListener("paste", e => {
 });
 document.addEventListener("change", e => { if (e.target.id === "pfile" && e.target.files[0]) useBlob(e.target.files[0]); });
 
-/* ================= TỪ CỦA TÔI ================= */
-const MF = { q: "", tag: "", unchk: false };
-function mineList() {
-  const q = norm(MF.q.trim());
-  return WORDS.filter(isMine).filter(w => (!MF.tag || (w.x.tags || []).includes(MF.tag)) && (!MF.unchk || (w.x.ai && !w.x.ok)) && (!q || w.k.includes(q) || w.s.some(s => norm(s[2]).includes(q))))
-    .sort((a, b) => (b.x.at || 0) - (a.x.at || 0));
+/* ================= 📚 TỪ CỦA TÔI — thư viện chung mọi từ trong sổ (ghi từ PDF + tự thêm) =================
+   Bộ lọc LIB lưu ở sessionStorage “stvLib” → ôn / quiz / bổ sung AI “các từ đang lọc” (#/srs/list, #/quiz/list, #/enrich/list) dùng lại. */
+let LIBKEEP = false;
+const LIBDEF = { q: "", st: "", pos: "", m: "", tag: "", has: "", sort: "new", view: "grid", n: 60 };
+let LIB = Object.assign({}, LIBDEF, (() => { try { return JSON.parse(sessionStorage.getItem("stvLib") || "{}"); } catch (e) { return {}; } })());
+const saveLib = () => { try { sessionStorage.setItem("stvLib", JSON.stringify(LIB)); } catch (e) {} };
+const lapses = w => (SRS[w.k] && SRS[w.k].l) || 0;
+const STF = { "": ["Tất cả", () => true], n: ["Chưa học", w => st(w) === "n"], l: ["Đang học", w => st(w) === "l"], due: ["🔁 Đến hạn ôn", isDue], k: ["✓ Đã thuộc", w => st(w) === "k"], hard: ["😵 Hay quên", w => lapses(w) >= 2] };
+function libList(ignoreSt) {
+  const q = norm(LIB.q.trim());
+  const res = WORDS.filter(w => (ignoreSt || STF[LIB.st || ""][1](w)) && (!LIB.pos || w.s.some(s => s[0].split("/").includes(LIB.pos))) && (!LIB.m || monthOf(w.first) == LIB.m)
+    && (!LIB.tag || (w.x && (w.x.tags || []).includes(LIB.tag)))
+    && (!LIB.has || (LIB.has === "img" ? w.x && (w.x.img || (w.x.emoji && false)) : LIB.has === "ai" ? w.x && w.x.ai : LIB.has === "noai" ? !(w.x && w.x.ai) : LIB.has === "unchk" ? w.x && w.x.ai && !w.x.ok : true))
+    && (!q || w.k.includes(q) || w.s.some(s => norm(s[2]).includes(q)) || (w.x && (w.x.tags || []).some(t => t.includes(q)))));
+  const at = w => (w.x && w.x.at) || 0, by = {
+    new: (a, b) => b.first - a.first || at(b) - at(a) || b.i - a.i, old: (a, b) => a.first - b.first || a.i - b.i, az: (a, b) => a.k.localeCompare(b.k),
+    due: (a, b) => ((SRS[a.k] ? SRS[a.k].d : 1e9) - (SRS[b.k] ? SRS[b.k].d : 1e9)) || a.first - b.first, hard: (a, b) => lapses(b) - lapses(a) || a.first - b.first };
+  res.sort(by[LIB.sort] || by.new);
+  if (q && LIB.sort === "new") res.sort((a, b) => (+b.k.startsWith(q) - +a.k.startsWith(q)) || (+(b.k === q) - +(a.k === q)));
+  return res;
 }
-function viewMine() {
-  const all = WORDS.filter(isMine), nNew = all.filter(w => w.mine).length, tags = [...new Set(all.flatMap(w => w.x.tags || []))].sort();
-  const learned = all.filter(w => SRS[w.k]).length, due = all.filter(isDue).length, unchk = all.filter(w => w.x.ai && !w.x.ok).length;
-  return `<div class="view"><div class="kicker">⭐ Từ bạn tự thêm</div><h1 style="font-size:34px">Từ của tôi</h1>
-  <p class="muted" style="margin-top:0">${nNew} từ mới tự thêm · ${all.length - nNew} từ trong sổ được bổ sung · ${learned} đã vào ôn${due ? ` · <b style="color:var(--acc2)">${due} đến hạn</b>` : ""}${unchk ? ` · <span class="chk">${unchk} có nội dung AI chưa kiểm</span>` : ""}</p>
-  <div class="row" style="margin-bottom:12px"><a class="btn acc" href="#/add">➕ Thêm từ</a>${all.length ? `<a class="btn" href="#/srs/mine">▶ Học & ôn từ của tôi</a>${all.length >= 4 ? `<a class="btn ghost" href="#/quiz/mine">Quiz</a>` : ""}` : ""}
-    <button class="btn ghost sm" data-aa="mexp" ${all.length ? "" : "disabled"}>⬇ Xuất (kèm ảnh)</button><label class="btn ghost sm" style="cursor:pointer">⬆ Nhập<input type="file" id="mimp" accept=".json,application/json" hidden></label></div>
-  ${all.length ? `<div class="filters" style="grid-template-columns:2fr 1fr 1fr"><input type="search" id="mq" placeholder="Tìm trong từ của tôi…" value="${esc(MF.q)}">
-    <select id="mtag"><option value="">Mọi tag</option>${tags.map(t => `<option value="${esc(t)}" ${MF.tag === t ? "selected" : ""}>#${esc(t)}</option>`).join("")}</select>
-    <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="munchk" ${MF.unchk ? "checked" : ""}> Chưa kiểm (AI)</label></div>
-  <div class="wl" id="mlist"></div>`
-    : `<div class="card done-card"><div style="font-size:52px">📝</div><h2 style="margin:.2em 0">Chưa có từ nào</h2><p class="muted">Gặp từ lạ khi đọc báo, xem phim, làm đề? Thêm vào đây — AI giải nghĩa, tìm ảnh, rồi từ đó tự vào lịch ôn SRS.</p><a class="btn acc" href="#/add">➕ Thêm từ đầu tiên</a></div>`}
-  <p class="muted" style="font-size:13px;margin-top:18px">Từ của tôi lưu trong trình duyệt (khoá <code>stv:mine</code>), đi kèm nút Xuất / Nhập tiến độ ở trang tổng. Ảnh bạn tự chọn và phần AI tự bổ sung cho từ cũ chỉ lưu ở máy này — dùng “Xuất (kèm ảnh)” ở đây để mang sang điện thoại (khỏi tốn tiền gọi AI lần nữa).</p></div>`;
+function libLabel() {
+  const p = [];
+  if (LIB.q.trim()) p.push("“" + LIB.q.trim() + "”"); if (LIB.st) p.push(STF[LIB.st][0].replace(/^[^\p{L}]+/u, "").toLowerCase()); if (LIB.pos) p.push(POSN[LIB.pos]); if (LIB.m) p.push("tháng " + LIB.m); if (LIB.tag) p.push("#" + LIB.tag);
+  if (LIB.has) p.push({ img: "có ảnh", ai: "có phần AI", noai: "chưa bổ sung AI", unchk: "AI chưa kiểm" }[LIB.has]);
+  return p.length ? p.join(" · ") : "tất cả từ";
 }
-function drawMine() { const b = $("#mlist"); if (!b) return; const l = mineList(); b.innerHTML = l.map(wordRow).join("") || `<p class="muted">Không có từ nào phù hợp.</p>`; hydrateImgs(); }
+function libCard(w) {
+  const s = st(w), r = SRS[w.k], m = w.x, pos = (w.s.find(x => x[0]) || [""])[0].split("/")[0], ipa = (w.s.find(x => x[1]) || [])[1];
+  const ph = m && m.img ? `<img data-ik="${esc(w.k)}" alt="" loading="lazy">` : m && m.emoji ? `<span class="em">${esc(m.emoji)}</span>` : `<span class="lt">${esc((w.w[0] || "?").toUpperCase())}</span>`;
+  const [c, t] = s === "k" ? ["ok", "✓ Đã thuộc"] : s === "l" ? (isDue(w) ? ["due", "🔁 Đến hạn ôn"] : ["lrn", "Ôn sau " + ivLabel(r.d - today())]) : ["new", "Chưa học"];
+  return `<a class="wc" href="#/w/${encodeURIComponent(w.k)}"><div class="ph pc-${esc(pos || "x")}${m && m.img ? "" : " noimg"}">${ph}</div>
+    <div class="bd"><div class="hw">${esc(w.w)} ${sayBtn(w.w)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}
+    <div class="mn">${w.s.slice(0, 2).map(x => `<div>${posTag(x[0])}${esc(x[2])}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
+    <div class="ft"><span class="stt ${c}">${t}</span>${lapses(w) >= 2 ? `<span class="stt hard" title="Quên ${lapses(w)} lần">😵 ${lapses(w)}</span>` : ""}<span class="dt" title="Ngày ghi vào sổ">${dayLabel(w.first)}</span></div></div></a>`;
+}
+function viewMine(q) {
+  if (q !== null && q !== undefined) { LIB.q = q; LIB.n = LIBDEF.n; saveLib(); }
+  const cnt = k => WORDS.filter(STF[k][1]).length, tags = [...new Set(WORDS.flatMap(w => (w.x && w.x.tags) || []))].sort();
+  return `<div class="view lib-view"><div class="kicker">📚 Sổ từ vựng</div>
+  <div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="font-size:34px;margin-bottom:4px">Từ của tôi</h1><a class="btn acc sm" href="#/add">➕ Thêm từ</a></div>
+  <div class="lsearch"><span>🔍</span><input type="search" id="lq" placeholder="Tìm từ tiếng Anh, nghĩa tiếng Việt (không dấu cũng được) hoặc #tag…" value="${esc(LIB.q)}" autocomplete="off"></div>
+  <div class="stchips">${Object.keys(STF).map(k => `<button class="${(LIB.st || "") === k ? "on" : ""}" data-lst="${k}">${STF[k][0]} <b>${fmt(cnt(k))}</b></button>`).join("")}</div>
+  <div class="lfil">
+    <select id="lpos"><option value="">Mọi loại từ</option>${Object.keys(POSN).map(p => `<option value="${p}" ${LIB.pos === p ? "selected" : ""}>${POSN[p]}</option>`).join("")}</select>
+    <select id="lm"><option value="">Mọi tháng</option>${MONTHS.map(m => `<option value="${m}" ${LIB.m == m ? "selected" : ""}>Tháng ${m}</option>`).join("")}</select>
+    ${tags.length ? `<select id="ltag"><option value="">Mọi tag</option>${tags.map(t => `<option value="${esc(t)}" ${LIB.tag === t ? "selected" : ""}>#${esc(t)}</option>`).join("")}</select>` : ""}
+    <select id="lhas"><option value="">Ảnh / AI: tất cả</option><option value="img" ${LIB.has === "img" ? "selected" : ""}>🖼 Có ảnh</option><option value="ai" ${LIB.has === "ai" ? "selected" : ""}>🤖 Có phần AI</option><option value="noai" ${LIB.has === "noai" ? "selected" : ""}>Chưa bổ sung AI</option><option value="unchk" ${LIB.has === "unchk" ? "selected" : ""}>AI chưa kiểm</option></select>
+    <select id="lsort"><option value="new" ${LIB.sort === "new" ? "selected" : ""}>↓ Mới ghi trước</option><option value="old" ${LIB.sort === "old" ? "selected" : ""}>↑ Cũ trước</option><option value="az" ${LIB.sort === "az" ? "selected" : ""}>A → Z</option><option value="due" ${LIB.sort === "due" ? "selected" : ""}>Sắp đến hạn ôn</option><option value="hard" ${LIB.sort === "hard" ? "selected" : ""}>Hay quên nhất</option></select>
+    <div class="vt"><button class="${LIB.view === "grid" ? "on" : ""}" data-lview="grid" title="Dạng thẻ">▦</button><button class="${LIB.view === "list" ? "on" : ""}" data-lview="list" title="Dạng danh sách">☰</button></div>
+  </div>
+  <div class="lbar"><span id="lcount"></span><span class="row" style="gap:6px"><a class="btn sm acc" id="llearn" href="#/srs/list">▶ Học & ôn các từ này</a><a class="btn sm ghost" id="lquiz" href="#/quiz/list">📝 Quiz</a><a class="btn sm ghost" id="lenr" href="#/enrich/list">🤖 Bổ sung AI</a><button class="btn sm ghost" data-lreset ${JSON.stringify(Object.assign({}, LIB, { n: 60, view: 0 })) === JSON.stringify(Object.assign({}, LIBDEF, { view: 0 })) ? "hidden" : ""}>✕ Bỏ lọc</button></span></div>
+  <div id="llist"></div><button class="btn ghost more" id="lmore">Xem thêm</button>
+  <details class="card lbk"><summary>💾 Sao lưu riêng từ đã thêm, ảnh và phần AI</summary><p class="muted" style="font-size:13.5px">Tiến độ và từ đã thêm tự lưu lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng. Nút dưới tạo file sao lưu thủ công (gồm cả ảnh và phần AI lưu trong trình duyệt).</p>
+    <div class="row"><button class="btn ghost sm" data-aa="mexp">⬇ Xuất file</button><label class="btn ghost sm" style="cursor:pointer">⬆ Nhập file<input type="file" id="mimp" accept=".json,application/json" hidden></label></div></details></div>`;
+}
+function drawMine(reset) {
+  const box = $("#llist"); if (!box) return;
+  if (reset) LIB.n = LIBDEF.n;
+  const l = libList(); saveLib();
+  $("#lcount").innerHTML = `<b>${fmt(l.length)}</b> từ${LIB.q || LIB.st || LIB.pos || LIB.m || LIB.tag || LIB.has ? ` · ${esc(libLabel())}` : ""}`;
+  ["llearn", "lquiz", "lenr"].forEach(id => { const a = $("#" + id); if (a) a.classList.toggle("dis", !l.length); });
+  box.className = LIB.view === "list" ? "wl" : "lib";
+  box.innerHTML = l.slice(0, LIB.n).map(LIB.view === "list" ? wordRow : libCard).join("") || `<div class="card done-card"><div style="font-size:44px">🔎</div><p class="muted">Không có từ nào khớp.${LIB.q.trim() ? ` <a href="#/add/${encodeURIComponent(LIB.q.trim())}">➕ Thêm “${esc(LIB.q.trim())}” vào sổ</a>` : ""}</p></div>`;
+  $("#lmore").hidden = l.length <= LIB.n;
+  const rb = $("[data-lreset]"); if (rb) rb.hidden = !(LIB.q || LIB.st || LIB.pos || LIB.m || LIB.tag || LIB.has || LIB.sort !== "new");
+  hydrateImgs();
+}
 function bindMine() {
   drawMine();
-  const q = $("#mq"); if (q) { let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { MF.q = q.value; drawMine(); }, 150); }; }
-  const tg = $("#mtag"); if (tg) tg.onchange = () => { MF.tag = tg.value; drawMine(); };
-  const u = $("#munchk"); if (u) u.onchange = () => { MF.unchk = u.checked; drawMine(); };
+  const q = $("#lq"); if (q) { let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { LIB.q = q.value; drawMine(true); }, 150); }; if (!matchMedia("(max-width:640px)").matches) q.focus(); }
+  [["lpos", "pos"], ["lm", "m"], ["ltag", "tag"], ["lhas", "has"], ["lsort", "sort"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.onchange = () => { LIB[k] = el.value; drawMine(true); }; });
+  $("#lmore").onclick = () => { LIB.n += 60; drawMine(); };
   const im = $("#mimp"); if (im) im.onchange = () => im.files[0] && importMine(im.files[0]);
 }
+document.addEventListener("click", e => {
+  const s = e.target.closest("[data-lst]"); if (s) { LIB.st = s.dataset.lst; $$(".stchips button").forEach(b => b.classList.toggle("on", b === s)); drawMine(true); return; }
+  const v = e.target.closest("[data-lview]"); if (v) { LIB.view = v.dataset.lview; $$(".vt button").forEach(b => b.classList.toggle("on", b === v)); drawMine(); return; }
+  if (e.target.closest("[data-lreset]")) { LIB = Object.assign({}, LIBDEF, { view: LIB.view }); saveLib(); route(); return; }
+  const d = e.target.closest("a.dis"); if (d) e.preventDefault();
+});
 const b2d = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
 async function exportMine() {
   const imgs = {};
@@ -1194,7 +1296,7 @@ async function importMine(file) {
     for (const [k, m] of Object.entries(j.mine)) { if (!m || !m.w) continue; const o = MINE[k]; if (!o || (m.up || m.at || 0) >= (o.up || o.at || 0)) { MINE[k] = m; n++; } }
     for (const [k, d] of Object.entries(j.imgs || {})) { try { const b = await (await fetch(d)).blob(); await IDB.put(k, b); delete URLC[k]; ni++; markI(k); } catch (e) {} }
     let na = 0; for (const [k, v] of Object.entries(j.auto || {})) { if (!v || MINE[k] || (AUTO[k] && (AUTO[k].at || 0) >= (v.at || 0))) continue; try { await IDB.xput(k, v); AUTO[k] = v; markX(k); na++; } catch (e) {} }
-    if (saveMine()) { syncMine(); saveSRS(); toast(`Đã nhập ${n} từ${ni ? ", " + ni + " ảnh" : ""}${na ? ", phần AI của " + na + " từ cũ" : ""}`); route(); }
+    if (saveMine()) { syncMine(); saveSRS(); toast(`Đã nhập ${n} từ${ni ? ", " + ni + " ảnh" : ""}${na ? ", phần AI của " + na + " từ" : ""}`); route(); }
   } catch (e) { toast("Lỗi nhập: " + e.message); }
 }
 
@@ -1269,7 +1371,7 @@ async function testKey() {
 const EB = 8;
 const DSPRICE = { inP: .3, outP: 1.2, inO: .15, outO: .6 };   // USD / 1 triệu token, deepseek-flash 11/2026 (giờ cao điểm / thấp điểm)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const needAI = w => !w.mine && !w.x;
+const needAI = w => !w.x;   // từ chưa có phần AI / phần bổ sung nào
 function dsPeak(d = new Date()) { const h = d.getUTCHours(), wd = d.getUTCDay(); return wd >= 1 && wd <= 5 && ((h >= 1 && h < 4) || (h >= 6 && h < 10)); }
 function enrPrompt(ws) {
   return `Bạn là từ điển Anh – Việt cho người Việt học tiếng Anh (khoảng B1–B2). Dưới đây là các từ / cụm từ trong sổ của người học, kèm nghĩa họ đã ghi. Với MỖI mục, soạn tư liệu học KHỚP VỚI NGHĨA ĐÃ GHI (nhiều nghĩa thì ưu tiên nghĩa đầu):
@@ -1349,6 +1451,7 @@ function scopeList(scope, id) {
   if (scope === "month") return { t: "Tháng " + id, ws: MONW[+id] || [] };
   if (scope === "learned") return { t: "Từ đã học / đang ôn", ws: WORDS.filter(w => SRS[w.k]) };
   if (scope === "due") return { t: "Thẻ đến hạn ôn", ws: WORDS.filter(isDue) };
+  if (scope === "list") return { t: "Từ đang lọc · " + libLabel(), ws: libList() };
   return { t: "Cả sổ", ws: WORDS.slice().sort((a, b) => (+!!SRS[b.k] - +!!SRS[a.k]) || a.first - b.first) };   // từ đã học trước
 }
 function usageLine() {
@@ -1364,15 +1467,15 @@ function estCost(n) {
   return [n * (pin * DSPRICE.inO + pout * DSPRICE.outO) / 1e6, n * (pin * DSPRICE.inP + pout * DSPRICE.outP) / 1e6];
 }
 function viewEnrich(scope, id) {
-  const S = scopeList(scope, id), need = S.ws.filter(needAI), has = S.ws.filter(w => !w.mine && w.x).length, ds = prov() === "deepseek", k = aiKey();
+  const S = scopeList(scope, id), need = S.ws.filter(needAI), has = S.ws.filter(w => w.x && w.x.ai).length, ds = prov() === "deepseek", k = aiKey();
   const running = JOB && JOB.running;
   const lim = Math.min(need.length, ds ? 500 : 80);
   const [c1, c2] = estCost(need.length);
-  return `<div class="view" style="max-width:820px"><div class="kicker"><a href="#/" style="text-decoration:none">Tổng quan</a> › 🤖 Bổ sung AI cho từ cũ</div><h1 style="font-size:32px">Bổ sung AI · ${esc(S.t)}</h1>
+  return `<div class="view" style="max-width:820px"><div class="kicker"><a href="#/" style="text-decoration:none">Tổng quan</a> › 🤖 Bổ sung AI</div><h1 style="font-size:32px">Bổ sung AI · ${esc(S.t)}</h1>
   <p class="muted" style="margin-top:0">AI thêm câu ví dụ, cụm hay đi kèm, họ từ, cấu tạo từ, đồng / trái nghĩa, mẹo nhớ, emoji và ảnh (với từ cụ thể) cho từ trong sổ. <b>Nghĩa bạn đã ghi giữ nguyên.</b> Kết quả lưu trong trình duyệt này; từ nào thấy sai thì mở trang từ bấm ✏️ để sửa hoặc xoá phần AI.</p>
   <div class="card addbox">
     <div class="row" style="gap:22px"><div><b style="font-size:30px">${fmt(S.ws.length)}</b><div class="muted">từ trong phạm vi</div></div><div><b style="font-size:30px;color:var(--ok)">${fmt(has)}</b><div class="muted">đã bổ sung</div></div><div><b style="font-size:30px;color:var(--acc2)">${fmt(need.length)}</b><div class="muted">chưa có</div></div></div>
-    <label>Phạm vi <select id="escope"><option value="all" ${scope === "all" ? "selected" : ""}>Cả sổ (từ đã học trước)</option><option value="learned" ${scope === "learned" ? "selected" : ""}>Từ đã học / đang ôn</option><option value="due" ${scope === "due" ? "selected" : ""}>Thẻ đến hạn ôn</option>${MONTHS.map(m => `<option value="month/${m}" ${scope === "month" && id == m ? "selected" : ""}>Tháng ${m}</option>`).join("")}${scope === "day" ? `<option value="day/${id}" selected>${esc(S.t)}</option>` : ""}</select></label>
+    <label>Phạm vi <select id="escope"><option value="all" ${scope === "all" ? "selected" : ""}>Cả sổ (từ đã học trước)</option><option value="list" ${scope === "list" ? "selected" : ""}>Từ đang lọc ở 📚 Từ của tôi</option><option value="learned" ${scope === "learned" ? "selected" : ""}>Từ đã học / đang ôn</option><option value="due" ${scope === "due" ? "selected" : ""}>Thẻ đến hạn ôn</option>${MONTHS.map(m => `<option value="month/${m}" ${scope === "month" && id == m ? "selected" : ""}>Tháng ${m}</option>`).join("")}${scope === "day" ? `<option value="day/${id}" selected>${esc(S.t)}</option>` : ""}</select></label>
     ${!k ? `<div class="note warn">Chưa có API key. <a href="#/ai">⚙️ Cài key DeepSeek hoặc Gemini</a> trước.</div>` : `
     <div class="row"><label class="row" style="gap:6px">Số từ lần này <input type="number" id="elim" min="1" max="${need.length || 1}" value="${lim || 1}" style="width:90px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--paper)"></label>
       <label class="row" style="gap:6px"><input type="checkbox" id="eimg" checked> Tìm ảnh tự động (Wikimedia, chỉ cho từ cụ thể)</label></div>
@@ -1383,7 +1486,7 @@ function viewEnrich(scope, id) {
     ${usageLine() ? `<div class="muted" style="font-size:12.5px">Đã dùng tới nay: ${usageLine()}</div>` : ""}
   </div>
   ${need.length && need.length < S.ws.length ? "" : ""}
-  <p class="muted" style="font-size:13px;margin-top:14px">Mẹo: không cần bổ sung cả sổ một lúc — bật “🤖 Tự bổ sung AI cho thẻ khi ôn” ở trang Tổng quan, mỗi phiên ôn sẽ tự bổ sung đúng những thẻ bạn sắp học. Phần AI tự bổ sung đi kèm file “Xuất (kèm ảnh)” ở ⭐ Từ của tôi để chuyển sang máy khác.</p></div>`;
+  <p class="muted" style="font-size:13px;margin-top:14px">Mẹo: không cần bổ sung cả sổ một lúc — bật “🤖 Tự bổ sung AI cho thẻ khi ôn” ở trang Tổng quan, mỗi phiên ôn sẽ tự bổ sung đúng những thẻ bạn sắp học. Phần AI tự đồng bộ lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng.</p></div>`;
 }
 function drawJob() {
   const b = $("#eprog"), j = JOB; if (b && j) {

@@ -1,14 +1,15 @@
 "use strict";
 /* ================= dữ liệu ================= */
 const D = JSON.parse(document.getElementById("data").textContent);
-const DAYS = D.days;                       // [tháng, ngày, ngày2?]
+const DAYS = D.days;                       // [tháng, ngày, ngày2?] — sau các ngày trong sổ PDF là “ngày ảo” của từ bạn tự thêm (syncMine)
+const BASE_DAYS = DAYS.length;
 const WORDS = D.words.map((x, i) => ({ i, w: x[0], k: x[0].toLowerCase(), s: x[1], t: x[2] || [], bd: x[3] || null }));
 const KEY = {}; WORDS.forEach(w => KEY[w.k] = w);
 const POSN = { n: "danh từ", v: "động từ", adj: "tính từ", adv: "trạng từ", phr: "cụm từ", phrv: "cụm động từ", idiom: "thành ngữ", prep: "giới từ", conj: "liên từ", pron: "đại từ", det: "từ hạn định", excl: "thán từ" };
 const DAYW = DAYS.map(() => []);           // từ theo ngày
 WORDS.forEach(w => { const ds = new Set(); w.s.forEach(s => s[3].forEach(d => ds.add(d))); w.days = [...ds].sort((a, b) => a - b); w.first = w.days[0]; w.days.forEach(d => DAYW[d].push(w)); });
 const MONTHS = [...new Set(DAYS.map(d => d[0]))];
-const monthOf = di => (DAYS[di] || [])[0];   // từ tự thêm có first = 1e9 → undefined
+const monthOf = di => (DAYS[di] || [])[0];
 const MONW = {}; MONTHS.forEach(m => MONW[m] = WORDS.filter(w => monthOf(w.first) === m));
 const dayLabel = di => { const [m, d, d2] = DAYS[di]; return (d2 ? d + "–" + d2 : d) + "/" + m; };
 const GT = "../goc_tu.html";
@@ -30,10 +31,21 @@ function syncMine() {
   WORDS.forEach(w => { w.x = MINE[w.k] || AUTO[w.k] || null; });
   Object.keys(MINE).sort((a, b) => (MINE[a].at || 0) - (MINE[b].at || 0)).forEach(k => {
     const m = MINE[k]; if (KEY[k]) return;
-    const w = { i: WORDS.length, w: m.w, k, s: (m.s || []).map(x => [x[0] || "", x[1] || "", x[2] || "", []]), t: m.t || [], bd: null, days: [], first: 1e9, mine: true, x: m };
+    const w = { i: WORDS.length, w: m.w, k, s: (m.s || []).map(x => [x[0] || "", x[1] || "", x[2] || "", []]), t: m.t || [], bd: null, days: [], first: 0, mine: true, x: m };
     if (!w.s.length) w.s.push(["", "", "(chưa có nghĩa)", []]);
     WORDS.push(w); KEY[k] = w;
   });
+  // từ tự thêm nằm chung lịch với từ trong sổ: mỗi ngày thêm từ = một “ngày” mới sau ngày cuối của sổ PDF
+  DAYS.length = BASE_DAYS; DAYW.length = BASE_DAYS;
+  const dayIdx = {};
+  WORDS.filter(w => w.mine).forEach(w => {
+    const d = new Date(w.x.at || Date.now()), key = (d.getMonth() + 1) + "-" + d.getDate();
+    if (dayIdx[key] === undefined) { dayIdx[key] = DAYS.length; DAYS.push([d.getMonth() + 1, d.getDate()]); DAYW.push([]); }
+    const di = dayIdx[key]; w.days = [di]; w.first = di; w.s.forEach(x => { x[3] = [di]; }); DAYW[di].push(w);
+  });
+  MONTHS.splice(0, MONTHS.length, ...new Set(DAYS.map(d => d[0])));
+  Object.keys(MONW).forEach(m => { delete MONW[m]; });
+  MONTHS.forEach(m => { MONW[m] = WORDS.filter(w => monthOf(w.first) === m); });
 }
 syncMine();
 function newLog() { const l = get("newlog", { d: today(), n: 0 }); return l.d === today() ? l : { d: today(), n: 0 }; }
@@ -72,7 +84,7 @@ function confetti() {
 }
 function wordRow(w) {
   const s = st(w);
-  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${w.mine ? `<span class="pos" title="Từ bạn tự thêm">⭐ tự thêm</span>` : MINE[w.k] ? `<span class="pos" title="Có thông tin bạn bổ sung">⭐ bổ sung</span>` : w.x ? `<span class="pos" title="AI đã tự bổ sung ví dụ, mẹo nhớ…">🤖</span>` : ""}${rowPic(w)}</div>
+  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}</div>
     <div class="senses">${w.s.map(x => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
 }
 
@@ -84,8 +96,8 @@ function viewHome() {
   return `<div class="view">
   <div class="kicker">📒 Khoá học · Góc tự học</div>
   <h1>Sổ từ vựng của bạn</h1>
-  <p class="muted" style="max-width:720px;margin-top:0">${fmt(WORDS.filter(w => !w.mine).length)} từ được gộp từ ${DAYS.length} ngày ghi chép (${dayLabel(0)} → ${dayLabel(DAYS.length - 1)})${WORDS.some(w => w.mine) ? `, cộng ${fmt(WORDS.filter(w => w.mine).length)} từ bạn tự thêm` : ""}. Từ xuất hiện nhiều lần được gộp thành một thẻ nhiều nghĩa; ${fmt(WORDS.filter(w => w.t.length).length)} từ được nối với khoá <a href="${GT}">Gốc từ</a>.</p>
-  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a>${WORDS.some(isMine) ? `<a class="btn sm ghost" href="#/mine">⭐ Từ của tôi (${WORDS.filter(isMine).length})</a>` : ""}<a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI cho từ cũ (${fmt(WORDS.filter(w => !w.mine && w.x).length)}/${fmt(WORDS.filter(w => !w.mine).length)})</a></div>
+  <p class="muted" style="max-width:720px;margin-top:0">${fmt(WORDS.length)} từ ghi trong ${DAYS.length} ngày (${dayLabel(0)} → ${dayLabel(DAYS.length - 1)}). Từ xuất hiện nhiều lần được gộp thành một thẻ nhiều nghĩa; ${fmt(WORDS.filter(w => w.t.length).length)} từ được nối với khoá <a href="${GT}">Gốc từ</a>.</p>
+  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a><a class="btn sm ghost" href="#/mine">📚 Từ của tôi (${fmt(WORDS.length)})</a><a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI (${fmt(WORDS.filter(w => w.x && w.x.ai).length)}/${fmt(WORDS.length)})</a></div>
   <section class="hero">
     <div class="card today">
       <div class="kicker">Hôm nay</div>
@@ -142,7 +154,7 @@ function viewWord(k) {
   return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
   <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
     <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s ? ` · ôn lại ${s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày"}` : ""}</span></div>
-    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}</div>`).join("")}${w.mine ? `<div class="dl muted" style="font-size:12.5px;margin-top:6px">⭐ Bạn tự thêm ngày ${addedLabel(w.x)}</div>` : ""}</div>
+    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}</div>`).join("")}</div>
     ${xInfo(w)}
     ${pz}
     ${w.t.length ? `<div class="kicker" style="margin-top:14px">Gốc từ liên quan</div><div class="chips" style="margin:6px 0">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
@@ -207,12 +219,12 @@ function buildSession(scope, id) {
   let pool = WORDS; let title = "Ôn tập hôm nay";
   if (scope === "day") { pool = DAYW[+id] || []; title = "Ngày " + dayLabel(+id); }
   if (scope === "month") { pool = MONW[+id] || []; title = "Tháng " + id; }
-  if (scope === "mine") { pool = WORDS.filter(isMine); title = "Từ của tôi"; }
+  if (scope === "list" || scope === "mine") { pool = libList(); title = "Từ đang lọc · " + libLabel(); }
   const due = pool.filter(isDue).sort((a, b) => SRS[a.k].d - SRS[b.k].d);
   let fresh = pool.filter(w => !SRS[w.k]);
   if (PREF.order === "rand") shuffle(fresh); else fresh.sort((a, b) => a.first - b.first || a.i - b.i);
   fresh.sort((a, b) => (+!!b.mine - +!!a.mine) || (a.mine ? (a.x.at || 0) - (b.x.at || 0) : 0));   // từ bạn tự thêm được học trước
-  const lim = scope === "all" ? Math.max(0, PREF.newPer - newLog().n) : scope === "day" || scope === "mine" ? fresh.length : Math.max(PREF.newPer, 10);
+  const lim = scope === "all" ? Math.max(0, PREF.newPer - newLog().n) : scope === "day" || scope === "list" || scope === "mine" ? fresh.length : Math.max(PREF.newPer, 10);
   fresh = fresh.slice(0, lim);
   const q = [...due.map(w => ({ w, nw: false })), ...fresh.map(w => ({ w, nw: true }))];
   // xen kẽ thẻ mới vào giữa thẻ ôn cho đỡ chán
@@ -251,7 +263,7 @@ function flip() {
   $(".fc [data-act=flip]")?.remove();
   $("#ans").innerHTML = `<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
     ${w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:16px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : ""}
-    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${w.mine ? "⭐ Tự thêm " + addedLabel(w.x) : "Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}">chi tiết</a></div></div>`;
+    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}">chi tiết</a></div></div>`;
   hydrateImgs();
   $("#rates").innerHTML = `<div class="rate">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].map(([q, l]) => `<button class="r${q}" data-rate="${q}">${l}<small>${ivLabel(next(s0, q).i)}</small></button>`).join("")}</div>`;
   if (c.dir === "vi" && PREF.auto) speak(w.w);
@@ -266,14 +278,14 @@ function rate(q) {
 
 /* ================= QUIZ ================= */
 let QZ = null; const QS = { scope: "all", id: "", dir: "en", n: 10 };
-function scopeWords(scope, id) { return scope === "mine" ? WORDS.filter(isMine) : scope === "day" ? DAYW[+id] || [] : scope === "month" ? MONW[+id] || [] : scope === "learned" ? WORDS.filter(w => SRS[w.k]) : WORDS; }
+function scopeWords(scope, id) { return scope === "list" || scope === "mine" ? libList() : scope === "day" ? DAYW[+id] || [] : scope === "month" ? MONW[+id] || [] : scope === "learned" ? WORDS.filter(w => SRS[w.k]) : WORDS; }
 function viewQuiz(scope, id) {
   if (scope) { QS.scope = scope; QS.id = id; }
   const pool = scopeWords(QS.scope, QS.id), best = get("quiz", { n: 0, best: 0 });
-  const scLabel = QS.scope === "day" ? "Ngày " + dayLabel(+QS.id) : QS.scope === "month" ? "Tháng " + QS.id : QS.scope === "learned" ? "Từ đã học" : QS.scope === "mine" ? "Từ của tôi" : "Toàn bộ sổ";
+  const scLabel = QS.scope === "day" ? "Ngày " + dayLabel(+QS.id) : QS.scope === "month" ? "Tháng " + QS.id : QS.scope === "learned" ? "Từ đã học" : QS.scope === "list" || QS.scope === "mine" ? "Từ đang lọc · " + libLabel() : "Toàn bộ sổ";
   return `<div class="view quiz"><div class="kicker">📝 Quiz trắc nghiệm</div><h1 style="font-size:32px">Kiểm tra từ vựng</h1>
   <div class="card setup">
-    <label>Phạm vi <div class="seg" data-seg="scope">${[["all", "Toàn bộ sổ"], ["learned", "Từ đã học"], ["mine", "⭐ Từ của tôi"]].map(([v, l]) => `<button class="${QS.scope === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}${QS.scope === "day" || QS.scope === "month" ? `<button class="on" data-v="${QS.scope}">${scLabel}</button>` : ""}
+    <label>Phạm vi <div class="seg" data-seg="scope">${[["all", "Toàn bộ sổ"], ["learned", "Từ đã học"], ["list", "📚 Từ đang lọc"]].map(([v, l]) => `<button class="${QS.scope === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}${QS.scope === "day" || QS.scope === "month" ? `<button class="on" data-v="${QS.scope}">${scLabel}</button>` : ""}
       <select id="qm"><option value="">Chọn tháng…</option>${MONTHS.map(m => `<option value="${m}" ${QS.scope === "month" && QS.id == m ? "selected" : ""}>Tháng ${m}</option>`).join("")}</select></div></label>
     <label>Kiểu câu hỏi <div class="seg" data-seg="dir">${[["en", "Anh → Việt"], ["vi", "Việt → Anh"], ["mix", "Trộn"]].map(([v, l]) => `<button class="${QS.dir === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></label>
     <label>Số câu <div class="seg" data-seg="n">${[10, 20, 30].map(v => `<button class="${QS.n === v ? "on" : ""}" data-v="${v}">${v} câu</button>`).join("")}</div></label>
@@ -326,18 +338,18 @@ function route() {
   const [, a, b, c] = (location.hash || "#/").split("/"); const app = $("#app");
   if (a === "day") app.innerHTML = viewDay(+b);
   else if (a === "w") app.innerHTML = viewWord(b || "");
-  else if (a === "browse") { app.innerHTML = viewBrowse(); bindBrowse(); }
+  else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
   else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }
   else if (a === "add") { app.innerHTML = viewAdd(b ? decodeURIComponent(b) : "", c); bindAdd(); }
-  else if (a === "mine") { app.innerHTML = viewMine(); bindMine(); }
+  else if (a === "mine") { app.innerHTML = viewMine(b ? decodeURIComponent(b) : null); bindMine(); }
   else if (a === "ai") { app.innerHTML = viewAI(); bindAI(); }
   else app.innerHTML = viewHome();
   hydrateImgs();
   $$(".nav a[data-r]").forEach(x => x.classList.toggle("on", x.dataset.r === (a || "") || (a === "ai" && x.dataset.r === "add") || (a === "enrich" && x.dataset.r === "")));
-  if (!(a === "browse")) window.scrollTo(0, 0);
+  if (!(a === "mine" && LIBKEEP)) window.scrollTo(0, 0);
   if (a === "" || !a) { const m = sessionStorage.getItem("stvScroll"); if (m) { sessionStorage.removeItem("stvScroll"); } }
 }
 document.addEventListener("click", e => {
