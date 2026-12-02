@@ -1146,7 +1146,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
 <script>
 /* ☁️ Đồng bộ đám mây Góc tự học — Firebase (Authentication email / mật khẩu + Cloud Firestore), gọi REST bằng fetch, không thư viện.
    _src/finalize.py chèn file này vào MỌI trang (khối CLOUD START … CLOUD END trước </body>, SAU script của trang),
-   thay ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"] bằng danh sách prefix trong _src/hub/hub_shell.html và null bằng _src/cloud_config.json (nếu có, không thì null).
+   thay ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"] bằng danh sách prefix trong _src/hub/hub_shell.html và {"apiKey": "AIzaSyCe17AW36rOlY4n-eTXtvAZp_V7kV4Qwq4", "projectId": "goc-tu-hoc"} bằng _src/cloud_config.json (nếu có, không thì null).
 
    Dữ liệu trên Firestore:  users/{uid}/kv/{id}      = một khoá localStorage có prefix trong PREFIXES
                               fields: v (chuỗi, ≤ CH ký tự / doc; dài hơn thì thêm doc {id}@1, {id}@2…), h (băm cả giá trị), n (số phần)
@@ -1159,7 +1159,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
 (function () {
   "use strict";
   if (window.GTHCloud) return;
-  var PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"], DEFCFG = null;
+  var PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"], DEFCFG = {"apiKey": "AIzaSyCe17AW36rOlY4n-eTXtvAZp_V7kV4Qwq4", "projectId": "goc-tu-hoc"};
   var API = "https://firestore.googleapis.com/v1/", CH = 300000, BATCH = 400;
   var LS = {
     g: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
