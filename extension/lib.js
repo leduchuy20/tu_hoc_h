@@ -75,10 +75,12 @@ async function refreshCloud(force) {
     const [p, ds, dm, g, gm] = await Promise.all(["aikey:provider", "aikey:deepseek", "aikey:dsmodel", "aikey:gemini", "aikey:model"].map(k => kv(a.uid, k)));
     await ST.set("keys", { from: "cloud", provider: p === "deepseek" ? "deepseek" : g && !ds ? "gemini" : ds ? "deepseek" : "gemini", deepseek: ds || "", dsmodel: dm || "", gemini: g || "", gmodel: gm || "", at: Date.now() });
   }
-  let mine = {}, srs = {};
+  let mine = {}, srs = {}, xs = {};
   try { mine = JSON.parse((await kv(a.uid, "stv:mine")) || "{}"); } catch (e) {}
+  try { xs = JSON.parse((await kv(a.uid, "stv:xs")) || "{}"); } catch (e) {}
   try { srs = JSON.parse((await kv(a.uid, "stv:srs")) || "{}"); } catch (e) {}
-  const out = { at: Date.now(), mine: {}, srs: {} };
+  const out = { at: Date.now(), mine: {}, srs: {}, xs: {} };
+  Object.keys(xs).forEach(k => { out.xs[k] = (xs[k] || []).map(e => e.v).filter(Boolean).join("; ").slice(0, 120); });
   Object.keys(mine).forEach(k => { const m = mine[k] || {}; out.mine[k] = ((m.s || []).map(s => s[2]).filter(Boolean).join("; ") || (m.ai && m.ai.senses || []).map(s => s.vi).join("; ")).slice(0, 90); });
   Object.keys(srs).forEach(k => { const s = srs[k]; if (s) out.srs[k] = [s.i || 0, s.l || 0]; });
   await ST.set("nb", out); return out;
@@ -91,13 +93,26 @@ function forms(w) {   // các dạng có thể là gốc của từ đang bôi �
   add(w.replace(/([bdfgklmnprtvz])\1(ed|ing)$/, "$1")); add(w.replace(/er$/, "")); add(w.replace(/est$/, "")); add(w.replace(/ly$/, ""));
   return f;
 }
-// Từ (hoặc dạng gốc của nó) đã có trong sổ chưa: { k, w, vi, st: "n" chưa học | "l" đang học | "k" đã thuộc, mine, l: số lần quên }
+// Từ (hoặc dạng gốc của nó) đã có trong sổ chưa: { k, vi, st: "n" chưa học | "l" đang học | "k" đã thuộc, mine, l: số lần quên }
+// So khớp: đúng chữ → bỏ (…), sb/sth… (canonKey) → chính tả Anh–Mỹ (spellVars) — hai hàm chép từ stv_add.js qua gen.js.
+let ALIAS = null, ALIAS_AT = -1;
+function aliasOf(nb) {
+  if (ALIAS && ALIAS_AT === nb.at) return ALIAS;
+  ALIAS = new Map(); ALIAS_AT = nb.at;
+  [...Object.keys(GTH_WORDS), ...Object.keys(nb.mine || {})].forEach(k => { const c = canonKey(k); if (c && !ALIAS.has(c)) ALIAS.set(c, k); });
+  return ALIAS;
+}
 async function status(w, lemma) {
-  const nb = (await ST.get("nb")) || { mine: {}, srs: {} };
-  for (const k of [...(lemma ? forms(lemma) : []), ...forms(w)]) {
-    const base = GTH_WORDS[k], mi = nb.mine[k];
-    if (base !== undefined || mi !== undefined) { const s = nb.srs[k]; return { k, vi: mi || base || "", mine: mi !== undefined, st: !s ? "n" : s[0] >= 21 ? "k" : "l", l: s ? s[1] : 0, synced: !!nb.at }; }
-  }
+  const nb = (await ST.get("nb")) || { mine: {}, srs: {}, xs: {}, at: 0 }, al = aliasOf(nb);
+  const found = k => {
+    const base = GTH_WORDS[k], mi = (nb.mine || {})[k];
+    if (base === undefined && mi === undefined) return null;
+    const s = (nb.srs || {})[k], xs = (nb.xs || {})[k];
+    return { k, vi: [mi || base || "", xs || ""].filter(Boolean).join("; "), mine: mi !== undefined, st: !s ? "n" : s[0] >= 21 ? "k" : "l", l: s ? s[1] : 0, synced: !!nb.at };
+  };
+  const fs_ = [...(lemma ? forms(lemma) : []), ...forms(w)];
+  for (const k of fs_) { const r = found(k); if (r) return r; }
+  for (const k of fs_) for (const v of spellVars(canonKey(k))) if (al.has(v)) return found(al.get(v));
   return null;
 }
 
@@ -148,45 +163,117 @@ Trả về MỘT đối tượng JSON: {"vi": "bản dịch", "words": [{"w": ""
 - words: tối đa 6 mục đáng học trong đoạn, ƯU TIÊN thành ngữ (idiom), cụm động từ (phrasal verb) và cụm từ cố định / collocation có trong đoạn, sau đó mới tới từ đơn B1 trở lên (bỏ từ quá dễ).
 - w ở dạng gốc như trong từ điển (thành ngữ / cụm động từ viết đủ cả cụm, động từ ở nguyên mẫu); pos dùng mã n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom (thành ngữ), prep, conj; vi = nghĩa trong đoạn này, ngắn gọn.`;
 }
-const CACHE = new Map();
 const clean = t => String(t || "").replace(/[\u00a0\s]+/g, " ").replace(/^[^A-Za-z0-9'’(]+|[^A-Za-z0-9')’.!?]+$/g, "").trim();
 const nWords = t => t.split(" ").filter(Boolean).length;
 // Đoán: cụm ≤ 8 chữ, không có dấu chấm câu ở giữa → tra như từ / cụm từ / thành ngữ; dài hơn → dịch đoạn.
 const isWord = t => nWords(t) <= 8 && t.length <= 80 && !/[.!?;:]\s/.test(t);
 const PHRASE_NOTE = "\nLưu ý: đây là một nhóm nhiều chữ. Nếu nó là thành ngữ, cụm động từ, cụm từ cố định hoặc collocation thì phân tích như một mục từ điển (pos idiom / phrv / phr). Nếu nó chỉ là một câu hay mệnh đề bình thường, không phải cụm cố định, đặt found = false.";
+/* ---------- bộ nhớ tra từ (chrome.storage.local, khoá "c:…", giữ ~500 mục gần nhất) ----------
+   q:<từ>|<câu>  bản tra nhanh theo câu  ·  f:<từ>  phần đầy đủ (không phụ thuộc câu, dùng lại cho mọi câu)  ·  t:<đoạn>  bản dịch */
+const MEM = new Map(), PEND = new Map();
+async function cget(k) {
+  if (MEM.has(k)) return MEM.get(k);
+  const o = await ST.get("c:" + k); if (!o) return null; MEM.set(k, o.v); return o.v;
+}
+async function cput(k, v) {
+  MEM.set(k, v); if (MEM.size > 200) MEM.delete(MEM.keys().next().value);
+  await ST.set("c:" + k, { t: Date.now(), v });
+  if (Math.random() < .1) pruneCache();
+}
+async function pruneCache(keep = 500) {
+  const all = await new Promise(r => chrome.storage.local.get(null, r)), ks = Object.keys(all).filter(k => k.startsWith("c:"));
+  if (ks.length > keep) { ks.sort((a, b) => all[a].t - all[b].t); await new Promise(r => chrome.storage.local.remove(ks.slice(0, ks.length - keep), r)); }
+  return Math.min(ks.length, keep);
+}
+async function cacheCount() { const all = await new Promise(r => chrome.storage.local.get(null, r)); return Object.keys(all).filter(k => k.startsWith("c:")).length; }
+async function cacheClear() { const n = await pruneCache(0); MEM.clear(); return n; }
+
+/* ---------- tra 2 bước: câu lệnh ngắn (hiện ngay) + câu lệnh đầy đủ của trang Thêm từ (chạy ngầm, dùng khi thêm vào sổ) ---------- */
+const QSCHEMA = { type: "object", properties: { found: { type: "boolean" }, suggestion: { type: "string" }, lemma: { type: "string" }, ipa: { type: "string" }, context_vi: { type: "string" },
+  senses: { type: "array", items: { type: "object", properties: { pos: { type: "string" }, vi: { type: "string" } }, required: ["pos", "vi"] } },
+  example: { type: "object", properties: { en: { type: "string" }, vi: { type: "string" } }, required: ["en", "vi"] }, same: { type: "boolean" }, context_pos: { type: "string" } }, required: ["found", "lemma", "ipa", "context_vi", "senses", "example"] };
+function quickPrompt(t, ctx, multi, nbvi) {
+  return `Tra nhanh từ / cụm từ tiếng Anh "${t}" cho người Việt (trình độ khoảng B1–B2).${ctx ? ` Người học gặp nó trong câu: "${ctx}".` : ""}
+Trả về MỘT đối tượng JSON: {"found": true, "suggestion": "", "lemma": "", "ipa": "/…/", "context_vi": "", "senses": [{"pos": "n", "vi": ""}], "example": {"en": "", "vi": ""}}
+- context_vi: nghĩa tiếng Việt của nó TRONG CÂU trên, ngắn gọn${ctx ? "" : " (không có câu thì để \"\")"}.
+- senses: tối đa 3 nghĩa phổ biến nhất, sắp theo độ phổ biến; pos dùng mã n, v, adj, adv, phr, phrv, idiom, prep, conj, pron, det, excl; vi ngắn (tối đa 10 chữ).
+- example: 1 câu ví dụ tự nhiên, ngắn, kèm bản dịch. lemma: dạng gốc (running → run). ipa theo giọng Mỹ.
+- found = false nếu không phải từ tiếng Anh có thật hoặc bị viết sai (điền suggestion là từ đúng gần nhất)${multi ? ", hoặc nếu đây chỉ là một câu / mệnh đề bình thường chứ không phải thành ngữ, cụm động từ, cụm từ cố định hay collocation" : ""}.${ctx && nbvi ? `
+- Sổ của người học đã ghi nghĩa: "${nbvi}". Thêm vào JSON: "same": true nếu nghĩa trong câu trên TRÙNG hoặc rất gần với một nghĩa đã ghi (chỉ khác cách diễn đạt), false nếu là một nghĩa KHÁC hẳn; "context_pos": mã loại từ của nghĩa trong câu.` : ""}`;
+}
+function fromQuick(t, q) {   // bản tra nhanh → cùng dạng normAI để thẻ vẽ được ngay
+  const ss = (Array.isArray(q.senses) ? q.senses : []).slice(0, 3);
+  return normAI({ word: t, lemma: q.lemma || "", found: q.found !== false, suggestion: q.suggestion || "", context_vi: q.context_vi || "",
+    senses: ss.map((s, i) => ({ pos: s.pos, vi: s.vi, ipa: i === 0 ? q.ipa || "" : "", en: "", cefr: "" })), examples: q.example && q.example.en ? [q.example] : [] });
+}
+function mergeFull(f, q, t) {   // phần đầy đủ + nghĩa trong câu (từ bản tra nhanh)
+  const a = JSON.parse(JSON.stringify(f)); a.word = t; a.context_vi = (q && q.context_vi) || "";
+  if (!a.lemma && q && q.lemma) a.lemma = q.lemma; return a;
+}
+function addForm(t, a) { return a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && nWords(a.lemma) <= 8 ? a.lemma : (a.found ? t : (a.suggestion || t)); }
+function fullOf(t) {   // phần đầy đủ của một từ: bộ nhớ → đang chạy → gọi AI (câu lệnh của trang Thêm từ, không kèm câu để dùng lại được)
+  const fk = "f:" + t.toLowerCase();
+  if (PEND.has(fk)) return PEND.get(fk);
+  const p = (async () => {
+    const c = await cget(fk); if (c) return c;
+    const a = normAI(await ai(aiPrompt(t, "") + (nWords(t) >= 3 ? PHRASE_NOTE : ""), AISCHEMA, 1800)); a.context_vi = "";
+    await cput(fk, a); return a;
+  })().finally(() => PEND.delete(fk));
+  PEND.set(fk, p); return p;
+}
 // mode: "w" tra như từ / cụm · "t" dịch đoạn · bỏ trống = tự đoán (cụm 3+ chữ mà AI bảo không phải cụm cố định → tự chuyển sang dịch)
 async function lookup(text, ctx, mode) {
   const raw = clean(text); if (!raw) throw E("Chưa chọn chữ nào");
   const word = mode ? mode === "w" : isWord(raw), t = word ? raw.replace(/[.!?]+$/, "") : raw;
-  const key = (word ? "w:" + t.toLowerCase() + "|" + (ctx || "").slice(0, 200) : "t:" + t);
-  if (CACHE.has(key)) return CACHE.get(key);
-  await refreshCloud(false).catch(() => {});
-  let r;
+  ctx = ctx && ctx !== t ? ctx : "";
+  refreshCloud(false).catch(() => {});
   if (word) {
-    const multi = nWords(t) >= 3;
-    const a = normAI(await ai(aiPrompt(t, ctx && ctx !== t ? ctx : "") + (multi ? PHRASE_NOTE : ""), AISCHEMA, 1800));
-    if (!mode && multi && !a.found) { const tr = await lookup(text, ctx, "t"); CACHE.set(key, tr); return tr; }   // không phải cụm cố định → dịch như câu
-    if (!(ctx || "").trim()) a.context_vi = "";
-    const add = a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && nWords(a.lemma) <= 8 ? a.lemma : (a.found ? t : (a.suggestion || t));
-    r = { mode: "w", text: t, add, ai: a, have: await status(t, a.lemma), multi: nWords(t) >= 2 };
-  } else {
+    const multi = nWords(t) >= 3, h0 = await status(t), nbvi = h0 && h0.vi ? h0.vi.slice(0, 200) : "";
+    const qk = "q:" + t.toLowerCase() + "|" + ctx.slice(0, 200) + (nbvi ? "|" + nbvi : "");   // sổ ghi thêm nghĩa → so lại
+    let q = await cget(qk);
+    if (!q) {
+      const fp = fullOf(t).catch(() => null);   // chạy song song: phần đầy đủ bắt đầu ngay, không đợi bản nhanh
+      q = await ai(quickPrompt(t, ctx, multi, nbvi), QSCHEMA, 500);
+      q = { found: q.found !== false, suggestion: String(q.suggestion || ""), lemma: String(q.lemma || ""), ipa: String(q.ipa || ""), context_vi: ctx ? String(q.context_vi || "") : "", senses: Array.isArray(q.senses) ? q.senses.slice(0, 3) : [], example: q.example || null,
+        same: ctx && nbvi && typeof q.same === "boolean" ? q.same : null, cpos: String(q.context_pos || "") };
+      await cput(qk, q); void fp;
+    }
+    await cput("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200), q);   // bản nhanh mới nhất của (từ, câu) — lookupFull ghép nghĩa trong câu từ đây
+    if (!mode && multi && !q.found) return lookup(text, ctx, "t");   // không phải cụm cố định → dịch như câu
+    const f = await cget("f:" + t.toLowerCase());
+    const a = f ? mergeFull(f, q, t) : fromQuick(t, q);
+    if (!f) fullOf(t).catch(() => {});
+    const have = await status(t, a.lemma);
+    // nghĩa trong câu khác nghĩa sổ đã ghi → đề nghị “➕ Thêm nghĩa này vào sổ” (gắn vào thẻ cũ, không tạo thẻ mới)
+    const diff = !!(have && q.same === false && q.context_vi);
+    return { mode: "w", text: t, ctx, add: addForm(t, a), ai: a, full: !!f, have, multi: nWords(t) >= 2, diff, csense: diff ? { p: q.cpos || (q.senses[0] || {}).pos || "", v: q.context_vi, i: q.ipa || "" } : null };
+  }
+  const tk = "t:" + t.slice(0, 1500); let r = await cget(tk);
+  if (!r) {
     const j = await ai(trPrompt(t.slice(0, 1500)), TRSCHEMA, 1500);
     const words = (Array.isArray(j.words) ? j.words : []).slice(0, 6).map(x => ({ w: String(x.w || "").trim(), pos: String(x.pos || ""), vi: String(x.vi || "").trim() })).filter(x => x.w);
-    for (const x of words) x.have = await status(x.w);
-    r = { mode: "t", text: t, vi: String(j.vi || "").trim(), words, canPhrase: nWords(t) <= 12 };
+    r = { mode: "t", text: t, vi: String(j.vi || "").trim(), words, canPhrase: nWords(t) <= 12 }; await cput(tk, r);
   }
-  CACHE.set(key, r); if (CACHE.size > 80) CACHE.delete(CACHE.keys().next().value);
+  r = JSON.parse(JSON.stringify(r)); for (const x of r.words) x.have = await status(x.w);   // trạng thái sổ luôn lấy mới
   return r;
+}
+// Phần đầy đủ cho thẻ đang mở (ctl.js gọi sau khi đã vẽ bản nhanh)
+async function lookupFull(text, ctx) {
+  const t = clean(text).replace(/[.!?]+$/, ""); ctx = ctx && ctx !== t ? ctx : "";
+  const f = await fullOf(t), q = await cget("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200));
+  const a = mergeFull(f, q, t); return { ai: a, add: addForm(t, a), have: await status(t, a.lemma) };
 }
 
 /* ---------- gửi vào Sổ từ vựng ---------- */
 // act: "add" thêm từ mới (kèm phần AI) · "due" đưa từ đã có vào ôn hôm nay
 async function sendInbox(it) {
   const a = await token(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const f = { w: it.w, act: it.act || "add", ctx: (it.ctx || "").slice(0, 400), url: (it.url || "").slice(0, 500), title: (it.title || "").slice(0, 200), t: Date.now(), ai: it.ai ? JSON.stringify(it.ai) : "" };
+  const f = { w: it.w, act: it.act || "add", ctx: (it.ctx || "").slice(0, 400), url: (it.url || "").slice(0, 500), title: (it.title || "").slice(0, 200), t: Date.now(), ai: it.ai ? JSON.stringify(it.ai) : "", sense: it.sense ? JSON.stringify(it.sense) : "" };
   const fields = {}; Object.keys(f).forEach(k => { fields[k] = typeof f[k] === "number" ? { integerValue: String(f[k]) } : { stringValue: String(f[k]) }; });
   await fs(docs() + ":commit", { method: "POST", body: JSON.stringify({ writes: [{ update: { name: docs() + "/users/" + a.uid + "/inbox/" + id, fields } }] }) });
-  const nb = await ST.get("nb"); if (nb && it.act !== "due") { nb.mine[it.w.toLowerCase()] = ((it.ai && it.ai.senses) || []).map(s => s.vi).join("; ").slice(0, 90) || "(vừa thêm)"; await ST.set("nb", nb); }
+  const nb = await ST.get("nb");
+  if (nb && it.act === "sense" && it.sense) { const k = it.w.toLowerCase(); nb.xs = nb.xs || {}; nb.xs[k] = [nb.xs[k], it.sense.v].filter(Boolean).join("; "); await ST.set("nb", nb); }
+  else if (nb && it.act === "add") { nb.mine[it.w.toLowerCase()] = ((it.ai && it.ai.senses) || []).map(s => s.vi).join("; ").slice(0, 90) || "(vừa thêm)"; await ST.set("nb", nb); }
   const s = (await ST.get("stat")) || { n: 0 }; s.n++; s.last = Date.now(); await ST.set("stat", s);
   return { ok: true, id };
 }

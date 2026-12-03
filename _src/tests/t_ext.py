@@ -21,11 +21,22 @@ prompts = []
 def ds(route):
     if route.request.method == "OPTIONS": return route.fulfill(status=204, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"})
     b = json.loads(route.request.post_data); p = b["messages"][-1]["content"]; prompts.append(p)
-    m = re.search(r'tiếng Anh: "([^"]+)"', p); w = m.group(1) if m else ""
+    m = re.search(r'tiếng Anh:? "([^"]+)"', p); w = m.group(1) if m else ""
     IDI = dict(WORD, word="kill two birds with one stone", lemma="kill two birds with one stone", senses=[{"pos": "idiom", "ipa": "", "vi": "một mũi tên trúng hai đích", "en": "achieve two things with one action", "cefr": "B2"}], context_vi="một công đôi việc")
     if "Lưu ý: đây là một nhóm nhiều chữ" in p and w.lower() == "we sat by the river": res = dict(WORD, word=w, lemma=w, found=False, suggestion="", senses=[])
     elif w == "kill two birds with one stone": res = IDI
     else: res = TR if p.startswith("Dịch đoạn") else STREAM if w == "stream" else WORD if w in ("serendipity", "") else dict(WORD, word=w, lemma=w, context_vi="", senses=[{"pos": "n", "ipa": "", "vi": "nghĩa của " + w, "en": "", "cefr": ""}])
+    if p.startswith("Tra nhanh") and "senses" in res:   # câu lệnh ngắn: trả bản rút gọn
+        if "mệnh đề bình thường" in p and w.lower() == "we sat by the river": res = dict(res, found=False)
+        ctxm = re.search(r'trong câu: "([^"]+)"', p)
+        same = None
+        if "Sổ của người học đã ghi nghĩa" in p and w == "stream":
+            if "stream the match" in p: res = dict(res, context_vi="phát trực tuyến"); same = False; cpos = "v"
+            else: same = True
+        res = {"found": res.get("found", True), "suggestion": "", "lemma": res["lemma"], "ipa": (res["senses"] or [{}])[0].get("ipa", ""), "context_vi": res.get("context_vi", "") if ctxm else "",
+               "senses": [{"pos": x["pos"], "vi": x["vi"]} for x in res["senses"]], "example": (res.get("examples") or [{"en": "", "vi": ""}])[0]}
+        if same is not None: res["same"] = same
+        if same is False: res["context_pos"] = "v"
     route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"choices": [{"message": {"content": json.dumps(res, ensure_ascii=False)}}], "usage": {"prompt_tokens": 500, "completion_tokens": 300}}))
 fb = FB()
 fb.users["me@test.vn"] = ("matkhau1", "uid1")
@@ -70,6 +81,13 @@ with sync_playwright() as p:
     t = pg.inner_text("gth-tra .gth")
     ok("sự tình cờ may mắn" in t and "nghĩa trong câu" in t and "Chưa có trong sổ" in t and "Thêm “serendipity” vào sổ" in t, "khung tra: nghĩa, nghĩa trong câu, chưa có trong sổ, nút Thêm")
     ok(any("Finding that old book in the attic was pure serendipity." in x for x in prompts), "gửi kèm câu chứa từ cho AI")
+    ok(any(x.startswith("Tra nhanh") and "serendipity" in x for x in prompts) and any(x.startswith("Bạn là từ điển") and '"serendipity"' in x for x in prompts), "tra 2 bước: câu lệnh ngắn + câu lệnh đầy đủ chạy song song")
+    ok("Xem thêm" in t or "mẹo nhớ" in t.lower(), "phần đầy đủ tới → thẻ có mục Xem thêm")
+    n0 = len(prompts); sw.evaluate("MEM.clear()")
+    r = sw.evaluate("lookup('serendipity', 'Finding that old book in the attic was pure serendipity.')")
+    ok(len(prompts) == n0 and r["full"] and r["ai"]["mnemonic"], "tra lại (kể cả sau khi extension khởi động lại): lấy từ bộ nhớ, không gọi AI")
+    r = sw.evaluate("lookup('serendipity', 'It was serendipity that we met.')")
+    ok(len(prompts) == n0 + 1 and prompts[-1].startswith("Tra nhanh") and r["full"], "cùng từ, câu khác: chỉ gọi câu lệnh ngắn, phần đầy đủ lấy từ bộ nhớ")
     pg.click("gth-tra [data-act=add]"); pg.wait_for_timeout(700)
     ib = inbox()
     ok("Đã gửi “serendipity” vào sổ" in pg.inner_text("gth-tra .gth") and len(ib) == 1, "Thêm → ghi vào hộp thư đến trên Firebase")
@@ -83,6 +101,20 @@ with sync_playwright() as p:
     ok("Đang học" in t and "Sổ của bạn ghi" in t and pg.locator("gth-tra [data-act=due]").count() == 1, "từ đã có: báo Đang học + nghĩa trong sổ + nút Ôn hôm nay")
     pg.click("gth-tra [data-act=due]"); pg.wait_for_timeout(600)
     ok(any(v["act"] == "due" and v["w"] == "stream" for v in inbox().values()), "Ôn hôm nay → hộp thư act=due")
+    ok("Dòng chảy" in (sw.evaluate("status('stream').then(s => s.vi)") or "") and "khác" not in t, "nghĩa trong câu trùng nghĩa sổ → không cảnh báo")
+    pg.keyboard.press("Escape")
+    # nghĩa trong câu KHÁC nghĩa sổ đã ghi → thêm nghĩa vào thẻ cũ
+    select("#p7", "stream"); pg.click("gth-tra .fab"); pg.wait_for_timeout(900)
+    t = pg.inner_text("gth-tra .gth")
+    ok("phát trực tuyến" in t and "mang nghĩa khác" in t and pg.locator("gth-tra [data-act=sense]").count() == 1 and any("Sổ của người học đã ghi nghĩa" in x and "Dòng chảy" in x for x in prompts), "nghĩa trong câu khác sổ → cảnh báo + nút Thêm nghĩa này")
+    ok(pg.inner_text("gth-tra .mv") == "phát trực tuyến" and "Xem thêm" in pg.inner_text("gth-tra .gth"), "phần đầy đủ tới vẫn giữ nghĩa trong câu làm nghĩa chính")
+    pg.click("gth-tra [data-act=sense]"); pg.wait_for_timeout(600)
+    sv = [v for v in inbox().values() if v["act"] == "sense"]
+    ok("Đã thêm nghĩa vào thẻ “stream”" in pg.inner_text("gth-tra .gth") and sv and sv[0]["w"] == "stream" and json.loads(sv[0]["sense"]) == {"p": "v", "v": "phát trực tuyến", "i": "/striːm/"} and sv[0]["ctx"].startswith("You can stream"), "Thêm nghĩa → hộp thư act=sense (thẻ “stream”, nghĩa, loại từ, câu gặp)")
+    ok("phát trực tuyến" in sw.evaluate("status('stream').then(s => s.vi)"), "extension nhớ ngay nghĩa vừa thêm")
+    # so khớp: bỏ (…) / sb-sth, chính tả Anh–Mỹ
+    ok(sw.evaluate("Promise.all(['get by', 'realize', 'organise', 'center', 'Centre'].map(w => status(w).then(s => s && s.k)))") == ["get by (+on/in/with sth)", "realise", "organize", "centre", "centre"], "so khớp: “get by” = “get by (+on/in/with sth)”, realize = realise, organise = organize, center = centre")
+    ok(sw.evaluate("status('four').then(s => s && s.k)") != "for" and sw.evaluate("status('for').then(s => s && s.k)") != "four", "không nhầm từ ngắn (four / for)")
     pg.mouse.click(30, 860); pg.wait_for_timeout(100)
     ok(pg.locator("gth-tra .gth").count() == 0, "bấm ra ngoài đóng khung")
     # dạng biến đổi: "watched" → tìm "watch"
@@ -120,8 +152,8 @@ with sync_playwright() as p:
     # chữ sát cuối màn hình → khung không bị che, nút Thêm luôn thấy
     for where in ("bottom", "top"):
         pg.set_viewport_size({"width": 1200, "height": 620})
-        pg.evaluate("w => { const el = document.querySelector('#p1'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - (w === 'bottom' ? innerHeight - 40 : 10)); }", where); pg.wait_for_timeout(150)
-        select("#p1", "serendipity"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+        pg.evaluate("w => { const el = document.querySelector('#p4'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - (w === 'bottom' ? innerHeight - 40 : 10)); }", where); pg.wait_for_timeout(150)
+        select("#p4", "unanimously"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
         bb = pg.locator("gth-tra .gth").bounding_box(); ab = pg.locator("gth-tra [data-act=add]").bounding_box()
         ok(bb and bb["y"] >= 0 and bb["y"] + bb["height"] <= 620 and ab and ab["y"] + ab["height"] <= 620, "chữ ở %s màn hình: khung nằm trọn trong màn hình, thấy nút ➕ Thêm" % ("cuối" if where == "bottom" else "đầu"))
         pg.keyboard.press("Escape")
@@ -144,6 +176,10 @@ with sync_playwright() as p:
     sw.evaluate("chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(ts => openIn(ts[0], 'serendipity'))"); pg.wait_for_timeout(600)
     ok(pg.locator("gth-tra .gth").count() == 1, "menu chuột phải / phím tắt mở khung tra trên trang")
     pg.keyboard.press("Escape")
+    pp.wait_for_timeout(200); pp.reload(); pp.wait_for_timeout(500)
+    ok(re.search(r"Bộ nhớ tra từ: [1-9]\d* mục", pp.evaluate("document.querySelector('#cinfo').textContent")) is not None, "popup: số mục trong bộ nhớ tra từ")
+    pp.click("#setd summary"); pp.click("#cclr"); pp.wait_for_timeout(400)
+    ok("Bộ nhớ tra từ: 0 mục" in pp.inner_text("#cinfo"), "xoá bộ nhớ tra từ")
     # popup: ô tra
     pp.fill("#q", "serendipity"); pp.press("#q", "Enter"); pp.wait_for_timeout(700)
     ok("sự tình cờ may mắn" in pp.inner_text("#res"), "popup: ô tra từ")
@@ -161,6 +197,18 @@ with sync_playwright() as p:
     ok("brainstorm" in m, "giữ nguyên từ của tôi đã có trên mây")
     ok(nb.evaluate("today()") == nb.evaluate("JSON.parse(localStorage.getItem('stv:srs')).stream.d"), "“Ôn hôm nay” → từ stream đến hạn hôm nay")
     ok(not inbox(), "đã nhận thì xoá khỏi hộp thư")
+    xs = nb.evaluate("JSON.parse(localStorage.getItem('stv:xs') || '{}')")
+    ok(xs.get("stream") and xs["stream"][0]["v"] == "phát trực tuyến" and xs["stream"][0]["c"].startswith("You can stream"), "Sổ từ vựng nhận nghĩa mới vào thẻ “stream” (stv:xs)")
+    ok(nb.evaluate("KEY.stream.s.length") == 3 and nb.evaluate("WORDS.filter(w => w.k === 'stream').length") == 1, "thẻ stream có 3 nghĩa, không tạo thẻ trùng")
+    nb.goto(NB + "#/w/stream"); nb.wait_for_timeout(400); t = nb.inner_text("#app")
+    ok("phát trực tuyến" in t and "Gặp trên web" in t and "Dòng chảy" in t, "trang từ: nghĩa cũ + nghĩa gặp trên web (kèm câu, nguồn)")
+    sw.evaluate("sendInbox({ act: 'sense', w: 'stream', ctx: 'x', url: '', sense: { p: 'v', v: 'Phát trực tuyến', i: '' } })")
+    sw.evaluate("sendInbox({ act: 'add', w: 'get by', ctx: 'We can get by on very little.', url: '', ai: null })")
+    nb.wait_for_timeout(3200); nb.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))"); nb.wait_for_timeout(1500)
+    ok(len(nb.evaluate("JSON.parse(localStorage.getItem('stv:xs'))")["stream"]) == 1, "gửi trùng nghĩa → không thêm lần hai")
+    ok("get by" not in nb.evaluate("JSON.parse(localStorage.getItem('stv:mine'))") and nb.evaluate("JSON.parse(localStorage.getItem('stv:srs'))['get by (+on/in/with sth)'].d") == nb.evaluate("today()"), "thêm “get by” khi sổ có “get by (+on/in/with sth)” → không tạo thẻ mới, đưa vào ôn hôm nay")
+    nb.goto(NB + "#/w/stream"); nb.wait_for_timeout(300); nb.click("[data-act=xsdel]"); nb.wait_for_timeout(300)
+    ok("phát trực tuyến" not in nb.inner_text("#app") and nb.evaluate("KEY.stream.s.length") == 2, "bỏ nghĩa bổ sung")
     nb.goto(NB + "#/w/serendipity"); nb.wait_for_timeout(400)
     ok("sự tình cờ may mắn" in nb.inner_text("#app"), "trang từ mới thêm hiển thị bình thường")
     # thêm tiếp khi Sổ đang mở → quay lại tab là nhận

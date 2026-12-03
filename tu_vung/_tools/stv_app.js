@@ -26,17 +26,20 @@ let PREF = Object.assign({ perSes: 20, first: "old", order: "seq", dir: "en", au
 const savePref = () => put("prefs", PREF);
 /* từ tự thêm (stv:mine) — chi tiết ở stv_add.js. Từ mới → thêm vào WORDS/KEY; từ đã có trong sổ → gắn thông tin bổ sung vào w.x */
 let MINE = get("mine", {});
+let XS = get("xs", {});   // nghĩa bổ sung gặp trên web (extension): { từ: [{ p: loại từ, i: IPA, v: nghĩa, c: câu gặp, u: nguồn, t }] } — gắn vào cuối w.s của thẻ
 let AUTO = {};   // phần AI tự bổ sung cho từ cũ — lưu ở IndexedDB (stv-img / x), nạp lúc khởi động (stv_add.js)
 const isMine = w => !!(w.mine || MINE[w.k]);   // từ tự thêm hoặc từ cũ bạn đã tự bổ sung / sửa
 function syncMine() {
   for (let i = WORDS.length - 1; i >= 0; i--) if (WORDS[i].mine) { delete KEY[WORDS[i].k]; WORDS.splice(i, 1); }
   WORDS.forEach(w => { w.x = MINE[w.k] || AUTO[w.k] || null; });
+  WORDS._alias = null;
   Object.keys(MINE).sort((a, b) => (MINE[a].at || 0) - (MINE[b].at || 0)).forEach(k => {
     const m = MINE[k]; if (KEY[k]) return;
     const w = { i: WORDS.length, w: m.w, k, s: (m.s || []).map(x => [x[0] || "", x[1] || "", x[2] || "", []]), t: m.t || [], bd: null, days: [], first: 0, mine: true, x: m };
     if (!w.s.length) w.s.push(["", "", "(chưa có nghĩa)", []]);
     WORDS.push(w); KEY[k] = w;
   });
+  WORDS.forEach(w => { w.s = w.s.filter(x => !x[4]); (XS[w.k] || []).forEach(e => w.s.push([e.p || "", e.i || "", e.v, [], { c: e.c || "", u: e.u || "", t: e.t || 0 }])); });   // nghĩa bổ sung từ web
   // từ tự thêm nằm chung lịch với từ trong sổ: mỗi ngày thêm từ = một “ngày” mới sau ngày cuối của sổ PDF
   DAYS.length = BASE_DAYS; DAYW.length = BASE_DAYS;
   const dayIdx = {};
@@ -161,7 +164,7 @@ function viewWord(k) {
   return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
   <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
     <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
-    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}</div>`).join("")}</div>
+    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}</div>
     ${xInfo(w)}
     ${pz}
     ${w.t.length ? `<div class="kicker" style="margin-top:14px">Gốc từ liên quan</div><div class="chips" style="margin:6px 0">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
@@ -407,6 +410,7 @@ document.addEventListener("click", e => {
   if (act === "qagain") { $("#app").innerHTML = viewQuiz(); }
   if (act === "qwrong") { QZ.wrong.forEach(dueToday); saveSRS(); toast(`Đã đưa ${QZ.wrong.length} từ vào ôn hôm nay`); a.disabled = true; }
   if (act === "learnNow") { dueToday(KEY[a.dataset.k]); saveSRS(); toast("Đã đưa vào ôn hôm nay"); route(); }
+  if (act === "xsdel") { e.preventDefault(); XS = get("xs", {}); XS[a.dataset.k] = (XS[a.dataset.k] || []).filter(x => String(x.t) !== a.dataset.t); if (!XS[a.dataset.k].length) delete XS[a.dataset.k]; put("xs", XS); syncMine(); toast("Đã bỏ nghĩa bổ sung"); route(); }
   if (act === "reset") { delete SRS[a.dataset.k]; saveSRS(); toast("Đã đặt lại"); route(); }
 });
 document.addEventListener("change", e => {

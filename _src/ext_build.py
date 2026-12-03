@@ -5,7 +5,7 @@
 Tạo extension/gen.js:
   - GTH_CFG    : cấu hình Firebase (từ _src/cloud_config.json) + địa chỉ Sổ từ vựng trên GitHub Pages
   - GTH_WORDS  : từ trong sổ gốc (stv_data.json) → nghĩa đã ghi, để extension báo “đã có trong sổ”
-  - aiPrompt, AISCHEMA, POSC, POSMAP, normAI : CHÉP NGUYÊN từ tu_vung/_tools/stv_add.js → extension tra bằng đúng câu lệnh AI của
+  - aiPrompt, AISCHEMA, POSC, POSMAP, normAI, canonKey, spellVars : CHÉP NGUYÊN từ tu_vung/_tools/stv_add.js → extension tra bằng đúng câu lệnh AI của
     trang ➕ Thêm từ, nên từ gửi về sổ có đủ phần AI như từ thêm tay. Sửa câu lệnh ở stv_add.js rồi dựng lại cả tu_vung và ext.
 Tạo extension/icons/icon{16,32,48,128}.png từ icons/icon-192.png (cần Pillow; thiếu thì giữ icon cũ).
 Không có _src/tu_vung_data/stv_data.json thì lấy dữ liệu trong tu_vung/so_tu_vung.html đã dựng."""
@@ -27,8 +27,9 @@ def grab(src, start):
 def build():
     T = os.path.join(R, "tu_vung", "_tools")
     add = open(os.path.join(T, "stv_add.js"), encoding="utf8").read()
-    parts = [grab(add, s) for s in ("const POSMAP", "const POSC", "const AISCHEMA", "function aiPrompt(", "function normAI(")]
-    for p, s in zip(parts, ("POSMAP", "POSC", "AISCHEMA", "aiPrompt", "normAI")):
+    names = ("const POSMAP", "const POSC", "const AISCHEMA", "function aiPrompt(", "function normAI(", "function canonKey(", "function spellVars(")
+    parts = [grab(add, s) for s in names]
+    for p, s in zip(parts, ("POSMAP", "POSC", "AISCHEMA", "aiPrompt", "normAI", "canonKey", "spellVars")):
         assert s in p.split("\n")[0], "không tìm thấy " + s + " trong stv_add.js"
     dp = os.path.join(R, "_src", "tu_vung_data", "stv_data.json")
     if os.path.exists(dp):

@@ -36,4 +36,6 @@ function drawOpt(i) {
   $("#kdel").onclick = async function () { var x = await send({ type: "setkey", key: "" }); drawAcc(x.r, "Đã bỏ key nhập tay", "ok"); };
 }
 send({ type: "info" }).then(function (x) { if (x.ok) { drawAcc(x.r); drawOpt(x.r); } });
+function drawCache() { send({ type: "cache" }).then(function (x) { if (x.ok) $("#cinfo").textContent = "Bộ nhớ tra từ: " + x.r.n + " mục (tra lại là hiện ngay, không tốn tiền AI)"; }); }
+drawCache(); $("#cclr").onclick = async function () { await send({ type: "cache", clear: true }); drawCache(); };
 if (P.get("q")) { $("#q").value = P.get("q"); look(P.get("q")); }

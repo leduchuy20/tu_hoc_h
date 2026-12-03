@@ -53,3 +53,16 @@ function normAI(j) {
     note: str(j.note), mnemonic: str(j.mnemonic), emoji: str(j.emoji).slice(0, 8), image_query: str(j.image_query)
   };
 }
+function canonKey(w) {
+  return String(w || "").toLowerCase().replace(/[’‘]/g, "'").replace(/\([^)]*\)/g, " ").replace(/\+.*$/, " ")
+    .replace(/\b(sb|sth|st|smb|smt|somebody|someone|something|one's|oneself|someone's|somebody's)\b/g, " ").replace(/[^a-z0-9' -]/g, " ").replace(/\s+/g, " ").trim();
+}
+function spellVars(k) {   // biến thể chính tả Anh ↔ Mỹ phổ biến (colour/color, realise/realize, centre/center, analyse/analyze); chỉ chữ ≥ 6 ký tự (tránh four/for)
+  const out = new Set([k]), a = k.split(" ");
+  a.forEach((x, i) => {
+    if (x.length < 6) return;
+    [[/our$/, "or"], [/or$/, "our"], [/ise$/, "ize"], [/ize$/, "ise"], [/is(e[sd]|ing|ation)$/, "iz$1"], [/iz(e[sd]|ing|ation)$/, "is$1"], [/yse$/, "yze"], [/yze$/, "yse"], [/tre$/, "ter"], [/ter$/, "tre"], [/ogue$/, "og"]]
+      .forEach(([r, t]) => { if (r.test(x)) { const b = a.slice(); b[i] = x.replace(r, t); out.add(b.join(" ")); } });
+  });
+  return [...out];
+}

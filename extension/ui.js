@@ -52,6 +52,8 @@ var GTHUI = (function () {
     ".gth .wl{display:flex;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}.gth .wl:first-of-type{border-top:0}",
     ".gth .wl .t{flex:1;min-width:0;line-height:1.35}.gth .wl .m .st{margin-left:6px}.gth .wl b{cursor:pointer}.gth .wl b:hover{color:var(--acc)}.gth .wl .m{display:block;color:var(--mut);font-size:13px}.gth .wl .m .st{font-size:12px}",
     ".gth .wl button.b{padding:4px 9px;border-radius:8px}",
+    ".gth .diff{margin:0 0 10px;padding:7px 10px;border-radius:8px;font-size:13px;background:color-mix(in srgb,var(--acc2) 12%,var(--bg));color:var(--ink)}",
+    ".gth .ld{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}",
     ".gth .sw{margin-top:10px;font-size:12.5px}.gth .sw a{color:var(--mut);text-decoration:underline;text-decoration-color:var(--line)}.gth .sw a:hover{color:var(--acc)}",
     ".gth a{color:var(--acc)}"
   ].join("\n");
@@ -59,6 +61,9 @@ var GTHUI = (function () {
   function head(text, sub) { return '<div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div>'; }
   function loading(text) {
     return '<div class="in">' + head(text.length > 40 ? text.slice(0, 40) + "…" : text, '<span class="spin"></span>Đang tra…') + "</div>";
+  }
+  function pre(text, h) {   // hiện ngay khi từ đã có trong sổ, trong lúc chờ AI tra nghĩa trong câu
+    return '<div class="in">' + head(text, have(h)) + '<p class="nb" style="margin-top:12px">📒 Sổ của bạn ghi: ' + esc(h.vi || "") + '</p><p class="ld"><span class="spin"></span>Đang tra nghĩa trong câu bạn đang đọc…</p></div>';
   }
   function error(text, err, info) {
     var m = err === "NOKEY" ? "Chưa có API key AI. Bấm icon 📒 của extension trên thanh công cụ → đăng nhập tài khoản ☁️ Góc tự học (key đã lưu sẽ tự lấy về), hoặc dán key DeepSeek."
@@ -75,6 +80,7 @@ var GTHUI = (function () {
     var main = a.context_vi || s0.vi, nm = function (t) { return String(t || "").toLowerCase().replace(/^((một|sự|cái|việc|những|các|nỗi|niềm)\s+)+/, "").trim(); };
     var rest = (a.context_vi ? ss : ss.slice(1)).filter(function (s) { return nm(s.vi) !== nm(main); });   // bỏ nghĩa trùng với nghĩa chính
     if (main) body += '<div class="main"><div class="mv">' + esc(main) + '</div><div class="ml">' + (a.context_vi ? "nghĩa trong câu bạn đang đọc" : (s0.pos ? esc(POSN[s0.pos] || s0.pos) + " · " : "") + "nghĩa phổ biến nhất") + "</div></div>";
+    if (r.diff && st.sent !== "sense") body += '<div class="diff">⚠ Trong câu này, “' + esc(r.text) + '” mang nghĩa <b>khác</b> với nghĩa sổ của bạn đã ghi.</div>';
     if (rest.length) body += '<ul class="ss">' + rest.map(function (s) { return '<li><span class="pos">' + esc(s.pos || "") + "</span><span>" + esc(s.vi) + "</span></li>"; }).join("") + "</ul>";
     var ex = (a.examples || [])[0];
     if (ex) body += '<div class="ex"><p class="en">' + esc(ex.en) + " " + say(ex.en) + '</p><p class="vi">' + esc(ex.vi) + "</p></div>";
@@ -87,14 +93,17 @@ var GTHUI = (function () {
     if ((a.family || []).length) more += '<div class="mr"><b>Cùng họ từ</b>' + a.family.slice(0, 4).map(function (f) { return esc(f.w) + (f.pos ? " (" + esc(f.pos) + ")" : "") + (f.vi ? " — " + esc(f.vi) : ""); }).join("<br>") + "</div>";
     if (a.note) more += '<div class="mr"><b>Lưu ý</b>' + esc(a.note) + "</div>";
     if (a.mnemonic) more += '<div class="mr"><b>Mẹo nhớ</b>' + esc(a.mnemonic) + "</div>";
-    if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, cụm từ, mẹo nhớ</summary>' + more + "</details>";
+    if (!r.full) body += '<p class="ld"><span class="spin"></span>Đang lấy thêm ví dụ, cụm từ, mẹo nhớ…</p>';
+    else if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, cụm từ, mẹo nhớ</summary>' + more + "</details>";
     if (r.multi) body += '<p class="sw"><a href="#" data-act="asT">🌐 Không phải cụm từ? Dịch cả câu</a></p>';
     var bar;
     if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở sổ</button>';
+    else if (st.sent === "sense") bar = '<span class="msg ok">✓ Đã thêm nghĩa vào thẻ “' + esc(h.k) + '”</span><button class="b" data-act="nbw" data-w="' + esc(h.k) + '">Xem trong sổ</button>';
+    else if (h && r.diff && info.email) bar = '<button class="b p" data-act="sense"' + (st.busy ? " disabled" : "") + '>' + (st.busy ? '<span class="spin"></span>Đang gửi…' : "➕ Thêm nghĩa này vào sổ") + '</button><button class="b" data-act="due" title="Đưa từ này vào ôn hôm nay">🔁 Ôn</button>';
     else if (st.sent === "due") bar = '<span class="msg ok">✓ Đã đưa vào ôn hôm nay</span><button class="b" data-act="nb">Mở sổ</button>';
     else if (h) bar = '<button class="b p" data-act="due"' + (st.busy ? " disabled" : "") + '>🔁 Ôn từ này hôm nay</button><button class="b" data-act="nbw" data-w="' + esc(h.k) + '">Xem trong sổ</button>';
     else if (!info.email) bar = '<button class="b p" data-act="add">➕ Thêm “' + esc(r.add) + '” (mở trang Thêm từ)</button><span class="hint">Đăng nhập trong popup extension để thêm thẳng, không cần mở trang.</span>';
-    else bar = '<button class="b p" data-act="add"' + (st.busy || (!a.found && !ss.length) ? " disabled" : "") + ">" + (st.busy ? '<span class="spin"></span>Đang gửi…' : (r.add.length > 22 ? "➕ Thêm cụm này vào sổ" : "➕ Thêm “" + esc(r.add) + "” vào sổ")) + "</button>";
+    else bar = '<button class="b p" data-act="add"' + (st.busy || (!a.found && !ss.length) ? " disabled" : "") + ">" + (st.busy ? '<span class="spin"></span>' + (r.full ? "Đang gửi…" : "Đang chuẩn bị đủ thông tin…") : (r.add.length > 22 ? "➕ Thêm cụm này vào sổ" : "➕ Thêm “" + esc(r.add) + "” vào sổ")) + "</button>";
     if (st.msg) bar += '<span class="hint" style="color:var(--bad)">' + esc(st.msg) + "</span>";
     return '<div class="in">' + body + '</div><div class="bar">' + bar + "</div>";
   }
@@ -117,5 +126,5 @@ var GTHUI = (function () {
       '</div><div class="bar"><button class="b" data-act="say" data-t="' + esc(r.text.slice(0, 600)) + '">🔊 Nghe đoạn</button><button class="b" data-act="copy">📋 Chép bản dịch</button>' + (st.msg ? '<span class="msg ok">' + esc(st.msg) + "</span>" : "") + "</div>";
   }
   function speak(t, rate) { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = rate || .9; speechSynthesis.speak(u); } catch (e) {} }
-  return { CSS: CSS, esc: esc, loading: loading, error: error, word: word, trans: trans, speak: speak };
+  return { CSS: CSS, esc: esc, pre: pre, loading: loading, error: error, word: word, trans: trans, speak: speak };
 })();

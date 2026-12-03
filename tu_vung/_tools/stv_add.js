@@ -44,6 +44,27 @@ function xiLinks(word, lemma) {
   if (r.g) { const [m, i] = r.g.split("/"); h.push(`<a href="${GT}#/m/${m}/${i}" title="Từ này là ví dụ trong khoá Gốc từ">🧬 Gốc từ · bài ${m}</a>`); }
   return h.length ? `<div class="xl">${h.join("")}</div>` : "";
 }
+// So khớp mục từ: bỏ (…), sb/sth…, “+ …”, dấu câu → “(be) keen on” = “keen on”, “look forward to sth” = “look forward to”.
+// Dùng lúc nhận từ từ extension; _src/ext_build.py CHÉP NGUYÊN hai hàm này sang extension/gen.js (sửa ở đây rồi dựng lại cả tu_vung).
+function canonKey(w) {
+  return String(w || "").toLowerCase().replace(/[’‘]/g, "'").replace(/\([^)]*\)/g, " ").replace(/\+.*$/, " ")
+    .replace(/\b(sb|sth|st|smb|smt|somebody|someone|something|one's|oneself|someone's|somebody's)\b/g, " ").replace(/[^a-z0-9' -]/g, " ").replace(/\s+/g, " ").trim();
+}
+function spellVars(k) {   // biến thể chính tả Anh ↔ Mỹ phổ biến (colour/color, realise/realize, centre/center, analyse/analyze); chỉ chữ ≥ 6 ký tự (tránh four/for)
+  const out = new Set([k]), a = k.split(" ");
+  a.forEach((x, i) => {
+    if (x.length < 6) return;
+    [[/our$/, "or"], [/or$/, "our"], [/ise$/, "ize"], [/ize$/, "ise"], [/is(e[sd]|ing|ation)$/, "iz$1"], [/iz(e[sd]|ing|ation)$/, "is$1"], [/yse$/, "yze"], [/yze$/, "yse"], [/tre$/, "ter"], [/ter$/, "tre"], [/ogue$/, "og"]]
+      .forEach(([r, t]) => { if (r.test(x)) { const b = a.slice(); b[i] = x.replace(r, t); out.add(b.join(" ")); } });
+  });
+  return [...out];
+}
+function findKey(w) {   // khoá thẻ đã có trong sổ ứng với w (đúng chữ / bỏ ngoặc, sb/sth / chính tả Anh–Mỹ), không có → ""
+  const k = String(w || "").toLowerCase().trim(); if (KEY[k]) return k;
+  if (!WORDS._alias) { WORDS._alias = new Map(); WORDS.forEach(x => { const c = canonKey(x.k); if (c && !WORDS._alias.has(c)) WORDS._alias.set(c, x.k); }); }
+  for (const v of spellVars(canonKey(k))) if (WORDS._alias.has(v)) return WORDS._alias.get(v);
+  return "";
+}
 function rootsFor(word, lemma, parts) {
   const out = [], seen = new Set(), add = (m, i) => { const k = m + "-" + i; if (D.items[k] && !seen.has(k)) { seen.add(k); out.push([+m, +i]); } };
   const r = xiFind(word, lemma); if (r.g) { const [m, i] = r.g.split("/"); add(m, i); }
@@ -942,20 +963,27 @@ async function cloudInbox(C, mode) {
   let j; try { j = await C.fs("projects/" + C.cfg().projectId + "/databases/(default)/documents/users/" + C.auth().uid + "/inbox?pageSize=200"); } catch (e) { if (e.status === 404) return; throw e; }
   const ds = (j && j.documents) || []; if (!ds.length) return;
   const g = (f, k) => f && f[k] ? (f[k].stringValue !== undefined ? f[k].stringValue : f[k].integerValue !== undefined ? f[k].integerValue : "") : "";
-  const its = ds.map(d => ({ w: String(g(d.fields, "w")).trim(), act: g(d.fields, "act") || "add", ctx: g(d.fields, "ctx"), url: g(d.fields, "url"), t: +g(d.fields, "t") || Date.now(), ai: g(d.fields, "ai") })).filter(x => x.w).sort((a, b) => a.t - b.t);
+  const its = ds.map(d => ({ w: String(g(d.fields, "w")).trim(), act: g(d.fields, "act") || "add", ctx: g(d.fields, "ctx"), url: g(d.fields, "url"), t: +g(d.fields, "t") || Date.now(), ai: g(d.fields, "ai"), sense: g(d.fields, "sense") })).filter(x => x.w).sort((a, b) => a.t - b.t);
   if (AUTO_READY) await AUTO_READY;
   const r = inboxApply(its);
   await C.commit(ds.map(d => ({ delete: d.name })));
-  if (r.add || r.due) {
-    toast("📥 Nhận từ extension: " + [r.add ? r.add + " từ mới" : "", r.due ? r.due + " từ đưa vào ôn hôm nay" : ""].filter(Boolean).join(" · ") + (r.need ? " (" + r.need + " từ chưa có nghĩa → ➕ Thêm từ)" : ""));
+  if (r.add || r.due || r.sense) {
+    toast("📥 Nhận từ extension: " + [r.add ? r.add + " từ mới" : "", r.sense ? r.sense + " nghĩa mới cho từ đã có" : "", r.due ? r.due + " từ đưa vào ôn hôm nay" : ""].filter(Boolean).join(" · ") + (r.need ? " (" + r.need + " từ chưa có nghĩa → ➕ Thêm từ)" : ""));
     const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "add"].includes(a)) route();
   }
 }
 function inboxApply(its) {
-  MINE = get("mine", {}); SRS = get("srs", SRS); syncMine();   // đọc lại bản mới nhất (vừa đồng bộ xong có thể đã kéo dữ liệu máy khác về)
-  let add = 0, due = 0; const need = [];
+  MINE = get("mine", {}); SRS = get("srs", SRS); XS = get("xs", {}); syncMine();   // đọc lại bản mới nhất (vừa đồng bộ xong có thể đã kéo dữ liệu máy khác về)
+  let add = 0, due = 0, sense = 0; const need = [];
   for (const it of its) {
-    const k = it.w.toLowerCase();
+    const k = findKey(it.w) || it.w.toLowerCase();
+    if (it.act === "sense" && KEY[k]) {   // nghĩa mới (gặp trên web) cho thẻ đã có — không tạo thẻ mới, tiến độ giữ nguyên
+      let sn = null; try { sn = JSON.parse(it.sense || "null"); } catch (e) {}
+      const v = sn && String(sn.v || "").trim(); if (!v) continue;
+      const nv = x => norm(String(x || "")).replace(/^((mot|su|cai|viec|nhung|cac)\s+)+/, "").trim();
+      if (KEY[k].s.some(x => nv(x[2]) === nv(v))) continue;
+      (XS[k] = XS[k] || []).push({ p: String(sn.p || ""), i: String(sn.i || ""), v, c: it.ctx || "", u: it.url || "", t: it.t }); sense++; continue;
+    }
     if (it.act === "due" || (KEY[k] && !KEY[k].mine)) { if (KEY[k]) { dueToday(KEY[k]); due++; } continue; }
     if (MINE[k]) { if (!MINE[k].ctx && it.ctx) { MINE[k].ctx = it.ctx; MINE[k].ref = MINE[k].ref || it.url; } continue; }
     let a = null; try { a = it.ai ? normAI(JSON.parse(it.ai)) : null; } catch (e) {}
@@ -966,9 +994,10 @@ function inboxApply(its) {
     if (!s.length) need.push({ w: it.w, ctx: it.ctx || "" });
     add++;
   }
+  if (sense) put("xs", XS);
   saveMine(); syncMine(); saveSRS();
   if (need.length) { const q = getQ(); need.forEach(x => { if (!q.some(y => y.w.toLowerCase() === x.w.toLowerCase())) q.push(x); }); setQ(q); }
-  return { add, due, need: need.length };
+  return { add, due, sense, need: need.length };
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudInbox);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && window.GTHCloud && GTHCloud.auth()) cloudInbox(GTHCloud, "vis").catch(() => {}); });
