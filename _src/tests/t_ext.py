@@ -22,7 +22,10 @@ def ds(route):
     if route.request.method == "OPTIONS": return route.fulfill(status=204, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"})
     b = json.loads(route.request.post_data); p = b["messages"][-1]["content"]; prompts.append(p)
     m = re.search(r'tiếng Anh: "([^"]+)"', p); w = m.group(1) if m else ""
-    res = TR if p.startswith("Dịch đoạn") else STREAM if w == "stream" else WORD if w in ("serendipity", "") else dict(WORD, word=w, lemma=w, context_vi="", senses=[{"pos": "n", "ipa": "", "vi": "nghĩa của " + w, "en": "", "cefr": ""}])
+    IDI = dict(WORD, word="kill two birds with one stone", lemma="kill two birds with one stone", senses=[{"pos": "idiom", "ipa": "", "vi": "một mũi tên trúng hai đích", "en": "achieve two things with one action", "cefr": "B2"}], context_vi="một công đôi việc")
+    if "Lưu ý: đây là một nhóm nhiều chữ" in p and w.lower() == "we sat by the river": res = dict(WORD, word=w, lemma=w, found=False, suggestion="", senses=[])
+    elif w == "kill two birds with one stone": res = IDI
+    else: res = TR if p.startswith("Dịch đoạn") else STREAM if w == "stream" else WORD if w in ("serendipity", "") else dict(WORD, word=w, lemma=w, context_vi="", senses=[{"pos": "n", "ipa": "", "vi": "nghĩa của " + w, "en": "", "cefr": ""}])
     route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"choices": [{"message": {"content": json.dumps(res, ensure_ascii=False)}}], "usage": {"prompt_tokens": 500, "completion_tokens": 300}}))
 fb = FB()
 fb.users["me@test.vn"] = ("matkhau1", "uid1")
@@ -96,6 +99,19 @@ with sync_playwright() as p:
     pg.click("gth-tra .wl b[data-w=postpone]"); pg.wait_for_timeout(800)
     ok(any('"postpone"' in x and "The committee postponed the decision" in x for x in prompts), "bấm từ trong bản dịch → tra từ đó với câu chứa nó")
     pg.keyboard.press("Escape")
+    # thành ngữ dài (6 chữ) → tra như một mục từ; cụm chữ thường → tự chuyển sang dịch; nút đổi qua lại
+    select("#p5", "kill two birds with one stone"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+    t = pg.inner_text("gth-tra .gth")
+    ok("một công đôi việc" in t and "một mũi tên trúng hai đích" in t and "Thêm cụm này vào sổ" in t and any("Lưu ý: đây là một nhóm nhiều chữ" in x for x in prompts), "thành ngữ 6 chữ: tra như mục từ, thêm vào sổ được")
+    pg.click("gth-tra [data-act=asT]"); pg.wait_for_timeout(800)
+    ok("Dịch câu" in pg.inner_text("gth-tra .gth") and pg.locator("gth-tra [data-act=asW]").count() == 1, "🌐 Dịch cả câu → chuyển sang thẻ dịch")
+    pg.click("gth-tra [data-act=asW]"); pg.wait_for_timeout(800)
+    ok("một mũi tên trúng hai đích" in pg.inner_text("gth-tra .gth"), "📖 Tra như cụm từ → quay lại thẻ thành ngữ")
+    pg.keyboard.press("Escape")
+    select("#p6"); pg.click("gth-tra .fab"); pg.wait_for_timeout(900)
+    ok("Dịch câu" in pg.inner_text("gth-tra .gth"), "cụm chữ thường (không phải cụm cố định) → tự chuyển sang dịch câu")
+    pg.keyboard.press("Escape")
+    ok("ƯU TIÊN thành ngữ" in sw.evaluate("trPrompt('x')"), "dịch câu: AI ưu tiên liệt kê thành ngữ / cụm động từ")
     # trang web không giả cú bấm được
     select("#p1", "serendipity"); n0 = len(prompts)
     pg.evaluate("() => document.querySelector('gth-tra').shadowRoot.querySelector('.fab').click()"); pg.wait_for_timeout(500)

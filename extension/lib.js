@@ -145,27 +145,35 @@ function trPrompt(t) {
   return `Dịch đoạn tiếng Anh sau sang tiếng Việt tự nhiên, đúng nghĩa trong ngữ cảnh (người đọc là sinh viên Việt Nam, trình độ khoảng B1–B2):
 """${t}"""
 Trả về MỘT đối tượng JSON: {"vi": "bản dịch", "words": [{"w": "", "pos": "", "vi": ""}]}
-- words: tối đa 6 từ / cụm từ đáng học trong đoạn (B1 trở lên, bỏ từ quá dễ), w ở dạng gốc (từ điển), pos dùng mã n, v, adj, adv, phr, phrv, idiom, prep, conj; vi = nghĩa trong đoạn này, ngắn gọn.`;
+- words: tối đa 6 mục đáng học trong đoạn, ƯU TIÊN thành ngữ (idiom), cụm động từ (phrasal verb) và cụm từ cố định / collocation có trong đoạn, sau đó mới tới từ đơn B1 trở lên (bỏ từ quá dễ).
+- w ở dạng gốc như trong từ điển (thành ngữ / cụm động từ viết đủ cả cụm, động từ ở nguyên mẫu); pos dùng mã n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom (thành ngữ), prep, conj; vi = nghĩa trong đoạn này, ngắn gọn.`;
 }
 const CACHE = new Map();
-const clean = t => String(t || "").replace(/[ \s]+/g, " ").replace(/^[^A-Za-z0-9'’(]+|[^A-Za-z0-9')’.!?]+$/g, "").trim();
-const isWord = t => t.split(" ").length <= 5 && t.length <= 60 && !/[.!?]\s/.test(t);
-async function lookup(text, ctx) {
-  const t = clean(text).replace(/[.!?]+$/, m => isWord(text.trim()) ? "" : m); if (!t) throw E("Chưa chọn chữ nào");
-  const word = isWord(t), key = (word ? "w:" + t.toLowerCase() + "|" + (ctx || "").slice(0, 200) : "t:" + t);
+const clean = t => String(t || "").replace(/[\u00a0\s]+/g, " ").replace(/^[^A-Za-z0-9'’(]+|[^A-Za-z0-9')’.!?]+$/g, "").trim();
+const nWords = t => t.split(" ").filter(Boolean).length;
+// Đoán: cụm ≤ 8 chữ, không có dấu chấm câu ở giữa → tra như từ / cụm từ / thành ngữ; dài hơn → dịch đoạn.
+const isWord = t => nWords(t) <= 8 && t.length <= 80 && !/[.!?;:]\s/.test(t);
+const PHRASE_NOTE = "\nLưu ý: đây là một nhóm nhiều chữ. Nếu nó là thành ngữ, cụm động từ, cụm từ cố định hoặc collocation thì phân tích như một mục từ điển (pos idiom / phrv / phr). Nếu nó chỉ là một câu hay mệnh đề bình thường, không phải cụm cố định, đặt found = false.";
+// mode: "w" tra như từ / cụm · "t" dịch đoạn · bỏ trống = tự đoán (cụm 3+ chữ mà AI bảo không phải cụm cố định → tự chuyển sang dịch)
+async function lookup(text, ctx, mode) {
+  const raw = clean(text); if (!raw) throw E("Chưa chọn chữ nào");
+  const word = mode ? mode === "w" : isWord(raw), t = word ? raw.replace(/[.!?]+$/, "") : raw;
+  const key = (word ? "w:" + t.toLowerCase() + "|" + (ctx || "").slice(0, 200) : "t:" + t);
   if (CACHE.has(key)) return CACHE.get(key);
   await refreshCloud(false).catch(() => {});
   let r;
   if (word) {
-    const a = normAI(await ai(aiPrompt(t, ctx && ctx !== t ? ctx : ""), AISCHEMA, 1800));
+    const multi = nWords(t) >= 3;
+    const a = normAI(await ai(aiPrompt(t, ctx && ctx !== t ? ctx : "") + (multi ? PHRASE_NOTE : ""), AISCHEMA, 1800));
+    if (!mode && multi && !a.found) { const tr = await lookup(text, ctx, "t"); CACHE.set(key, tr); return tr; }   // không phải cụm cố định → dịch như câu
     if (!(ctx || "").trim()) a.context_vi = "";
-    const add = a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && a.lemma.split(" ").length <= 5 ? a.lemma : (a.found ? t : (a.suggestion || t));
-    r = { mode: "w", text: t, add, ai: a, have: await status(t, a.lemma) };
+    const add = a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && nWords(a.lemma) <= 8 ? a.lemma : (a.found ? t : (a.suggestion || t));
+    r = { mode: "w", text: t, add, ai: a, have: await status(t, a.lemma), multi: nWords(t) >= 2 };
   } else {
     const j = await ai(trPrompt(t.slice(0, 1500)), TRSCHEMA, 1500);
     const words = (Array.isArray(j.words) ? j.words : []).slice(0, 6).map(x => ({ w: String(x.w || "").trim(), pos: String(x.pos || ""), vi: String(x.vi || "").trim() })).filter(x => x.w);
     for (const x of words) x.have = await status(x.w);
-    r = { mode: "t", text: t, vi: String(j.vi || "").trim(), words };
+    r = { mode: "t", text: t, vi: String(j.vi || "").trim(), words, canPhrase: nWords(t) <= 12 };
   }
   CACHE.set(key, r); if (CACHE.size > 80) CACHE.delete(CACHE.keys().next().value);
   return r;

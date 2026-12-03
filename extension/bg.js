@@ -17,7 +17,7 @@ chrome.commands.onCommand.addListener(async cmd => {
 });
 
 const H = {
-  lookup: m => lookup(m.text, m.ctx),
+  lookup: m => lookup(m.text, m.ctx, m.mode),
   status: async m => { await refreshCloud(false).catch(() => {}); return { have: await status(m.text), info: await info() }; },
   add: m => sendInbox(m.item),
   info: () => info(),

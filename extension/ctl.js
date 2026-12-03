@@ -12,11 +12,11 @@ function GTHCtl(box, o) {
     return (ss.find(function (s) { return s.toLowerCase().indexOf(lw) >= 0; }) || "").slice(0, 300);
   }
   function draw() { box.innerHTML = S.r.mode === "w" ? GTHUI.word(S.r, S.st) : GTHUI.trans(S.r, S.st); if (o.onDraw) o.onDraw(); }
-  async function run(text, ctx) {
+  async function run(text, ctx, mode) {
     S.text = text; S.ctx = ctx || ""; S.r = null; S.st = { sent: "", busy: false, msg: "", info: null };
     box.innerHTML = GTHUI.loading(text); if (o.onDraw) o.onDraw();
     var i = await send({ type: "info" }); S.st.info = i.ok ? i.r : null;
-    var x = await send({ type: "lookup", text: text, ctx: S.ctx });
+    var x = await send({ type: "lookup", text: text, ctx: S.ctx, mode: mode || "" });
     if (S.text !== text) return;   // đã tra từ khác trong lúc chờ
     if (!x.ok) { box.innerHTML = GTHUI.error(text, x.err, S.st.info); if (o.onDraw) o.onDraw(); return; }
     S.r = x.r; draw();
@@ -29,6 +29,8 @@ function GTHCtl(box, o) {
     if (a === "close") { if (o.onClose) o.onClose(); }
     else if (a === "say") GTHUI.speak(b.getAttribute("data-t"));
     else if (a === "retry") run(S.text, S.ctx);
+    else if (a === "asT") run(S.text, S.ctx, "t");   // 🌐 Dịch cả câu
+    else if (a === "asW") run(S.text, S.ctx, "w");   // 📖 Tra như cụm từ / thành ngữ
     else if (a === "look") run(b.getAttribute("data-w"), S.r && S.r.mode === "t" ? sentenceWith(S.r.text, b.getAttribute("data-w")) : S.ctx);
     else if (a === "qadd") {   // thêm một từ trong bản dịch mà không rời bản dịch
       var w = b.getAttribute("data-w"), ctx = sentenceWith(S.r.text, w), key = w.toLowerCase(), r0 = S.r;

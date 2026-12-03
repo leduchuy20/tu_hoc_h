@@ -23,7 +23,7 @@
     return { t: t, r: r, rect: rect };
   }
   function ctxOf(r, t) {   // câu chứa từ đang chọn (làm “câu gặp” cho AI chọn đúng nghĩa)
-    if (t.split(" ").length > 5) return "";
+    if (t.split(" ").length > 8) return "";
     var el = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer;
     el = (el && el.closest && el.closest("p,li,td,th,dd,dt,blockquote,h1,h2,h3,h4,h5,h6,figcaption,caption,label,span,div")) || el; if (!el) return "";
     var txt = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim(); if (txt.length > 4000) txt = txt.slice(0, 4000);

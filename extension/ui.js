@@ -5,73 +5,98 @@ var GTHUI = (function () {
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function pos(p) { return p ? '<span class="pos" title="' + esc(POSN[p] || p) + '">' + esc(p) + "</span>" : ""; }
   function say(t) { return '<button class="say" data-act="say" data-t="' + esc(t) + '" title="Nghe">🔊</button>'; }
-  function have(h) {
-    if (!h) return '<span class="chip new">Chưa có trong sổ</span>';
-    return '<span class="chip ' + (h.st === "k" ? "ok" : "in") + '">📒 ' + (h.st === "k" ? "Đã thuộc" : h.st === "l" ? "Đang học" : "Có trong sổ · chưa học") + (h.l >= 2 ? " · 😵 quên " + h.l + " lần" : "") + "</span>";
+  function have(h) {   // trạng thái trong sổ: chữ nhỏ có chấm màu, không dùng ô nền
+    if (!h) return '<span class="st">Chưa có trong sổ</span>';
+    return '<span class="st ' + (h.st === "k" ? "ok" : "in") + '">● ' + (h.st === "k" ? "Đã thuộc" : h.st === "l" ? "Đang học" : "Có trong sổ") + (h.l >= 2 ? " · quên " + h.l + " lần" : "") + "</span>";
   }
   var CSS = [
     ":host{all:initial}",
-    ".gth{--bg:#fffdf8;--ink:#1f1d1a;--mut:#6b655c;--line:#e7e0d3;--soft:#f3eee4;--acc:#0f766e;--acc2:#c2410c;--ok:#15803d;--bad:#b91c1c;font:14.5px/1.5 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:360px;max-width:calc(100vw - 24px);max-height:min(560px,75vh);overflow:auto;box-sizing:border-box;text-align:left}",
-    "@media (prefers-color-scheme:dark){.gth{--bg:#1e1c19;--ink:#f1ece2;--mut:#a8a094;--line:#3a3630;--soft:#2a2723;--acc:#2dd4bf;--acc2:#fb923c;--ok:#4ade80;--bad:#f87171;box-shadow:0 12px 40px rgba(0,0,0,.5)}}",
+    ".gth{--bg:#fffdf8;--ink:#1f1d1a;--mut:#776f65;--line:#ebe5d9;--soft:#f5f1e8;--acc:#0f766e;--acc2:#c2410c;--ok:#15803d;--bad:#b91c1c;font:14.5px/1.55 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.16);width:340px;max-width:calc(100vw - 24px);max-height:min(560px,75vh);overflow:auto;box-sizing:border-box;text-align:left;-webkit-font-smoothing:antialiased}",
+    "@media (prefers-color-scheme:dark){.gth{--bg:#1d1b18;--ink:#efe9de;--mut:#a39b8f;--line:#35312b;--soft:#27241f;--acc:#2dd4bf;--acc2:#fb923c;--ok:#4ade80;--bad:#f87171;box-shadow:0 10px 32px rgba(0,0,0,.5)}}",
     ".gth.page{width:auto;max-width:none;max-height:none;border:0;box-shadow:none;border-radius:0}",
-    ".gth *{box-sizing:border-box}.gth .in{padding:14px 16px}",
-    ".gth .top{display:flex;align-items:flex-start;gap:8px}.gth .w{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15;word-break:break-word}",
-    ".gth .x{margin-left:auto;border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer;padding:0 2px;line-height:1}",
-    ".gth .ipa{color:var(--mut);font-size:14px}.gth .say{border:0;background:none;cursor:pointer;font-size:16px;padding:0 2px;vertical-align:middle}",
-    ".gth .pos{display:inline-block;font-size:11px;font-weight:800;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--acc2);margin-right:6px;vertical-align:1px}",
-    ".gth .chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--mut);margin-top:6px}",
-    ".gth .chip.in{color:var(--acc)}.gth .chip.ok{color:var(--ok)}",
-    ".gth .ctx{margin:10px 0 6px;padding:8px 11px;border-radius:10px;background:color-mix(in srgb,var(--acc) 12%,var(--bg));font-weight:600}",
-    ".gth .ctx small{display:block;font-weight:500;color:var(--mut);font-size:12px}",
-    ".gth .sense{margin:4px 0}.gth .sense .en{color:var(--mut);font-size:13px}",
-    ".gth .ex{margin:6px 0;font-size:14px}.gth .ex i{display:block}.gth .ex span{color:var(--mut);font-size:13px}",
-    ".gth .note{font-size:13px;color:var(--mut);margin:6px 0}",
-    ".gth .h{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 0 4px}",
-    ".gth .bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
-    ".gth button.b{font:inherit;font-weight:700;font-size:14px;border-radius:999px;padding:7px 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}",
-    ".gth button.b.p{background:var(--acc);border-color:var(--acc);color:#fff}.gth button.b:disabled{opacity:.6;cursor:default}",
+    ".gth *{box-sizing:border-box}.gth p{margin:0}.gth .in{padding:14px 18px 12px}",
+    /* đầu thẻ: từ + nghe, dòng phụ: phiên âm · trạng thái */
+    ".gth .hd{display:flex;align-items:flex-start;gap:8px}.gth .hd>div{flex:1;min-width:0}",
+    ".gth .w{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.2;word-break:break-word}",
+    ".gth .sub{color:var(--mut);font-size:13px;margin-top:2px}.gth .sub .dot{margin:0 6px;opacity:.6}",
+    ".gth .st{font-weight:600}.gth .st.in{color:var(--acc)}.gth .st.ok{color:var(--ok)}",
+    ".gth .x{border:0;background:none;color:var(--mut);font-size:17px;cursor:pointer;padding:2px 4px;line-height:1;border-radius:6px}.gth .x:hover{background:var(--soft);color:var(--ink)}",
+    ".gth .say{border:0;background:none;cursor:pointer;font-size:14px;padding:0 3px;vertical-align:2px;opacity:.75}.gth .say:hover{opacity:1}",
+    /* nghĩa chính */
+    ".gth .main{margin:12px 0 10px;padding:2px 0 2px 12px;border-left:3px solid var(--acc)}",
+    ".gth .mv{font-size:17px;font-weight:700;line-height:1.35}.gth .ml{font-size:12px;color:var(--mut);margin-top:1px}",
+    /* các nghĩa khác */
+    ".gth .ss{list-style:none;margin:0 0 4px;padding:0}.gth .ss li{display:flex;gap:8px;align-items:baseline;padding:2px 0}",
+    ".gth .pos{flex:none;min-width:22px;font-size:11px;font-weight:700;color:var(--acc2);text-transform:lowercase}",
+    /* ví dụ */
+    ".gth .ex{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.gth .ex .en{font-style:italic}.gth .ex .vi{color:var(--mut);font-size:13.5px;margin-top:1px}",
+    ".gth .nb{margin-top:8px;font-size:13px;color:var(--mut)}",
+    /* xem thêm */
+    ".gth details.more{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}",
+    ".gth details.more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mut);list-style:none}.gth details.more summary::-webkit-details-marker{display:none}",
+    ".gth details.more summary::before{content:'▸ ';}.gth details.more[open] summary::before{content:'▾ ';}.gth details.more summary:hover{color:var(--ink)}",
+    ".gth .mr{margin-top:8px;font-size:13.5px}.gth .mr b{display:block;font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:1px}",
+    ".gth .mr .en2{color:var(--mut)}",
+    /* thanh nút */
+    ".gth .bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 18px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
+    ".gth button.b{font:inherit;font-weight:600;font-size:13.5px;border-radius:10px;padding:7px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.gth button.b:hover{background:var(--soft)}",
+    ".gth button.b.p{flex:1;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;padding:9px 14px}.gth button.b.p:hover{filter:brightness(1.08)}.gth button.b:disabled{opacity:.6;cursor:default}",
     "@media (prefers-color-scheme:dark){.gth button.b.p{color:#06201d}}",
-    ".gth .msg{font-size:13px;color:var(--mut)}.gth .msg.ok{color:var(--ok);font-weight:600}.gth .msg.bad{color:var(--bad)}",
+    ".gth .msg{font-size:13px;color:var(--mut)}.gth .msg.ok{color:var(--ok);font-weight:600;flex:1}.gth .msg.bad{color:var(--bad)}.gth .hint{flex-basis:100%;font-size:12px;color:var(--mut)}",
     ".gth .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:gthsp .8s linear infinite;vertical-align:-2px;margin-right:6px}",
     "@keyframes gthsp{to{transform:rotate(360deg)}}",
-    ".gth .src{color:var(--mut);font-size:13px;max-height:66px;overflow:hidden;border-left:3px solid var(--line);padding-left:8px;margin:2px 0 8px}",
-    ".gth .tr{font-size:15.5px;font-weight:600}",
-    ".gth .wl{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}.gth .wl:last-child{border-bottom:0}",
-    ".gth .wl button.b{padding:5px 10px}.gth .wl .t{flex:1;min-width:0}.gth .wl b{cursor:pointer}.gth .wl .m{color:var(--mut);font-size:13px}",
+    /* dịch đoạn */
+    ".gth .src{color:var(--mut);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0 10px}",
+    ".gth .tr{font-size:15.5px;font-weight:600;line-height:1.5;padding-left:12px;border-left:3px solid var(--acc)}",
+    ".gth .wh{font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 2px}",
+    ".gth .wl{display:flex;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}.gth .wl:first-of-type{border-top:0}",
+    ".gth .wl .t{flex:1;min-width:0;line-height:1.35}.gth .wl .m .st{margin-left:6px}.gth .wl b{cursor:pointer}.gth .wl b:hover{color:var(--acc)}.gth .wl .m{display:block;color:var(--mut);font-size:13px}.gth .wl .m .st{font-size:12px}",
+    ".gth .wl button.b{padding:4px 9px;border-radius:8px}",
+    ".gth .sw{margin-top:10px;font-size:12.5px}.gth .sw a{color:var(--mut);text-decoration:underline;text-decoration-color:var(--line)}.gth .sw a:hover{color:var(--acc)}",
     ".gth a{color:var(--acc)}"
   ].join("\n");
 
+  function head(text, sub) { return '<div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div>'; }
   function loading(text) {
-    return '<div class="in"><div class="top"><div class="w">' + esc(text.length > 40 ? text.slice(0, 40) + "…" : text) + '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div><p class="msg"><span class="spin"></span>Đang tra…</p></div>';
+    return '<div class="in">' + head(text.length > 40 ? text.slice(0, 40) + "…" : text, '<span class="spin"></span>Đang tra…') + "</div>";
   }
   function error(text, err, info) {
     var m = err === "NOKEY" ? "Chưa có API key AI. Bấm icon 📒 của extension trên thanh công cụ → đăng nhập tài khoản ☁️ Góc tự học (key đã lưu sẽ tự lấy về), hoặc dán key DeepSeek."
       : err === "NOAUTH" ? "Chưa đăng nhập — bấm icon 📒 của extension trên thanh công cụ để đăng nhập." : err;
-    return '<div class="in"><div class="top"><div class="w">' + esc(text.slice(0, 40)) + '</div><button class="x" data-act="close">✕</button></div><p class="msg bad">❌ ' + esc(m) + '</p></div><div class="bar"><button class="b" data-act="retry">↻ Thử lại</button>' +
+    return '<div class="in">' + head(text.slice(0, 40)) + '<p class="msg bad" style="margin-top:10px">' + esc(m) + '</p></div><div class="bar"><button class="b" data-act="retry">↻ Thử lại</button>' +
       (info && !info.email ? '<button class="b" data-act="nb">📒 Mở trang Thêm từ</button>' : "") + "</div>";
   }
   function word(r, st) {   // st: { sent: "add"|"due"|"", busy, msg, info }
-    var a = r.ai || {}, s0 = (a.senses || [])[0] || {}, h = r.have, info = st.info || {};
-    var head = '<div class="top"><div><div class="w">' + esc(r.text) + " " + say(r.text) + "</div>" +
-      '<div class="ipa">' + [s0.ipa ? esc(s0.ipa) : "", a.lemma && a.lemma.toLowerCase() !== r.text.toLowerCase() ? "dạng gốc: <b>" + esc(a.lemma) + "</b>" : ""].filter(Boolean).join(" · ") + "</div>" + have(h) +
-      '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div>';
-    var body = "";
-    if (!a.found && a.suggestion) body += '<p class="msg bad">Không thấy từ này. Có phải <a href="#" data-act="look" data-w="' + esc(a.suggestion) + '">' + esc(a.suggestion) + "</a>?</p>";
-    if (a.context_vi) body += '<div class="ctx">' + esc(a.context_vi) + "<small>nghĩa trong câu bạn đang đọc</small></div>";
-    body += (a.senses || []).map(function (s) { return '<div class="sense">' + pos(s.pos) + "<b>" + esc(s.vi) + "</b>" + (s.cefr ? ' <span class="ipa">' + esc(s.cefr) + "</span>" : "") + (s.en ? '<div class="en">' + esc(s.en) + "</div>" : "") + "</div>"; }).join("");
-    if (h && h.vi) body += '<div class="note">📒 Sổ của bạn ghi: ' + esc(h.vi) + "</div>";
-    if ((a.examples || []).length) body += '<div class="h">Ví dụ</div>' + a.examples.slice(0, 2).map(function (e) { return '<div class="ex"><i>' + esc(e.en) + " " + say(e.en) + "</i><span>" + esc(e.vi) + "</span></div>"; }).join("");
-    if ((a.collocations || []).length) body += '<div class="note">Hay đi với: ' + esc(a.collocations.slice(0, 4).join(" · ")) + "</div>";
-    if (a.note) body += '<div class="note">📝 ' + esc(a.note) + "</div>";
-    if (a.mnemonic) body += '<div class="note">💡 ' + esc(a.mnemonic) + "</div>";
+    var a = r.ai || {}, ss = a.senses || [], s0 = ss[0] || {}, h = r.have, info = st.info || {};
+    var sub = [s0.ipa ? esc(s0.ipa) + " " + say(r.text) : say(r.text), a.lemma && a.lemma.toLowerCase() !== r.text.toLowerCase() ? "gốc: <b>" + esc(a.lemma) + "</b>" : "", have(h)].filter(Boolean).join('<span class="dot">·</span>');
+    var body = head(r.text, sub);
+    if (!a.found && a.suggestion) body += '<p class="msg bad" style="margin-top:10px">Không thấy từ này. Có phải <a href="#" data-act="look" data-w="' + esc(a.suggestion) + '">' + esc(a.suggestion) + "</a>?</p>";
+    // nghĩa chính: nghĩa trong câu đang đọc; không có câu thì nghĩa phổ biến nhất
+    var main = a.context_vi || s0.vi, nm = function (t) { return String(t || "").toLowerCase().replace(/^((một|sự|cái|việc|những|các|nỗi|niềm)\s+)+/, "").trim(); };
+    var rest = (a.context_vi ? ss : ss.slice(1)).filter(function (s) { return nm(s.vi) !== nm(main); });   // bỏ nghĩa trùng với nghĩa chính
+    if (main) body += '<div class="main"><div class="mv">' + esc(main) + '</div><div class="ml">' + (a.context_vi ? "nghĩa trong câu bạn đang đọc" : (s0.pos ? esc(POSN[s0.pos] || s0.pos) + " · " : "") + "nghĩa phổ biến nhất") + "</div></div>";
+    if (rest.length) body += '<ul class="ss">' + rest.map(function (s) { return '<li><span class="pos">' + esc(s.pos || "") + "</span><span>" + esc(s.vi) + "</span></li>"; }).join("") + "</ul>";
+    var ex = (a.examples || [])[0];
+    if (ex) body += '<div class="ex"><p class="en">' + esc(ex.en) + " " + say(ex.en) + '</p><p class="vi">' + esc(ex.vi) + "</p></div>";
+    if (h && h.vi) body += '<p class="nb">📒 Sổ của bạn ghi: ' + esc(h.vi) + "</p>";
+    var more = "";
+    var defs = ss.filter(function (s) { return s.en; });
+    if (defs.length) more += '<div class="mr"><b>Định nghĩa tiếng Anh</b>' + defs.map(function (s) { return '<div><span class="pos">' + esc(s.pos || "") + "</span> " + esc(s.en) + (s.cefr ? ' <span class="en2">(' + esc(s.cefr) + ")</span>" : "") + "</div>"; }).join("") + "</div>";
+    if ((a.examples || []).length > 1) more += '<div class="mr"><b>Thêm ví dụ</b>' + a.examples.slice(1, 3).map(function (e) { return "<div><i>" + esc(e.en) + "</i> " + say(e.en) + '<div class="en2">' + esc(e.vi) + "</div></div>"; }).join("") + "</div>";
+    if ((a.collocations || []).length) more += '<div class="mr"><b>Hay đi với</b>' + esc(a.collocations.slice(0, 5).join(" · ")) + "</div>";
+    if ((a.family || []).length) more += '<div class="mr"><b>Cùng họ từ</b>' + a.family.slice(0, 4).map(function (f) { return esc(f.w) + (f.pos ? " (" + esc(f.pos) + ")" : "") + (f.vi ? " — " + esc(f.vi) : ""); }).join("<br>") + "</div>";
+    if (a.note) more += '<div class="mr"><b>Lưu ý</b>' + esc(a.note) + "</div>";
+    if (a.mnemonic) more += '<div class="mr"><b>Mẹo nhớ</b>' + esc(a.mnemonic) + "</div>";
+    if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, cụm từ, mẹo nhớ</summary>' + more + "</details>";
+    if (r.multi) body += '<p class="sw"><a href="#" data-act="asT">🌐 Không phải cụm từ? Dịch cả câu</a></p>';
     var bar;
-    if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở Sổ từ vựng</button>';
-    else if (st.sent === "due") bar = '<span class="msg ok">✓ Đã đưa vào ôn hôm nay</span><button class="b" data-act="nb">Mở Sổ từ vựng</button>';
-    else if (h) bar = '<button class="b p" data-act="due"' + (st.busy ? " disabled" : "") + ">🔁 Ôn từ này hôm nay</button><button class=\"b\" data-act=\"nbw\" data-w=\"" + esc(h.k) + '">Xem trong sổ</button>';
-    else if (!info.email) bar = '<button class="b p" data-act="add">➕ Thêm “' + esc(r.add) + '” (mở trang Thêm từ)</button><span class="msg">Đăng nhập trong popup extension để thêm ngay không cần mở trang.</span>';
-    else bar = '<button class="b p" data-act="add"' + (st.busy || (!a.found && !a.senses.length) ? " disabled" : "") + ">" + (st.busy ? '<span class="spin"></span>Đang gửi…' : "➕ Thêm “" + esc(r.add) + "” vào sổ") + "</button>";
-    if (st.msg) bar += '<span class="msg bad">' + esc(st.msg) + "</span>";
-    return '<div class="in">' + head + body + '</div><div class="bar">' + bar + "</div>";
+    if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở sổ</button>';
+    else if (st.sent === "due") bar = '<span class="msg ok">✓ Đã đưa vào ôn hôm nay</span><button class="b" data-act="nb">Mở sổ</button>';
+    else if (h) bar = '<button class="b p" data-act="due"' + (st.busy ? " disabled" : "") + '>🔁 Ôn từ này hôm nay</button><button class="b" data-act="nbw" data-w="' + esc(h.k) + '">Xem trong sổ</button>';
+    else if (!info.email) bar = '<button class="b p" data-act="add">➕ Thêm “' + esc(r.add) + '” (mở trang Thêm từ)</button><span class="hint">Đăng nhập trong popup extension để thêm thẳng, không cần mở trang.</span>';
+    else bar = '<button class="b p" data-act="add"' + (st.busy || (!a.found && !ss.length) ? " disabled" : "") + ">" + (st.busy ? '<span class="spin"></span>Đang gửi…' : (r.add.length > 22 ? "➕ Thêm cụm này vào sổ" : "➕ Thêm “" + esc(r.add) + "” vào sổ")) + "</button>";
+    if (st.msg) bar += '<span class="hint" style="color:var(--bad)">' + esc(st.msg) + "</span>";
+    return '<div class="in">' + body + '</div><div class="bar">' + bar + "</div>";
   }
   function qadd(x, st) {   // nút thêm nhanh một từ trong bản dịch: tra đủ phần AI rồi gửi vào sổ
     var q = (st.q || {})[x.w.toLowerCase()];
@@ -81,8 +106,14 @@ var GTHUI = (function () {
     return '<button class="b" data-act="qadd" data-w="' + esc(x.w) + '" title="' + (st.info && st.info.email ? "Thêm vào sổ" : "Mở trang Thêm từ") + '">➕</button>' + (q && q !== "busy" ? '<span class="msg bad" title="' + esc(q) + '">!</span>' : "");
   }
   function trans(r, st) {
-    return '<div class="in"><div class="top"><div class="h" style="margin:0">🌐 Dịch đoạn</div><button class="x" data-act="close">✕</button></div><div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
-      (r.words.length ? '<div class="h">Từ đáng học</div>' + r.words.map(function (x) { return '<div class="wl"><div class="t"><b data-act="look" data-w="' + esc(x.w) + '">' + esc(x.w) + "</b> " + pos(x.pos) + '<span class="m">' + esc(x.vi) + "</span>" + (x.have ? ' <span class="m">· 📒 ' + (x.have.st === "k" ? "đã thuộc" : "có trong sổ") + "</span>" : "") + '</div><button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">🔍</button>' + qadd(x, st) + "</div>"; }).join("") : "") +
+    var ws = r.words.map(function (x) {
+      return '<div class="wl"><div class="t"><b data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">' + esc(x.w) + "</b> " + (x.pos ? '<span class="pos">' + esc(x.pos) + "</span>" : "") +
+        '<span class="m">' + esc(x.vi) + (x.have ? ' <span class="st ' + (x.have.st === "k" ? "ok" : "in") + '">● ' + (x.have.st === "k" ? "đã thuộc" : "có trong sổ") + "</span>" : "") + "</span></div>" +
+        '<button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">🔍</button>' + qadd(x, st) + "</div>";
+    }).join("");
+    return '<div class="in">' + head(r.text.split(" ").length <= 12 ? "Dịch câu" : "Dịch đoạn", "") + '<div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
+      (ws ? '<div class="wh">Từ đáng học</div>' + ws : "") +
+      (r.canPhrase ? '<p class="sw"><a href="#" data-act="asW">📖 Đây là thành ngữ / cụm từ? Tra như một mục từ</a></p>' : "") +
       '</div><div class="bar"><button class="b" data-act="say" data-t="' + esc(r.text.slice(0, 600)) + '">🔊 Nghe đoạn</button><button class="b" data-act="copy">📋 Chép bản dịch</button>' + (st.msg ? '<span class="msg ok">' + esc(st.msg) + "</span>" : "") + "</div>";
   }
   function speak(t, rate) { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = rate || .9; speechSynthesis.speak(u); } catch (e) {} }
