@@ -30,6 +30,16 @@ function GTHCtl(box, o) {
     else if (a === "say") GTHUI.speak(b.getAttribute("data-t"));
     else if (a === "retry") run(S.text, S.ctx);
     else if (a === "look") run(b.getAttribute("data-w"), S.r && S.r.mode === "t" ? sentenceWith(S.r.text, b.getAttribute("data-w")) : S.ctx);
+    else if (a === "qadd") {   // thêm một từ trong bản dịch mà không rời bản dịch
+      var w = b.getAttribute("data-w"), ctx = sentenceWith(S.r.text, w), key = w.toLowerCase(), r0 = S.r;
+      if (!(S.st.info && S.st.info.email)) { send({ type: "openNb", hash: nbHash(w, ctx) }); return; }
+      S.st.q = S.st.q || {}; S.st.q[key] = "busy"; draw();
+      var lk = await send({ type: "lookup", text: w, ctx: ctx }), res;
+      if (lk.ok && lk.r.have) res = { ok: true };   // hoá ra đã có (dạng gốc) → không thêm trùng
+      else if (lk.ok) res = await send({ type: "add", item: { act: "add", w: lk.r.add, ctx: ctx, url: o.url || "", title: o.title || "", ai: lk.r.ai } });
+      else res = lk;
+      if (S.r !== r0) return; S.st.q[key] = res.ok ? "ok" : (res.err === "NOKEY" ? "Chưa có API key" : res.err || "Lỗi"); draw();
+    }
     else if (a === "copy") { try { await navigator.clipboard.writeText(S.r.vi); S.st.msg = "✓ Đã chép"; } catch (er) { S.st.msg = "Không chép được"; } draw(); }
     else if (a === "nb") send({ type: "openNb", hash: "#/mine" });
     else if (a === "nbw") send({ type: "openNb", hash: "#/w/" + encodeURIComponent(b.getAttribute("data-w")) });

@@ -37,7 +37,7 @@ var GTHUI = (function () {
     ".gth .src{color:var(--mut);font-size:13px;max-height:66px;overflow:hidden;border-left:3px solid var(--line);padding-left:8px;margin:2px 0 8px}",
     ".gth .tr{font-size:15.5px;font-weight:600}",
     ".gth .wl{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}.gth .wl:last-child{border-bottom:0}",
-    ".gth .wl .t{flex:1;min-width:0}.gth .wl b{cursor:pointer}.gth .wl .m{color:var(--mut);font-size:13px}",
+    ".gth .wl button.b{padding:5px 10px}.gth .wl .t{flex:1;min-width:0}.gth .wl b{cursor:pointer}.gth .wl .m{color:var(--mut);font-size:13px}",
     ".gth a{color:var(--acc)}"
   ].join("\n");
 
@@ -73,9 +73,16 @@ var GTHUI = (function () {
     if (st.msg) bar += '<span class="msg bad">' + esc(st.msg) + "</span>";
     return '<div class="in">' + head + body + '</div><div class="bar">' + bar + "</div>";
   }
+  function qadd(x, st) {   // nút thêm nhanh một từ trong bản dịch: tra đủ phần AI rồi gửi vào sổ
+    var q = (st.q || {})[x.w.toLowerCase()];
+    if (x.have && !q) return "";   // dòng đã ghi “📒 có trong sổ”
+    if (q === "ok") return '<span class="msg ok" title="Đã gửi vào sổ">✓</span>';
+    if (q === "busy") return '<button class="b" disabled><span class="spin" style="margin:0"></span></button>';
+    return '<button class="b" data-act="qadd" data-w="' + esc(x.w) + '" title="' + (st.info && st.info.email ? "Thêm vào sổ" : "Mở trang Thêm từ") + '">➕</button>' + (q && q !== "busy" ? '<span class="msg bad" title="' + esc(q) + '">!</span>' : "");
+  }
   function trans(r, st) {
     return '<div class="in"><div class="top"><div class="h" style="margin:0">🌐 Dịch đoạn</div><button class="x" data-act="close">✕</button></div><div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
-      (r.words.length ? '<div class="h">Từ đáng học</div>' + r.words.map(function (x) { return '<div class="wl"><div class="t"><b data-act="look" data-w="' + esc(x.w) + '">' + esc(x.w) + "</b> " + pos(x.pos) + '<span class="m">' + esc(x.vi) + "</span>" + (x.have ? ' <span class="m">· 📒 ' + (x.have.st === "k" ? "đã thuộc" : "có trong sổ") + "</span>" : "") + '</div><button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra từ này">🔍</button></div>'; }).join("") : "") +
+      (r.words.length ? '<div class="h">Từ đáng học</div>' + r.words.map(function (x) { return '<div class="wl"><div class="t"><b data-act="look" data-w="' + esc(x.w) + '">' + esc(x.w) + "</b> " + pos(x.pos) + '<span class="m">' + esc(x.vi) + "</span>" + (x.have ? ' <span class="m">· 📒 ' + (x.have.st === "k" ? "đã thuộc" : "có trong sổ") + "</span>" : "") + '</div><button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">🔍</button>' + qadd(x, st) + "</div>"; }).join("") : "") +
       '</div><div class="bar"><button class="b" data-act="say" data-t="' + esc(r.text.slice(0, 600)) + '">🔊 Nghe đoạn</button><button class="b" data-act="copy">📋 Chép bản dịch</button>' + (st.msg ? '<span class="msg ok">' + esc(st.msg) + "</span>" : "") + "</div>";
   }
   function speak(t, rate) { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = rate || .9; speechSynthesis.speak(u); } catch (e) {} }

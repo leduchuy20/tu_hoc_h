@@ -16,12 +16,13 @@ WORD = {"word": "serendipity", "lemma": "serendipity", "found": True, "suggestio
   "context_vi": "một sự tình cờ may mắn", "examples": [{"en": "Meeting her was pure serendipity.", "vi": "Gặp cô ấy hoàn toàn là tình cờ may mắn."}], "collocations": ["pure serendipity"], "family": [{"w": "serendipitous", "pos": "adj", "vi": "tình cờ may mắn"}],
   "parts": [], "synonyms": ["chance"], "antonyms": [], "confusables": [], "note": "Danh từ không đếm được.", "mnemonic": "Serendip = tên cũ của Sri Lanka", "emoji": "🍀", "image_query": "lucky find", "picturable": False}
 STREAM = dict(WORD, word="stream", lemma="stream", senses=[{"pos": "n", "ipa": "/striːm/", "vi": "dòng suối", "en": "a small river", "cefr": "B1"}], context_vi="dòng suối")
-TR = {"vi": "Uỷ ban hoãn quyết định vì vài thành viên vắng mặt. Họ sẽ họp lại vào tuần sau.", "words": [{"w": "postpone", "pos": "v", "vi": "hoãn lại"}, {"w": "committee", "pos": "n", "vi": "uỷ ban"}, {"w": "stream", "pos": "n", "vi": "dòng"}]}
+TR = {"vi": "Uỷ ban hoãn quyết định vì vài thành viên vắng mặt. Họ sẽ họp lại vào tuần sau.", "words": [{"w": "postpone", "pos": "v", "vi": "hoãn lại"}, {"w": "committee", "pos": "n", "vi": "uỷ ban"}, {"w": "stream", "pos": "n", "vi": "dòng"}, {"w": "quorum", "pos": "n", "vi": "số đại biểu tối thiểu"}]}
 prompts = []
 def ds(route):
     if route.request.method == "OPTIONS": return route.fulfill(status=204, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"})
     b = json.loads(route.request.post_data); p = b["messages"][-1]["content"]; prompts.append(p)
-    res = TR if p.startswith("Dịch đoạn") else STREAM if '"stream"' in p else WORD
+    m = re.search(r'tiếng Anh: "([^"]+)"', p); w = m.group(1) if m else ""
+    res = TR if p.startswith("Dịch đoạn") else STREAM if w == "stream" else WORD if w in ("serendipity", "") else dict(WORD, word=w, lemma=w, context_vi="", senses=[{"pos": "n", "ipa": "", "vi": "nghĩa của " + w, "en": "", "cefr": ""}])
     route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"choices": [{"message": {"content": json.dumps(res, ensure_ascii=False)}}], "usage": {"prompt_tokens": 500, "completion_tokens": 300}}))
 fb = FB()
 fb.users["me@test.vn"] = ("matkhau1", "uid1")
@@ -87,6 +88,11 @@ with sync_playwright() as p:
     select("#p3"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
     t = pg.inner_text("gth-tra .gth")
     ok("dịch đoạn" in t.lower() and "Uỷ ban hoãn" in t and "postpone" in t and "có trong sổ" in t, "đoạn dài → bản dịch + từ đáng học (đánh dấu từ đã có)")
+    ok(pg.locator("gth-tra .wl [data-act=qadd][data-w=quorum]").count() == 1 and pg.locator("gth-tra .wl [data-act=qadd][data-w=stream]").count() == 0, "bản dịch: từ chưa có trong sổ có nút ➕, từ đã có thì không")
+    n_in = len(inbox()); pg.click("gth-tra .wl [data-act=qadd][data-w=quorum]"); pg.wait_for_timeout(1200)
+    q = [v for v in inbox().values() if v["w"] == "quorum"]
+    ok(len(inbox()) == n_in + 1 and q and json.loads(q[0]["ai"])["senses"][0]["vi"] == "nghĩa của quorum" and pg.locator("gth-tra .wl .msg.ok").count() == 1 and "Uỷ ban hoãn" in pg.inner_text("gth-tra .gth"),
+       "➕ trong bản dịch: tra đủ phần AI rồi gửi vào sổ, vẫn ở lại bản dịch")
     pg.click("gth-tra .wl b[data-w=postpone]"); pg.wait_for_timeout(800)
     ok(any('"postpone"' in x and "The committee postponed the decision" in x for x in prompts), "bấm từ trong bản dịch → tra từ đó với câu chứa nó")
     pg.keyboard.press("Escape")
@@ -95,6 +101,15 @@ with sync_playwright() as p:
     pg.evaluate("() => document.querySelector('gth-tra').shadowRoot.querySelector('.fab').click()"); pg.wait_for_timeout(500)
     ok(pg.locator("gth-tra .gth").count() == 0 and len(prompts) == n0, "JavaScript của trang bấm giả nút 📒 → không có tác dụng")
     pg.keyboard.press("Escape")
+    # chữ sát cuối màn hình → khung không bị che, nút Thêm luôn thấy
+    for where in ("bottom", "top"):
+        pg.set_viewport_size({"width": 1200, "height": 620})
+        pg.evaluate("w => { const el = document.querySelector('#p1'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - (w === 'bottom' ? innerHeight - 40 : 10)); }", where); pg.wait_for_timeout(150)
+        select("#p1", "serendipity"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+        bb = pg.locator("gth-tra .gth").bounding_box(); ab = pg.locator("gth-tra [data-act=add]").bounding_box()
+        ok(bb and bb["y"] >= 0 and bb["y"] + bb["height"] <= 620 and ab and ab["y"] + ab["height"] <= 620, "chữ ở %s màn hình: khung nằm trọn trong màn hình, thấy nút ➕ Thêm" % ("cuối" if where == "bottom" else "đầu"))
+        pg.keyboard.press("Escape")
+    pg.set_viewport_size({"width": 1200, "height": 900}); pg.evaluate("window.scrollTo(0, 0)")
     # ô nhập: không hiện nút
     pg.evaluate("() => { const i = document.querySelector('#inp'); i.focus(); i.setSelectionRange(0, 11); i.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); }"); pg.wait_for_timeout(150)
     ok(pg.locator("gth-tra .fab").count() == 0, "không hiện nút khi bôi đen trong ô nhập")

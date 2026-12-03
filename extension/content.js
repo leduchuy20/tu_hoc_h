@@ -50,11 +50,16 @@
     var t = s ? s.t : text; if (!t) return;
     box = document.createElement("div"); box.className = "pop";
     var inner = document.createElement("div"); inner.className = "gth"; box.appendChild(inner);
-    var W = Math.min(360, window.innerWidth - 24), rect = s ? s.rect : { left: window.innerWidth - W - 16, right: window.innerWidth - 16, top: 16, bottom: 16 };
+    var W = Math.min(360, window.innerWidth - 24), live = s && s.r.getBoundingClientRect();   // đo lại lúc mở (trang có thể đã cuộn từ lúc bôi đen)
+    var rect = s ? (live && (live.width || live.height) ? live : s.rect) : { left: window.innerWidth - W - 16, right: window.innerWidth - 16, top: 16, bottom: 16 };
     var left = Math.max(12, Math.min(rect.left, window.innerWidth - W - 12)) + window.scrollX;
     box.style.left = left + "px";
-    if (window.innerHeight - rect.bottom > 320 || rect.top < 320) box.style.top = (rect.bottom + 8 + window.scrollY) + "px";
-    else { box.style.top = (rect.top - 8 + window.scrollY) + "px"; box.style.transform = "translateY(-100%)"; }
+    // đặt dưới hay trên chữ: bên nào còn nhiều chỗ hơn; khung cao không quá phần màn hình còn lại → nút ➕ Thêm (thanh dưới, sticky) luôn thấy
+    var below = window.innerHeight - rect.bottom - 16, above = rect.top - 16, H;
+    if (below >= 380 || below >= above) { H = below; box.style.top = (rect.bottom + 8 + window.scrollY) + "px"; }
+    else { H = above; box.style.top = (rect.top - 8 + window.scrollY) + "px"; box.style.transform = "translateY(-100%)"; }
+    inner.style.maxHeight = Math.max(200, Math.min(560, H)) + "px";
+    if (H < 200) { box.style.transform = ""; box.style.top = (window.scrollY + 12) + "px"; inner.style.maxHeight = Math.min(560, window.innerHeight - 24) + "px"; }   // chữ quá sát mép: hiện khung ở đầu màn hình
     root.appendChild(box);
     ctl = GTHCtl(inner, { url: location.href, title: document.title, onClose: close });
     ctl.run(t, s ? ctxOf(s.r, s.t) : "");
