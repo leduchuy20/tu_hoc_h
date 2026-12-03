@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Tra từ · Góc tự học</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f1e7;--paper:#fffdf8;--ink:#1f1d1a;--mut:#6b655c;--line:#e7e0d3;--acc:#0f766e;--bad:#b91c1c;--ok:#15803d;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#15130f;--paper:#1e1c19;--ink:#f1ece2;--mut:#a8a094;--line:#3a3630;--acc:#2dd4bf;--bad:#f87171;--ok:#4ade80}}
+*{box-sizing:border-box}body{margin:0;width:380px;min-height:200px;font:14px/1.5 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+body.win{width:auto}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px 6px}header b{font-size:16px}header a{margin-left:auto;font-size:13px;color:var(--acc)}
+.q{display:flex;gap:6px;padding:6px 14px 10px}.q input{flex:1;min-width:0;font:inherit;font-size:15px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:inherit}
+button{font:inherit;font-weight:700;border-radius:999px;padding:7px 13px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){button.p{color:#06201d}}
+#res{margin:0 14px 10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper)}#res:empty{display:none}
+section{margin:0 14px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+section h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+label{display:block;margin:6px 0}input[type=email],input[type=password],input[type=url],input[type=text].k,select{width:100%;font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;margin-top:3px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.mut{color:var(--mut);font-size:12.5px}.bad{color:var(--bad)}.ok{color:var(--ok)}
+details summary{cursor:pointer;font-weight:700}kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 4px}
+</style></head>
+<body>
+<header><b>📒 Tra từ · Góc tự học</b><a href="#" id="nb">Mở Sổ từ vựng ↗</a></header>
+<div class="q"><input id="q" type="search" placeholder="Gõ / dán từ hoặc câu tiếng Anh…" autofocus><button class="p" id="go">Tra</button></div>
+<div id="res"></div>
+<section id="acc"></section>
+<section><details id="setd"><summary>⚙️ Cài đặt</summary>
+  <label><input type="checkbox" id="oBtn"> Hiện nút 📒 khi bôi đen chữ trên trang</label>
+  <label><input type="checkbox" id="oDbl"> Nhấp đúp vào một từ là tra ngay</label>
+  <label>Địa chỉ Sổ từ vựng <input type="url" id="oPages"></label>
+  <p class="mut" style="margin:4px 0 0">Cách khác: bôi đen → chuột phải → “📒 Tra …”, hoặc phím <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> (đổi ở chrome://extensions/shortcuts).</p>
+  <details style="margin-top:10px"><summary>🔑 API key nhập tay (khi không đăng nhập)</summary>
+    <label>Nhà cung cấp <select id="kp"><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select></label>
+    <label>API key <input type="text" class="k" id="kk" placeholder="sk-… hoặc AIza…" autocomplete="off"></label>
+    <div class="row"><button id="ksave">Lưu key</button><button id="kdel">Bỏ key nhập tay</button></div>
+    <p class="mut">Key chỉ lưu trong Chrome trên máy này. Đã đăng nhập thì extension tự dùng key bạn lưu ở Sổ từ vựng.</p>
+  </details>
+</details></section>
+<script src="ui.js"></script><script src="ctl.js"></script><script src="popup.js"></script>
+</body></html>

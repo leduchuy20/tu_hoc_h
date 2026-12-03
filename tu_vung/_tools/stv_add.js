@@ -575,7 +575,7 @@ function libLabel() {
 function libCard(w) {
   const s = st(w), r = SRS[w.k], m = w.x, pos = (w.s.find(x => x[0]) || [""])[0].split("/")[0], ipa = (w.s.find(x => x[1]) || [])[1];
   const ph = m && m.img ? `<img data-ik="${esc(w.k)}" alt="" loading="lazy">` : m && m.emoji ? `<span class="em">${esc(m.emoji)}</span>` : `<span class="lt">${esc((w.w[0] || "?").toUpperCase())}</span>`;
-  const [c, t] = !r ? ["new", "Chưa học"] : isDue(w) ? ["due", "🔁 Đến hạn ôn"] : [s === "k" ? "ok" : "lrn", (s === "k" ? "✓ Thuộc · " : "") + "ôn sau " + ivLabel(r.d - today()) + " (" + dayDate(r.d) + ")"];
+  const [c, t] = !r ? ["new", "Chưa học"] : isDue(w) ? ["due", "🔁 Đến hạn ôn"] : r.t ? ["lrn", "⏱ ôn " + inDays(r.d, r.t)] : [s === "k" ? "ok" : "lrn", (s === "k" ? "✓ Thuộc · " : "") + "ôn sau " + ivLabel(r.d - today()) + " (" + dayDate(r.d) + ")"];
   return `<a class="wc" href="#/w/${encodeURIComponent(w.k)}"><div class="ph pc-${esc(pos || "x")}${m && m.img ? "" : " noimg"}">${ph}</div>
     <div class="bd"><div class="hw">${esc(w.w)} ${sayBtn(w.w)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}
     <div class="mn">${w.s.slice(0, 2).map(x => `<div>${posTag(x[0])}${esc(x[2])}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
@@ -596,7 +596,7 @@ function viewMine(q) {
     <select id="lsort"><option value="new" ${LIB.sort === "new" ? "selected" : ""}>↓ Mới ghi trước</option><option value="old" ${LIB.sort === "old" ? "selected" : ""}>↑ Cũ trước</option><option value="az" ${LIB.sort === "az" ? "selected" : ""}>A → Z</option><option value="due" ${LIB.sort === "due" ? "selected" : ""}>Sắp đến hạn ôn</option><option value="hard" ${LIB.sort === "hard" ? "selected" : ""}>Hay quên nhất</option></select>
     <div class="vt"><button class="${LIB.view === "grid" ? "on" : ""}" data-lview="grid" title="Dạng thẻ">▦</button><button class="${LIB.view === "list" ? "on" : ""}" data-lview="list" title="Dạng danh sách">☰</button></div>
   </div>
-  <div class="lbar"><span id="lcount"></span><span class="row" style="gap:6px"><a class="btn sm acc" id="llearn" href="#/srs/list">▶ Học & ôn các từ này</a><a class="btn sm ghost" id="lquiz" href="#/quiz/list">📝 Quiz</a><a class="btn sm ghost" id="lenr" href="#/enrich/list">🤖 Bổ sung AI</a><button class="btn sm ghost" data-lreset ${JSON.stringify(Object.assign({}, LIB, { n: 60, view: 0 })) === JSON.stringify(Object.assign({}, LIBDEF, { view: 0 })) ? "hidden" : ""}>✕ Bỏ lọc</button></span></div>
+  <div class="lbar"><span id="lcount"></span><span class="row" style="gap:6px"><a class="btn sm acc" id="llearn" href="#/srs/list">▶ Học & ôn các từ này</a><a class="btn sm ghost" id="lquiz" href="#/quiz/list">📝 Quiz</a><a class="btn sm ghost" href="#/luyen/lib">🎯 Luyện gõ</a><a class="btn sm ghost" id="lenr" href="#/enrich/list">🤖 Bổ sung AI</a><button class="btn sm ghost" data-lreset ${JSON.stringify(Object.assign({}, LIB, { n: 60, view: 0 })) === JSON.stringify(Object.assign({}, LIBDEF, { view: 0 })) ? "hidden" : ""}>✕ Bỏ lọc</button></span></div>
   <div id="llist"></div><button class="btn ghost more" id="lmore">Xem thêm</button>
   <details class="card lbk"><summary>💾 Sao lưu riêng từ đã thêm, ảnh và phần AI</summary><p class="muted" style="font-size:13.5px">Tiến độ và từ đã thêm tự lưu lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng. Nút dưới tạo file sao lưu thủ công (gồm cả ảnh và phần AI lưu trong trình duyệt).</p>
     <div class="row"><button class="btn ghost sm" data-aa="mexp">⬇ Xuất file</button><label class="btn ghost sm" style="cursor:pointer">⬆ Nhập file<input type="file" id="mimp" accept=".json,application/json" hidden></label></div></details></div>`;
@@ -931,6 +931,48 @@ async function cloudIDB(C, mode) {
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudIDB);
 
+/* ================= 📥 HỘP THƯ ĐẾN từ extension Chrome “Góc tự học — Tra từ” (thư mục extension/) =================
+   Extension ghi users/{uid}/inbox/{id} = { w, act: "add" | "due", ctx (câu gặp), url, title, t, ai (JSON kết quả aiPrompt + normAI) }.
+   Trang nhận khi mở / đồng bộ đủ / quay lại tab: “add” → thêm vào stv:mine như từ thêm tay (đủ phần AI), “due” → đưa từ vào ôn hôm nay; rồi xoá doc. */
+let INBOX_AT = 0;
+async function cloudInbox(C, mode) {
+  if (!C.auth() || !C.cfg()) return;
+  if (mode !== "full" && Date.now() - INBOX_AT < (mode === "vis" ? 3000 : 60000)) return;
+  INBOX_AT = Date.now();
+  let j; try { j = await C.fs("projects/" + C.cfg().projectId + "/databases/(default)/documents/users/" + C.auth().uid + "/inbox?pageSize=200"); } catch (e) { if (e.status === 404) return; throw e; }
+  const ds = (j && j.documents) || []; if (!ds.length) return;
+  const g = (f, k) => f && f[k] ? (f[k].stringValue !== undefined ? f[k].stringValue : f[k].integerValue !== undefined ? f[k].integerValue : "") : "";
+  const its = ds.map(d => ({ w: String(g(d.fields, "w")).trim(), act: g(d.fields, "act") || "add", ctx: g(d.fields, "ctx"), url: g(d.fields, "url"), t: +g(d.fields, "t") || Date.now(), ai: g(d.fields, "ai") })).filter(x => x.w).sort((a, b) => a.t - b.t);
+  if (AUTO_READY) await AUTO_READY;
+  const r = inboxApply(its);
+  await C.commit(ds.map(d => ({ delete: d.name })));
+  if (r.add || r.due) {
+    toast("📥 Nhận từ extension: " + [r.add ? r.add + " từ mới" : "", r.due ? r.due + " từ đưa vào ôn hôm nay" : ""].filter(Boolean).join(" · ") + (r.need ? " (" + r.need + " từ chưa có nghĩa → ➕ Thêm từ)" : ""));
+    const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "add"].includes(a)) route();
+  }
+}
+function inboxApply(its) {
+  MINE = get("mine", {}); SRS = get("srs", SRS); syncMine();   // đọc lại bản mới nhất (vừa đồng bộ xong có thể đã kéo dữ liệu máy khác về)
+  let add = 0, due = 0; const need = [];
+  for (const it of its) {
+    const k = it.w.toLowerCase();
+    if (it.act === "due" || (KEY[k] && !KEY[k].mine)) { if (KEY[k]) { dueToday(KEY[k]); due++; } continue; }
+    if (MINE[k]) { if (!MINE[k].ctx && it.ctx) { MINE[k].ctx = it.ctx; MINE[k].ref = MINE[k].ref || it.url; } continue; }
+    let a = null; try { a = it.ai ? normAI(JSON.parse(it.ai)) : null; } catch (e) {}
+    if (a && !(it.ctx || "").trim()) a.context_vi = "";
+    const s = a ? a.senses.map(x => [x.pos, x.ipa, x.vi]) : [];
+    MINE[k] = { w: it.w, at: it.t, s, ai: a, dict: null, img: null, emoji: (a && a.emoji) || "", ctx: it.ctx || "", ref: it.url || "", tags: [], ok: false, lemma: (a && a.lemma) || "",
+      t: rootsFor(it.w, a && a.lemma, a && a.parts), src: "ext" };
+    if (!s.length) need.push({ w: it.w, ctx: it.ctx || "" });
+    add++;
+  }
+  saveMine(); syncMine(); saveSRS();
+  if (need.length) { const q = getQ(); need.forEach(x => { if (!q.some(y => y.w.toLowerCase() === x.w.toLowerCase())) q.push(x); }); setQ(q); }
+  return { add, due, need: need.length };
+}
+(window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudInbox);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && window.GTHCloud && GTHCloud.auth()) cloudInbox(GTHCloud, "vis").catch(() => {}); });
+
 /* ================= XEM NHANH (không rời lượt ôn) ================= */
 function peek(html) {
   closePeek();
@@ -960,12 +1002,12 @@ document.addEventListener("click", e => {
 /* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */
 function viewLich() {
   const t = today(), ws = WORDS.filter(w => SRS[w.k]).sort((a, b) => SRS[a.k].d - SRS[b.k].d || a.k.localeCompare(b.k));
-  const due = ws.filter(w => SRS[w.k].d <= t).length, known = ws.filter(w => st(w) === "k").length;
+  const due = ws.filter(isDue).length, known = ws.filter(w => st(w) === "k").length;
   const G = [["⏰ Quá hạn", w => SRS[w.k].d < t], ["🔁 Hôm nay", w => SRS[w.k].d === t], ["Ngày mai", w => SRS[w.k].d === t + 1], ["2 – 7 ngày tới", w => SRS[w.k].d > t + 1 && SRS[w.k].d <= t + 7], ["8 – 30 ngày tới", w => SRS[w.k].d > t + 7 && SRS[w.k].d <= t + 30], ["Hơn 30 ngày nữa", w => SRS[w.k].d > t + 30]];
   const fc = Array.from({ length: 14 }, (_, i) => ws.filter(w => i === 0 ? SRS[w.k].d <= t : SRS[w.k].d === t + i).length), mx = Math.max(1, ...fc);
-  const row = w => { const r = SRS[w.k]; return `<a class="lrow" href="#/w/${encodeURIComponent(w.k)}"><span class="lw">${esc(w.w)}</span><span class="lm">${esc(w.s.map(s => s[2]).join("; "))}</span><span class="ld ${r.d <= t ? "due" : ""}" title="Lần ôn tới: ${dayDate(r.d)}">${inDays(r.d)} · ${dayDate(r.d)}</span><span class="li" title="Khoảng cách hiện tại giữa hai lần ôn">chu kỳ ${ivLabel(r.i)}${r.l ? ` · 😵 ${r.l}` : ""}</span></a>`; };
+  const row = w => { const r = SRS[w.k]; return `<a class="lrow" href="#/w/${encodeURIComponent(w.k)}"><span class="lw">${esc(w.w)}</span><span class="lm">${esc(w.s.map(s => s[2]).join("; "))}</span><span class="ld ${isDue(w) ? "due" : ""}" title="Lần ôn tới: ${dayDate(r.d)}">${r.t ? "⏱ " + inDays(r.d, r.t) : inDays(r.d) + " · " + dayDate(r.d)}</span><span class="li" title="Khoảng cách hiện tại giữa hai lần ôn">chu kỳ ${r.i ? ivLabel(r.i) : r.h ? r.h + " tiếng" : "mới học"}${r.l ? ` · 😵 ${r.l}` : ""}</span></a>`; };
   return `<div class="view lich"><div class="kicker">📅 Lịch ôn</div><h1 style="font-size:32px;margin-bottom:4px">Từ đã học & lần ôn tới</h1>
-  <div class="row" style="gap:22px;margin:8px 0 14px"><div><b class="big">${fmt(ws.length)}</b><div class="muted">từ đã học</div></div><div><b class="big" style="color:var(--ok)">${fmt(known)}</b><div class="muted">đã thuộc (chu kỳ ≥ 21 ngày)</div></div><div><b class="big" style="color:var(--acc2)">${fmt(due)}</b><div class="muted">cần ôn hôm nay</div></div>
+  <div class="row" style="gap:22px;margin:8px 0 14px"><div><b class="big">${fmt(ws.length)}</b><div class="muted">từ đã học</div></div><div><b class="big" style="color:var(--ok)">${fmt(known)}</b><div class="muted">đã thuộc (chu kỳ ≥ 21 ngày)</div></div><div><b class="big" style="color:var(--acc2)">${fmt(due)}</b><div class="muted">cần ôn ngay</div></div>
     <div style="margin-left:auto">${due ? `<a class="btn acc" href="#/srs">▶ Ôn ngay</a>` : ""}</div></div>
   ${ws.length ? `<div class="card fcast"><div class="kicker">Số thẻ đến hạn 14 ngày tới</div><div class="bars">${fc.map((n, i) => `<div class="bc" title="${i ? dayDate(t + i) : "Hôm nay (kể cả quá hạn)"}: ${n} thẻ"><span>${n || ""}</span><i style="height:${n / mx * 100}%"></i><small>${i === 0 ? "Nay" : i === 1 ? "Mai" : dayDate(t + i)}</small></div>`).join("")}</div></div>
   ${G.map(([lb, f], gi) => { const g = ws.filter(f); if (!g.length) return ""; return `<details class="lgrp" ${gi < 3 ? "open" : ""}><summary><b>${lb}</b> <span class="muted">${fmt(g.length)} từ</span></summary>${g.slice(0, 150).map(row).join("")}${g.length > 150 ? `<a class="btn ghost sm" style="margin:8px 0" href="#/mine" data-lichall>Xem cả ${fmt(g.length)} từ ở 📚 Từ của tôi →</a>` : ""}</details>`; }).join("")}`

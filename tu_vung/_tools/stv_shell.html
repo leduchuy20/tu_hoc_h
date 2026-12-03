@@ -262,6 +262,41 @@ body.peeking{overflow:hidden}
 @media (max-width:640px){.lrow{grid-template-columns:1fr auto;gap:2px 10px}.lrow .lm{grid-column:1/-1;order:3;white-space:normal}.lrow .li{display:none}.bars{gap:3px;height:110px}.bc small{font-size:9px}.peek-in{padding:18px 16px}}
 @media (max-width:800px){.hero{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.wi{grid-template-columns:1fr}.rate{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- Luyện (đợt 2): gõ từ · nghe → viết · điền câu · viết câu + AI · hay quên ---- */
+.dr-k{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:12px}
+.dr-in{display:flex;gap:8px;margin-top:18px;width:100%;max-width:460px}
+#dIn{flex:1;min-width:0;font:inherit;font-size:21px;font-weight:600;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:inherit;text-align:center}
+#dIn:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
+.lnk{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;margin-top:10px;font:inherit;font-size:13.5px;padding:2px}
+.lnk:hover{color:var(--acc)}
+.cz{font-size:clamp(19px,3.4vw,25px);font-weight:600;line-height:1.55;max-width:640px}
+.cz .blank{display:inline-block;border-bottom:2.5px solid var(--acc);color:var(--acc);padding:0 4px;letter-spacing:.14em;font-weight:800;margin:0 2px}
+.big-say{font-size:20px;padding:12px 24px}
+.dban{width:100%;text-align:center;margin-top:16px;animation:vin .3s}
+.dres{font-weight:800;font-size:19px;margin-bottom:4px}.dres.ok{color:var(--ok)}.dres.near{color:var(--warn)}.dres.bad{color:var(--bad)}
+.dcmp{font-size:24px}.dcmp s{color:var(--bad);opacity:.8}.dcmp b{color:var(--ok)}
+.rate.few{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.rate button.def{box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 25%,transparent)}
+.wbox{margin-top:14px;border:1px dashed var(--line);border-radius:14px;padding:10px 14px;text-align:left;width:100%}
+.wbox summary{cursor:pointer;font-weight:700;font-size:15px}
+.wbox textarea{margin-top:10px}
+.wres{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px;animation:vin .3s}
+.wres.good{background:color-mix(in srgb,var(--ok) 13%,var(--paper))}.wres.bad{background:color-mix(in srgb,var(--bad) 10%,var(--paper))}
+.wres .wv{font-weight:800;margin-bottom:6px}.wres .wl{margin:5px 0}
+.werr{margin:4px 0;font-size:14.5px}.werr s{color:var(--bad)}.werr b{color:var(--ok)}
+.wword{margin:14px 0 4px;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.wword .w{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.witem{padding:10px 0;border-bottom:1px solid var(--line)}.witem .ws{margin-top:4px}.witem .wfix{color:var(--ok);font-size:14.5px;margin-top:2px}
+.ly-tabs a.tab{border:1px solid var(--line);background:var(--paper);padding:7px 14px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none}
+.ly-tabs a.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pset label.pl{display:block;font-weight:700;margin:10px 0 0}.pset label.pl .seg{margin-top:6px;font-weight:600}
+.ph{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--soft);margin:2px}
+.lylist{margin-top:14px;display:grid;gap:10px}
+.lyrow{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.lyrow .lym{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.stt.hard{color:var(--bad)}
+@media (max-width:640px){.lyrow{flex-direction:column;align-items:flex-start}.lyrow .lym{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.dr-in{flex-direction:column}.dcmp{font-size:20px}}
 </style>
 </head>
 <body>
@@ -273,6 +308,7 @@ body.peeking{overflow:hidden}
     <a href="#/mine" data-r="mine">📚 Từ của tôi</a>
     <a href="#/srs" data-r="srs">Ôn tập<span class="badge" id="dueBadge" hidden></span></a>
     <a href="#/lich" data-r="lich">📅 Lịch ôn</a>
+    <a href="#/luyen" data-r="luyen">✍️ Luyện</a>
     <a href="#/quiz" data-r="quiz">Quiz</a>
     <a href="#/roots" data-r="roots">Gốc từ</a>
     <a href="../index.html">↩ Góc tự học</a>

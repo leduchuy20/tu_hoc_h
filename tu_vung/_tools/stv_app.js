@@ -18,7 +18,9 @@ const GT = "../goc_tu.html";
 const P = "stv:";
 const get = (k, d) => { try { const v = localStorage.getItem(P + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
 const put = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} };
-const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
+const ROLL = 4;   // giống Anki: ngày ôn mới bắt đầu lúc 4 giờ sáng (giờ máy), không phải 0 giờ
+const dayOf = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000 - ROLL * 3600000) / 86400000);   // số ngày ôn của một mốc giờ
+const today = () => dayOf(Date.now());
 let SRS = get("srs", {});
 let PREF = Object.assign({ perSes: 20, first: "old", order: "seq", dir: "en", auto: true, ipa: true }, get("prefs", {}));   // perSes: số thẻ mỗi lượt ôn (0 = tất cả); first: old | new | mix — không còn giới hạn từ mới mỗi ngày (03/12/2026)
 const savePref = () => put("prefs", PREF);
@@ -49,9 +51,12 @@ function syncMine() {
 }
 syncMine();
 const dayDate = n => { const d = new Date(n * 86400000); return d.getUTCDate() + "/" + (d.getUTCMonth() + 1); };   // số ngày (today()) → “6/12”
-function inDays(n) { const d = n - today(); return d < 0 ? "quá hạn " + (-d) + " ngày" : d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : "còn " + d + " ngày"; }
+function inDays(n, t) {
+  if (t) { const h = (t - Date.now()) / 3600000, hm = new Date(t); const at = hm.getHours() + ":" + ("0" + hm.getMinutes()).slice(-2);
+    if (h <= 0) return "đến hạn"; if (h < 1) return "còn " + Math.max(1, Math.round(h * 60)) + " phút (" + at + ")"; if (n === today()) return "còn " + Math.round(h) + " giờ (" + at + ")"; return "ngày mai " + at; }
+  const d = n - today(); return d < 0 ? "quá hạn " + (-d) + " ngày" : d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : "còn " + d + " ngày"; }
 const st = w => { const s = SRS[w.k]; return !s ? "n" : s.i >= 21 ? "k" : "l"; };
-const isDue = w => { const s = SRS[w.k]; return s && s.d <= today(); };
+const isDue = w => { const s = SRS[w.k]; return !!s && (s.t ? Date.now() >= s.t : s.d <= today()); };   // s.t = mốc giờ (ms) của bậc 6 / 12 tiếng (s.h = số giờ)
 function saveSRS() {
   put("srs", SRS);
   // tóm tắt cho trang tổng (index.html)
@@ -75,7 +80,7 @@ function rootTags(w) { return w.t.map(([m, i]) => { const it = D.items[m + "-" +
 let VOICE = null;
 function pickVoice() { if (!("speechSynthesis" in window)) return; const v = speechSynthesis.getVoices(); VOICE = v.find(x => /en-US/i.test(x.lang) && /Google|Aria|Jenny|Guy|Samantha/i.test(x.name)) || v.find(x => /en-US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speak(t, btn) { if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ phát âm"); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/somebody|someone/g, "someone").replace(/\bst\b|\bsth\b/g, "something")); u.lang = "en-US"; u.rate = .9; if (VOICE) u.voice = VOICE; speechSynthesis.speak(u); } catch (e) {} if (btn) { btn.classList.remove("talk"); void btn.offsetWidth; btn.classList.add("talk"); } }
+function speak(t, btn, rate) { if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ phát âm"); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/somebody|someone/g, "someone").replace(/\bst\b|\bsth\b/g, "something")); u.lang = "en-US"; u.rate = rate || .9; if (VOICE) u.voice = VOICE; speechSynthesis.speak(u); } catch (e) {} if (btn) { btn.classList.remove("talk"); void btn.offsetWidth; btn.classList.add("talk"); } }
 const sayBtn = w => `<button class="say" data-say="${esc(w)}" title="Nghe">🔊</button>`;
 function confetti() {
   const c = document.createElement("canvas"); c.id = "confetti"; document.body.appendChild(c); const x = c.getContext("2d"); c.width = innerWidth; c.height = innerHeight;
@@ -106,7 +111,7 @@ function viewHome() {
         <div><b class="big">${due}</b><div class="muted">thẻ đến hạn ôn</div></div>
         <div><b class="big" style="color:var(--acc2)">${fmt(unl)}</b><div class="muted">từ chưa học</div></div>
       </div>
-      <div class="row">${saved ? `<a class="btn acc" href="#/srs">↩ Tiếp tục lượt ôn (còn ${saved.q.length - saved.pos} thẻ)</a>` : `<a class="btn acc" href="#/srs">▶ Ôn một lượt (${nSes} thẻ)</a>`}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div>
+      <div class="row">${saved ? `<a class="btn acc" href="#/srs">↩ Tiếp tục lượt ôn (còn ${saved.q.length - saved.pos} thẻ)</a>` : `<a class="btn acc" href="#/srs">▶ Ôn một lượt (${nSes} thẻ)</a>`}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/luyen">✍️ Luyện</a><a class="btn ghost" href="#/quiz">Làm quiz</a>${(n => n ? `<a class="btn ghost" href="#/luyen/quen">😵 ${n} từ hay quên</a>` : "")(WORDS.filter(isLeech).length)}</div>
       <div class="stats"><div class="stat"><b>${fmt(learned)}</b><span>đã học</span></div><div class="stat"><b style="color:var(--ok)">${fmt(known)}</b><span>đã thuộc (≥ 21 ngày)</span></div><div class="stat"><b>${fmt(WORDS.length - learned)}</b><span>chưa học</span></div></div>
       <div class="bar"><i class="k" style="width:${known / WORDS.length * 100}%"></i><i class="l" style="width:${(learned - known) / WORDS.length * 100}%"></i></div>
       <div class="legend" style="margin-top:6px"><span style="--c:var(--ok)">Đã thuộc</span><span style="--c:var(--acc)">Đang học</span><span style="--c:var(--soft)">Chưa học</span></div>
@@ -116,11 +121,11 @@ function viewHome() {
       <label>Số thẻ mỗi lượt ôn <select data-pref="perSes">${[10, 15, 20, 30, 50, 100, 0].map(n => `<option value="${n}" ${n == PREF.perSes ? "selected" : ""}>${n || "Tất cả"}</option>`).join("")}</select></label>
       <label>Ưu tiên trong lượt <select data-pref="first"><option value="old" ${PREF.first === "old" ? "selected" : ""}>Ôn từ cũ trước</option><option value="new" ${PREF.first === "new" ? "selected" : ""}>Học từ mới trước</option><option value="mix" ${PREF.first === "mix" ? "selected" : ""}>Xen kẽ cũ / mới</option></select></label>
       <label>Thứ tự học từ mới <select data-pref="order"><option value="seq" ${PREF.order === "seq" ? "selected" : ""}>Theo ngày trong sổ</option><option value="rand" ${PREF.order === "rand" ? "selected" : ""}>Ngẫu nhiên</option></select></label>
-      <label>Mặt trước thẻ <select data-pref="dir"><option value="en" ${PREF.dir === "en" ? "selected" : ""}>Tiếng Anh → nghĩa</option><option value="vi" ${PREF.dir === "vi" ? "selected" : ""}>Nghĩa → tiếng Anh</option><option value="mix" ${PREF.dir === "mix" ? "selected" : ""}>Trộn hai chiều</option></select></label>
+      <label>Kiểu thẻ khi ôn <select data-pref="dir">${[["en", "Lật thẻ · tiếng Anh → nghĩa"], ["vi", "Lật thẻ · nghĩa → tiếng Anh"], ["mix", "Lật thẻ · trộn hai chiều"], ["type", "✍️ Gõ từ (nhìn nghĩa)"], ["listen", "🎧 Nghe → viết"], ["cloze", "🧩 Điền vào câu"], ["all", "🎲 Trộn mọi kiểu"]].map(([v, l]) => `<option value="${v}" ${PREF.dir === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>Tự đọc từ khi lật thẻ <input type="checkbox" data-pref="auto" ${PREF.auto ? "checked" : ""}></label>
       <label>Hiện phiên âm ở mặt trước <input type="checkbox" data-pref="ipa" ${PREF.ipa ? "checked" : ""}></label>
       <label title="Khi mở phiên ôn, AI bổ sung trước câu ví dụ, mẹo nhớ, ảnh cho các thẻ chưa có (cần API key)">🤖 Tự bổ sung AI cho thẻ khi ôn <input type="checkbox" data-pref="autoAI" ${PREF.autoAI !== false ? "checked" : ""}></label>
-      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nào bạn nhớ tốt sẽ được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên sẽ quay lại sớm. Không giới hạn số từ mới: mỗi lượt lấy đủ số thẻ ở trên, học xong bấm “Ôn tiếp” để sang lượt sau.</p>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nào bạn nhớ tốt sẽ được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên sẽ quay lại sớm. Không giới hạn số từ mới: mỗi lượt lấy đủ số thẻ ở trên, học xong bấm “Ôn tiếp” để sang lượt sau. Kiểu gõ / nghe / điền câu chỉ dùng cho từ đã học; từ mới vẫn lật thẻ lần đầu.</p>
     </div>
   </section>
   <h2>Theo tháng · theo ngày</h2>
@@ -155,13 +160,14 @@ function viewWord(k) {
   const pz = w.bd ? `<div class="kicker" style="margin-top:14px">Tách theo khoá Gốc từ</div><div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .12}s">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
   return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
   <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
-    <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s ? ` · ôn lại ${s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày"}` : ""}</span></div>
+    <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
     <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}</div>`).join("")}</div>
     ${xInfo(w)}
     ${pz}
     ${w.t.length ? `<div class="kicker" style="margin-top:14px">Gốc từ liên quan</div><div class="chips" style="margin:6px 0">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
       ${same.size ? `<div class="muted" style="font-size:14px;margin:8px 0 4px">Cùng gốc trong sổ của bạn:</div><div class="chips">${[...same].slice(0, 40).map(x => `<a class="chip" href="#/w/${encodeURIComponent(x.k)}">${esc(x.w)}</a>`).join("")}</div>` : ""}` : ""}
-    <div class="row" style="margin-top:18px">${!s || s.d > today() ? `<button class="btn acc sm" data-act="learnNow" data-k="${esc(w.k)}">➕ Đưa vào ôn hôm nay</button>` : ""}${s ? `<button class="btn ghost sm" data-act="reset" data-k="${esc(w.k)}">↺ Đặt lại thành chưa học</button>` : ""}${wordActs(w)}</div>
+    ${wrPast(w)}
+    <div class="row" style="margin-top:18px"><a class="btn ghost sm" href="#/luyen/viet/${encodeURIComponent(w.k)}">✍️ Viết câu</a>${!s || s.d > today() ? `<button class="btn acc sm" data-act="learnNow" data-k="${esc(w.k)}">➕ Đưa vào ôn hôm nay</button>` : ""}${s ? `<button class="btn ghost sm" data-act="reset" data-k="${esc(w.k)}">↺ Đặt lại thành chưa học</button>` : ""}${wordActs(w)}</div>
   </div></div>`;
 }
 
@@ -208,15 +214,18 @@ function viewRoots() {
 
 /* ================= SRS ================= */
 let SES = null;
-function ivLabel(d) { return d <= 0 ? "< 10 phút" : d === 1 ? "1 ngày" : d < 30 ? d + " ngày" : d < 365 ? Math.round(d / 30) + " tháng" : (d / 365).toFixed(1) + " năm"; }
+function ivLabel(d) { return d <= 0 ? "lượt sau" : d === 1 ? "1 ngày" : d < 30 ? d + " ngày" : d < 365 ? Math.round(d / 30) + " tháng" : (d / 365).toFixed(1) + " năm"; }
 function next(s, q) {
   s = s ? { ...s } : { r: 0, i: 0, e: 2.5, l: 0 };
-  if (q === 1) { s.l = (s.l || 0) + (s.r > 0 ? 1 : 0); s.r = 0; s.i = 0; s.e = Math.max(1.3, s.e - .2); }
-  else if (s.r === 0) { s.i = q === 4 ? 4 : 1; s.r = 1; if (q === 2) s.e = Math.max(1.3, s.e - .15); }
+  if (q === 1) { s.l = (s.l || 0) + (s.r > 0 ? 1 : 0); s.r = 0; s.i = 0; s.e = Math.max(1.3, s.e - .2); delete s.h; }
+  else if (s.r === 0 && !s.h && q < 4) {   // bậc giờ của từ mới / vừa quên: Khó → 6 tiếng, Nhớ → 12 tiếng, rồi mới tới 1 ngày
+    s.h = q === 2 ? 6 : 12; s.i = 0; s.t = Date.now() + s.h * 3600000; s.d = dayOf(s.t); if (q === 2) s.e = Math.max(1.3, s.e - .15); return s; }
+  else if (s.r === 0) { delete s.h; s.i = q === 4 ? 4 : 1; s.r = 1; if (q === 2) s.e = Math.max(1.3, s.e - .15); }
   else if (s.r === 1) { s.i = q === 2 ? 2 : q === 3 ? 3 : 6; s.r = 2; s.e = Math.max(1.3, s.e + (q === 2 ? -.15 : q === 4 ? .15 : 0)); }
   else { const base = s.i; s.i = q === 2 ? Math.max(base + 1, Math.round(base * 1.2)) : q === 3 ? Math.max(base + 1, Math.round(base * s.e)) : Math.max(base + 2, Math.round(base * s.e * 1.3)); s.r++; s.e = Math.max(1.3, s.e + (q === 2 ? -.15 : q === 4 ? .15 : 0)); }
-  s.d = today() + s.i; return s;
+  s.d = today() + s.i; delete s.t; return s;
 }
+const ivNext = n => n.h ? n.h + " tiếng" : ivLabel(n.i);
 function buildSession(scope, id) {
   let pool = WORDS; let title = "Ôn tập hôm nay";
   if (scope === "day") { pool = DAYW[+id] || []; title = "Ngày " + dayLabel(+id); }
@@ -252,7 +261,7 @@ function viewSRS(scope = "all", id) {
   return `<div class="view srs"><div class="kicker">🔁 Ôn tập ngắt quãng · <a href="#/lich" style="text-decoration:none">📅 Lịch ôn</a></div><h1 style="font-size:30px">${esc(SES.title)}</h1>
     ${SES.resumed && SES.pos ? `<div class="note" style="font-size:14px;margin-bottom:8px">↩ Đang ôn tiếp lượt dở (đã ôn ${SES.pos} thẻ). <a href="#" data-act="sesnew">Bắt đầu lượt mới</a></div>` : ""}
     <div class="muted" id="sinfo" style="font-size:14px"></div><div class="muted" id="jit" style="font-size:12.5px"></div><div class="qbar"><i id="sbar"></i></div><div id="sbox"></div>
-    <p class="muted" style="font-size:13px;text-align:center;margin-top:16px"><kbd>Space</kbd> lật thẻ · <kbd>1</kbd> Quên <kbd>2</kbd> Khó <kbd>3</kbd> Nhớ <kbd>4</kbd> Dễ · <kbd>S</kbd> nghe</p></div>`;
+    <p class="muted" style="font-size:13px;text-align:center;margin-top:16px"><kbd>Space</kbd> lật thẻ · <kbd>Enter</kbd> kiểm tra (thẻ gõ) · <kbd>1</kbd> Quên <kbd>2</kbd> Khó <kbd>3</kbd> Nhớ <kbd>4</kbd> Dễ · <kbd>S</kbd> nghe</p></div>`;
 }
 function drawCard() {
   const box = $("#sbox"); if (!box || !SES) return;
@@ -261,37 +270,50 @@ function drawCard() {
   $("#sbar").style.width = (SES.total ? Math.min(100, SES.pos / (SES.pos + left) * 100) : 100) + "%";
   if (left <= 0) {
     clearSes();
-    const tot = SES.stat[1] + SES.stat[2] + SES.stat[3] + SES.stat[4], nx = buildSession(SES.scope, SES.id);
+    const tot = [1, 2, 3, 4].reduce((a, k) => a + (SES.stat[k] || 0), 0), nx = buildSession(SES.scope, SES.id);
     const more = nx.q.length ? `<a class="btn acc" href="#" data-act="sesnew">▶ Ôn tiếp lượt nữa (${nx.q.length}${nx.more ? " / còn " + fmt(nx.q.length + nx.more) : ""} thẻ)</a>` : "";
-    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong lượt ôn!</h2><p class="muted">${tot} lượt · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p><div class="row" style="justify-content:center">${more}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`
+    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong lượt ôn!</h2><p class="muted">${tot} thẻ · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p>${SES.stat[1] ? `<p class="muted" style="font-size:14px;margin-top:-6px">${SES.stat[1]} từ bấm “Quên” sẽ nằm đầu lượt ôn sau.</p>` : ""}<div class="row" style="justify-content:center">${more}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`
       : `<div class="card done-card"><div style="font-size:56px">☕</div><h2 style="margin:.2em 0">Không có thẻ nào cần ôn</h2><p class="muted">${SES.scope === "all" ? "Bạn đã ôn hết thẻ đến hạn và học hết từ trong sổ." : "Các từ trong phạm vi này chưa đến hạn ôn."}</p><div class="row" style="justify-content:center"><a class="btn acc" href="#/lich">📅 Xem lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`;
     if (tot) confetti(); return;
   }
-  const c = SES.q[SES.pos], w = c.w, dir = PREF.dir === "mix" ? (Math.random() < .5 ? "en" : "vi") : PREF.dir; if (!c.dir) { c.dir = dir; saveSes(); }
+  const c = SES.q[SES.pos], w = c.w; if (!c.dir) { c.dir = cardDir(c); saveSes(); }
+  if (c.dir === "cloze" && !c.cz) { c.cz = clozeOf(w); if (!c.cz) c.dir = "type"; }
+  SES.allow = null; const typed = TYPEM.includes(c.dir);
   const ipa = w.s.find(s => s[1]); const s0 = SRS[w.k];
-  const front = c.dir === "en"
+  const front = typed ? drillFront(w, c.dir, c.cz) : c.dir === "en"
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
     : `<div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div><div class="muted" style="margin-top:10px;font-size:14px">Từ tiếng Anh là gì? (${w.w.length} ký tự, bắt đầu bằng “${esc(w.w[0])}”)</div>`;
-  box.innerHTML = `<div class="card fc"><span class="tag ${c.nw ? "new" : "rev"}">${c.nw ? "✨ Từ mới" : "🔁 Ôn lại"}</span><span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>${front}
-    <div id="ans"></div>${SES.flipped ? "" : `<button class="btn acc" style="margin-top:22px" data-act="flip">Hiện đáp án <kbd style="color:var(--ink)">Space</kbd></button>`}</div><div id="rates"></div>`;
+  box.innerHTML = `<div class="card fc"><span class="tag ${c.nw ? "new" : "rev"}">${c.nw ? "✨ Từ mới" : "🔁 Ôn lại"}</span>${c.dir === "listen" ? "" : `<span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>`}${front}
+    <div id="ans"></div>${SES.flipped || typed ? "" : `<button class="btn acc" style="margin-top:22px" data-act="flip">Hiện đáp án <kbd style="color:var(--ink)">Space</kbd></button>`}</div><div id="rates"></div>`;
   if (c.dir === "en" && PREF.auto) speak(w.w);
+  if (c.dir === "listen") setTimeout(() => speak(w.w), 250);
+  if (typed) dFocus();
 }
-function flip() {
+function flip(given) {
   if (!SES || SES.flipped || SES.pos >= SES.q.length) return; SES.flipped = true;
-  const c = SES.q[SES.pos], w = c.w, s0 = SRS[w.k];
+  const c = SES.q[SES.pos], w = c.w, typed = TYPEM.includes(c.dir);
+  const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $(".fc [data-act=flip]")?.remove();
-  $("#ans").innerHTML = `<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
+  $("#ans").innerHTML = `${ban}<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
     ${w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:16px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : ""}
-    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">chi tiết</a></div></div>`;
-  hydrateImgs();
-  $("#rates").innerHTML = `<div class="rate">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].map(([q, l]) => `<button class="r${q}" data-rate="${q}">${l}<small>${ivLabel(next(s0, q).i)}</small></button>`).join("")}</div>`;
-  if (c.dir === "vi" && PREF.auto) speak(w.w);
+    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">chi tiết</a></div>${wrBox(w, false)}</div>`;
+  hydrateImgs(); drawRates();
+  if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
+}
+// Nút chấm thẻ. Thẻ kiểu gõ: gõ sai chỉ còn Quên, gần đúng Quên / Khó, đúng Khó / Nhớ / Dễ. Enter = nút gợi ý (viền đậm).
+function drawRates() {
+  const c = SES.q[SES.pos], s0 = SRS[c.w.k], al = SES.allow || [1, 2, 3, 4], df = SES.allow ? DEFQ[c.res] : 0;
+  $("#rates").innerHTML = `<div class="rate${al.length < 4 ? " few" : ""}">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].filter(([q]) => al.includes(q)).map(([q, l]) => `<button class="r${q}${q === df ? " def" : ""}" data-rate="${q}" title="Phím ${q}${q === df ? " hoặc Enter" : ""}">${l}<small>${ivNext(next(s0, q))}</small></button>`).join("")}</div>`;
+}
+function srsOverride() {
+  const c = SES && SES.q[SES.pos]; if (!c || !SES.flipped || !TYPEM.includes(c.dir) || c.res === "ok") return;
+  c.res = "ok"; SES.allow = srsAllow("ok"); const b = $(".dban"); if (b) b.outerHTML = drillBanner(c.w, c.dir, c.cz, "ok", c.given); drawRates();
 }
 function rate(q) {
-  if (!SES || !SES.flipped) return; const c = SES.q[SES.pos], w = c.w;
-  SRS[w.k] = next(SRS[w.k], q); SES.stat[q]++;
-  if (q === 1) { SES.q.splice(Math.min(SES.q.length, SES.pos + 5), 0, { w, nw: false, dir: c.dir }); }
-  saveSRS(); SES.pos++; SES.flipped = false; saveSes(); drawCard();
+  if (!SES || !SES.flipped || (SES.allow && !SES.allow.includes(q))) return; const c = SES.q[SES.pos], w = c.w;
+  // Quên: không quay lại trong lượt này — thẻ đến hạn ngay, vào lượt ôn sau.
+  SRS[w.k] = next(SRS[w.k], q); SES.stat[q] = (SES.stat[q] || 0) + 1;
+  saveSRS(); SES.pos++; SES.flipped = false; SES.allow = null; saveSes(); drawCard();
 }
 
 /* ================= QUIZ ================= */
@@ -348,7 +370,7 @@ function endQuiz() {
   requestAnimationFrame(() => setTimeout(() => { const r = $("#rg"); if (r) r.style.strokeDashoffset = C * (1 - pct / 100); }, 60));
   if (pct >= 70) setTimeout(confetti, 400);
 }
-function dueToday(w) { const s = SRS[w.k] || { r: 0, i: 0, e: 2.5, l: 0 }; SRS[w.k] = { ...s, d: today() }; }
+function dueToday(w) { const s = SRS[w.k] || { r: 0, i: 0, e: 2.5, l: 0 }; SRS[w.k] = { ...s, d: today() }; delete SRS[w.k].t; }
 
 /* ================= router & sự kiện ================= */
 function route() {
@@ -359,10 +381,11 @@ function route() {
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
   else if (a === "lich") { app.innerHTML = viewLich(); }
+  else if (a === "luyen") { app.innerHTML = viewLuyen(b || "", c); if (PS.go) { PS.go = false; prStart(); } }
   else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }
-  else if (a === "add") { app.innerHTML = viewAdd(b ? decodeURIComponent(b) : "", c); bindAdd(); }
+  else if (a === "add") { let cc = c; if (cc && cc.startsWith("ctx=")) { NEXTCTX = decodeURIComponent(cc.slice(4)); cc = undefined; } app.innerHTML = viewAdd(b ? decodeURIComponent(b) : "", cc); bindAdd(); }   // #/add/<từ>/ctx=<câu gặp> (extension mở khi chưa đăng nhập)
   else if (a === "mine") { app.innerHTML = viewMine(b ? decodeURIComponent(b) : null); bindMine(); }
   else if (a === "ai") { app.innerHTML = viewAI(); bindAI(); }
   else app.innerHTML = viewHome();
@@ -375,7 +398,7 @@ document.addEventListener("click", e => {
   const s = e.target.closest("[data-say]"); if (s) { e.preventDefault(); e.stopPropagation(); speak(s.dataset.say, s); return; }
   const r = e.target.closest("[data-rate]"); if (r) return rate(+r.dataset.rate);
   const o = e.target.closest("[data-ans]"); if (o) return answerQ(+o.dataset.ans);
-  const sg = e.target.closest(".seg button"); if (sg) { const k = sg.parentNode.dataset.seg; QS[k] = k === "n" ? +sg.dataset.v : sg.dataset.v; if (k === "scope" && !["day", "month"].includes(QS.scope)) QS.id = ""; $("#app").innerHTML = viewQuiz(); return; }
+  const sg = e.target.closest(".seg[data-seg] button"); if (sg) { const k = sg.parentNode.dataset.seg; QS[k] = k === "n" ? +sg.dataset.v : sg.dataset.v; if (k === "scope" && !["day", "month"].includes(QS.scope)) QS.id = ""; $("#app").innerHTML = viewQuiz(); return; }
   const a = e.target.closest("[data-act]"); if (!a) return; const act = a.dataset.act;
   if (act === "flip") flip();
   if (act === "sesnew") { e.preventDefault(); clearSes(); SES = null; if ((location.hash.split("/")[1] || "") === "srs") route(); else location.hash = "#/srs"; }
@@ -387,13 +410,16 @@ document.addEventListener("click", e => {
   if (act === "reset") { delete SRS[a.dataset.k]; saveSRS(); toast("Đã đặt lại"); route(); }
 });
 document.addEventListener("change", e => {
-  const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "perSes" ? +p.value : p.value); savePref(); if (k === "perSes" || k === "first" || k === "order") { clearSes(); route(); } return; }
+  const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "perSes" ? +p.value : p.value); savePref(); if (k === "perSes" || k === "first" || k === "order") { clearSes(); route(); } if (k === "dir" && SES) { SES.q.forEach((c, i) => { if (i >= SES.pos) { delete c.dir; delete c.cz; } }); saveSes(); } return; }
   if (e.target.id === "qm" && e.target.value) { QS.scope = "month"; QS.id = e.target.value; $("#app").innerHTML = viewQuiz(); }
 });
 document.addEventListener("keydown", e => {
   if (e.target.matches("input,select,textarea")) return; const a = (location.hash.split("/")[1] || "");
   if ($("#peek")) { if (e.key === "Escape") closePeek(); return; }
-  if (a === "srs" && SES) { if (e.key === " ") { e.preventDefault(); flip(); } else if (/^[1-4]$/.test(e.key)) rate(+e.key); else if (e.key.toLowerCase() === "s") { const c = SES.q[SES.pos]; if (c) speak(c.w.w); } }
+  if (a === "srs" && SES) { const c = SES.q[SES.pos], typed = c && TYPEM.includes(c.dir);
+    if (e.key === " ") { e.preventDefault(); if (typed && !SES.flipped) { const i = $("#dIn"); if (i) i.focus(); } else flip(); }
+    else if (e.key === "Enter" && SES.flipped && SES.allow && c) { e.preventDefault(); rate(DEFQ[c.res]); }
+    else if (/^[1-4]$/.test(e.key)) rate(+e.key); else if (e.key.toLowerCase() === "s" && c) speak(c.w.w); }
   if (a === "quiz" && QZ && $("#qbox .opt")) { if (/^[1-4]$/.test(e.key)) answerQ(+e.key - 1); else if (e.key === "Enter" && QZ.done) { QZ.i++; drawQ(); } }
 });
 const tb = $("#theme"); function setTheme(d) { document.body.classList.toggle("dark", d); tb.textContent = d ? "☀️" : "🌙"; put("dark", d); }

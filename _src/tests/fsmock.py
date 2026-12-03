@@ -77,7 +77,7 @@ class FB:
             if path in self.docs: return self.ok(route, self.docs[path])
             pre = path + "/"
             kids = [d for n, d in sorted(self.docs.items()) if n.startswith(pre) and "/" not in n[len(pre):]]
-            if kids or re.search(r"/(kv|stvx|stvi)$", path):
+            if kids or re.search(r"/(kv|stvx|stvi|inbox)$", path):
                 mask = q.get("mask.fieldPaths")
                 out = []
                 for d in kids:

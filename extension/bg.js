@@ -1,0 +1,35 @@
+/* Service worker của extension: nhận tin nhắn từ content.js / popup.js, gọi lib.js. */
+importScripts("gen.js", "lib.js");
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => chrome.contextMenus.create({ id: "gth", title: "📒 Tra “%s” · Góc tự học", contexts: ["selection"] }));
+});
+// Mở khung tra: trong trang nếu được (content script), không thì cửa sổ nhỏ (trang PDF, chrome://, Web Store…)
+async function openIn(tab, text) {
+  try { if (tab && tab.id >= 0) { const r = await chrome.tabs.sendMessage(tab.id, { type: "open", text: text || "" }); if (r && r.ok) return; } } catch (e) {}
+  chrome.windows.create({ url: chrome.runtime.getURL("popup.html") + "?win=1&q=" + encodeURIComponent(text || ""), type: "popup", width: 440, height: 640 });
+}
+chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === "gth") openIn(tab, info.selectionText); });
+chrome.commands.onCommand.addListener(async cmd => {
+  if (cmd !== "lookup") return;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  openIn(tab, "");
+});
+
+const H = {
+  lookup: m => lookup(m.text, m.ctx),
+  status: async m => { await refreshCloud(false).catch(() => {}); return { have: await status(m.text), info: await info() }; },
+  add: m => sendInbox(m.item),
+  info: () => info(),
+  signin: m => signIn(m.email, m.pw).then(info),
+  signout: () => signOut().then(info),
+  refresh: () => refreshCloud(true).then(info),
+  setopt: async m => { await ST.set("opt", Object.assign(await opt(), m.opt)); return info(); },
+  setkey: async m => { if (!m.key) await ST.del("keys"); else await ST.set("keys", { from: "manual", provider: m.provider, deepseek: m.provider === "deepseek" ? m.key : "", gemini: m.provider === "gemini" ? m.key : "" }); if (!m.key) await refreshCloud(true).catch(() => {}); return info(); },
+  openNb: async m => { const u = await pagesUrl(); if (!u) throw new Error("Chưa đặt địa chỉ Sổ từ vựng"); await chrome.tabs.create({ url: u + (m.hash || "") }); return { ok: true }; }
+};
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  const f = H[m && m.type]; if (!f) return false;
+  Promise.resolve().then(() => f(m, sender)).then(r => reply({ ok: true, r }), e => reply({ ok: false, err: e && e.code === "NOKEY" ? "NOKEY" : e && e.code === "NOAUTH" ? "NOAUTH" : vnErr(e) }));
+  return true;
+});

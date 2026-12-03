@@ -1,0 +1,150 @@
+"""Test extension Chrome “Góc tự học — Tra từ” (thư mục extension/) + Sổ từ vựng nhận từ hộp thư đến.
+Firebase giả (fsmock.py) + DeepSeek giả; trang thử ext_test.html và so_tu_vung.html phục vụ ở http://localhost:8765 (thư mục cha của goc_tu_hoc).
+Firebase giả dùng projectId "gth-test": test chép extension ra thư mục tạm và thay cấu hình trong gen.js, không đụng bản thật."""
+import sys, json, re, os, shutil
+from playwright.sync_api import sync_playwright
+from fsmock import FB
+SRC = os.environ.get("GTH_EXT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extension")
+EXT = "/tmp/gth_ext_test"; shutil.rmtree(EXT, ignore_errors=True); shutil.copytree(SRC, EXT)
+g = open(EXT + "/gen.js", encoding="utf8").read(); g = re.sub(r'var GTH_CFG = \{.*?\};', 'var GTH_CFG = {"fb": {"apiKey": "test", "projectId": "gth-test"}, "pages": ""};', g, count=1, flags=re.S); open(EXT + "/gen.js", "w", encoding="utf8").write(g)
+SITE = "http://localhost:8765/"; NB = SITE + "goc_tu_hoc/tu_vung/so_tu_vung.html"
+errs = []
+def ok(c, m):
+    print(("PASS " if c else "FAIL ") + m)
+    if not c: errs.append(m)
+WORD = {"word": "serendipity", "lemma": "serendipity", "found": True, "suggestion": "", "senses": [{"pos": "n", "ipa": "/ˌsɛrənˈdɪpɪti/", "vi": "sự tình cờ may mắn", "en": "finding good things by chance", "cefr": "C1"}],
+  "context_vi": "một sự tình cờ may mắn", "examples": [{"en": "Meeting her was pure serendipity.", "vi": "Gặp cô ấy hoàn toàn là tình cờ may mắn."}], "collocations": ["pure serendipity"], "family": [{"w": "serendipitous", "pos": "adj", "vi": "tình cờ may mắn"}],
+  "parts": [], "synonyms": ["chance"], "antonyms": [], "confusables": [], "note": "Danh từ không đếm được.", "mnemonic": "Serendip = tên cũ của Sri Lanka", "emoji": "🍀", "image_query": "lucky find", "picturable": False}
+STREAM = dict(WORD, word="stream", lemma="stream", senses=[{"pos": "n", "ipa": "/striːm/", "vi": "dòng suối", "en": "a small river", "cefr": "B1"}], context_vi="dòng suối")
+TR = {"vi": "Uỷ ban hoãn quyết định vì vài thành viên vắng mặt. Họ sẽ họp lại vào tuần sau.", "words": [{"w": "postpone", "pos": "v", "vi": "hoãn lại"}, {"w": "committee", "pos": "n", "vi": "uỷ ban"}, {"w": "stream", "pos": "n", "vi": "dòng"}]}
+prompts = []
+def ds(route):
+    if route.request.method == "OPTIONS": return route.fulfill(status=204, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"})
+    b = json.loads(route.request.post_data); p = b["messages"][-1]["content"]; prompts.append(p)
+    res = TR if p.startswith("Dịch đoạn") else STREAM if '"stream"' in p else WORD
+    route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"choices": [{"message": {"content": json.dumps(res, ensure_ascii=False)}}], "usage": {"prompt_tokens": 500, "completion_tokens": 300}}))
+fb = FB()
+fb.users["me@test.vn"] = ("matkhau1", "uid1")
+def kvput(uid, k, v):
+    did = re.sub(r"[^A-Za-z0-9_.-]", lambda m: "~%04x" % ord(m.group(0)), k); n = f"{fb.base}/users/{uid}/kv/{did}"
+    fb.docs[n] = {"name": n, "fields": {"v": {"stringValue": v}, "h": {"stringValue": "x"}, "n": {"integerValue": "1"}, "t": {"integerValue": "1"}}, "updateTime": fb.ts()}
+kvput("uid1", "aikey:provider", "deepseek"); kvput("uid1", "aikey:deepseek", "sk-test-123")
+kvput("uid1", "stv:srs", json.dumps({"stream": {"r": 2, "i": 6, "e": 2.5, "l": 0, "d": 99999}}))
+kvput("uid1", "stv:mine", json.dumps({"brainstorm": {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}}))
+inbox = lambda: {k: {f: list(v.values())[0] for f, v in d["fields"].items()} for k, d in fb.coll("uid1", "inbox").items()}
+prof = "/tmp/gth_ext_prof"; shutil.rmtree(prof, ignore_errors=True)
+with sync_playwright() as p:
+    c = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, viewport={"width": 1200, "height": 900}, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
+    fb.setup(c); c.route("https://api.deepseek.com/**", ds); c.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
+    sw = c.service_workers[0] if c.service_workers else c.wait_for_event("serviceworker", timeout=10000)
+    eid = sw.url.split("/")[2]; cons = []
+    ok(sw.evaluate("GTH_CFG.fb && GTH_CFG.fb.projectId") == "gth-test" and sw.evaluate("Object.keys(GTH_WORDS).length") > 5000, "service worker: cấu hình + %d từ trong sổ" % sw.evaluate("Object.keys(GTH_WORDS).length"))
+    ok(sw.evaluate("aiPrompt('x', 'ctx').includes('Bạn là từ điển Anh – Việt')"), "câu lệnh AI chép từ stv_add.js")
+    sw.evaluate("ST.set('opt', { pages: %s })" % json.dumps(NB))
+    sw.evaluate("ST.set('dev', { test: 1 })")   # test: shadow DOM “open” để Playwright đọc được khung tra
+    # --- popup: đăng nhập
+    pp = c.new_page(); pp.on("pageerror", lambda e: cons.append("popup: " + str(e)))
+    pp.goto(f"chrome-extension://{eid}/popup.html"); pp.wait_for_timeout(300)
+    ok(pp.locator("#em").count() == 1, "popup: form đăng nhập")
+    pp.fill("#em", "me@test.vn"); pp.fill("#pw", "sai"); pp.click("#in"); pp.wait_for_timeout(500)
+    ok("Sai email hoặc mật khẩu" in pp.inner_text("#acc"), "đăng nhập sai → báo lỗi tiếng Việt")
+    pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1200)
+    t = pp.inner_text("#acc")
+    ok("me@test.vn" in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "1 từ của tôi" in t, "đăng nhập → lấy key DeepSeek + từ của tôi từ Firebase")
+    ok(sw.evaluate("ST.get('keys').then(k => k.deepseek)") == "sk-test-123", "key lưu trong chrome.storage (không cần nhập lại)")
+    # --- trang web: bôi đen → nút 📒 → khung tra
+    pg = c.new_page(); pg.on("pageerror", lambda e: cons.append(str(e)))
+    pg.goto(SITE + "goc_tu_hoc/_src/tests/ext_test.html"); pg.wait_for_timeout(400)
+    def select(sel, word=None):
+        pg.evaluate("""([sel, w]) => { const el = document.querySelector(sel), tn = el.firstChild, t = tn.textContent, i = w ? t.indexOf(w) : 0, r = document.createRange();
+          r.setStart(tn, i); r.setEnd(tn, w ? i + w.length : t.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          const b = r.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: b.right, clientY: b.bottom, detail: 1 })); }""", [sel, word])
+        pg.wait_for_timeout(150)
+    select("#p1", "serendipity")
+    ok(pg.locator("gth-tra .fab").count() == 1, "bôi đen từ → hiện nút 📒")
+    pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+    t = pg.inner_text("gth-tra .gth")
+    ok("sự tình cờ may mắn" in t and "nghĩa trong câu" in t and "Chưa có trong sổ" in t and "Thêm “serendipity” vào sổ" in t, "khung tra: nghĩa, nghĩa trong câu, chưa có trong sổ, nút Thêm")
+    ok(any("Finding that old book in the attic was pure serendipity." in x for x in prompts), "gửi kèm câu chứa từ cho AI")
+    pg.click("gth-tra [data-act=add]"); pg.wait_for_timeout(700)
+    ib = inbox()
+    ok("Đã gửi “serendipity” vào sổ" in pg.inner_text("gth-tra .gth") and len(ib) == 1, "Thêm → ghi vào hộp thư đến trên Firebase")
+    it = list(ib.values())[0]
+    ok(it["w"] == "serendipity" and it["act"] == "add" and it["ctx"].startswith("Finding that old book") and it["url"].endswith("_src/tests/ext_test.html") and json.loads(it["ai"])["senses"][0]["vi"] == "sự tình cờ may mắn", "hộp thư: từ, câu gặp, nguồn, phần AI")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    ok(pg.locator("gth-tra .gth").count() == 0, "Esc đóng khung")
+    # từ đã có trong sổ (đang học) → Ôn hôm nay
+    select("#p2", "stream"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+    t = pg.inner_text("gth-tra .gth")
+    ok("Đang học" in t and "Sổ của bạn ghi" in t and pg.locator("gth-tra [data-act=due]").count() == 1, "từ đã có: báo Đang học + nghĩa trong sổ + nút Ôn hôm nay")
+    pg.click("gth-tra [data-act=due]"); pg.wait_for_timeout(600)
+    ok(any(v["act"] == "due" and v["w"] == "stream" for v in inbox().values()), "Ôn hôm nay → hộp thư act=due")
+    pg.mouse.click(30, 860); pg.wait_for_timeout(100)
+    ok(pg.locator("gth-tra .gth").count() == 0, "bấm ra ngoài đóng khung")
+    # dạng biến đổi: "watched" → tìm "watch"
+    ok(sw.evaluate("status('postponed').then(s => s && s.k)") in (None, "postpone"), "tìm dạng gốc trong sổ (postponed → postpone nếu có)")
+    # đoạn dài → dịch
+    select("#p3"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+    t = pg.inner_text("gth-tra .gth")
+    ok("dịch đoạn" in t.lower() and "Uỷ ban hoãn" in t and "postpone" in t and "có trong sổ" in t, "đoạn dài → bản dịch + từ đáng học (đánh dấu từ đã có)")
+    pg.click("gth-tra .wl b[data-w=postpone]"); pg.wait_for_timeout(800)
+    ok(any('"postpone"' in x and "The committee postponed the decision" in x for x in prompts), "bấm từ trong bản dịch → tra từ đó với câu chứa nó")
+    pg.keyboard.press("Escape")
+    # trang web không giả cú bấm được
+    select("#p1", "serendipity"); n0 = len(prompts)
+    pg.evaluate("() => document.querySelector('gth-tra').shadowRoot.querySelector('.fab').click()"); pg.wait_for_timeout(500)
+    ok(pg.locator("gth-tra .gth").count() == 0 and len(prompts) == n0, "JavaScript của trang bấm giả nút 📒 → không có tác dụng")
+    pg.keyboard.press("Escape")
+    # ô nhập: không hiện nút
+    pg.evaluate("() => { const i = document.querySelector('#inp'); i.focus(); i.setSelectionRange(0, 11); i.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); }"); pg.wait_for_timeout(150)
+    ok(pg.locator("gth-tra .fab").count() == 0, "không hiện nút khi bôi đen trong ô nhập")
+    # tắt nút trong cài đặt
+    pp.click("#setd summary"); pp.uncheck("#oBtn"); pp.wait_for_timeout(300)
+    select("#p1", "serendipity")
+    ok(pg.locator("gth-tra .fab").count() == 0, "tắt “Hiện nút 📒” → không hiện nút")
+    pp.check("#oDbl"); pp.wait_for_timeout(300)
+    pg.evaluate("""() => { const el = document.querySelector('#p2'), tn = el.firstChild, i = tn.textContent.indexOf('water'), r = document.createRange(); r.setStart(tn, i); r.setEnd(tn, i + 5); getSelection().removeAllRanges(); getSelection().addRange(r);
+      el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, detail: 2 })); }"""); pg.wait_for_timeout(800)
+    ok(pg.locator("gth-tra .gth").count() == 1, "bật “Nhấp đúp là tra ngay” → mở khung không cần nút")
+    pg.keyboard.press("Escape"); pp.check("#oBtn"); pp.uncheck("#oDbl")
+    # phím tắt / menu chuột phải (gửi tin “open” tới trang)
+    select("#p1", "serendipity"); pg.wait_for_timeout(100)
+    pg.bring_to_front(); select("#p1", "serendipity"); pg.wait_for_timeout(100)
+    sw.evaluate("chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(ts => openIn(ts[0], 'serendipity'))"); pg.wait_for_timeout(600)
+    ok(pg.locator("gth-tra .gth").count() == 1, "menu chuột phải / phím tắt mở khung tra trên trang")
+    pg.keyboard.press("Escape")
+    # popup: ô tra
+    pp.fill("#q", "serendipity"); pp.press("#q", "Enter"); pp.wait_for_timeout(700)
+    ok("sự tình cờ may mắn" in pp.inner_text("#res"), "popup: ô tra từ")
+    pw = c.new_page(); pw.goto(f"chrome-extension://{eid}/popup.html?win=1&q=serendipity"); pw.wait_for_timeout(800)
+    ok("sự tình cờ may mắn" in pw.inner_text("#res"), "cửa sổ tra (cho trang PDF / chrome://)")
+    pw.close()
+    # --- Sổ từ vựng nhận từ hộp thư
+    nb = c.new_page(); nb.on("pageerror", lambda e: cons.append("nb: " + str(e)))
+    nb.goto(NB); nb.evaluate("""() => { localStorage.setItem('cloud:cfg', JSON.stringify({ apiKey: 'test', projectId: 'gth-test' }));
+      localStorage.setItem('cloud:auth', JSON.stringify({ uid: 'uid1', email: 'me@test.vn', tok: 'tok:uid1:1', ref: 'ref:uid1', exp: Date.now() + 3e6 })); }""")
+    nb.reload(); nb.wait_for_timeout(3500)
+    m = nb.evaluate("JSON.parse(localStorage.getItem('stv:mine') || '{}')")
+    s = m.get("serendipity") or {}
+    ok(s.get("s") == [["n", "/ˌsɛrənˈdɪpɪti/", "sự tình cờ may mắn"]] and s.get("ctx", "").startswith("Finding that old book") and s.get("ref", "").endswith("_src/tests/ext_test.html") and (s.get("ai") or {}).get("mnemonic"), "Sổ từ vựng nhận từ mới: nghĩa, câu gặp, nguồn, phần AI")
+    ok("brainstorm" in m, "giữ nguyên từ của tôi đã có trên mây")
+    ok(nb.evaluate("today()") == nb.evaluate("JSON.parse(localStorage.getItem('stv:srs')).stream.d"), "“Ôn hôm nay” → từ stream đến hạn hôm nay")
+    ok(not inbox(), "đã nhận thì xoá khỏi hộp thư")
+    nb.goto(NB + "#/w/serendipity"); nb.wait_for_timeout(400)
+    ok("sự tình cờ may mắn" in nb.inner_text("#app"), "trang từ mới thêm hiển thị bình thường")
+    # thêm tiếp khi Sổ đang mở → quay lại tab là nhận
+    nb.wait_for_timeout(3200); sw.evaluate("sendInbox({ act: 'add', w: 'stream2', ctx: '', url: 'x', ai: null })")
+    nb.evaluate("() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"); nb.wait_for_timeout(1500)
+    ok("stream2" in nb.evaluate("JSON.parse(localStorage.getItem('stv:mine'))") and nb.evaluate("JSON.parse(sessionStorage.getItem('stvQueue') || '[]').some(x => x.w === 'stream2')"), "quay lại tab → nhận ngay; từ chưa có nghĩa vào hàng chờ Thêm từ")
+    # --- chưa đăng nhập: Thêm → mở trang Thêm từ kèm câu gặp
+    pp.reload(); pp.wait_for_timeout(300); pp.click("#out"); pp.wait_for_timeout(300)
+    sw.evaluate("ST.set('keys', { from: 'manual', provider: 'deepseek', deepseek: 'sk-test' })")
+    pg.bring_to_front(); select("#p1", "serendipity"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+    ok("mở trang Thêm từ" in pg.inner_text("gth-tra .gth"), "chưa đăng nhập: nút Thêm mở trang Thêm từ")
+    with c.expect_page() as np: pg.click("gth-tra [data-act=add]")
+    n2 = np.value; n2.wait_for_timeout(1500)
+    ok("#/add/serendipity/ctx=" in n2.url and n2.evaluate("ED && ED.ctx || ''").startswith("Finding that old book"), "trang Thêm từ mở sẵn từ + câu gặp")
+    ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))
+    pg.bring_to_front(); select("#p1", "serendipity"); pg.wait_for_timeout(100); pg.screenshot(path="/tmp/ext_fab.png", clip={"x": 0, "y": 0, "width": 900, "height": 300})
+    c.close()
+print("\n%d lỗi" % len(errs)); sys.exit(1 if errs else 0)
