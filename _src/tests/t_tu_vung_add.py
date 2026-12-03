@@ -312,8 +312,9 @@ with sync_playwright() as p:
     ok(ep.evaluate("JSON.parse(localStorage.getItem('stv:summary')).auto") == n0, "summary.auto")
     # khi ôn: không gọi lại cho từ đã có
     before = sum(len(r["words"]) for r in ereq); done_set = set(ep.evaluate("Object.keys(AUTO)"))
-    ep.evaluate("n => localStorage.setItem('stv:prefs', JSON.stringify({newPer: n, order: 'seq'}))", n0 + 10)
-    ep.goto(BASE + "#/srs"); ep.reload(); ep.wait_for_timeout(500); ep.wait_for_function("JIT && !JIT.running", timeout=20000); ep.wait_for_timeout(300)
+    ep.evaluate("n => localStorage.setItem('stv:prefs', JSON.stringify({perSes: n, first: 'mix', order: 'seq'})) || localStorage.removeItem('ses:stv')", n0 + 10)
+    ep.reload(); ep.wait_for_timeout(300); ep.goto(BASE + "#/srs"); ep.wait_for_timeout(1500)
+    ep.wait_for_function("JIT && !JIT.running", timeout=20000); ep.wait_for_timeout(300)
     new_words = [w for r in ereq[len(ereq) - (len(ereq)):] for w in r["words"]][before:] if False else [w for r in ereq for w in r["words"]][before:]
     ok(len(new_words) > 0 and not (set(x.lower() for x in new_words) & done_set), "khi ôn: chỉ bổ sung thẻ chưa có (%d từ)" % len(new_words))
     ok("Đã bổ sung" in ep.inner_text("#jit"), "trạng thái khi ôn: " + ep.inner_text("#jit"))

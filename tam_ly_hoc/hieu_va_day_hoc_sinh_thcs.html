@@ -2235,7 +2235,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
    _src/finalize.py chèn file này vào MỌI trang (khối CLOUD START … CLOUD END trước </body>, SAU script của trang),
    thay ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"] bằng danh sách prefix trong _src/hub/hub_shell.html và {"apiKey": "AIzaSyCe17AW36rOlY4n-eTXtvAZp_V7kV4Qwq4", "projectId": "goc-tu-hoc"} bằng _src/cloud_config.json (nếu có, không thì null).
 
-   Dữ liệu trên Firestore:  users/{uid}/kv/{id}      = một khoá localStorage có prefix trong PREFIXES
+   Dữ liệu trên Firestore:  users/{uid}/kv/{id}      = một khoá localStorage có prefix trong PREFIXES hoặc EXTRA (aikey: = API key AI)
                               fields: v (chuỗi, ≤ CH ký tự / doc; dài hơn thì thêm doc {id}@1, {id}@2…), h (băm cả giá trị), n (số phần)
                             users/{uid}/<coll>/{id} = dữ liệu IndexedDB của từng trang (trang tự đồng bộ qua GTH_CLOUD_HOOKS), field s = giờ máy chủ
    id = khoá với mọi ký tự ngoài [A-Za-z0-9_.-] đổi thành ~xxxx (hex) — tránh ":" (Firestore REST hiểu là tên phương thức).
@@ -2247,13 +2247,14 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   "use strict";
   if (window.GTHCloud) return;
   var PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"], DEFCFG = {"apiKey": "AIzaSyCe17AW36rOlY4n-eTXtvAZp_V7kV4Qwq4", "projectId": "goc-tu-hoc"};
+  var EXTRA = ["aikey:"];   // đồng bộ thêm (không có trong Xuất tiến độ): API key AI + model (03/12/2026, người dùng yêu cầu — máy mới đăng nhập là có key)
   var API = "https://firestore.googleapis.com/v1/", CH = 300000, BATCH = 400;
   var LS = {
     g: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     s: function (k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   };
   function J(k, d) { try { var v = LS.g(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && PREFIXES.some(function (p) { return k.indexOf(p) === 0; }); }
+  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
   function hash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + "." + s.length; }
   function did(k) { return String(k).replace(/[^A-Za-z0-9_.-]/g, function (c) { return "~" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
   function undid(s) { return String(s).replace(/~([0-9a-f]{4})/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); }); }

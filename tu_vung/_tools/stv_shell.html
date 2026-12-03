@@ -238,6 +238,28 @@ a.btn.dis{opacity:.4;pointer-events:none}
 .wc .dt{margin-left:auto;font-size:11.5px;color:var(--muted)}
 .lbk{margin-top:22px;padding:14px 18px}.lbk summary{cursor:pointer;font-weight:700}.lbk p{margin:8px 0}
 @media (max-width:640px){.lib{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wc .hw{font-size:16px}.wc .mn{font-size:13px}.wc .ph .em{font-size:40px}.wc .ph.noimg{height:58px}.wc .ph.noimg .em{font-size:32px}.wc .bd{padding:8px 10px 10px}.vt{margin-left:0}.lfil select{flex:1 1 140px}}
+/* ===== xem nhanh + 📅 lịch ôn ===== */
+.peek{position:fixed;inset:0;z-index:60;background:rgba(20,17,12,.45);display:grid;place-items:center;padding:16px;animation:fadein .15s}
+.peek-in{position:relative;width:min(720px,100%);max-height:86vh;overflow:auto;padding:24px}
+.peek-x{position:absolute;top:10px;right:12px}
+.peek-word .wp{box-shadow:none;border:0;padding:0}
+.peek-list{display:grid;gap:4px;margin-top:6px}.peek-list a{text-decoration:none;padding:6px 8px;border-radius:10px;display:block}.peek-list a:hover{background:var(--soft)}
+body.peeking{overflow:hidden}
+@keyframes fadein{from{opacity:0}}
+.lich .big{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.fcast{padding:16px 18px;margin-bottom:14px}
+.bars{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;height:130px;align-items:end;margin-top:10px}
+.bc{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;font-size:11px}
+.bc i{display:block;width:100%;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--acc)}
+.bc:first-child i{background:var(--acc2)}
+.bc span{font-weight:800;font-size:11.5px}.bc small{color:var(--muted);font-size:10.5px;white-space:nowrap}
+.lgrp{border:1px solid var(--line);border-radius:14px;background:var(--paper);margin:10px 0;padding:4px 14px}
+.lgrp summary{cursor:pointer;padding:10px 0;font-size:16px}
+.lrow{display:grid;grid-template-columns:minmax(110px,1.1fr) 2fr auto auto;gap:12px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);text-decoration:none}
+.lrow:hover{background:var(--soft)}
+.lrow .lw{font-weight:800}.lrow .lm{color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .ld{font-size:13px;font-weight:700;white-space:nowrap}.lrow .ld.due{color:var(--acc2)}.lrow .li{font-size:12px;color:var(--muted);white-space:nowrap}
+@media (max-width:640px){.lrow{grid-template-columns:1fr auto;gap:2px 10px}.lrow .lm{grid-column:1/-1;order:3;white-space:normal}.lrow .li{display:none}.bars{gap:3px;height:110px}.bc small{font-size:9px}.peek-in{padding:18px 16px}}
 @media (max-width:800px){.hero{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.wi{grid-template-columns:1fr}.rate{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -250,6 +272,7 @@ a.btn.dis{opacity:.4;pointer-events:none}
     <a href="#/add" data-r="add">➕ Thêm từ</a>
     <a href="#/mine" data-r="mine">📚 Từ của tôi</a>
     <a href="#/srs" data-r="srs">Ôn tập<span class="badge" id="dueBadge" hidden></span></a>
+    <a href="#/lich" data-r="lich">📅 Lịch ôn</a>
     <a href="#/quiz" data-r="quiz">Quiz</a>
     <a href="#/roots" data-r="roots">Gốc từ</a>
     <a href="../index.html">↩ Góc tự học</a>

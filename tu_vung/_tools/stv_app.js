@@ -20,7 +20,7 @@ const get = (k, d) => { try { const v = localStorage.getItem(P + k); return v ==
 const put = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} };
 const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
 let SRS = get("srs", {});
-let PREF = Object.assign({ newPer: 20, order: "seq", dir: "en", auto: true, ipa: true }, get("prefs", {}));
+let PREF = Object.assign({ perSes: 20, first: "old", order: "seq", dir: "en", auto: true, ipa: true }, get("prefs", {}));   // perSes: số thẻ mỗi lượt ôn (0 = tất cả); first: old | new | mix — không còn giới hạn từ mới mỗi ngày (03/12/2026)
 const savePref = () => put("prefs", PREF);
 /* từ tự thêm (stv:mine) — chi tiết ở stv_add.js. Từ mới → thêm vào WORDS/KEY; từ đã có trong sổ → gắn thông tin bổ sung vào w.x */
 let MINE = get("mine", {});
@@ -48,7 +48,8 @@ function syncMine() {
   MONTHS.forEach(m => { MONW[m] = WORDS.filter(w => monthOf(w.first) === m); });
 }
 syncMine();
-function newLog() { const l = get("newlog", { d: today(), n: 0 }); return l.d === today() ? l : { d: today(), n: 0 }; }
+const dayDate = n => { const d = new Date(n * 86400000); return d.getUTCDate() + "/" + (d.getUTCMonth() + 1); };   // số ngày (today()) → “6/12”
+function inDays(n) { const d = n - today(); return d < 0 ? "quá hạn " + (-d) + " ngày" : d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : "còn " + d + " ngày"; }
 const st = w => { const s = SRS[w.k]; return !s ? "n" : s.i >= 21 ? "k" : "l"; };
 const isDue = w => { const s = SRS[w.k]; return s && s.d <= today(); };
 function saveSRS() {
@@ -91,7 +92,7 @@ function wordRow(w) {
 /* ================= TỔNG QUAN ================= */
 function viewHome() {
   const learned = Object.keys(SRS).length, known = WORDS.filter(w => st(w) === "k").length, due = WORDS.filter(isDue).length;
-  const nl = newLog(), newLeft = Math.max(0, PREF.newPer - nl.n);
+  const unl = WORDS.length - learned, per = PREF.perSes > 0 ? PREF.perSes : Infinity, nSes = Math.min(per, due + unl), saved = loadSes("all", "");
   const mName = m => "Tháng " + m;
   return `<div class="view">
   <div class="kicker">📒 Khoá học · Góc tự học</div>
@@ -103,22 +104,23 @@ function viewHome() {
       <div class="kicker">Hôm nay</div>
       <div class="row" style="align-items:flex-end;gap:26px;margin:10px 0 14px">
         <div><b class="big">${due}</b><div class="muted">thẻ đến hạn ôn</div></div>
-        <div><b class="big" style="color:var(--acc2)">${newLeft}</b><div class="muted">từ mới còn lại hôm nay</div></div>
+        <div><b class="big" style="color:var(--acc2)">${fmt(unl)}</b><div class="muted">từ chưa học</div></div>
       </div>
-      <div class="row"><a class="btn acc" href="#/srs">▶ Bắt đầu ôn tập (${due + Math.min(newLeft, WORDS.length - learned)} thẻ)</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div>
+      <div class="row">${saved ? `<a class="btn acc" href="#/srs">↩ Tiếp tục lượt ôn (còn ${saved.q.length - saved.pos} thẻ)</a>` : `<a class="btn acc" href="#/srs">▶ Ôn một lượt (${nSes} thẻ)</a>`}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div>
       <div class="stats"><div class="stat"><b>${fmt(learned)}</b><span>đã học</span></div><div class="stat"><b style="color:var(--ok)">${fmt(known)}</b><span>đã thuộc (≥ 21 ngày)</span></div><div class="stat"><b>${fmt(WORDS.length - learned)}</b><span>chưa học</span></div></div>
       <div class="bar"><i class="k" style="width:${known / WORDS.length * 100}%"></i><i class="l" style="width:${(learned - known) / WORDS.length * 100}%"></i></div>
       <div class="legend" style="margin-top:6px"><span style="--c:var(--ok)">Đã thuộc</span><span style="--c:var(--acc)">Đang học</span><span style="--c:var(--soft)">Chưa học</span></div>
     </div>
     <div class="card settings" style="padding:22px">
       <div class="kicker">Cài đặt ôn tập</div>
-      <label>Số từ mới mỗi ngày <select data-pref="newPer">${[5, 10, 15, 20, 30, 40, 50].map(n => `<option ${n == PREF.newPer ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Số thẻ mỗi lượt ôn <select data-pref="perSes">${[10, 15, 20, 30, 50, 100, 0].map(n => `<option value="${n}" ${n == PREF.perSes ? "selected" : ""}>${n || "Tất cả"}</option>`).join("")}</select></label>
+      <label>Ưu tiên trong lượt <select data-pref="first"><option value="old" ${PREF.first === "old" ? "selected" : ""}>Ôn từ cũ trước</option><option value="new" ${PREF.first === "new" ? "selected" : ""}>Học từ mới trước</option><option value="mix" ${PREF.first === "mix" ? "selected" : ""}>Xen kẽ cũ / mới</option></select></label>
       <label>Thứ tự học từ mới <select data-pref="order"><option value="seq" ${PREF.order === "seq" ? "selected" : ""}>Theo ngày trong sổ</option><option value="rand" ${PREF.order === "rand" ? "selected" : ""}>Ngẫu nhiên</option></select></label>
       <label>Mặt trước thẻ <select data-pref="dir"><option value="en" ${PREF.dir === "en" ? "selected" : ""}>Tiếng Anh → nghĩa</option><option value="vi" ${PREF.dir === "vi" ? "selected" : ""}>Nghĩa → tiếng Anh</option><option value="mix" ${PREF.dir === "mix" ? "selected" : ""}>Trộn hai chiều</option></select></label>
       <label>Tự đọc từ khi lật thẻ <input type="checkbox" data-pref="auto" ${PREF.auto ? "checked" : ""}></label>
       <label>Hiện phiên âm ở mặt trước <input type="checkbox" data-pref="ipa" ${PREF.ipa ? "checked" : ""}></label>
       <label title="Khi mở phiên ôn, AI bổ sung trước câu ví dụ, mẹo nhớ, ảnh cho các thẻ chưa có (cần API key)">🤖 Tự bổ sung AI cho thẻ khi ôn <input type="checkbox" data-pref="autoAI" ${PREF.autoAI !== false ? "checked" : ""}></label>
-      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nào bạn nhớ tốt sẽ được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên sẽ quay lại sớm.</p>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nào bạn nhớ tốt sẽ được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên sẽ quay lại sớm. Không giới hạn số từ mới: mỗi lượt lấy đủ số thẻ ở trên, học xong bấm “Ôn tiếp” để sang lượt sau.</p>
     </div>
   </section>
   <h2>Theo tháng · theo ngày</h2>
@@ -224,16 +226,31 @@ function buildSession(scope, id) {
   let fresh = pool.filter(w => !SRS[w.k]);
   if (PREF.order === "rand") shuffle(fresh); else fresh.sort((a, b) => a.first - b.first || a.i - b.i);
   fresh.sort((a, b) => (+!!b.mine - +!!a.mine) || (a.mine ? (a.x.at || 0) - (b.x.at || 0) : 0));   // từ bạn tự thêm được học trước
-  const lim = scope === "all" ? Math.max(0, PREF.newPer - newLog().n) : scope === "day" || scope === "list" || scope === "mine" ? fresh.length : Math.max(PREF.newPer, 10);
-  fresh = fresh.slice(0, lim);
-  const q = [...due.map(w => ({ w, nw: false })), ...fresh.map(w => ({ w, nw: true }))];
-  // xen kẽ thẻ mới vào giữa thẻ ôn cho đỡ chán
-  if (due.length && fresh.length) { const a = q.slice(0, due.length), b = q.slice(due.length), m = []; while (a.length || b.length) { if (a.length) m.push(a.shift()); if (a.length) m.push(a.shift()); if (b.length) m.push(b.shift()); } q.splice(0, q.length, ...m); }
-  return { title, scope, id, q, pos: 0, total: q.length, flipped: false, stat: { 1: 0, 2: 0, 3: 0, 4: 0 }, nNew: fresh.length };
+  const A = due.map(w => ({ w, nw: false })), B = fresh.map(w => ({ w, nw: true }));
+  let q;
+  if (PREF.first === "new") q = [...B, ...A];
+  else if (PREF.first === "mix") { q = []; let i = 0, j = 0; while (i < A.length || j < B.length) { if (i < A.length) q.push(A[i++]); if (i < A.length) q.push(A[i++]); if (j < B.length) q.push(B[j++]); } }   // 2 thẻ ôn : 1 thẻ mới
+  else q = [...A, ...B];
+  const per = PREF.perSes > 0 ? PREF.perSes : q.length;
+  q = q.slice(0, per);
+  return { title, scope, id: id === undefined ? "" : String(id), q, pos: 0, total: q.length, flipped: false, stat: { 1: 0, 2: 0, 3: 0, 4: 0 }, nNew: q.filter(c => c.nw).length, more: due.length + fresh.length - q.length };
+}
+/* lượt ôn đang dở được lưu (khoá “ses:stv”, chỉ trên máy này) → bấm sang mục khác rồi quay lại vẫn ôn tiếp, không phải làm lại từ đầu */
+const SESK = "ses:stv";
+const sesSig = scope => scope === "list" || scope === "mine" ? JSON.stringify([LIB.q, LIB.st, LIB.pos, LIB.m, LIB.tag, LIB.has]) : "";   // lượt theo bộ lọc: đổi bộ lọc = lượt khác
+function saveSes() { if (!SES) return; try { localStorage.setItem(SESK, JSON.stringify({ d: today(), sig: sesSig(SES.scope), scope: SES.scope, id: SES.id, title: SES.title, q: SES.q.map(c => [c.w.k, c.nw ? 1 : 0, c.dir || ""]), pos: SES.pos, stat: SES.stat, total: SES.total, more: SES.more })); } catch (e) {} }
+function clearSes() { try { localStorage.removeItem(SESK); } catch (e) {} }
+function loadSes(scope, id) {
+  let s = null; try { s = JSON.parse(localStorage.getItem(SESK) || "null"); } catch (e) {}
+  if (!s || s.d !== today() || s.scope !== scope || (s.sig || "") !== sesSig(scope) || String(s.id) !== String(id === undefined ? "" : id) || s.pos >= s.q.length) return null;
+  const q = s.q.map(([k, nw, dir]) => KEY[k] ? { w: KEY[k], nw: !!nw, dir: dir || undefined } : null).filter(Boolean);
+  if (s.pos >= q.length) return null;
+  return { title: s.title, scope: s.scope, id: s.id, q, pos: s.pos, total: s.total, flipped: false, stat: s.stat, nNew: q.filter(c => c.nw).length, more: s.more || 0, resumed: true };
 }
 function viewSRS(scope = "all", id) {
-  SES = buildSession(scope, id);
-  return `<div class="view srs"><div class="kicker">🔁 Ôn tập ngắt quãng</div><h1 style="font-size:30px">${esc(SES.title)}</h1>
+  SES = loadSes(scope, id) || buildSession(scope, id); saveSes();
+  return `<div class="view srs"><div class="kicker">🔁 Ôn tập ngắt quãng · <a href="#/lich" style="text-decoration:none">📅 Lịch ôn</a></div><h1 style="font-size:30px">${esc(SES.title)}</h1>
+    ${SES.resumed && SES.pos ? `<div class="note" style="font-size:14px;margin-bottom:8px">↩ Đang ôn tiếp lượt dở (đã ôn ${SES.pos} thẻ). <a href="#" data-act="sesnew">Bắt đầu lượt mới</a></div>` : ""}
     <div class="muted" id="sinfo" style="font-size:14px"></div><div class="muted" id="jit" style="font-size:12.5px"></div><div class="qbar"><i id="sbar"></i></div><div id="sbox"></div>
     <p class="muted" style="font-size:13px;text-align:center;margin-top:16px"><kbd>Space</kbd> lật thẻ · <kbd>1</kbd> Quên <kbd>2</kbd> Khó <kbd>3</kbd> Nhớ <kbd>4</kbd> Dễ · <kbd>S</kbd> nghe</p></div>`;
 }
@@ -243,12 +260,14 @@ function drawCard() {
   $("#sinfo").textContent = `Còn ${left} thẻ · đã ôn ${SES.pos}`;
   $("#sbar").style.width = (SES.total ? Math.min(100, SES.pos / (SES.pos + left) * 100) : 100) + "%";
   if (left <= 0) {
-    const tot = SES.stat[1] + SES.stat[2] + SES.stat[3] + SES.stat[4];
-    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong phiên ôn!</h2><p class="muted">${tot} lượt · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p><div class="row" style="justify-content:center"><a class="btn acc" href="#/">Về tổng quan</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div></div>`
-      : `<div class="card done-card"><div style="font-size:56px">☕</div><h2 style="margin:.2em 0">Không có thẻ nào cần ôn</h2><p class="muted">${SES.scope === "all" ? "Bạn đã ôn hết thẻ đến hạn và đủ số từ mới hôm nay. Có thể học thêm theo ngày/tháng ở trang Tổng quan." : "Các từ trong phạm vi này chưa đến hạn ôn."}</p><a class="btn acc" href="#/">Về tổng quan</a></div>`;
+    clearSes();
+    const tot = SES.stat[1] + SES.stat[2] + SES.stat[3] + SES.stat[4], nx = buildSession(SES.scope, SES.id);
+    const more = nx.q.length ? `<a class="btn acc" href="#" data-act="sesnew">▶ Ôn tiếp lượt nữa (${nx.q.length}${nx.more ? " / còn " + fmt(nx.q.length + nx.more) : ""} thẻ)</a>` : "";
+    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong lượt ôn!</h2><p class="muted">${tot} lượt · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p><div class="row" style="justify-content:center">${more}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`
+      : `<div class="card done-card"><div style="font-size:56px">☕</div><h2 style="margin:.2em 0">Không có thẻ nào cần ôn</h2><p class="muted">${SES.scope === "all" ? "Bạn đã ôn hết thẻ đến hạn và học hết từ trong sổ." : "Các từ trong phạm vi này chưa đến hạn ôn."}</p><div class="row" style="justify-content:center"><a class="btn acc" href="#/lich">📅 Xem lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`;
     if (tot) confetti(); return;
   }
-  const c = SES.q[SES.pos], w = c.w, dir = PREF.dir === "mix" ? (Math.random() < .5 ? "en" : "vi") : PREF.dir; c.dir = c.dir || dir;
+  const c = SES.q[SES.pos], w = c.w, dir = PREF.dir === "mix" ? (Math.random() < .5 ? "en" : "vi") : PREF.dir; if (!c.dir) { c.dir = dir; saveSes(); }
   const ipa = w.s.find(s => s[1]); const s0 = SRS[w.k];
   const front = c.dir === "en"
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
@@ -263,17 +282,16 @@ function flip() {
   $(".fc [data-act=flip]")?.remove();
   $("#ans").innerHTML = `<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
     ${w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:16px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : ""}
-    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}">chi tiết</a></div></div>`;
+    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">chi tiết</a></div></div>`;
   hydrateImgs();
   $("#rates").innerHTML = `<div class="rate">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].map(([q, l]) => `<button class="r${q}" data-rate="${q}">${l}<small>${ivLabel(next(s0, q).i)}</small></button>`).join("")}</div>`;
   if (c.dir === "vi" && PREF.auto) speak(w.w);
 }
 function rate(q) {
   if (!SES || !SES.flipped) return; const c = SES.q[SES.pos], w = c.w;
-  if (c.nw && !SRS[w.k]) { const l = newLog(); l.n++; put("newlog", l); }
   SRS[w.k] = next(SRS[w.k], q); SES.stat[q]++;
   if (q === 1) { SES.q.splice(Math.min(SES.q.length, SES.pos + 5), 0, { w, nw: false, dir: c.dir }); }
-  saveSRS(); SES.pos++; SES.flipped = false; drawCard();
+  saveSRS(); SES.pos++; SES.flipped = false; saveSes(); drawCard();
 }
 
 /* ================= QUIZ ================= */
@@ -340,6 +358,7 @@ function route() {
   else if (a === "w") app.innerHTML = viewWord(b || "");
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
+  else if (a === "lich") { app.innerHTML = viewLich(); }
   else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }
@@ -359,6 +378,7 @@ document.addEventListener("click", e => {
   const sg = e.target.closest(".seg button"); if (sg) { const k = sg.parentNode.dataset.seg; QS[k] = k === "n" ? +sg.dataset.v : sg.dataset.v; if (k === "scope" && !["day", "month"].includes(QS.scope)) QS.id = ""; $("#app").innerHTML = viewQuiz(); return; }
   const a = e.target.closest("[data-act]"); if (!a) return; const act = a.dataset.act;
   if (act === "flip") flip();
+  if (act === "sesnew") { e.preventDefault(); clearSes(); SES = null; if ((location.hash.split("/")[1] || "") === "srs") route(); else location.hash = "#/srs"; }
   if (act === "qstart") startQuiz();
   if (act === "qnext") { QZ.i++; drawQ(); }
   if (act === "qagain") { $("#app").innerHTML = viewQuiz(); }
@@ -367,11 +387,12 @@ document.addEventListener("click", e => {
   if (act === "reset") { delete SRS[a.dataset.k]; saveSRS(); toast("Đã đặt lại"); route(); }
 });
 document.addEventListener("change", e => {
-  const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "newPer" ? +p.value : p.value); savePref(); if (k === "newPer") route(); return; }
+  const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "perSes" ? +p.value : p.value); savePref(); if (k === "perSes" || k === "first" || k === "order") { clearSes(); route(); } return; }
   if (e.target.id === "qm" && e.target.value) { QS.scope = "month"; QS.id = e.target.value; $("#app").innerHTML = viewQuiz(); }
 });
 document.addEventListener("keydown", e => {
   if (e.target.matches("input,select,textarea")) return; const a = (location.hash.split("/")[1] || "");
+  if ($("#peek")) { if (e.key === "Escape") closePeek(); return; }
   if (a === "srs" && SES) { if (e.key === " ") { e.preventDefault(); flip(); } else if (/^[1-4]$/.test(e.key)) rate(+e.key); else if (e.key.toLowerCase() === "s") { const c = SES.q[SES.pos]; if (c) speak(c.w.w); } }
   if (a === "quiz" && QZ && $("#qbox .opt")) { if (/^[1-4]$/.test(e.key)) answerQ(+e.key - 1); else if (e.key === "Enter" && QZ.done) { QZ.i++; drawQ(); } }
 });

@@ -3,7 +3,7 @@
    - stv:mine  {từ viết thường: {w, at, s:[[loại, IPA, nghĩa]], ai, dict, img, emoji, ctx, ref, tags, ok, t, lemma}}
                từ CHƯA có trong sổ → thẻ mới (w.mine); từ ĐÃ có → s = [] và thông tin gắn vào thẻ cũ (w.x)
    - aikey:provider (gemini | deepseek), aikey:gemini / aikey:model / aikey:models, aikey:deepseek / aikey:dsmodel / aikey:dsmodels
-     — API key + model, KHÔNG mang prefix stv: nên không nằm trong Xuất tiến độ
+     — API key + model, KHÔNG mang prefix stv: nên không nằm trong Xuất tiến độ; cloud.js đồng bộ lên Firebase (EXTRA) từ 03/12/2026
    - IndexedDB "stv-img" / store "img": ảnh (Blob JPEG đã thu nhỏ), khoá = từ viết thường
 */
 const XI = (() => { try { return JSON.parse(document.getElementById("xi").textContent); } catch (e) { return { f: {}, g: {}, o: {} }; } })();
@@ -552,7 +552,7 @@ const LIBDEF = { q: "", st: "", pos: "", m: "", tag: "", has: "", sort: "new", v
 let LIB = Object.assign({}, LIBDEF, (() => { try { return JSON.parse(sessionStorage.getItem("stvLib") || "{}"); } catch (e) { return {}; } })());
 const saveLib = () => { try { sessionStorage.setItem("stvLib", JSON.stringify(LIB)); } catch (e) {} };
 const lapses = w => (SRS[w.k] && SRS[w.k].l) || 0;
-const STF = { "": ["Tất cả", () => true], n: ["Chưa học", w => st(w) === "n"], l: ["Đang học", w => st(w) === "l"], due: ["🔁 Đến hạn ôn", isDue], k: ["✓ Đã thuộc", w => st(w) === "k"], hard: ["😵 Hay quên", w => lapses(w) >= 2] };
+const STF = { "": ["Tất cả", () => true], hoc: ["📖 Đã học", w => !!SRS[w.k]], n: ["Chưa học", w => st(w) === "n"], l: ["Đang học", w => st(w) === "l"], due: ["🔁 Đến hạn ôn", isDue], k: ["✓ Đã thuộc", w => st(w) === "k"], hard: ["😵 Hay quên", w => lapses(w) >= 2] };
 function libList(ignoreSt) {
   const q = norm(LIB.q.trim());
   const res = WORDS.filter(w => (ignoreSt || STF[LIB.st || ""][1](w)) && (!LIB.pos || w.s.some(s => s[0].split("/").includes(LIB.pos))) && (!LIB.m || monthOf(w.first) == LIB.m)
@@ -575,7 +575,7 @@ function libLabel() {
 function libCard(w) {
   const s = st(w), r = SRS[w.k], m = w.x, pos = (w.s.find(x => x[0]) || [""])[0].split("/")[0], ipa = (w.s.find(x => x[1]) || [])[1];
   const ph = m && m.img ? `<img data-ik="${esc(w.k)}" alt="" loading="lazy">` : m && m.emoji ? `<span class="em">${esc(m.emoji)}</span>` : `<span class="lt">${esc((w.w[0] || "?").toUpperCase())}</span>`;
-  const [c, t] = s === "k" ? ["ok", "✓ Đã thuộc"] : s === "l" ? (isDue(w) ? ["due", "🔁 Đến hạn ôn"] : ["lrn", "Ôn sau " + ivLabel(r.d - today())]) : ["new", "Chưa học"];
+  const [c, t] = !r ? ["new", "Chưa học"] : isDue(w) ? ["due", "🔁 Đến hạn ôn"] : [s === "k" ? "ok" : "lrn", (s === "k" ? "✓ Thuộc · " : "") + "ôn sau " + ivLabel(r.d - today()) + " (" + dayDate(r.d) + ")"];
   return `<a class="wc" href="#/w/${encodeURIComponent(w.k)}"><div class="ph pc-${esc(pos || "x")}${m && m.img ? "" : " noimg"}">${ph}</div>
     <div class="bd"><div class="hw">${esc(w.w)} ${sayBtn(w.w)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}
     <div class="mn">${w.s.slice(0, 2).map(x => `<div>${posTag(x[0])}${esc(x[2])}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
@@ -673,7 +673,7 @@ function viewAI() {
   </div>
   <div class="card addbox" style="margin-top:14px"><b>🔒 Lưu ý</b>
     <ul class="steps" style="font-size:14.5px">
-      <li>Key chỉ lưu trong trình duyệt này (<code>${ds ? DSK : AIK}</code>), <b>không</b> nằm trong file Xuất tiến độ và không lên GitHub. Máy tính và điện thoại phải dán key riêng.</li>
+      <li>Key lưu trong trình duyệt (<code>${ds ? DSK : AIK}</code>) và — nếu bạn đã đăng nhập ☁️ ở trang tổng — trong Firebase của bạn (chỉ tài khoản của bạn đọc được), nên <b>máy mới chỉ cần đăng nhập là có key</b>. Key không nằm trong file Xuất tiến độ và không lên GitHub.</li>
       <li>Đừng chia sẻ key. Lỡ lộ thì vào ${ds ? "platform.deepseek.com" : "AI Studio"} xoá key cũ và tạo key mới.</li>
       ${ds ? `<li>Chi phí ước tính (giá Flash 11/2026): mỗi lần tra khoảng 1.000 token vào + 1.000–3.000 token ra (gồm phần “suy nghĩ” mặc định bật) ≈ 0,002–0,004 USD, tức khoảng 250–500 lần tra mỗi 1 USD; giờ thấp điểm rẻ bằng nửa. Theo dõi chi tiêu trong trang Usage của DeepSeek.</li>
       <li>Nội dung bạn gửi được xử lý và lưu trên máy chủ của DeepSeek theo chính sách của họ — đừng dán thông tin cá nhân vào ô “câu gặp”.</li>`
@@ -930,6 +930,48 @@ async function cloudIDB(C, mode) {
   if (changed) { syncMine(); saveSRS(); const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "browse", "mine", "enrich"].includes(a)) route(); }
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudIDB);
+
+/* ================= XEM NHANH (không rời lượt ôn) ================= */
+function peek(html) {
+  closePeek();
+  const d = document.createElement("div"); d.id = "peek"; d.className = "peek";
+  d.innerHTML = `<div class="peek-in card" role="dialog" aria-modal="true"><button class="x peek-x" data-peekclose title="Đóng (Esc)">✕</button>${html}</div>`;
+  document.body.appendChild(d); document.body.classList.add("peeking"); hydrateImgs();
+}
+function closePeek() { const d = $("#peek"); if (d) d.remove(); document.body.classList.remove("peeking"); }
+function peekRoot(m, i) {
+  const it = D.items[m + "-" + i]; if (!it) return;
+  const ws = WORDS.filter(w => w.t.some(([a, b]) => a == m && b == i));
+  peek(`<div class="kicker">🧬 Gốc từ · bài ${m}</div><h2 style="font-size:30px;margin:.1em 0">${esc(it[0])}</h2><p style="font-size:17px;margin:.2em 0">${esc(it[1])}</p><p class="muted" style="margin-top:0">${esc(it[2] || "")}</p>
+    <div class="kicker" style="margin-top:12px">${ws.length} từ trong sổ có gốc này</div>
+    <div class="peek-list">${ws.slice(0, 60).map(w => `<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}"><b>${esc(w.w)}</b> <span class="muted">${esc(w.s.map(s => s[2]).join("; ").slice(0, 70))}</span></a>`).join("")}</div>
+    <div class="row" style="margin-top:12px"><a class="btn ghost sm" href="${GT}#/m/${m}/${i}" target="_blank" rel="noopener">Mở bài trong khoá Gốc từ ↗</a><button class="btn sm" data-peekclose>Quay lại ôn tập</button></div>`);
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-peekclose]") || e.target.id === "peek") { e.preventDefault(); closePeek(); return; }
+  const inSrs = (location.hash.split("/")[1] || "") === "srs" || e.target.closest("#peek");
+  if (!inSrs) return;
+  const rt = e.target.closest("a.rt");
+  if (rt) { const m = (rt.getAttribute("href") || "").match(/#\/m\/(\d+)\/(\d+)/); if (m) { e.preventDefault(); e.stopPropagation(); peekRoot(+m[1], +m[2]); } return; }
+  const pw = e.target.closest("[data-peekw]");
+  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view[^"]*">/, '<div class="peek-word">')); }
+}, true);   // capture: thẻ gốc từ có onclick stopPropagation
+
+/* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */
+function viewLich() {
+  const t = today(), ws = WORDS.filter(w => SRS[w.k]).sort((a, b) => SRS[a.k].d - SRS[b.k].d || a.k.localeCompare(b.k));
+  const due = ws.filter(w => SRS[w.k].d <= t).length, known = ws.filter(w => st(w) === "k").length;
+  const G = [["⏰ Quá hạn", w => SRS[w.k].d < t], ["🔁 Hôm nay", w => SRS[w.k].d === t], ["Ngày mai", w => SRS[w.k].d === t + 1], ["2 – 7 ngày tới", w => SRS[w.k].d > t + 1 && SRS[w.k].d <= t + 7], ["8 – 30 ngày tới", w => SRS[w.k].d > t + 7 && SRS[w.k].d <= t + 30], ["Hơn 30 ngày nữa", w => SRS[w.k].d > t + 30]];
+  const fc = Array.from({ length: 14 }, (_, i) => ws.filter(w => i === 0 ? SRS[w.k].d <= t : SRS[w.k].d === t + i).length), mx = Math.max(1, ...fc);
+  const row = w => { const r = SRS[w.k]; return `<a class="lrow" href="#/w/${encodeURIComponent(w.k)}"><span class="lw">${esc(w.w)}</span><span class="lm">${esc(w.s.map(s => s[2]).join("; "))}</span><span class="ld ${r.d <= t ? "due" : ""}" title="Lần ôn tới: ${dayDate(r.d)}">${inDays(r.d)} · ${dayDate(r.d)}</span><span class="li" title="Khoảng cách hiện tại giữa hai lần ôn">chu kỳ ${ivLabel(r.i)}${r.l ? ` · 😵 ${r.l}` : ""}</span></a>`; };
+  return `<div class="view lich"><div class="kicker">📅 Lịch ôn</div><h1 style="font-size:32px;margin-bottom:4px">Từ đã học & lần ôn tới</h1>
+  <div class="row" style="gap:22px;margin:8px 0 14px"><div><b class="big">${fmt(ws.length)}</b><div class="muted">từ đã học</div></div><div><b class="big" style="color:var(--ok)">${fmt(known)}</b><div class="muted">đã thuộc (chu kỳ ≥ 21 ngày)</div></div><div><b class="big" style="color:var(--acc2)">${fmt(due)}</b><div class="muted">cần ôn hôm nay</div></div>
+    <div style="margin-left:auto">${due ? `<a class="btn acc" href="#/srs">▶ Ôn ngay</a>` : ""}</div></div>
+  ${ws.length ? `<div class="card fcast"><div class="kicker">Số thẻ đến hạn 14 ngày tới</div><div class="bars">${fc.map((n, i) => `<div class="bc" title="${i ? dayDate(t + i) : "Hôm nay (kể cả quá hạn)"}: ${n} thẻ"><span>${n || ""}</span><i style="height:${n / mx * 100}%"></i><small>${i === 0 ? "Nay" : i === 1 ? "Mai" : dayDate(t + i)}</small></div>`).join("")}</div></div>
+  ${G.map(([lb, f], gi) => { const g = ws.filter(f); if (!g.length) return ""; return `<details class="lgrp" ${gi < 3 ? "open" : ""}><summary><b>${lb}</b> <span class="muted">${fmt(g.length)} từ</span></summary>${g.slice(0, 150).map(row).join("")}${g.length > 150 ? `<a class="btn ghost sm" style="margin:8px 0" href="#/mine" data-lichall>Xem cả ${fmt(g.length)} từ ở 📚 Từ của tôi →</a>` : ""}</details>`; }).join("")}`
+    : `<div class="card done-card"><div style="font-size:48px">🌱</div><p class="muted">Chưa học từ nào. Bắt đầu một lượt ôn để từ xuất hiện ở đây.</p><a class="btn acc" href="#/srs">▶ Ôn một lượt</a></div>`}</div>`;
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-lichall]")) { LIB = Object.assign({}, LIBDEF, { st: "hoc", sort: "due", view: "list" }); saveLib(); } });
 
 /* ================= sự kiện ================= */
 let DELARM = "";

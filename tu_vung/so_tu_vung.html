@@ -238,6 +238,28 @@ a.btn.dis{opacity:.4;pointer-events:none}
 .wc .dt{margin-left:auto;font-size:11.5px;color:var(--muted)}
 .lbk{margin-top:22px;padding:14px 18px}.lbk summary{cursor:pointer;font-weight:700}.lbk p{margin:8px 0}
 @media (max-width:640px){.lib{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wc .hw{font-size:16px}.wc .mn{font-size:13px}.wc .ph .em{font-size:40px}.wc .ph.noimg{height:58px}.wc .ph.noimg .em{font-size:32px}.wc .bd{padding:8px 10px 10px}.vt{margin-left:0}.lfil select{flex:1 1 140px}}
+/* ===== xem nhanh + 📅 lịch ôn ===== */
+.peek{position:fixed;inset:0;z-index:60;background:rgba(20,17,12,.45);display:grid;place-items:center;padding:16px;animation:fadein .15s}
+.peek-in{position:relative;width:min(720px,100%);max-height:86vh;overflow:auto;padding:24px}
+.peek-x{position:absolute;top:10px;right:12px}
+.peek-word .wp{box-shadow:none;border:0;padding:0}
+.peek-list{display:grid;gap:4px;margin-top:6px}.peek-list a{text-decoration:none;padding:6px 8px;border-radius:10px;display:block}.peek-list a:hover{background:var(--soft)}
+body.peeking{overflow:hidden}
+@keyframes fadein{from{opacity:0}}
+.lich .big{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.fcast{padding:16px 18px;margin-bottom:14px}
+.bars{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;height:130px;align-items:end;margin-top:10px}
+.bc{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;font-size:11px}
+.bc i{display:block;width:100%;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--acc)}
+.bc:first-child i{background:var(--acc2)}
+.bc span{font-weight:800;font-size:11.5px}.bc small{color:var(--muted);font-size:10.5px;white-space:nowrap}
+.lgrp{border:1px solid var(--line);border-radius:14px;background:var(--paper);margin:10px 0;padding:4px 14px}
+.lgrp summary{cursor:pointer;padding:10px 0;font-size:16px}
+.lrow{display:grid;grid-template-columns:minmax(110px,1.1fr) 2fr auto auto;gap:12px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);text-decoration:none}
+.lrow:hover{background:var(--soft)}
+.lrow .lw{font-weight:800}.lrow .lm{color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .ld{font-size:13px;font-weight:700;white-space:nowrap}.lrow .ld.due{color:var(--acc2)}.lrow .li{font-size:12px;color:var(--muted);white-space:nowrap}
+@media (max-width:640px){.lrow{grid-template-columns:1fr auto;gap:2px 10px}.lrow .lm{grid-column:1/-1;order:3;white-space:normal}.lrow .li{display:none}.bars{gap:3px;height:110px}.bc small{font-size:9px}.peek-in{padding:18px 16px}}
 @media (max-width:800px){.hero{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.wi{grid-template-columns:1fr}.rate{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -261,6 +283,7 @@ a.btn.dis{opacity:.4;pointer-events:none}
     <a href="#/add" data-r="add">➕ Thêm từ</a>
     <a href="#/mine" data-r="mine">📚 Từ của tôi</a>
     <a href="#/srs" data-r="srs">Ôn tập<span class="badge" id="dueBadge" hidden></span></a>
+    <a href="#/lich" data-r="lich">📅 Lịch ôn</a>
     <a href="#/quiz" data-r="quiz">Quiz</a>
     <a href="#/roots" data-r="roots">Gốc từ</a>
     <a href="../index.html">↩ Góc tự học</a>
@@ -293,7 +316,7 @@ const get = (k, d) => { try { const v = localStorage.getItem(P + k); return v ==
 const put = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} };
 const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
 let SRS = get("srs", {});
-let PREF = Object.assign({ newPer: 20, order: "seq", dir: "en", auto: true, ipa: true }, get("prefs", {}));
+let PREF = Object.assign({ perSes: 20, first: "old", order: "seq", dir: "en", auto: true, ipa: true }, get("prefs", {}));   // perSes: số thẻ mỗi lượt ôn (0 = tất cả); first: old | new | mix — không còn giới hạn từ mới mỗi ngày (03/12/2026)
 const savePref = () => put("prefs", PREF);
 /* từ tự thêm (stv:mine) — chi tiết ở stv_add.js. Từ mới → thêm vào WORDS/KEY; từ đã có trong sổ → gắn thông tin bổ sung vào w.x */
 let MINE = get("mine", {});
@@ -321,7 +344,8 @@ function syncMine() {
   MONTHS.forEach(m => { MONW[m] = WORDS.filter(w => monthOf(w.first) === m); });
 }
 syncMine();
-function newLog() { const l = get("newlog", { d: today(), n: 0 }); return l.d === today() ? l : { d: today(), n: 0 }; }
+const dayDate = n => { const d = new Date(n * 86400000); return d.getUTCDate() + "/" + (d.getUTCMonth() + 1); };   // số ngày (today()) → “6/12”
+function inDays(n) { const d = n - today(); return d < 0 ? "quá hạn " + (-d) + " ngày" : d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : "còn " + d + " ngày"; }
 const st = w => { const s = SRS[w.k]; return !s ? "n" : s.i >= 21 ? "k" : "l"; };
 const isDue = w => { const s = SRS[w.k]; return s && s.d <= today(); };
 function saveSRS() {
@@ -364,7 +388,7 @@ function wordRow(w) {
 /* ================= TỔNG QUAN ================= */
 function viewHome() {
   const learned = Object.keys(SRS).length, known = WORDS.filter(w => st(w) === "k").length, due = WORDS.filter(isDue).length;
-  const nl = newLog(), newLeft = Math.max(0, PREF.newPer - nl.n);
+  const unl = WORDS.length - learned, per = PREF.perSes > 0 ? PREF.perSes : Infinity, nSes = Math.min(per, due + unl), saved = loadSes("all", "");
   const mName = m => "Tháng " + m;
   return `<div class="view">
   <div class="kicker">📒 Khoá học · Góc tự học</div>
@@ -376,22 +400,23 @@ function viewHome() {
       <div class="kicker">Hôm nay</div>
       <div class="row" style="align-items:flex-end;gap:26px;margin:10px 0 14px">
         <div><b class="big">${due}</b><div class="muted">thẻ đến hạn ôn</div></div>
-        <div><b class="big" style="color:var(--acc2)">${newLeft}</b><div class="muted">từ mới còn lại hôm nay</div></div>
+        <div><b class="big" style="color:var(--acc2)">${fmt(unl)}</b><div class="muted">từ chưa học</div></div>
       </div>
-      <div class="row"><a class="btn acc" href="#/srs">▶ Bắt đầu ôn tập (${due + Math.min(newLeft, WORDS.length - learned)} thẻ)</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div>
+      <div class="row">${saved ? `<a class="btn acc" href="#/srs">↩ Tiếp tục lượt ôn (còn ${saved.q.length - saved.pos} thẻ)</a>` : `<a class="btn acc" href="#/srs">▶ Ôn một lượt (${nSes} thẻ)</a>`}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div>
       <div class="stats"><div class="stat"><b>${fmt(learned)}</b><span>đã học</span></div><div class="stat"><b style="color:var(--ok)">${fmt(known)}</b><span>đã thuộc (≥ 21 ngày)</span></div><div class="stat"><b>${fmt(WORDS.length - learned)}</b><span>chưa học</span></div></div>
       <div class="bar"><i class="k" style="width:${known / WORDS.length * 100}%"></i><i class="l" style="width:${(learned - known) / WORDS.length * 100}%"></i></div>
       <div class="legend" style="margin-top:6px"><span style="--c:var(--ok)">Đã thuộc</span><span style="--c:var(--acc)">Đang học</span><span style="--c:var(--soft)">Chưa học</span></div>
     </div>
     <div class="card settings" style="padding:22px">
       <div class="kicker">Cài đặt ôn tập</div>
-      <label>Số từ mới mỗi ngày <select data-pref="newPer">${[5, 10, 15, 20, 30, 40, 50].map(n => `<option ${n == PREF.newPer ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Số thẻ mỗi lượt ôn <select data-pref="perSes">${[10, 15, 20, 30, 50, 100, 0].map(n => `<option value="${n}" ${n == PREF.perSes ? "selected" : ""}>${n || "Tất cả"}</option>`).join("")}</select></label>
+      <label>Ưu tiên trong lượt <select data-pref="first"><option value="old" ${PREF.first === "old" ? "selected" : ""}>Ôn từ cũ trước</option><option value="new" ${PREF.first === "new" ? "selected" : ""}>Học từ mới trước</option><option value="mix" ${PREF.first === "mix" ? "selected" : ""}>Xen kẽ cũ / mới</option></select></label>
       <label>Thứ tự học từ mới <select data-pref="order"><option value="seq" ${PREF.order === "seq" ? "selected" : ""}>Theo ngày trong sổ</option><option value="rand" ${PREF.order === "rand" ? "selected" : ""}>Ngẫu nhiên</option></select></label>
       <label>Mặt trước thẻ <select data-pref="dir"><option value="en" ${PREF.dir === "en" ? "selected" : ""}>Tiếng Anh → nghĩa</option><option value="vi" ${PREF.dir === "vi" ? "selected" : ""}>Nghĩa → tiếng Anh</option><option value="mix" ${PREF.dir === "mix" ? "selected" : ""}>Trộn hai chiều</option></select></label>
       <label>Tự đọc từ khi lật thẻ <input type="checkbox" data-pref="auto" ${PREF.auto ? "checked" : ""}></label>
       <label>Hiện phiên âm ở mặt trước <input type="checkbox" data-pref="ipa" ${PREF.ipa ? "checked" : ""}></label>
       <label title="Khi mở phiên ôn, AI bổ sung trước câu ví dụ, mẹo nhớ, ảnh cho các thẻ chưa có (cần API key)">🤖 Tự bổ sung AI cho thẻ khi ôn <input type="checkbox" data-pref="autoAI" ${PREF.autoAI !== false ? "checked" : ""}></label>
-      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nào bạn nhớ tốt sẽ được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên sẽ quay lại sớm.</p>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nào bạn nhớ tốt sẽ được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên sẽ quay lại sớm. Không giới hạn số từ mới: mỗi lượt lấy đủ số thẻ ở trên, học xong bấm “Ôn tiếp” để sang lượt sau.</p>
     </div>
   </section>
   <h2>Theo tháng · theo ngày</h2>
@@ -497,16 +522,31 @@ function buildSession(scope, id) {
   let fresh = pool.filter(w => !SRS[w.k]);
   if (PREF.order === "rand") shuffle(fresh); else fresh.sort((a, b) => a.first - b.first || a.i - b.i);
   fresh.sort((a, b) => (+!!b.mine - +!!a.mine) || (a.mine ? (a.x.at || 0) - (b.x.at || 0) : 0));   // từ bạn tự thêm được học trước
-  const lim = scope === "all" ? Math.max(0, PREF.newPer - newLog().n) : scope === "day" || scope === "list" || scope === "mine" ? fresh.length : Math.max(PREF.newPer, 10);
-  fresh = fresh.slice(0, lim);
-  const q = [...due.map(w => ({ w, nw: false })), ...fresh.map(w => ({ w, nw: true }))];
-  // xen kẽ thẻ mới vào giữa thẻ ôn cho đỡ chán
-  if (due.length && fresh.length) { const a = q.slice(0, due.length), b = q.slice(due.length), m = []; while (a.length || b.length) { if (a.length) m.push(a.shift()); if (a.length) m.push(a.shift()); if (b.length) m.push(b.shift()); } q.splice(0, q.length, ...m); }
-  return { title, scope, id, q, pos: 0, total: q.length, flipped: false, stat: { 1: 0, 2: 0, 3: 0, 4: 0 }, nNew: fresh.length };
+  const A = due.map(w => ({ w, nw: false })), B = fresh.map(w => ({ w, nw: true }));
+  let q;
+  if (PREF.first === "new") q = [...B, ...A];
+  else if (PREF.first === "mix") { q = []; let i = 0, j = 0; while (i < A.length || j < B.length) { if (i < A.length) q.push(A[i++]); if (i < A.length) q.push(A[i++]); if (j < B.length) q.push(B[j++]); } }   // 2 thẻ ôn : 1 thẻ mới
+  else q = [...A, ...B];
+  const per = PREF.perSes > 0 ? PREF.perSes : q.length;
+  q = q.slice(0, per);
+  return { title, scope, id: id === undefined ? "" : String(id), q, pos: 0, total: q.length, flipped: false, stat: { 1: 0, 2: 0, 3: 0, 4: 0 }, nNew: q.filter(c => c.nw).length, more: due.length + fresh.length - q.length };
+}
+/* lượt ôn đang dở được lưu (khoá “ses:stv”, chỉ trên máy này) → bấm sang mục khác rồi quay lại vẫn ôn tiếp, không phải làm lại từ đầu */
+const SESK = "ses:stv";
+const sesSig = scope => scope === "list" || scope === "mine" ? JSON.stringify([LIB.q, LIB.st, LIB.pos, LIB.m, LIB.tag, LIB.has]) : "";   // lượt theo bộ lọc: đổi bộ lọc = lượt khác
+function saveSes() { if (!SES) return; try { localStorage.setItem(SESK, JSON.stringify({ d: today(), sig: sesSig(SES.scope), scope: SES.scope, id: SES.id, title: SES.title, q: SES.q.map(c => [c.w.k, c.nw ? 1 : 0, c.dir || ""]), pos: SES.pos, stat: SES.stat, total: SES.total, more: SES.more })); } catch (e) {} }
+function clearSes() { try { localStorage.removeItem(SESK); } catch (e) {} }
+function loadSes(scope, id) {
+  let s = null; try { s = JSON.parse(localStorage.getItem(SESK) || "null"); } catch (e) {}
+  if (!s || s.d !== today() || s.scope !== scope || (s.sig || "") !== sesSig(scope) || String(s.id) !== String(id === undefined ? "" : id) || s.pos >= s.q.length) return null;
+  const q = s.q.map(([k, nw, dir]) => KEY[k] ? { w: KEY[k], nw: !!nw, dir: dir || undefined } : null).filter(Boolean);
+  if (s.pos >= q.length) return null;
+  return { title: s.title, scope: s.scope, id: s.id, q, pos: s.pos, total: s.total, flipped: false, stat: s.stat, nNew: q.filter(c => c.nw).length, more: s.more || 0, resumed: true };
 }
 function viewSRS(scope = "all", id) {
-  SES = buildSession(scope, id);
-  return `<div class="view srs"><div class="kicker">🔁 Ôn tập ngắt quãng</div><h1 style="font-size:30px">${esc(SES.title)}</h1>
+  SES = loadSes(scope, id) || buildSession(scope, id); saveSes();
+  return `<div class="view srs"><div class="kicker">🔁 Ôn tập ngắt quãng · <a href="#/lich" style="text-decoration:none">📅 Lịch ôn</a></div><h1 style="font-size:30px">${esc(SES.title)}</h1>
+    ${SES.resumed && SES.pos ? `<div class="note" style="font-size:14px;margin-bottom:8px">↩ Đang ôn tiếp lượt dở (đã ôn ${SES.pos} thẻ). <a href="#" data-act="sesnew">Bắt đầu lượt mới</a></div>` : ""}
     <div class="muted" id="sinfo" style="font-size:14px"></div><div class="muted" id="jit" style="font-size:12.5px"></div><div class="qbar"><i id="sbar"></i></div><div id="sbox"></div>
     <p class="muted" style="font-size:13px;text-align:center;margin-top:16px"><kbd>Space</kbd> lật thẻ · <kbd>1</kbd> Quên <kbd>2</kbd> Khó <kbd>3</kbd> Nhớ <kbd>4</kbd> Dễ · <kbd>S</kbd> nghe</p></div>`;
 }
@@ -516,12 +556,14 @@ function drawCard() {
   $("#sinfo").textContent = `Còn ${left} thẻ · đã ôn ${SES.pos}`;
   $("#sbar").style.width = (SES.total ? Math.min(100, SES.pos / (SES.pos + left) * 100) : 100) + "%";
   if (left <= 0) {
-    const tot = SES.stat[1] + SES.stat[2] + SES.stat[3] + SES.stat[4];
-    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong phiên ôn!</h2><p class="muted">${tot} lượt · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p><div class="row" style="justify-content:center"><a class="btn acc" href="#/">Về tổng quan</a><a class="btn ghost" href="#/quiz">Làm quiz</a></div></div>`
-      : `<div class="card done-card"><div style="font-size:56px">☕</div><h2 style="margin:.2em 0">Không có thẻ nào cần ôn</h2><p class="muted">${SES.scope === "all" ? "Bạn đã ôn hết thẻ đến hạn và đủ số từ mới hôm nay. Có thể học thêm theo ngày/tháng ở trang Tổng quan." : "Các từ trong phạm vi này chưa đến hạn ôn."}</p><a class="btn acc" href="#/">Về tổng quan</a></div>`;
+    clearSes();
+    const tot = SES.stat[1] + SES.stat[2] + SES.stat[3] + SES.stat[4], nx = buildSession(SES.scope, SES.id);
+    const more = nx.q.length ? `<a class="btn acc" href="#" data-act="sesnew">▶ Ôn tiếp lượt nữa (${nx.q.length}${nx.more ? " / còn " + fmt(nx.q.length + nx.more) : ""} thẻ)</a>` : "";
+    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong lượt ôn!</h2><p class="muted">${tot} lượt · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p><div class="row" style="justify-content:center">${more}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`
+      : `<div class="card done-card"><div style="font-size:56px">☕</div><h2 style="margin:.2em 0">Không có thẻ nào cần ôn</h2><p class="muted">${SES.scope === "all" ? "Bạn đã ôn hết thẻ đến hạn và học hết từ trong sổ." : "Các từ trong phạm vi này chưa đến hạn ôn."}</p><div class="row" style="justify-content:center"><a class="btn acc" href="#/lich">📅 Xem lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`;
     if (tot) confetti(); return;
   }
-  const c = SES.q[SES.pos], w = c.w, dir = PREF.dir === "mix" ? (Math.random() < .5 ? "en" : "vi") : PREF.dir; c.dir = c.dir || dir;
+  const c = SES.q[SES.pos], w = c.w, dir = PREF.dir === "mix" ? (Math.random() < .5 ? "en" : "vi") : PREF.dir; if (!c.dir) { c.dir = dir; saveSes(); }
   const ipa = w.s.find(s => s[1]); const s0 = SRS[w.k];
   const front = c.dir === "en"
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
@@ -536,17 +578,16 @@ function flip() {
   $(".fc [data-act=flip]")?.remove();
   $("#ans").innerHTML = `<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
     ${w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:16px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : ""}
-    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}">chi tiết</a></div></div>`;
+    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">chi tiết</a></div></div>`;
   hydrateImgs();
   $("#rates").innerHTML = `<div class="rate">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].map(([q, l]) => `<button class="r${q}" data-rate="${q}">${l}<small>${ivLabel(next(s0, q).i)}</small></button>`).join("")}</div>`;
   if (c.dir === "vi" && PREF.auto) speak(w.w);
 }
 function rate(q) {
   if (!SES || !SES.flipped) return; const c = SES.q[SES.pos], w = c.w;
-  if (c.nw && !SRS[w.k]) { const l = newLog(); l.n++; put("newlog", l); }
   SRS[w.k] = next(SRS[w.k], q); SES.stat[q]++;
   if (q === 1) { SES.q.splice(Math.min(SES.q.length, SES.pos + 5), 0, { w, nw: false, dir: c.dir }); }
-  saveSRS(); SES.pos++; SES.flipped = false; drawCard();
+  saveSRS(); SES.pos++; SES.flipped = false; saveSes(); drawCard();
 }
 
 /* ================= QUIZ ================= */
@@ -613,6 +654,7 @@ function route() {
   else if (a === "w") app.innerHTML = viewWord(b || "");
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
+  else if (a === "lich") { app.innerHTML = viewLich(); }
   else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }
@@ -632,6 +674,7 @@ document.addEventListener("click", e => {
   const sg = e.target.closest(".seg button"); if (sg) { const k = sg.parentNode.dataset.seg; QS[k] = k === "n" ? +sg.dataset.v : sg.dataset.v; if (k === "scope" && !["day", "month"].includes(QS.scope)) QS.id = ""; $("#app").innerHTML = viewQuiz(); return; }
   const a = e.target.closest("[data-act]"); if (!a) return; const act = a.dataset.act;
   if (act === "flip") flip();
+  if (act === "sesnew") { e.preventDefault(); clearSes(); SES = null; if ((location.hash.split("/")[1] || "") === "srs") route(); else location.hash = "#/srs"; }
   if (act === "qstart") startQuiz();
   if (act === "qnext") { QZ.i++; drawQ(); }
   if (act === "qagain") { $("#app").innerHTML = viewQuiz(); }
@@ -640,11 +683,12 @@ document.addEventListener("click", e => {
   if (act === "reset") { delete SRS[a.dataset.k]; saveSRS(); toast("Đã đặt lại"); route(); }
 });
 document.addEventListener("change", e => {
-  const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "newPer" ? +p.value : p.value); savePref(); if (k === "newPer") route(); return; }
+  const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "perSes" ? +p.value : p.value); savePref(); if (k === "perSes" || k === "first" || k === "order") { clearSes(); route(); } return; }
   if (e.target.id === "qm" && e.target.value) { QS.scope = "month"; QS.id = e.target.value; $("#app").innerHTML = viewQuiz(); }
 });
 document.addEventListener("keydown", e => {
   if (e.target.matches("input,select,textarea")) return; const a = (location.hash.split("/")[1] || "");
+  if ($("#peek")) { if (e.key === "Escape") closePeek(); return; }
   if (a === "srs" && SES) { if (e.key === " ") { e.preventDefault(); flip(); } else if (/^[1-4]$/.test(e.key)) rate(+e.key); else if (e.key.toLowerCase() === "s") { const c = SES.q[SES.pos]; if (c) speak(c.w.w); } }
   if (a === "quiz" && QZ && $("#qbox .opt")) { if (/^[1-4]$/.test(e.key)) answerQ(+e.key - 1); else if (e.key === "Enter" && QZ.done) { QZ.i++; drawQ(); } }
 });
@@ -658,7 +702,7 @@ window.addEventListener("hashchange", route);
    - stv:mine  {từ viết thường: {w, at, s:[[loại, IPA, nghĩa]], ai, dict, img, emoji, ctx, ref, tags, ok, t, lemma}}
                từ CHƯA có trong sổ → thẻ mới (w.mine); từ ĐÃ có → s = [] và thông tin gắn vào thẻ cũ (w.x)
    - aikey:provider (gemini | deepseek), aikey:gemini / aikey:model / aikey:models, aikey:deepseek / aikey:dsmodel / aikey:dsmodels
-     — API key + model, KHÔNG mang prefix stv: nên không nằm trong Xuất tiến độ
+     — API key + model, KHÔNG mang prefix stv: nên không nằm trong Xuất tiến độ; cloud.js đồng bộ lên Firebase (EXTRA) từ 03/12/2026
    - IndexedDB "stv-img" / store "img": ảnh (Blob JPEG đã thu nhỏ), khoá = từ viết thường
 */
 const XI = (() => { try { return JSON.parse(document.getElementById("xi").textContent); } catch (e) { return { f: {}, g: {}, o: {} }; } })();
@@ -1207,7 +1251,7 @@ const LIBDEF = { q: "", st: "", pos: "", m: "", tag: "", has: "", sort: "new", v
 let LIB = Object.assign({}, LIBDEF, (() => { try { return JSON.parse(sessionStorage.getItem("stvLib") || "{}"); } catch (e) { return {}; } })());
 const saveLib = () => { try { sessionStorage.setItem("stvLib", JSON.stringify(LIB)); } catch (e) {} };
 const lapses = w => (SRS[w.k] && SRS[w.k].l) || 0;
-const STF = { "": ["Tất cả", () => true], n: ["Chưa học", w => st(w) === "n"], l: ["Đang học", w => st(w) === "l"], due: ["🔁 Đến hạn ôn", isDue], k: ["✓ Đã thuộc", w => st(w) === "k"], hard: ["😵 Hay quên", w => lapses(w) >= 2] };
+const STF = { "": ["Tất cả", () => true], hoc: ["📖 Đã học", w => !!SRS[w.k]], n: ["Chưa học", w => st(w) === "n"], l: ["Đang học", w => st(w) === "l"], due: ["🔁 Đến hạn ôn", isDue], k: ["✓ Đã thuộc", w => st(w) === "k"], hard: ["😵 Hay quên", w => lapses(w) >= 2] };
 function libList(ignoreSt) {
   const q = norm(LIB.q.trim());
   const res = WORDS.filter(w => (ignoreSt || STF[LIB.st || ""][1](w)) && (!LIB.pos || w.s.some(s => s[0].split("/").includes(LIB.pos))) && (!LIB.m || monthOf(w.first) == LIB.m)
@@ -1230,7 +1274,7 @@ function libLabel() {
 function libCard(w) {
   const s = st(w), r = SRS[w.k], m = w.x, pos = (w.s.find(x => x[0]) || [""])[0].split("/")[0], ipa = (w.s.find(x => x[1]) || [])[1];
   const ph = m && m.img ? `<img data-ik="${esc(w.k)}" alt="" loading="lazy">` : m && m.emoji ? `<span class="em">${esc(m.emoji)}</span>` : `<span class="lt">${esc((w.w[0] || "?").toUpperCase())}</span>`;
-  const [c, t] = s === "k" ? ["ok", "✓ Đã thuộc"] : s === "l" ? (isDue(w) ? ["due", "🔁 Đến hạn ôn"] : ["lrn", "Ôn sau " + ivLabel(r.d - today())]) : ["new", "Chưa học"];
+  const [c, t] = !r ? ["new", "Chưa học"] : isDue(w) ? ["due", "🔁 Đến hạn ôn"] : [s === "k" ? "ok" : "lrn", (s === "k" ? "✓ Thuộc · " : "") + "ôn sau " + ivLabel(r.d - today()) + " (" + dayDate(r.d) + ")"];
   return `<a class="wc" href="#/w/${encodeURIComponent(w.k)}"><div class="ph pc-${esc(pos || "x")}${m && m.img ? "" : " noimg"}">${ph}</div>
     <div class="bd"><div class="hw">${esc(w.w)} ${sayBtn(w.w)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}
     <div class="mn">${w.s.slice(0, 2).map(x => `<div>${posTag(x[0])}${esc(x[2])}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
@@ -1328,7 +1372,7 @@ function viewAI() {
   </div>
   <div class="card addbox" style="margin-top:14px"><b>🔒 Lưu ý</b>
     <ul class="steps" style="font-size:14.5px">
-      <li>Key chỉ lưu trong trình duyệt này (<code>${ds ? DSK : AIK}</code>), <b>không</b> nằm trong file Xuất tiến độ và không lên GitHub. Máy tính và điện thoại phải dán key riêng.</li>
+      <li>Key lưu trong trình duyệt (<code>${ds ? DSK : AIK}</code>) và — nếu bạn đã đăng nhập ☁️ ở trang tổng — trong Firebase của bạn (chỉ tài khoản của bạn đọc được), nên <b>máy mới chỉ cần đăng nhập là có key</b>. Key không nằm trong file Xuất tiến độ và không lên GitHub.</li>
       <li>Đừng chia sẻ key. Lỡ lộ thì vào ${ds ? "platform.deepseek.com" : "AI Studio"} xoá key cũ và tạo key mới.</li>
       ${ds ? `<li>Chi phí ước tính (giá Flash 11/2026): mỗi lần tra khoảng 1.000 token vào + 1.000–3.000 token ra (gồm phần “suy nghĩ” mặc định bật) ≈ 0,002–0,004 USD, tức khoảng 250–500 lần tra mỗi 1 USD; giờ thấp điểm rẻ bằng nửa. Theo dõi chi tiêu trong trang Usage của DeepSeek.</li>
       <li>Nội dung bạn gửi được xử lý và lưu trên máy chủ của DeepSeek theo chính sách của họ — đừng dán thông tin cá nhân vào ô “câu gặp”.</li>`
@@ -1586,6 +1630,48 @@ async function cloudIDB(C, mode) {
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudIDB);
 
+/* ================= XEM NHANH (không rời lượt ôn) ================= */
+function peek(html) {
+  closePeek();
+  const d = document.createElement("div"); d.id = "peek"; d.className = "peek";
+  d.innerHTML = `<div class="peek-in card" role="dialog" aria-modal="true"><button class="x peek-x" data-peekclose title="Đóng (Esc)">✕</button>${html}</div>`;
+  document.body.appendChild(d); document.body.classList.add("peeking"); hydrateImgs();
+}
+function closePeek() { const d = $("#peek"); if (d) d.remove(); document.body.classList.remove("peeking"); }
+function peekRoot(m, i) {
+  const it = D.items[m + "-" + i]; if (!it) return;
+  const ws = WORDS.filter(w => w.t.some(([a, b]) => a == m && b == i));
+  peek(`<div class="kicker">🧬 Gốc từ · bài ${m}</div><h2 style="font-size:30px;margin:.1em 0">${esc(it[0])}</h2><p style="font-size:17px;margin:.2em 0">${esc(it[1])}</p><p class="muted" style="margin-top:0">${esc(it[2] || "")}</p>
+    <div class="kicker" style="margin-top:12px">${ws.length} từ trong sổ có gốc này</div>
+    <div class="peek-list">${ws.slice(0, 60).map(w => `<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}"><b>${esc(w.w)}</b> <span class="muted">${esc(w.s.map(s => s[2]).join("; ").slice(0, 70))}</span></a>`).join("")}</div>
+    <div class="row" style="margin-top:12px"><a class="btn ghost sm" href="${GT}#/m/${m}/${i}" target="_blank" rel="noopener">Mở bài trong khoá Gốc từ ↗</a><button class="btn sm" data-peekclose>Quay lại ôn tập</button></div>`);
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-peekclose]") || e.target.id === "peek") { e.preventDefault(); closePeek(); return; }
+  const inSrs = (location.hash.split("/")[1] || "") === "srs" || e.target.closest("#peek");
+  if (!inSrs) return;
+  const rt = e.target.closest("a.rt");
+  if (rt) { const m = (rt.getAttribute("href") || "").match(/#\/m\/(\d+)\/(\d+)/); if (m) { e.preventDefault(); e.stopPropagation(); peekRoot(+m[1], +m[2]); } return; }
+  const pw = e.target.closest("[data-peekw]");
+  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view[^"]*">/, '<div class="peek-word">')); }
+}, true);   // capture: thẻ gốc từ có onclick stopPropagation
+
+/* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */
+function viewLich() {
+  const t = today(), ws = WORDS.filter(w => SRS[w.k]).sort((a, b) => SRS[a.k].d - SRS[b.k].d || a.k.localeCompare(b.k));
+  const due = ws.filter(w => SRS[w.k].d <= t).length, known = ws.filter(w => st(w) === "k").length;
+  const G = [["⏰ Quá hạn", w => SRS[w.k].d < t], ["🔁 Hôm nay", w => SRS[w.k].d === t], ["Ngày mai", w => SRS[w.k].d === t + 1], ["2 – 7 ngày tới", w => SRS[w.k].d > t + 1 && SRS[w.k].d <= t + 7], ["8 – 30 ngày tới", w => SRS[w.k].d > t + 7 && SRS[w.k].d <= t + 30], ["Hơn 30 ngày nữa", w => SRS[w.k].d > t + 30]];
+  const fc = Array.from({ length: 14 }, (_, i) => ws.filter(w => i === 0 ? SRS[w.k].d <= t : SRS[w.k].d === t + i).length), mx = Math.max(1, ...fc);
+  const row = w => { const r = SRS[w.k]; return `<a class="lrow" href="#/w/${encodeURIComponent(w.k)}"><span class="lw">${esc(w.w)}</span><span class="lm">${esc(w.s.map(s => s[2]).join("; "))}</span><span class="ld ${r.d <= t ? "due" : ""}" title="Lần ôn tới: ${dayDate(r.d)}">${inDays(r.d)} · ${dayDate(r.d)}</span><span class="li" title="Khoảng cách hiện tại giữa hai lần ôn">chu kỳ ${ivLabel(r.i)}${r.l ? ` · 😵 ${r.l}` : ""}</span></a>`; };
+  return `<div class="view lich"><div class="kicker">📅 Lịch ôn</div><h1 style="font-size:32px;margin-bottom:4px">Từ đã học & lần ôn tới</h1>
+  <div class="row" style="gap:22px;margin:8px 0 14px"><div><b class="big">${fmt(ws.length)}</b><div class="muted">từ đã học</div></div><div><b class="big" style="color:var(--ok)">${fmt(known)}</b><div class="muted">đã thuộc (chu kỳ ≥ 21 ngày)</div></div><div><b class="big" style="color:var(--acc2)">${fmt(due)}</b><div class="muted">cần ôn hôm nay</div></div>
+    <div style="margin-left:auto">${due ? `<a class="btn acc" href="#/srs">▶ Ôn ngay</a>` : ""}</div></div>
+  ${ws.length ? `<div class="card fcast"><div class="kicker">Số thẻ đến hạn 14 ngày tới</div><div class="bars">${fc.map((n, i) => `<div class="bc" title="${i ? dayDate(t + i) : "Hôm nay (kể cả quá hạn)"}: ${n} thẻ"><span>${n || ""}</span><i style="height:${n / mx * 100}%"></i><small>${i === 0 ? "Nay" : i === 1 ? "Mai" : dayDate(t + i)}</small></div>`).join("")}</div></div>
+  ${G.map(([lb, f], gi) => { const g = ws.filter(f); if (!g.length) return ""; return `<details class="lgrp" ${gi < 3 ? "open" : ""}><summary><b>${lb}</b> <span class="muted">${fmt(g.length)} từ</span></summary>${g.slice(0, 150).map(row).join("")}${g.length > 150 ? `<a class="btn ghost sm" style="margin:8px 0" href="#/mine" data-lichall>Xem cả ${fmt(g.length)} từ ở 📚 Từ của tôi →</a>` : ""}</details>`; }).join("")}`
+    : `<div class="card done-card"><div style="font-size:48px">🌱</div><p class="muted">Chưa học từ nào. Bắt đầu một lượt ôn để từ xuất hiện ở đây.</p><a class="btn acc" href="#/srs">▶ Ôn một lượt</a></div>`}</div>`;
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-lichall]")) { LIB = Object.assign({}, LIBDEF, { st: "hoc", sort: "due", view: "list" }); saveLib(); } });
+
 /* ================= sự kiện ================= */
 let DELARM = "";
 document.addEventListener("click", e => {
@@ -1666,7 +1752,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
    _src/finalize.py chèn file này vào MỌI trang (khối CLOUD START … CLOUD END trước </body>, SAU script của trang),
    thay ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"] bằng danh sách prefix trong _src/hub/hub_shell.html và {"apiKey": "AIzaSyCe17AW36rOlY4n-eTXtvAZp_V7kV4Qwq4", "projectId": "goc-tu-hoc"} bằng _src/cloud_config.json (nếu có, không thì null).
 
-   Dữ liệu trên Firestore:  users/{uid}/kv/{id}      = một khoá localStorage có prefix trong PREFIXES
+   Dữ liệu trên Firestore:  users/{uid}/kv/{id}      = một khoá localStorage có prefix trong PREFIXES hoặc EXTRA (aikey: = API key AI)
                               fields: v (chuỗi, ≤ CH ký tự / doc; dài hơn thì thêm doc {id}@1, {id}@2…), h (băm cả giá trị), n (số phần)
                             users/{uid}/<coll>/{id} = dữ liệu IndexedDB của từng trang (trang tự đồng bộ qua GTH_CLOUD_HOOKS), field s = giờ máy chủ
    id = khoá với mọi ký tự ngoài [A-Za-z0-9_.-] đổi thành ~xxxx (hex) — tránh ":" (Firestore REST hiểu là tên phương thức).
@@ -1678,13 +1764,14 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   "use strict";
   if (window.GTHCloud) return;
   var PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"], DEFCFG = {"apiKey": "AIzaSyCe17AW36rOlY4n-eTXtvAZp_V7kV4Qwq4", "projectId": "goc-tu-hoc"};
+  var EXTRA = ["aikey:"];   // đồng bộ thêm (không có trong Xuất tiến độ): API key AI + model (03/12/2026, người dùng yêu cầu — máy mới đăng nhập là có key)
   var API = "https://firestore.googleapis.com/v1/", CH = 300000, BATCH = 400;
   var LS = {
     g: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     s: function (k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   };
   function J(k, d) { try { var v = LS.g(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && PREFIXES.some(function (p) { return k.indexOf(p) === 0; }); }
+  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
   function hash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + "." + s.length; }
   function did(k) { return String(k).replace(/[^A-Za-z0-9_.-]/g, function (c) { return "~" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
   function undid(s) { return String(s).replace(/~([0-9a-f]{4})/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); }); }

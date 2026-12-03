@@ -47,7 +47,7 @@ with sync_playwright() as p:
     ok("Đang đồng bộ với" in t and "huy@test.vn" in t, "máy A tạo tài khoản + đồng bộ")
     kv = fb.kv("uid1")
     ok("stv:srs" in kv and "wf:quiz" in kv and "npaz-done" in kv and "stv:mine" in kv, "đã đẩy tiến độ lên mây (%d khoá)" % len(kv))
-    ok(not any(k.startswith(("aikey:", "cloud:")) for k in kv), "không đẩy API key / khoá cloud:")
+    ok("aikey:deepseek" in kv and not any(k.startswith("cloud:") for k in kv), "API key được lưu lên Firebase, khoá cloud: thì không")
     ok(all("~" in n or ":" not in n for n in [d["name"].split("/")[-1] for d in kv.values()]), "id doc không chứa dấu :")
     # mở Sổ từ vựng → đẩy IndexedDB
     pa.goto(STV); pa.wait_for_timeout(2500)
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pb.fill("#clPw", "matkhau123"); pb.click("[data-cl=in]"); pb.wait_for_timeout(2500)
     ok(json.loads(ls(pb, "stv:srs") or "{}").get("step", {}).get("r") == 2, "máy B kéo tiến độ Sổ từ vựng về")
     ok(json.loads(ls(pb, "wf:quiz") or "{}").get("0") == 80 and json.loads(ls(pb, "npaz-done") or "{}").get("ch1"), "máy B có tiến độ Word form + Ngữ pháp")
-    ok(ls(pb, "aikey:deepseek") is None, "API key không sang máy B")
+    ok(ls(pb, "aikey:deepseek") == "sk-SECRET", "máy B đăng nhập là có API key, không phải dán lại")
     pb.goto(STV); pb.wait_for_timeout(3000)
     ok(pb.evaluate("Object.keys(AUTO).length") == 3 and pb.evaluate("!!KEY.gizmo && KEY.gizmo.mine"), "máy B có phần AI + từ tự thêm")
     ok(pb.evaluate("IDB.get('gizmo').then(b => !!b && b.size > 100)"), "máy B có ảnh của mình")
