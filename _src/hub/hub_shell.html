@@ -41,6 +41,34 @@ h2 small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
 .stat b{font-size:24px;letter-spacing:-.02em;display:block;line-height:1.1}
 .stat span{font-size:13px;color:var(--muted)}
 .up{color:var(--ok)}
+/* trang tổng tập trung (04/12/2026): lời chào · 2 thẻ trọng tâm · các khoá khác thu gọn */
+.greet{margin:6px 0 4px}.greet h1{margin:.1em 0 .15em}.greet p{margin:0}
+.focus{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.fcard{padding:24px;display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
+.fcard::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--c)}
+.fh{display:flex;gap:14px;align-items:center;text-decoration:none;color:var(--ink)}a.fh:hover h3{color:var(--c)}.fh h3{margin:0;font-size:21px;letter-spacing:-.01em}.fh p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.fn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fn div{padding:10px 12px;border-radius:14px;background:var(--soft)}
+.fn b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1}.fn span{font-size:12.5px;color:var(--muted)}
+.fn .hot{background:color-mix(in srgb,var(--c) 14%,var(--paper))}.fn .hot b{color:var(--c)}
+.fcard .bar{margin:0}.fcard .acts{display:flex;gap:8px;flex-wrap:wrap}.fcard .meta{display:flex;gap:6px;flex-wrap:wrap}
+.fcard .cur{margin:0;font-size:14.5px}.fcard .cur a{color:var(--ink);text-decoration:none}.fcard .cur a:hover{color:var(--c)}
+.odue{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.odue a{padding:4px 12px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--paper)}.odue a b{color:var(--c)}
+.others{margin-top:26px;padding:6px 20px 14px}
+details.others{border-top:0}
+.others summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 0;font-weight:800;font-size:18px;color:var(--ink)}
+.others summary::before{content:none}.others summary::-webkit-details-marker{display:none}
+.others summary span::before{content:"▸";display:inline-block;width:18px;color:var(--muted);transition:transform .2s}.others[open] summary span::before{transform:rotate(90deg)}
+.others summary small{font-size:13.5px;font-weight:600;color:var(--muted)}
+.og{margin:14px 0 4px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.orow{display:grid;grid-template-columns:34px 1fr 140px 44px;gap:10px;align-items:center;padding:8px 6px;border-radius:12px;text-decoration:none;color:var(--ink)}
+.orow:hover{background:var(--soft)}.orow .oi{font-size:20px;text-align:center}
+.orow .on{font-weight:700;line-height:1.3;min-width:0}.orow .on small{display:block;font-weight:500;font-size:12.5px;color:var(--muted)}
+.orow .ob{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.orow .ob i{display:block;height:100%;background:var(--c);border-radius:9px;transition:width .9s}
+.orow .op{font-size:13px;font-weight:700;color:var(--muted);text-align:right}
+@media (max-width:820px){.focus{grid-template-columns:1fr}}
+@media (max-width:560px){.fn b{font-size:23px}.orow{grid-template-columns:30px 1fr 44px}.orow .ob{display:none}.fcard{padding:18px}}
 /* Hôm nay cần ôn */
 .due{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .due a,.due div.dz{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);padding:16px 18px;border-top:4px solid var(--c,var(--acc))}
@@ -336,51 +364,62 @@ function render(first) {
   const dueRows = DUE.map(x => Object.assign({}, x, dueOf(x.key, x.roll))).filter(x => x.all > 0).sort((a, b) => b.n - a.n);
   const dueTotal = dueRows.reduce((a, x) => a + x.n, 0), dueTop = dueTotal ? dueRows[0] : null;
   const hr = new Date().getHours(), hi = hr < 11 ? "Chào buổi sáng ☀️" : hr < 14 ? "Chào buổi trưa 🌤️" : hr < 18 ? "Chào buổi chiều 🌇" : "Chào buổi tối 🌙";
+  // ---- trọng tâm: Sổ từ vựng + Oxford 5000 qua đoạn văn (04/12/2026); các khoá khác thu gọn ----
+  const FOC = ["stv", "ox"], ci = id => COURSES.findIndex(c => c.id === id);
+  const others = COURSES.map((c, i) => ({ c, s: st[i] })).filter(o => !FOC.includes(o.c.id));
+  const oDone = others.reduce((a, o) => a + o.s.nd, 0), oTot = others.reduce((a, o) => a + o.s.total, 0);
+  const oDue = dueRows.filter(x => x.n && !/^(stv:|ox5k_)/.test(x.key));
   document.getElementById("app").innerHTML = `
-  <section class="hero">
-    <div class="card hero-l ${first ? "fade" : ""}">
-      <div class="kicker">${hi}</div>
-      <h1>Hôm nay mình học gì?</h1>
-      <p class="muted" style="margin:0 0 16px;max-width:520px">Tất cả khoá tự học của bạn ở một chỗ: tiến độ từng khoá, chương đang học dở và đường tắt để học tiếp ngay.</p>
-      ${(() => { const s = st.map((x, i) => ({ x, c: COURSES[i] })).filter(o => o.x.next && o.x.started); const o = s[0] || st.map((x, i) => ({ x, c: COURSES[i] })).find(o => o.x.next);
-        return o ? `<a class="btn" href="${o.c.href(o.x.next[0])}">▶ Học tiếp: ${esc(o.c.name)}</a>` : ""; })()}
-      ${dueTop ? ` <a class="btn ghost" href="${dueTop.href}">🔁 Ôn ${dueTotal} thẻ đến hạn</a>` : ""}
-    </div>
-    <div class="card hero-r ${first ? "fade" : ""}" style="animation-delay:.08s">
-      <div class="big-ring">${ring(done / total, "var(--acc)", 150, 14)}<b>${Math.round(done / total * 100)}%<small>${done}/${total} bài · chương</small></b></div>
-      <div class="stats">
-        <div class="stat"><b>${st.filter(s => s.started).length}/${COURSES.length}</b><span>khoá đã bắt đầu</span></div>
-        <div class="stat"><b class="${dToday > 0 ? "up" : ""}">${dToday > 0 ? "+" : ""}${dToday}</b><span>hoàn thành hôm nay</span></div>
-        <div class="stat"><b class="${dWeek > 0 ? "up" : ""}">${dWeek > 0 ? "+" : ""}${dWeek}</b><span>trong 7 ngày qua</span></div>
-      </div>
-    </div>
-  </section>
+  <section class="greet ${first ? "fade" : ""}"><div class="kicker">${hi}</div><h1>Hôm nay mình học gì?</h1>
+    <p class="muted">Trọng tâm: <b>từ vựng</b> trong sổ của bạn và <b>đọc – viết qua đoạn văn</b> Oxford 5000.</p></section>
+  <section class="focus">${focusStv(st[ci("stv")], first)}${focusOx(st[ci("ox")], first)}</section>
+  ${oDue.length ? `<div class="odue">🔁 Cũng đến hạn ôn: ${oDue.map(x => `<a href="${x.href}" style="--c:${x.c}">${x.icon} ${esc(x.name)} <b>${x.n}</b></a>`).join("")}</div>` : ""}
 
-  <h2>🔁 Hôm nay cần ôn <small>${dueTotal ? dueTotal + " thẻ đến hạn trong mọi khoá" : "thẻ ôn tập ngắt quãng (SRS) của các khoá"}</small></h2>
-  ${dueRows.length ? `<div class="due">${dueRows.map(x => `<a class="card ${x.n ? "" : "zero"}" style="--c:${x.c}" href="${x.href}"><span class="dl">${x.icon} ${esc(x.name)}</span><span class="dn">${x.n ? x.n : "✓"} <small>${x.n ? x.unit + " đến hạn" : "đã ôn xong"}</small></span><span class="dm">${x.all} ${x.unit} đang ôn · ${x.n ? "Ôn ngay →" : "Mở"}</span></a>`).join("")}</div>`
-    : `<div class="card due-empty">Chưa có thẻ ôn tập nào. Đánh dấu “thuộc” trong Sổ từ vựng, Oxford 5000, Word form hoặc các khoá tâm lý để chúng xuất hiện ở đây theo lịch.</div>`}
-
-  <h2>▶ Học tiếp <small>chương kế tiếp của từng khoá</small></h2>
-  <div class="next">${st.map((s, i) => { const c = COURSES[i];
-    return s.next ? `<a class="card nx ${first ? "fade" : ""}" style="--c:${c.c};animation-delay:${.05 * i}s" href="${c.href(s.next[0])}"><span class="c">${c.icon} ${esc(c.name)}</span><span class="t">${esc(s.next[1])}</span><span class="go">${s.nd}/${s.total} ${c.unit} · Mở →</span></a>`
-      : `<div class="card nx fin" style="--c:${c.c}"><span class="c">${c.icon} ${esc(c.name)}</span><span class="t">🎉 Đã hoàn thành toàn bộ!</span><span class="go">Ôn lại bằng quiz / flashcard</span></div>`; }).join("")}</div>
-
-  <h2>📈 Hoạt động 14 ngày <small>số bài/chương hoàn thành mỗi ngày</small></h2>
+  ${days.some(x => x.v) ? `<h2>📈 Hoạt động 14 ngày <small>số bài / chương hoàn thành mỗi ngày</small></h2>
   <div class="card act"><div class="bars">${days.map(x => { const dt = new Date(x.d * 86400000);
-    return `<div title="${dt.getUTCDate()}/${dt.getUTCMonth() + 1}: ${x.v}"><em>${x.v || ""}</em><i class="${x.v ? "" : "zero"}" style="height:0" data-h="${x.v / mx * 85}%"></i><span>${x.d === t ? "Nay" : dt.getUTCDate() + "/" + (dt.getUTCMonth() + 1)}</span></div>`; }).join("")}</div></div>
+    return `<div title="${dt.getUTCDate()}/${dt.getUTCMonth() + 1}: ${x.v}"><em>${x.v || ""}</em><i class="${x.v ? "" : "zero"}" style="height:0" data-h="${x.v / mx * 85}%"></i><span>${x.d === t ? "Nay" : dt.getUTCDate() + "/" + (dt.getUTCMonth() + 1)}</span></div>`; }).join("")}</div></div>` : ""}
 
-  ${groups.map(g => `<h2>${g === "Ngôn ngữ" ? "🌏" : g === "Kỹ năng" ? "🛠️" : g.startsWith("Tin học") ? "💻" : "🧩"} ${g}</h2><div class="courses">${COURSES.map((c, i) => c.group !== g ? "" : courseHTML(c, st[i], i, first)).join("")}</div>`).join("")}
-  <h2>🔗 Lối tắt</h2>
-  <div class="next">
-    <a class="card nx" style="--c:#7c3aed" href="tam_ly_hoc/index.html"><span class="c">🧠 Góc tự học tâm lý</span><span class="t">Lịch ôn thẻ (SRS), ghi chú và chuỗi ngày học của 2 khoá tâm lý</span><span class="go">Mở →</span></a>
-    <a class="card nx" style="--c:#e2560b" href="goc_tu.html#/game"><span class="c">🧩 Gốc từ</span><span class="t">Game ghép từ</span><span class="go">Chơi →</span></a>
-    <a class="card nx" style="--c:#e2560b" href="goc_tu.html#/flash"><span class="c">🃏 Gốc từ</span><span class="t">Flashcard gốc từ & từ vựng</span><span class="go">Ôn →</span></a>
-  </div>`;
+  <details class="card others" id="others" ${get("hub:others", false) ? "open" : ""}>
+    <summary><span>📚 Các khoá khác</span><small>${others.length} khoá · ${oDone}/${oTot} bài · chương · ${oTot ? Math.round(oDone / oTot * 100) : 0}%</small></summary>
+    ${groups.map(g => { const os = others.filter(o => o.c.group === g); return os.length ? `<div class="og">${g === "Ngôn ngữ" ? "🌏" : g === "Kỹ năng" ? "🛠️" : g.startsWith("Tin học") ? "💻" : "🧩"} ${esc(g)}</div>` +
+      os.map(o => `<a class="orow" style="--c:${o.c.c}" href="${o.c.file}" title="${esc(o.c.desc)}"><span class="oi">${o.c.icon}</span><span class="on">${esc(o.c.name)}<small>${o.s.nd}/${o.s.total} ${o.c.unit}${o.s.extra.find(e => /🔁/.test(e)) ? " · " + esc(o.s.extra.find(e => /🔁/.test(e))) : ""}</small></span><span class="ob"><i style="width:0" data-w="${o.s.pct * 100}%"></i></span><span class="op">${Math.round(o.s.pct * 100)}%</span></a>`).join("") : ""; }).join("")}
+    <div class="og">🔗 Lối tắt</div>
+    <a class="orow" style="--c:#7c3aed" href="tam_ly_hoc/index.html"><span class="oi">🧠</span><span class="on">Góc tự học tâm lý<small>Lịch ôn thẻ, ghi chú, chuỗi ngày học của 2 khoá tâm lý</small></span></a>
+    <a class="orow" style="--c:#e2560b" href="goc_tu.html#/game"><span class="oi">🧩</span><span class="on">Gốc từ · game ghép từ</span></a>
+    <a class="orow" style="--c:#e2560b" href="goc_tu.html#/flash"><span class="oi">🃏</span><span class="on">Gốc từ · flashcard</span></a>
+  </details>`;
+  const od = document.getElementById("others"); if (od) od.addEventListener("toggle", () => put("hub:others", od.open));
   requestAnimationFrame(() => setTimeout(() => {
     document.querySelectorAll(".fg[data-off]").forEach(e => e.style.strokeDashoffset = e.dataset.off);
-    document.querySelectorAll(".bar i[data-w]").forEach(e => e.style.width = e.dataset.w);
+    document.querySelectorAll(".bar i[data-w], .ob i[data-w]").forEach(e => e.style.width = e.dataset.w);
     document.querySelectorAll(".bars i[data-h]").forEach(e => e.style.height = e.dataset.h);
   }, first ? 120 : 10));
+}
+// Thẻ trọng tâm Sổ từ vựng: số liệu đọc thẳng từ stv:srs (lịch ôn), stv:summary (tổng số từ), stv:write / stv:prac
+function focusStv(s, first) {
+  const S = get("stv:summary", null) || {}, srs = get("stv:srs", {}) || {}, ks = Object.keys(srs), d = dueOf("stv:srs", 4);
+  const learned = ks.length, known = ks.filter(k => srs[k] && srs[k].i >= 21).length, leech = ks.filter(k => srs[k] && (srs[k].l || 0) >= 2).length, total = S.total || 0;
+  const wr = (get("stv:write", []) || []).length, U = "tu_vung/so_tu_vung.html";
+  const chips = [S.auto ? "🤖 " + S.auto + " từ đã bổ sung AI" : "", S.mine ? "➕ " + S.mine + " từ tự thêm" : "", wr ? "✍️ " + wr + " câu đã viết" : "", leech ? "😵 " + leech + " từ hay quên" : ""].filter(Boolean);
+  return `<article class="card fcard ${first ? "fade" : ""}" style="--c:#0f766e">
+    <a class="fh" href="${U}#/" title="Mở trang chủ Sổ từ vựng"><div class="ic">📒</div><div><h3>Sổ từ vựng</h3><p>Ôn theo lịch (SRS), thêm từ bằng AI, luyện gõ và viết câu</p></div></a>
+    <div class="fn"><div class="${d.n ? "hot" : ""}"><b>${d.n}</b><span>thẻ đến hạn ôn</span></div><div><b>${learned}</b><span>đã học${total ? " / " + total : ""}</span></div><div><b>${known}</b><span>đã thuộc</span></div></div>
+    <div class="bar"><i style="width:0" data-w="${total ? learned / total * 100 : 0}%"></i></div>
+    <div class="acts"><a class="btn col" href="${U}#/srs">${d.n ? "🔁 Ôn " + d.n + " thẻ" : "▶ Học từ mới"}</a><a class="btn ghost" href="${U}#/add">➕ Thêm từ</a><a class="btn ghost" href="${U}#/luyen">✍️ Luyện</a><a class="btn ghost" href="${U}#/lich">📅 Lịch ôn</a><a class="btn ghost" href="${U}#/">🏠 Trang chủ</a></div>
+    ${chips.length ? `<div class="meta">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : ""}
+  </article>`;
+}
+// Thẻ trọng tâm Oxford 5000 qua đoạn văn: đoạn đang đọc (ox5k_cur), số đoạn đã nộp đọc hiểu, từ đã thuộc, từ đến hạn ôn
+function focusOx(s, first) {
+  const cur = get("ox5k_cur", null), L = get("ox5k_learned", []) || [], d = dueOf("ox5k_srs"), U = "passage/oxford5000-passages/index.html";
+  const nx = s.next, curItem = cur !== null && CH.ox[cur] ? CH.ox[cur] : nx;
+  return `<article class="card fcard ${first ? "fade" : ""}" style="--c:#b45309;animation-delay:.06s">
+    <a class="fh" href="${U}" title="Mở trang chủ Oxford 5000"><div class="ic">📖</div><div><h3>Oxford 5000 qua đoạn văn</h3><p>114 đoạn A1 → C1 · đọc hiểu, nghe chép, dịch ngược, luyện gõ</p></div></a>
+    <div class="fn"><div class="${d.n ? "hot" : ""}"><b>${d.n}</b><span>từ đến hạn ôn</span></div><div><b>${s.nd}</b><span>đoạn đã làm / ${s.total}</span></div><div><b>${L.length}</b><span>từ đã thuộc / 4.982</span></div></div>
+    <div class="bar"><i style="width:0" data-w="${s.pct * 100}%"></i></div>
+    ${curItem ? `<p class="cur">Đang đọc: <a href="${U}#p${curItem[0]}"><b>Đoạn ${esc(curItem[0])}</b> · ${esc(curItem[1])}</a></p>` : ""}
+    <div class="acts">${curItem ? `<a class="btn col" href="${U}#p${curItem[0]}">▶ Đọc tiếp đoạn ${esc(curItem[0])}</a>` : `<a class="btn col" href="${U}">Mở khoá học</a>`}${d.n ? `<a class="btn ghost" href="${U}#review">🔁 Ôn ${d.n} từ</a>` : ""}<a class="btn ghost" href="${U}">🏠 Trang chủ</a></div>
+  </article>`;
 }
 function courseHTML(c, s, i, first) {
   return `<article class="card course ${first ? "fade" : ""}" style="--c:${c.c};animation-delay:${.06 * i}s">

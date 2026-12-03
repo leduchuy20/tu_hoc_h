@@ -223,7 +223,7 @@ with sync_playwright() as p:
     t = pg.inner_text("#app")
     ok("Tháng 12" in t and "từ ghi trong" in t and "tự thêm" not in t, "trang chủ: từ tự thêm nằm chung lịch tháng / ngày")
     pg.goto("http://localhost:8765/goc_tu_hoc/index.html"); pg.wait_for_timeout(800)
-    ok("từ đã học" in pg.inner_text("body"), "trang tổng đọc được Sổ từ vựng")
+    ok(pg.locator(".fcard").count() == 2 and "thẻ đến hạn ôn" in pg.inner_text(".fcard >> nth=0") and "đã học" in pg.inner_text(".fcard >> nth=0"), "trang tổng đọc được Sổ từ vựng (thẻ trọng tâm)")
     cons[:] = [c for c in cons if "429" not in c and "404" not in c]
     ok(not cons, "không lỗi JS: " + "; ".join(cons[:5]))
     # 12. điện thoại + tối
