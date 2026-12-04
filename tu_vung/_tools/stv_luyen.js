@@ -2,8 +2,8 @@
    Dùng chung cho lượt ôn SRS (Kiểu thẻ trong Cài đặt, PREF.dir = type / listen / cloze / all) và trang ✍️ Luyện (#/luyen, không đổi lịch ôn).
    Build nối file này GIỮA stv_app.js và stv_add.js (route() chạy ở cuối stv_add.js, sau khi các hằng ở đây đã có giá trị). */
 const LEECH = 2;   // quên ≥ 2 lần (sau khi đã từng nhớ, SRS.l) = từ hay quên — cùng ngưỡng với chip “😵 Hay quên” của Từ của tôi
-const TYPEM = ["type", "listen", "cloze"];
-const MODEN = { en: "Lật thẻ", vi: "Lật thẻ · nghĩa → Anh", type: "✍️ Gõ từ", listen: "🎧 Nghe → viết", cloze: "🧩 Điền vào câu" };
+const TYPEM = ["type", "listen", "cloze", "speak"];   // speak = 🗣️ nói từ (nhận giọng nói, stv_noi.js)
+const MODEN = { en: "Lật thẻ", vi: "Lật thẻ · nghĩa → Anh", type: "✍️ Gõ từ", listen: "🎧 Nghe → viết", cloze: "🧩 Điền vào câu", speak: "🗣️ Nói từ" };
 const isLeech = w => ((SRS[w.k] && SRS[w.k].l) || 0) >= LEECH;
 const ansN = s => String(s || "").normalize("NFC").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.,!?;:"“”()\[\]…]/g, " ").replace(/\s+/g, " ").trim();
 const SBRX = /\b(sb|sth|st|smb|smt|somebody|someone|something|one's|oneself)\b/gi;
@@ -51,8 +51,10 @@ function clozeOf(w) {
   return null;
 }
 const hasCloze = w => !!clozeOf(w);
-function drillMode(w, pref) {   // pref: type / listen / cloze / mix (3 kiểu gõ) / all (cả lật thẻ)
-  let m = pref === "mix" ? rnd(TYPEM) : pref === "all" ? rnd([...TYPEM, "en"]) : pref;
+function drillMode(w, pref) {   // pref: type / listen / cloze / speak / mix (các kiểu gõ + nói) / all (cả lật thẻ)
+  const ms = SRC ? TYPEM : TYPEM.filter(x => x !== "speak");   // trình duyệt không nhận giọng nói → bỏ kiểu nói
+  let m = pref === "mix" ? rnd(ms) : pref === "all" ? rnd([...ms, "en"]) : pref;
+  if (m === "speak" && !SRC) m = "type";
   if (m === "cloze" && !hasCloze(w)) m = pref === "cloze" ? "type" : rnd(["type", "listen"]);
   return m;
 }
@@ -69,6 +71,9 @@ function drillFront(w, m, cz) {
   const f0 = esc(w.w[0]), pos = [...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("");
   const inp = `<div class="dr-in"><input id="dIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Gõ từ tiếng Anh…" aria-label="Câu trả lời"><button class="btn acc" data-act="dcheck">Kiểm tra</button></div>
     <button class="lnk" data-act="dgive">Không nhớ — xem đáp án</button>`;
+  if (m === "speak") return `<div class="dr-k">🗣️ Nói từ tiếng Anh</div><div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div>
+    <div class="muted" style="margin-top:10px;font-size:14px">${w.w.length} ký tự, bắt đầu bằng “${f0}”</div>
+    <div class="row" style="justify-content:center;margin-top:16px">${micHTML("card", "Bấm rồi nói từ")}</div>${inp.replace('placeholder="Gõ từ tiếng Anh…"', 'placeholder="Máy nghe được… (sửa / gõ nếu cần)"')}`;
   if (m === "listen") return `<div class="dr-k">🎧 Nghe rồi viết lại</div><div class="row" style="justify-content:center"><button class="btn big-say" data-act="dsay">🔊 Nghe</button><button class="btn ghost" data-act="dslow">🐢 Chậm</button></div>
     <div class="muted" style="margin-top:10px;font-size:14px">${pos} ${w.w.length} ký tự</div>${inp}`;
   if (m === "cloze" && cz) return `<div class="dr-k">🧩 Điền từ còn thiếu</div><div class="cz">${esc(cz.a)}<span class="blank">${esc(cz.ans[0])}${"_".repeat(Math.max(3, cz.ans.length - 1))}</span>${esc(cz.b)}</div>
@@ -83,7 +88,7 @@ function drillBanner(w, m, cz, res, given) {
     ${m === "cloze" && cz ? `<div class="ex" style="margin-top:6px">${esc(cz.a)}<b>${esc(cz.ans)}</b>${esc(cz.b)} ${sayBtn(cz.en)}</div>` : ""}
     ${res === "bad" || res === "near" ? `<button class="lnk" data-act="dok">↺ Mình đúng (từ đồng nghĩa / cách viết khác) — tính là đúng</button>` : ""}</div>`;
 }
-function dFocus() { const i = $("#dIn"); if (i && !i.disabled && matchMedia("(hover:hover)").matches) i.focus({ preventScroll: true }); }
+function dFocus() { const i = $("#dIn"); if (i && !i.disabled && !$(".mic[data-k=card]") && matchMedia("(hover:hover)").matches) i.focus({ preventScroll: true }); }
 
 /* ---------- lượt ôn SRS: chấm phần gõ, chỉ cho bấm các nút hợp với kết quả ---------- */
 const DEFQ = { ok: 3, near: 2, bad: 1, no: 1 };
@@ -100,7 +105,7 @@ function srsCheck(given) {   // gọi từ flip() khi thẻ là kiểu gõ
 const PS = { scope: "hoc", mode: "mix", n: 10 };   // cài đặt trang Luyện (nhớ trong phiên làm việc)
 let PR = null;
 const PSC = [["hoc", "📖 Đã học"], ["due", "🔁 Đến hạn"], ["hard", "😵 Hay quên"], ["lib", "📚 Từ đang lọc"], ["all", "Tất cả từ"]];
-const PMD = [["mix", "🎲 Trộn"], ["type", "✍️ Gõ từ"], ["listen", "🎧 Nghe → viết"], ["cloze", "🧩 Điền câu"]];
+const PMD = [["mix", "🎲 Trộn"], ["type", "✍️ Gõ từ"], ["listen", "🎧 Nghe → viết"], ["cloze", "🧩 Điền câu"], ["speak", "🗣️ Nói từ"]];
 function prPool(sc) { return sc === "due" ? WORDS.filter(isDue) : sc === "hard" ? WORDS.filter(isLeech) : sc === "lib" ? libList() : sc === "all" ? WORDS : WORDS.filter(w => SRS[w.k]); }
 function lyTabs(t) {
   const nl = WORDS.filter(isLeech).length;
@@ -258,7 +263,15 @@ document.addEventListener("click", e => {
   if (sg) { const g = sg.parentNode; if (g.dataset.ps) { const k = g.dataset.ps; PS[k] = k === "n" ? +sg.dataset.v : sg.dataset.v; $("#app").innerHTML = viewLuyen(""); }
     else { WR.src = sg.dataset.v; WR.k = ""; $("#app").innerHTML = viewLuyen("viet"); } return; }
   const t = e.target.closest("[data-act]"); if (!t) return; const a = t.dataset.act, inSrs = (location.hash.split("/")[1] || "") === "srs";
-  if (a === "dcheck") { if (inSrs) flip(); else prCheck(); }
+  if (a === "mic" && t.dataset.k === "card") {
+    const w = inSrs ? SES && SES.q[SES.pos] && SES.q[SES.pos].w : PR && PR.qs[PR.i] && PR.qs[PR.i].w; if (!w) return;
+    srListen("card", t, { label: "Bấm rồi nói từ", onEnd: r => {
+      if (r.err) { toast(r.err); return; }
+      const rank = { ok: 0, near: 1, bad: 2, no: 3 }, best = (r.alts || []).filter(Boolean).sort((x, y) => rank[judge(w, x)] - rank[judge(w, y)])[0] || "";
+      const i = $("#dIn"); if (i) i.value = best; if (inSrs) flip(); else prCheck();
+    } });
+  }
+  else if (a === "dcheck") { if (inSrs) flip(); else prCheck(); }
   else if (a === "dgive") { if (inSrs) flip(""); else prCheck(""); }
   else if (a === "dsay" || a === "dslow") { const w = inSrs ? SES && SES.q[SES.pos] && SES.q[SES.pos].w : PR && PR.qs[PR.i] && PR.qs[PR.i].w; if (w) speak(w.w, t, a === "dslow" ? .55 : 0); dFocus(); }
   else if (a === "dok") { if (inSrs) srsOverride(); else if (PR && PR.done) { const q = PR.qs[PR.i]; if (q.res !== "ok") { q.res = "ok"; PR.ok++; PR.wrong = PR.wrong.filter(x => x !== q.w); prAns(q); } } }

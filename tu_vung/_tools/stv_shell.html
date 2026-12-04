@@ -297,6 +297,49 @@ body.peeking{overflow:hidden}
 .lyrow .lym{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .stt.hard{color:var(--bad)}
 @media (max-width:640px){.lyrow{flex-direction:column;align-items:flex-start}.lyrow .lym{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.dr-in{flex-direction:column}.dcmp{font-size:20px}}
+
+/* ---- 🗣️ Luyện nói (stv_noi.js) ---- */
+.noi-tabs{flex-wrap:wrap}
+.noi-plan{margin:8px 0 0;padding-left:20px;line-height:1.7}
+.noi-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}
+.noi-card{display:flex;gap:12px;padding:16px 18px;text-decoration:none;color:var(--ink)}.noi-card:hover{border-color:var(--acc)}
+.noi-card .ni{font-size:28px}.noi-card h3{margin:0 0 4px;font-size:17px}.noi-card p{margin:0 0 6px;font-size:13.5px;color:var(--muted)}.noi-card .ns{font-size:12.5px;font-weight:700;color:var(--acc)}
+.mic{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 18px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 2px 8px color-mix(in srgb,var(--acc) 35%,transparent)}
+.mic .mi{font-size:18px}.mic.on{background:#dc2626;animation:micp 1.2s infinite}
+@keyframes micp{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}50%{box-shadow:0 0 0 10px rgba(220,38,38,0)}}
+body.dark .mic{color:#06201d}body.dark .mic.on{color:#fff}
+.nomic{display:flex;gap:6px;flex:1;min-width:220px}.nomic input{flex:1;min-width:0;font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:inherit}
+.sh-en{font-size:clamp(21px,3.6vw,27px);font-weight:700;line-height:1.45;margin-top:6px}.sh-en.hid{filter:blur(7px);user-select:none}
+.sh-vi{margin-top:4px}.sh-out{margin-top:14px}.sh-col{font-size:20px;line-height:1.6;margin-top:4px}
+.w-ok{color:var(--ok);font-weight:600}.w-half{color:var(--warn);font-weight:600}.w-miss{color:var(--bad);text-decoration:line-through;text-decoration-thickness:2px}
+.sc{font-size:16px;margin-bottom:2px}.sc b{font-size:22px}.sc.ok{color:var(--ok)}.sc.mid{color:var(--warn)}.sc.low{color:var(--bad)}
+.pat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.pat-t{display:flex;flex-direction:column;gap:4px;padding:14px 16px;text-decoration:none;color:var(--ink)}.pat-t:hover{border-color:var(--acc)}.pat-t .pi{font-size:24px}
+.pp{height:5px;border-radius:9px;background:var(--soft);overflow:hidden;margin-top:4px}.pp i{display:block;height:100%;background:var(--acc)}
+.pat-list{display:grid;gap:10px}.pat-row{padding:14px 18px}.pf{font-size:18px;font-weight:700}.pf .slot{color:var(--acc);letter-spacing:.1em}.pe{font-size:14px;margin-top:4px}
+.ok-tag{font-size:12px;font-weight:700;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);padding:1px 8px;border-radius:999px;vertical-align:3px}
+.pat-out{margin-top:8px}
+.chip-say{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer;margin:2px 0;color:inherit}.chip-say:hover{border-color:var(--acc)}
+.chat{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-height:min(60vh,560px);overflow:auto;padding:4px}
+.msg{display:flex}.msg.me{justify-content:flex-end}
+.msg .bub{max-width:min(82%,560px);padding:10px 14px;border-radius:16px;font-size:16px;line-height:1.5}
+.msg.ai .bub{background:var(--paper);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.me .bub{background:color-mix(in srgb,var(--acc) 14%,var(--paper));border-bottom-right-radius:4px}
+.msg .vi{font-size:13.5px;color:var(--muted);margin-top:4px}.msg .vi summary{font-size:12.5px;cursor:pointer}
+.msg .fix{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:14.5px;color:var(--ink)}.msg .fix span{display:block;font-size:13px;color:var(--muted)}.msg .fix.okf{color:var(--ok);font-size:13px}
+.chat-in{padding:10px 0 4px;margin-top:8px;border-top:1px solid var(--line)}
+.chat-in input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:inherit}
+.hint-box{margin-top:8px;font-size:14px}
+.sumc{padding:18px 20px;margin-top:14px}.sumc ul{margin:4px 0;padding-left:20px}
+.cues{margin:4px 0;padding-left:22px;font-size:16px;line-height:1.7}
+.mono-clock{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mono-live{min-height:60px;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:16px;line-height:1.6}.mono-live:empty{display:none}
+.mono-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.mono-st div{background:var(--soft);border-radius:12px;padding:8px 12px}.mono-st b{display:block;font-size:24px}.mono-st span{font-size:12.5px;color:var(--muted)}
+.mono-hist{display:grid;gap:4px}.mh{display:grid;grid-template-columns:90px 1fr 100px 120px;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.pair{display:inline-flex;gap:2px;align-items:center;margin:2px 6px 2px 0}
+.pw{font-size:44px;font-weight:800;letter-spacing:-.02em;margin:4px 0}.pr-out{margin-top:12px}
+#monoT{font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:inherit;max-width:100%}
+@media (max-width:640px){.mh{grid-template-columns:1fr 1fr}.msg .bub{max-width:92%}.pw{font-size:36px}}
 </style>
 </head>
 <body>
@@ -309,6 +352,7 @@ body.peeking{overflow:hidden}
     <a href="#/srs" data-r="srs">Ôn tập<span class="badge" id="dueBadge" hidden></span></a>
     <a href="#/lich" data-r="lich">📅 Lịch ôn</a>
     <a href="#/luyen" data-r="luyen">✍️ Luyện</a>
+    <a href="#/noi" data-r="noi">🗣️ Nói</a>
     <a href="#/quiz" data-r="quiz">Quiz</a>
     <a href="#/roots" data-r="roots">Gốc từ</a>
     <a href="../index.html">↩ Góc tự học</a>

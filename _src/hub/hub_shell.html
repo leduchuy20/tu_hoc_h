@@ -402,10 +402,10 @@ function focusStv(s, first) {
   const wr = (get("stv:write", []) || []).length, U = "tu_vung/so_tu_vung.html";
   const chips = [S.auto ? "🤖 " + S.auto + " từ đã bổ sung AI" : "", S.mine ? "➕ " + S.mine + " từ tự thêm" : "", wr ? "✍️ " + wr + " câu đã viết" : "", leech ? "😵 " + leech + " từ hay quên" : ""].filter(Boolean);
   return `<article class="card fcard ${first ? "fade" : ""}" style="--c:#0f766e">
-    <a class="fh" href="${U}#/" title="Mở trang chủ Sổ từ vựng"><div class="ic">📒</div><div><h3>Sổ từ vựng</h3><p>Ôn theo lịch (SRS), thêm từ bằng AI, luyện gõ và viết câu</p></div></a>
+    <a class="fh" href="${U}#/" title="Mở trang chủ Sổ từ vựng"><div class="ic">📒</div><div><h3>Sổ từ vựng</h3><p>Ôn theo lịch (SRS), thêm từ bằng AI, luyện gõ, viết câu và luyện nói</p></div></a>
     <div class="fn"><div class="${d.n ? "hot" : ""}"><b>${d.n}</b><span>thẻ đến hạn ôn</span></div><div><b>${learned}</b><span>đã học${total ? " / " + total : ""}</span></div><div><b>${known}</b><span>đã thuộc</span></div></div>
     <div class="bar"><i style="width:0" data-w="${total ? learned / total * 100 : 0}%"></i></div>
-    <div class="acts"><a class="btn col" href="${U}#/srs">${d.n ? "🔁 Ôn " + d.n + " thẻ" : "▶ Học từ mới"}</a><a class="btn ghost" href="${U}#/add">➕ Thêm từ</a><a class="btn ghost" href="${U}#/luyen">✍️ Luyện</a><a class="btn ghost" href="${U}#/lich">📅 Lịch ôn</a><a class="btn ghost" href="${U}#/">🏠 Trang chủ</a></div>
+    <div class="acts"><a class="btn col" href="${U}#/srs">${d.n ? "🔁 Ôn " + d.n + " thẻ" : "▶ Học từ mới"}</a><a class="btn ghost" href="${U}#/add">➕ Thêm từ</a><a class="btn ghost" href="${U}#/luyen">✍️ Luyện</a><a class="btn ghost" href="${U}#/noi">🗣️ Luyện nói</a><a class="btn ghost" href="${U}#/lich">📅 Lịch ôn</a><a class="btn ghost" href="${U}#/">🏠 Trang chủ</a></div>
     ${chips.length ? `<div class="meta">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : ""}
   </article>`;
 }
