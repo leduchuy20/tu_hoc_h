@@ -3,7 +3,7 @@
 const D = JSON.parse(document.getElementById("data").textContent);
 const DAYS = D.days;                       // [tháng, ngày, ngày2?] — sau các ngày trong sổ PDF là “ngày ảo” của từ bạn tự thêm (syncMine)
 const BASE_DAYS = DAYS.length;
-const WORDS = D.words.map((x, i) => ({ i, w: x[0], k: x[0].toLowerCase(), s: x[1], t: x[2] || [], bd: x[3] || null }));
+const WORDS = D.words.map((x, i) => ({ i, w: x[0], k: x[0].toLowerCase(), s: x[1], t: x[2] || [], bd: x[3] || null, ej: x[4] || null }));   // ej = {c: câu gặp, e: ví dụ, v: [nghĩa eJOY khác]} (từ nhập từ eJOY, 04/12/2026)
 const KEY = {}; WORDS.forEach(w => KEY[w.k] = w);
 const POSN = { n: "danh từ", v: "động từ", adj: "tính từ", adv: "trạng từ", phr: "cụm từ", phrv: "cụm động từ", idiom: "thành ngữ", prep: "giới từ", conj: "liên từ", pron: "đại từ", det: "từ hạn định", excl: "thán từ" };
 const DAYW = DAYS.map(() => []);           // từ theo ngày
@@ -11,7 +11,7 @@ WORDS.forEach(w => { const ds = new Set(); w.s.forEach(s => s[3].forEach(d => ds
 const MONTHS = [...new Set(DAYS.map(d => d[0]))];
 const monthOf = di => (DAYS[di] || [])[0];
 const MONW = {}; MONTHS.forEach(m => MONW[m] = WORDS.filter(w => monthOf(w.first) === m));
-const dayLabel = di => { const [m, d, d2] = DAYS[di]; return (d2 ? d + "–" + d2 : d) + "/" + m; };
+const dayLabel = di => { const [m, d, d2, src] = DAYS[di]; return (d2 ? d + "–" + d2 : d) + "/" + m + (src ? " · " + src : ""); };   // src: nguồn của “ngày” (vd “eJOY”)
 const GT = "../goc_tu.html";
 
 /* ================= lưu trữ ================= */
@@ -27,11 +27,31 @@ const savePref = () => put("prefs", PREF);
 /* từ tự thêm (stv:mine) — chi tiết ở stv_add.js. Từ mới → thêm vào WORDS/KEY; từ đã có trong sổ → gắn thông tin bổ sung vào w.x */
 let MINE = get("mine", {});
 let XS = get("xs", {});   // nghĩa bổ sung gặp trên web (extension): { từ: [{ p: loại từ, i: IPA, v: nghĩa, c: câu gặp, u: nguồn, t }] } — gắn vào cuối w.s của thẻ
+let FIX = get("fix", {});   // nghĩa bạn sửa cho từ trong sổ: { từ: { v: { chỉ số nghĩa: "nghĩa mới" }, at } } — nghĩa gốc trong file giữ nguyên (w.o), bấm ↺ là dùng lại
+let CHK = get("chk", {});   // kết quả 🔎 soát nghĩa bằng AI: { từ: 1 (đúng) | { b: [chỉ số nghĩa nghi sai], f: [nghĩa đề xuất], y: lý do, at, st: "o" chưa xem | "k" giữ nguyên | "f" đã sửa } }
 let AUTO = {};   // phần AI tự bổ sung cho từ cũ — lưu ở IndexedDB (stv-img / x), nạp lúc khởi động (stv_add.js)
 const isMine = w => !!(w.mine || MINE[w.k]);   // từ tự thêm hoặc từ cũ bạn đã tự bổ sung / sửa
+// Từ trong sổ chưa có loại từ / IPA (từ nhập từ eJOY): lấy từ phần “🤖 Bổ sung AI” (nghĩa AI khớp nhất theo chữ)
+const vtok = s => new Set(String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1));   // không dùng norm(): syncMine() chạy trước khi norm được khai báo
+function aiFill(w) {   // nguồn: nghĩa bạn đã tự thêm (stv:mine, nếu từ eJOY trùng từ bạn từng thêm) hoặc nghĩa AI của “Bổ sung AI”
+  const m = MINE[w.k], as = m && (m.s || []).some(x => x[1]) ? m.s.map(x => ({ pos: x[0], ipa: x[1], vi: x[2] })) : w.x && w.x.ai && w.x.ai.senses; if (!as || !as.length) return;
+  w.s.forEach(s => {
+    if (s[4] || (s[0] && s[1])) return;
+    const t = vtok(s[2]); let best = as[0], bs = -1;
+    as.forEach(a => { let n = 0; vtok(a.vi).forEach(x => { if (t.has(x)) n++; }); if (n > bs) { bs = n; best = a; } });
+    if (!s[0] && best.pos) s[0] = best.pos; if (!s[1] && best.ipa) s[1] = best.ipa;
+  });
+}
+function baseS(w) { return w.s.filter(x => !x[4]); }   // nghĩa trong sổ (không tính nghĩa gặp trên web)
+function applyFix(w) {
+  const bs = baseS(w); if (!w.o) w.o = bs.map(x => x[2]);
+  const f = FIX[w.k] && FIX[w.k].v || {};
+  bs.forEach((x, i) => { x[2] = f[i] != null && f[i] !== "" ? f[i] : w.o[i]; });
+}
+const isFixed = (w, i) => !!(FIX[w.k] && FIX[w.k].v && FIX[w.k].v[i] != null && FIX[w.k].v[i] !== "");
 function syncMine() {
   for (let i = WORDS.length - 1; i >= 0; i--) if (WORDS[i].mine) { delete KEY[WORDS[i].k]; WORDS.splice(i, 1); }
-  WORDS.forEach(w => { w.x = MINE[w.k] || AUTO[w.k] || null; });
+  WORDS.forEach(w => { w.x = MINE[w.k] || AUTO[w.k] || null; if (!w.mine) aiFill(w); });
   WORDS._alias = null;
   Object.keys(MINE).sort((a, b) => (MINE[a].at || 0) - (MINE[b].at || 0)).forEach(k => {
     const m = MINE[k]; if (KEY[k]) return;
@@ -40,6 +60,7 @@ function syncMine() {
     WORDS.push(w); KEY[k] = w;
   });
   WORDS.forEach(w => { w.s = w.s.filter(x => !x[4]); (XS[w.k] || []).forEach(e => w.s.push([e.p || "", e.i || "", e.v, [], { c: e.c || "", u: e.u || "", t: e.t || 0 }])); });   // nghĩa bổ sung từ web
+  WORDS.forEach(w => { if (!w.mine) applyFix(w); });
   // từ tự thêm nằm chung lịch với từ trong sổ: mỗi ngày thêm từ = một “ngày” mới sau ngày cuối của sổ PDF
   DAYS.length = BASE_DAYS; DAYW.length = BASE_DAYS;
   const dayIdx = {};
@@ -83,7 +104,7 @@ function rootTags(w) { return w.t.map(([m, i]) => { const it = D.items[m + "-" +
 let VOICE = null;
 function pickVoice() { if (!("speechSynthesis" in window)) return; const v = speechSynthesis.getVoices(); VOICE = v.find(x => /en-US/i.test(x.lang) && /Google|Aria|Jenny|Guy|Samantha/i.test(x.name)) || v.find(x => /en-US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speak(t, btn, rate) { if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ phát âm"); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/somebody|someone/g, "someone").replace(/\bst\b|\bsth\b/g, "something")); u.lang = "en-US"; u.rate = rate || .9; if (VOICE) u.voice = VOICE; speechSynthesis.speak(u); } catch (e) {} if (btn) { btn.classList.remove("talk"); void btn.offsetWidth; btn.classList.add("talk"); } }
+function speak(t, btn, rate) { if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ phát âm"); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(t).replace(/[*_#~^|<>\[\]{}]+/g, " ").replace(/\s+/g, " ").trim().replace(/somebody|someone/g, "someone").replace(/\bst\b|\bsth\b/g, "something")); u.lang = "en-US"; u.rate = rate || .9; if (VOICE) u.voice = VOICE; speechSynthesis.speak(u); } catch (e) {} if (btn) { btn.classList.remove("talk"); void btn.offsetWidth; btn.classList.add("talk"); } }
 const sayBtn = w => `<button class="say" data-say="${esc(w)}" title="Nghe">🔊</button>`;
 function confetti() {
   const c = document.createElement("canvas"); c.id = "confetti"; document.body.appendChild(c); const x = c.getContext("2d"); c.width = innerWidth; c.height = innerHeight;
@@ -93,7 +114,7 @@ function confetti() {
 }
 function wordRow(w) {
   const s = st(w);
-  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}</div>
+  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}${revN(SRS[w.k]) ? `<span class="rvn" title="${revInfo(SRS[w.k])}">🔁 ${revInfo(SRS[w.k], 1)}</span>` : ""}</div>
     <div class="senses">${w.s.map(x => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
 }
 
@@ -106,7 +127,7 @@ function viewHome() {
   <div class="kicker">📒 Khoá học · Góc tự học</div>
   <h1>Sổ từ vựng của bạn</h1>
   <p class="muted" style="max-width:720px;margin-top:0">${fmt(WORDS.length)} từ ghi trong ${DAYS.length} ngày (${dayLabel(0)} → ${dayLabel(DAYS.length - 1)}). Từ xuất hiện nhiều lần được gộp thành một thẻ nhiều nghĩa; ${fmt(WORDS.filter(w => w.t.length).length)} từ được nối với khoá <a href="${GT}">Gốc từ</a>.</p>
-  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a><a class="btn sm ghost" href="#/mine">📚 Từ của tôi (${fmt(WORDS.length)})</a><a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI (${fmt(WORDS.filter(w => w.x && w.x.ai).length)}/${fmt(WORDS.length)})</a></div>
+  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a><a class="btn sm ghost" href="#/mine">📚 Từ của tôi (${fmt(WORDS.length)})</a>${stkChip()}<a class="btn sm ghost" href="#/thongke">📊 Thống kê</a><a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI (${fmt(WORDS.filter(w => w.x && w.x.ai).length)}/${fmt(WORDS.length)})</a></div>
   <section class="hero">
     <div class="card today">
       <div class="kicker">Hôm nay</div>
@@ -114,7 +135,7 @@ function viewHome() {
         <div><b class="big">${due}</b><div class="muted">thẻ đến hạn ôn</div></div>
         <div><b class="big" style="color:var(--acc2)">${fmt(unl)}</b><div class="muted">từ chưa học</div></div>
       </div>
-      <div class="row">${saved ? `<a class="btn acc" href="#/srs">↩ Tiếp tục lượt ôn (còn ${saved.q.length - saved.pos} thẻ)</a>` : `<a class="btn acc" href="#/srs">▶ Ôn một lượt (${nSes} thẻ)</a>`}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/luyen">✍️ Luyện</a><a class="btn ghost" href="#/quiz">Làm quiz</a>${(n => n ? `<a class="btn ghost" href="#/luyen/quen">😵 ${n} từ hay quên</a>` : "")(WORDS.filter(isLeech).length)}</div>
+      <div class="row">${saved ? `<a class="btn acc" href="#/srs">↩ Tiếp tục lượt ôn (còn ${saved.q.length - saved.pos} thẻ)</a>` : `<a class="btn acc" href="#/srs">▶ Ôn một lượt (${nSes} thẻ)</a>`}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/luyen">✍️ Luyện</a><a class="btn ghost" href="#/quiz">Làm quiz</a>${(n => n ? `<a class="btn ghost" href="#/luyen/quen">😵 ${n} từ hay quên</a>` : "")(WORDS.filter(isLeech).length)}${(n => `<a class="btn ghost" href="#/soat">🔎 Soát nghĩa${n ? ` <span class="cnt" title="${n} nghĩa AI nghi sai, cần bạn xem lại">⚠️ ${n}</span>` : ""}</a>`)(chkOpen().length)}</div>
       <div class="stats"><div class="stat"><b>${fmt(learned)}</b><span>đã học</span></div><div class="stat"><b style="color:var(--ok)">${fmt(known)}</b><span>đã thuộc (≥ 21 ngày)</span></div><div class="stat"><b>${fmt(WORDS.length - learned)}</b><span>chưa học</span></div></div>
       <div class="bar"><i class="k" style="width:${known / WORDS.length * 100}%"></i><i class="l" style="width:${(learned - known) / WORDS.length * 100}%"></i></div>
       <div class="legend" style="margin-top:6px"><span style="--c:var(--ok)">Đã thuộc</span><span style="--c:var(--acc)">Đang học</span><span style="--c:var(--soft)">Chưa học</span></div>
@@ -138,7 +159,7 @@ function viewHome() {
       <div class="bar"><i class="k" style="width:${k / ws.length * 100}%"></i><i class="l" style="width:${(l - k) / ws.length * 100}%"></i></div>
       <div class="muted" style="font-size:13px">${l}/${ws.length} đã học · ${k} đã thuộc</div>
       <div class="days">${ds.map(i => { const dw = DAYW[i], a = dw.filter(w => SRS[w.k]).length, kk = dw.filter(w => st(w) === "k").length; const c = !a ? "" : kk / dw.length >= .8 ? "p3" : a === dw.length ? "p2" : "p1";
-        return `<a class="${c}" href="#/day/${i}" title="Ngày ${dayLabel(i)}: ${a}/${dw.length} đã học">${DAYS[i][2] ? DAYS[i][1] + "+" : DAYS[i][1]}</a>`; }).join("")}</div>
+        return `<a class="${c}${DAYS[i][3] ? " src" : ""}" href="#/day/${i}" title="Ngày ${dayLabel(i)}: ${a}/${dw.length} đã học">${DAYS[i][3] ? DAYS[i][1] + " · " + DAYS[i][3] : DAYS[i][2] ? DAYS[i][1] + "+" : DAYS[i][1]}</a>`; }).join("")}</div>
       <div class="row"><a class="btn sm ghost" href="#/srs/month/${m}">Học tháng này</a><a class="btn sm ghost" href="#/quiz/month/${m}">Quiz</a>${ws.some(w => !w.x) ? `<a class="btn sm ghost" href="#/enrich/month/${m}" title="Bổ sung câu ví dụ, mẹo nhớ, ảnh bằng AI">🤖 ${ws.filter(w => !w.x).length}</a>` : ""}</div></div>`; }).join("")}</div>
   </div>`;
 }
@@ -163,14 +184,16 @@ function viewWord(k) {
   const pz = w.bd ? `<div class="kicker" style="margin-top:14px">Tách theo khoá Gốc từ</div><div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .12}s">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
   return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
   <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
-    <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
-    <div style="margin-top:10px">${w.s.map(x => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}</div>
+    <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s && revN(s) ? ` · 🔁 ${revInfo(s)}` : ""}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
+    <div style="margin-top:10px">${w.s.map((x, i) => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}</div>
+    ${w.mine ? "" : chkBanner(w)}<div id="fixw"></div>
+    ${ejInfo(w)}
     ${xInfo(w)}
     ${pz}
     ${w.t.length ? `<div class="kicker" style="margin-top:14px">Gốc từ liên quan</div><div class="chips" style="margin:6px 0">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
       ${same.size ? `<div class="muted" style="font-size:14px;margin:8px 0 4px">Cùng gốc trong sổ của bạn:</div><div class="chips">${[...same].slice(0, 40).map(x => `<a class="chip" href="#/w/${encodeURIComponent(x.k)}">${esc(x.w)}</a>`).join("")}</div>` : ""}` : ""}
     ${wrPast(w)}
-    <div class="row" style="margin-top:18px"><a class="btn ghost sm" href="#/luyen/viet/${encodeURIComponent(w.k)}">✍️ Viết câu</a>${!s || s.d > today() ? `<button class="btn acc sm" data-act="learnNow" data-k="${esc(w.k)}">➕ Đưa vào ôn hôm nay</button>` : ""}${s ? `<button class="btn ghost sm" data-act="reset" data-k="${esc(w.k)}">↺ Đặt lại thành chưa học</button>` : ""}${wordActs(w)}</div>
+    <div class="row" style="margin-top:18px">${w.mine ? "" : `<button class="btn ghost sm" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</button>`}<a class="btn ghost sm" href="#/luyen/viet/${encodeURIComponent(w.k)}">✍️ Viết câu</a>${!s || s.d > today() ? `<button class="btn acc sm" data-act="learnNow" data-k="${esc(w.k)}">➕ Đưa vào ôn hôm nay</button>` : ""}${s ? `<button class="btn ghost sm" data-act="reset" data-k="${esc(w.k)}">↺ Đặt lại thành chưa học</button>` : ""}${wordActs(w)}</div>
   </div></div>`;
 }
 
@@ -218,8 +241,14 @@ function viewRoots() {
 /* ================= SRS ================= */
 let SES = null;
 function ivLabel(d) { return d <= 0 ? "lượt sau" : d === 1 ? "1 ngày" : d < 30 ? d + " ngày" : d < 365 ? Math.round(d / 30) + " tháng" : (d / 365).toFixed(1) + " năm"; }
+// n = tổng số lần đã chấm thẻ (thêm 04/12/2026). Thẻ cũ chưa có n: ước lượng tối thiểu r + l, hiển thị kèm chữ “ít nhất”.
+const revN = s => !s ? 0 : s.n != null ? s.n : (s.r || 0) + (s.l || 0);
+function revInfo(s, short) {
+  if (!s) return ""; const n = revN(s); if (!n) return short ? "" : "chưa ôn lần nào";
+  return short ? (s.n == null ? "≥" : "") + n : (s.n == null ? "đã ôn ít nhất " : "đã ôn ") + n + " lần" + (s.l ? " · quên " + s.l + " lần" : "");
+}
 function next(s, q) {
-  s = s ? { ...s } : { r: 0, i: 0, e: 2.5, l: 0 };
+  s = s ? { ...s } : { r: 0, i: 0, e: 2.5, l: 0 }; s.n = revN(s) + 1;
   if (q === 1) { s.l = (s.l || 0) + (s.r > 0 ? 1 : 0); s.r = 0; s.i = 0; s.e = Math.max(1.3, s.e - .2); delete s.h; }
   else if (s.r === 0 && !s.h && q < 4) {   // bậc giờ của từ mới / vừa quên: Khó → 6 tiếng, Nhớ → 12 tiếng, rồi mới tới 1 ngày
     s.h = q === 2 ? 6 : 12; s.i = 0; s.t = Date.now() + s.h * 3600000; s.d = dayOf(s.t); if (q === 2) s.e = Math.max(1.3, s.e - .15); return s; }
@@ -275,18 +304,18 @@ function drawCard() {
     clearSes();
     const tot = [1, 2, 3, 4].reduce((a, k) => a + (SES.stat[k] || 0), 0), nx = buildSession(SES.scope, SES.id);
     const more = nx.q.length ? `<a class="btn acc" href="#" data-act="sesnew">▶ Ôn tiếp lượt nữa (${nx.q.length}${nx.more ? " / còn " + fmt(nx.q.length + nx.more) : ""} thẻ)</a>` : "";
-    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong lượt ôn!</h2><p class="muted">${tot} thẻ · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p>${SES.stat[1] ? `<p class="muted" style="font-size:14px;margin-top:-6px">${SES.stat[1]} từ bấm “Quên” sẽ nằm đầu lượt ôn sau.</p>` : ""}<div class="row" style="justify-content:center">${more}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`
+    box.innerHTML = tot ? `<div class="card done-card"><div style="font-size:56px">🎉</div><h2 style="margin:.2em 0">Xong lượt ôn!</h2><p class="muted">${tot} thẻ · Quên ${SES.stat[1]} · Khó ${SES.stat[2]} · Nhớ ${SES.stat[3]} · Dễ ${SES.stat[4]}</p>${SES.stat[1] ? `<p class="muted" style="font-size:14px;margin-top:-6px">${SES.stat[1]} từ bấm “Quên” sẽ nằm đầu lượt ôn sau.</p>` : ""}${streakLine()}<div class="row" style="justify-content:center">${more}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`
       : `<div class="card done-card"><div style="font-size:56px">☕</div><h2 style="margin:.2em 0">Không có thẻ nào cần ôn</h2><p class="muted">${SES.scope === "all" ? "Bạn đã ôn hết thẻ đến hạn và học hết từ trong sổ." : "Các từ trong phạm vi này chưa đến hạn ôn."}</p><div class="row" style="justify-content:center"><a class="btn acc" href="#/lich">📅 Xem lịch ôn</a><a class="btn ghost" href="#/">Về tổng quan</a></div></div>`;
     if (tot) confetti(); return;
   }
-  const c = SES.q[SES.pos], w = c.w; if (!c.dir) { c.dir = cardDir(c); saveSes(); }
+  const c = SES.q[SES.pos], w = c.w; if (!c.dir) { c.dir = cardDir(c); saveSes(); } SES.shown = Date.now();
   if (c.dir === "cloze" && !c.cz) { c.cz = clozeOf(w); if (!c.cz) c.dir = "type"; }
   SES.allow = null; const typed = TYPEM.includes(c.dir);
   const ipa = w.s.find(s => s[1]); const s0 = SRS[w.k];
   const front = typed ? drillFront(w, c.dir, c.cz) : c.dir === "en"
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
     : `<div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div><div class="muted" style="margin-top:10px;font-size:14px">Từ tiếng Anh là gì? (${w.w.length} ký tự, bắt đầu bằng “${esc(w.w[0])}”)</div>`;
-  box.innerHTML = `<div class="card fc"><span class="tag ${c.nw ? "new" : "rev"}">${c.nw ? "✨ Từ mới" : "🔁 Ôn lại"}</span>${c.dir === "listen" ? "" : `<span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>`}${front}
+  box.innerHTML = `<div class="card fc"><span class="tag ${c.nw ? "new" : "rev"}">${c.nw ? "✨ Từ mới" : "🔁 Ôn lại"}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span>${c.dir === "listen" ? "" : `<span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>`}${front}
     <div id="ans"></div>${SES.flipped || typed ? "" : `<button class="btn acc" style="margin-top:22px" data-act="flip">Hiện đáp án <kbd style="color:var(--ink)">Space</kbd></button>`}</div><div id="rates"></div>`;
   if (c.dir === "en" && PREF.auto) speak(w.w);
   if (c.dir === "listen") setTimeout(() => speak(w.w), 250);
@@ -297,9 +326,9 @@ function flip(given) {
   const c = SES.q[SES.pos], w = c.w, typed = TYPEM.includes(c.dir);
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $(".fc [data-act=flip]")?.remove();
-  $("#ans").innerHTML = `${ban}<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}${w.s.map(x => `<div style="margin:4px 0">${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}<b>${esc(x[2])}</b></div>`).join("")}
+  $("#ans").innerHTML = `${ban}<div class="ans">${c.dir === "vi" ? `<div class="w" style="font-size:34px;text-align:center">${esc(w.w)}</div>` : ""}<div id="ansm">${ansSenses(w)}</div>${chkBanner(w)}
     ${w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:16px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : ""}
-    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")} · <a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">chi tiết</a></div>${wrBox(w, false)}</div>`;
+    ${w.t.length ? `<div style="margin-top:6px">${rootTags(w)}</div>` : ""}${cardExtra(w)}<div class="muted" style="font-size:12.5px;margin-top:6px">${"Ghi ngày " + w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""} · ${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">chi tiết</a></div>${wrBox(w, false)}</div>`;
   hydrateImgs(); drawRates();
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
@@ -315,8 +344,9 @@ function srsOverride() {
 function rate(q) {
   if (!SES || !SES.flipped || (SES.allow && !SES.allow.includes(q))) return; const c = SES.q[SES.pos], w = c.w;
   // Quên: không quay lại trong lượt này — thẻ đến hạn ngay, vào lượt ôn sau.
+  const isNew = !SRS[w.k], ms = Date.now() - (SES.shown || Date.now());
   SRS[w.k] = next(SRS[w.k], q); SES.stat[q] = (SES.stat[q] || 0) + 1;
-  saveSRS(); SES.pos++; SES.flipped = false; SES.allow = null; saveSes(); drawCard();
+  saveSRS(); logRate(q, isNew, ms); SES.pos++; SES.flipped = false; SES.allow = null; saveSes(); drawCard();
 }
 
 /* ================= QUIZ ================= */
@@ -392,6 +422,8 @@ function route() {
   else if (a === "add") { let cc = c; if (cc && cc.startsWith("ctx=")) { NEXTCTX = decodeURIComponent(cc.slice(4)); cc = undefined; } app.innerHTML = viewAdd(b ? decodeURIComponent(b) : "", cc); bindAdd(); }   // #/add/<từ>/ctx=<câu gặp> (extension mở khi chưa đăng nhập)
   else if (a === "mine") { app.innerHTML = viewMine(b ? decodeURIComponent(b) : null); bindMine(); }
   else if (a === "ai") { app.innerHTML = viewAI(); bindAI(); }
+  else if (a === "thongke") app.innerHTML = viewStats();
+  else if (a === "soat") { app.innerHTML = viewSoat(b || "all", c); drawCJob(); }
   else app.innerHTML = viewHome();
   hydrateImgs();
   $$(".nav a[data-r]").forEach(x => x.classList.toggle("on", x.dataset.r === (a || "") || (a === "ai" && x.dataset.r === "add") || (a === "enrich" && x.dataset.r === "")));

@@ -34,6 +34,40 @@ with sync_playwright() as p:
     ok(n >= 20 and pg.locator(".orow").first.is_visible() and "Sổ từ vựng" not in pg.inner_text("#others"), "mở ra: %d dòng khoá học, không lặp 2 khoá trọng tâm" % n)
     pg.reload(); pg.wait_for_timeout(600)
     ok(pg.locator("#others").get_attribute("open") is not None, "nhớ trạng thái mở")
+    # 📅 lộ trình hôm nay
+    pg.reload(); pg.wait_for_timeout(500)
+    ok(pg.locator("#plan .ptask").count() == 5 and [x.split(" · ")[0].split(" ", 1)[1] for x in pg.locator("#plan .psk").all_inner_texts()] == ["TỪ VỰNG", "NGHE", "NÓI", "ĐỌC", "VIẾT"], "lộ trình: 5 việc (từ vựng + 4 kỹ năng)")
+    ok(pg.locator("#plan").bounding_box()["y"] < pg.locator(".focus").bounding_box()["y"], "lộ trình nằm trên cùng, trước 2 thẻ trọng tâm")
+    ok("Ôn 2 thẻ đến hạn" in pg.inner_text("#plan") and "Đoạn 7" in pg.inner_text("#plan"), "việc gắn với dữ liệu thật: số thẻ đến hạn, đoạn Oxford đang đọc")
+    ok("~45" in pg.inner_text("#plan h2").replace("khoảng ", "~"), "mặc định 45 phút")
+    pg.click("[data-pmin='30']"); pg.wait_for_timeout(200)
+    ok("khoảng 30 phút" in pg.inner_text("#plan h2") and "7 PHÚT" in pg.inner_text("#plan .psk >> nth=0").upper(), "đổi sang 30 phút → chia lại thời gian")
+    n0 = pg.locator(".ptask.ok").count()
+    pg.check("[data-plan=nghe]"); pg.wait_for_timeout(200)
+    ok(pg.locator(".ptask.ok").count() == n0 + 1 and ("%d/5 việc" % (n0 + 1)) in pg.inner_text("#plan h2"), "tự tích việc Nghe")
+    pg.uncheck("[data-plan=nghe]"); pg.wait_for_timeout(200)
+    ok(pg.locator(".ptask.ok").count() == n0, "bỏ tích được")
+    pg.check("[data-plan=nghe]"); pg.wait_for_timeout(200)
+    # mốc đọc hiểu: hôm qua đã nộp 1 đoạn, hôm nay đọc thêm trước khi mở trang tổng → vẫn nhận ra
+    r = pg.evaluate("""() => { const P = JSON.parse(localStorage.getItem('hub:plan')), d = PD(); const sv = JSON.stringify(P);
+      const rc = Object.keys(localStorage).filter(k => /^ox5k_rc_\\d+$/.test(k) && JSON.parse(localStorage.getItem(k)).sub).length;
+      P.days = {}; P.rcLast = { d: d - 1, n: rc - 1 }; localStorage.setItem('hub:plan', JSON.stringify(P));
+      const a = planAuto(d, P).doc; localStorage.setItem('hub:plan', sv); return [rc, a]; }""")
+    ok(r[0] >= 1 and r[1] == "đã nộp đọc hiểu", "đọc trước khi mở trang tổng vẫn được tính (%s)" % r)
+    pg.reload(); pg.wait_for_timeout(500)
+    ok(pg.locator("[data-plan=nghe]").is_checked() and pg.evaluate("JSON.parse(localStorage.getItem('hub:plan')).min") == 30, "nhớ việc đã tích + thời lượng (hub:plan)")
+    pg.evaluate("""() => { const d = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - 4 * 3600000) / 86400000), now = Date.now();
+      localStorage.setItem('stv:srs', JSON.stringify({ a: { r: 2, i: 3, e: 2.5, l: 0, d: d + 3 } }));
+      localStorage.setItem('stv:noi', JSON.stringify({ days: { [d]: 4 } }));
+      localStorage.setItem('stv:write', JSON.stringify([{ k: 'a', t: now }, { k: 'b', t: now }, { k: 'c', t: now }]));
+      localStorage.setItem('ox5k_rc_2', JSON.stringify({ sub: true })); }""")
+    pg.reload(); pg.wait_for_timeout(500)
+    t = pg.inner_text("#plan")
+    ok(pg.locator(".ptask.ok").count() == 5 and "Xong cả 5 việc" in t and "hết thẻ đến hạn" in t and "4 lượt luyện nói" in t and "3 câu đã viết" in t and "đã nộp đọc hiểu" in t, "tự nhận ra: hết thẻ, luyện nói, viết câu, nộp đọc hiểu → 5/5")
+    ok(pg.locator(".pweek span.today.full").count() == 1 and pg.locator(".pweek span").count() == 7, "dải tuần: hôm nay đủ 5 việc")
+    ks = pg.evaluate("() => { const d = PD(); return [0,1,2,3,4,5,6].map(i => planDay(d + i).map(t => t.t).join('|')); }")
+    ok(len(set(ks)) >= 5, "nội dung đổi theo thứ trong tuần (%d kiểu ngày)" % len(set(ks)))
+    ok(pg.locator("#plan a[href^='https://learningenglish.voanews.com']").count() >= 1 and pg.locator("#plan a[target=_blank]").count() >= 2, "gợi ý nguồn nghe giọng thật (mở tab mới)")
     m = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); m.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     mp = m.new_page(); mp.goto(HUB); mp.evaluate("localStorage.setItem('hub:dark', 'true')"); mp.reload(); mp.wait_for_timeout(800)
     mp.screenshot(path="/tmp/hub_m.png", full_page=True)

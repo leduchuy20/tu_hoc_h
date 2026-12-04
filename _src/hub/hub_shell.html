@@ -41,6 +41,39 @@ h2 small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
 .stat b{font-size:24px;letter-spacing:-.02em;display:block;line-height:1.1}
 .stat span{font-size:13px;color:var(--muted)}
 .up{color:var(--ok)}
+/* 🔥 streak trên trang tổng */
+.greet{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.stkc{display:flex;gap:14px;align-items:center;padding:14px 18px;text-decoration:none;color:inherit;max-width:430px;flex:1 1 330px}
+.stkc .fl{font-size:44px;filter:grayscale(1);opacity:.45}.stkc.on .fl{filter:none;opacity:1}
+.stkc .n{font-size:30px;line-height:1}.stkc .sb{display:flex;flex-direction:column;gap:4px;min-width:0}.stkc .st{font-size:13.5px}.stkc .wsum{font-size:12.5px}
+.stkc .wk{display:flex;gap:4px}.stkc .wk span{width:28px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--soft);color:var(--muted)}
+.stkc .wk .ok{background:color-mix(in srgb,#e2560b 22%,var(--paper));font-size:14px}.stkc .wk .fz{background:color-mix(in srgb,#3b82f6 18%,var(--paper));font-size:14px}
+.stkc .wk .td{outline:2px dashed #e2560b}.stkc .wk .fut,.stkc .wk .pre{opacity:.45}.stkc .wk .miss{background:color-mix(in srgb,#d93025 10%,var(--soft))}
+.stkc:hover{border-color:color-mix(in srgb,#e2560b 45%,var(--line))}
+/* 📅 lộ trình hôm nay */
+.plan{margin-top:16px;padding:20px 22px}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.seg.pmin{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--paper)}
+.seg.pmin button{border:0;background:none;padding:6px 12px;border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer}
+.seg.pmin button.on{background:var(--ink);color:var(--bg)}
+.pbar{height:6px;border-radius:9px;background:var(--soft);overflow:hidden;margin:12px 0 6px}.pbar i{display:block;height:100%;background:var(--acc);transition:width .5s}
+.ptasks{display:grid;gap:2px}
+.ptask{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.ptask:last-child{border-bottom:0}
+.ptask .pt{min-width:0;display:flex;flex-direction:column;gap:1px}.ptask .pt b{font-size:15.5px;line-height:1.35}.ptask .pd{font-size:13.5px;color:var(--muted)}
+.psk{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.pauto{color:var(--ok);text-transform:none;letter-spacing:0}
+.ptask.ok .pt b{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.pck{position:relative;width:26px;height:26px;cursor:pointer}.pck input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pck span{position:absolute;inset:0;pointer-events:none;border:2px solid var(--line);border-radius:8px;background:var(--paper)}
+.pck input:checked+span{background:var(--ok);border-color:var(--ok)}.pck input:checked+span::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+.pck input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.ptask .btn{padding:8px 14px;font-size:13.5px;white-space:nowrap}
+.pweek{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.pweek span{display:flex;flex-direction:column;align-items:center;width:34px;padding:4px 0;border-radius:10px;background:var(--soft);font-size:11.5px}
+.pweek span i{font-style:normal;color:var(--muted)}.pweek span b{font-size:13px}.pweek span.some{background:color-mix(in srgb,var(--acc) 18%,var(--soft))}
+.pweek span.full{background:var(--ok);color:#fff}.pweek span.full i{color:#fff}.pweek span.today{outline:2px solid var(--acc)}
+.pweek small{margin-left:auto;font-size:12.5px}
+@media (max-width:560px){.ptask{grid-template-columns:28px 1fr;}.ptask .btn{grid-column:2;justify-self:start}.pweek small{margin-left:0;flex-basis:100%}}
 /* trang tổng tập trung (04/12/2026): lời chào · 2 thẻ trọng tâm · các khoá khác thu gọn */
 .greet{margin:6px 0 4px}.greet h1{margin:.1em 0 .15em}.greet p{margin:0}
 .focus{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
@@ -221,7 +254,7 @@ const COURSES = [
     file: "japan/TiengNhat_N5.html", list: CH.jp, href: id => "japan/TiengNhat_N5.html#" + id, unit: "chương", rule: "bấm “Đánh dấu đã học xong”",
     read() { return { done: get("jpN5:done", {}), extra: [countKeys("jpN5:quiz:") + " bài quiz đã làm"] }; } },
   { id: "stv", group: "Ngôn ngữ", icon: "📒", c: "#0f766e", name: "Sổ từ vựng",
-    desc: "Từ vựng ghi chép hằng ngày (PDF) + từ bạn tự thêm (AI giải nghĩa, ảnh minh hoạ) · flashcard SRS, quiz, tra cứu, nối với Gốc từ",
+    desc: "Từ vựng ghi chép hằng ngày (PDF) + từ lưu trong eJOY + từ bạn tự thêm (AI giải nghĩa, ảnh minh hoạ) · flashcard SRS, quiz, tra cứu, nối với Gốc từ",
     file: "tu_vung/so_tu_vung.html", list: CH.stv, href: id => "tu_vung/so_tu_vung.html#/srs/month/" + id, unit: "tháng", rule: "đã học hết từ của tháng (SRS)",
     read() { const S = get("stv:summary", null), done = {}; if (!S) return { done, extra: ["Mở khoá học để bắt đầu"] };
       Object.keys(S.months).forEach(m => { const x = S.months[m]; if (x.total && x.learned >= x.total) done[m] = 1; });
@@ -370,8 +403,9 @@ function render(first) {
   const oDone = others.reduce((a, o) => a + o.s.nd, 0), oTot = others.reduce((a, o) => a + o.s.total, 0);
   const oDue = dueRows.filter(x => x.n && !/^(stv:|ox5k_)/.test(x.key));
   document.getElementById("app").innerHTML = `
-  <section class="greet ${first ? "fade" : ""}"><div class="kicker">${hi}</div><h1>Hôm nay mình học gì?</h1>
-    <p class="muted">Trọng tâm: <b>từ vựng</b> trong sổ của bạn và <b>đọc – viết qua đoạn văn</b> Oxford 5000.</p></section>
+  <section class="greet ${first ? "fade" : ""}"><div><div class="kicker">${hi}</div><h1>Hôm nay mình học gì?</h1>
+    <p class="muted">Mỗi ngày đủ 4 kỹ năng nghe – nói – đọc – viết, xoay quanh <b>Sổ từ vựng</b> và <b>Oxford 5000</b>.</p></div>${stkHTML()}</section>
+  ${planHTML(first)}
   <section class="focus">${focusStv(st[ci("stv")], first)}${focusOx(st[ci("ox")], first)}</section>
   ${oDue.length ? `<div class="odue">🔁 Cũng đến hạn ôn: ${oDue.map(x => `<a href="${x.href}" style="--c:${x.c}">${x.icon} ${esc(x.name)} <b>${x.n}</b></a>`).join("")}</div>` : ""}
 
@@ -395,6 +429,122 @@ function render(first) {
     document.querySelectorAll(".bars i[data-h]").forEach(e => e.style.height = e.dataset.h);
   }, first ? 120 : 10));
 }
+// ================= 🔥 STREAK + tóm tắt tuần (04/12/2026) — đọc stv:log của Sổ từ vựng, tính y hệt stkCalc trong tu_vung/_tools/stv_stat.js =================
+// Ngày tính vào chuỗi: chấm ≥ 1 thẻ VÀ (ôn hết thẻ đến hạn hoặc chấm ≥ 20 thẻ); mỗi tuần (T2–CN) được 1 ngày nghỉ 🧊 giữ chuỗi.
+function hubStk() {
+  const L = get("stv:log", {}) || {}, t = PD(), wk = d => Math.floor((d + 3) / 7);
+  const ag = d => { const e = L[d]; if (!e) return null; const o = { r: 0, nw: 0, q: [0, 0, 0, 0], ms: 0, cl: 0 };
+    Object.values(e).forEach(x => { if (!x) return; o.r += x.r || 0; o.nw += x.nw || 0; o.ms += x.ms || 0; if (x.cl) o.cl = 1; (x.q || []).forEach((v, i) => { o.q[i] += v || 0; }); }); return o; };
+  const ok = a => !!a && a.r >= 1 && (a.cl || a.r >= 20);
+  const ks = Object.keys(L).map(Number).filter(d => d <= t), first = ks.length ? Math.min(...ks) : t;
+  let run = 0, best = 0; const fz = {}, used = {};
+  for (let d = first; d < t; d++) { if (ok(ag(d))) { run++; best = Math.max(best, run); } else if (run > 0 && !used[wk(d)]) { used[wk(d)] = 1; fz[d] = 1; } else run = 0; }
+  const td = ok(ag(t)), cur = run + (td ? 1 : 0), mon = t - ((t + 3) % 7), w = { r: 0, nw: 0, q: [0, 0, 0, 0], ms: 0 }, days = [];
+  for (let d = mon; d < mon + 7; d++) { const a = ag(d); days.push({ d, c: d > t ? "fut" : ok(a) ? "ok" : fz[d] ? "fz" : d === t ? "td" : d < first ? "pre" : "miss" });
+    if (a && d <= t) { w.r += a.r; w.nw += a.nw; w.ms += a.ms; a.q.forEach((v, i) => { w.q[i] += v; }); } }
+  const n = w.q[0] + w.q[1] + w.q[2] + w.q[3];
+  return { cur, best: Math.max(best, cur), today: td, r0: (ag(t) || { r: 0 }).r, fzWeek: !!used[wk(t)], days, w, ret: n ? Math.round((n - w.q[0]) / n * 100) : null, any: ks.length > 0 };
+}
+function stkHTML() {
+  const s = hubStk(), due = dueOf("stv:srs", 4).n, SB = "tu_vung/so_tu_vung.html";
+  const need = s.today ? "✓ Hôm nay đã tính vào chuỗi" : due ? `Hôm nay: ôn hết <b>${due}</b> thẻ đến hạn${s.r0 < 20 ? ` (hoặc chấm thêm ${20 - s.r0} thẻ)` : ""} để giữ chuỗi` : s.r0 ? "" : "Hôm nay: ôn hoặc học ít nhất 1 thẻ để giữ chuỗi";
+  return `<a class="card stkc ${s.today ? "on" : ""}" href="${SB}#/thongke" title="📊 Thống kê, streak, huy hiệu">
+    <div class="fl">🔥</div><div class="sb"><div><b class="n">${s.cur}</b> ngày liên tiếp <span class="muted">· kỷ lục ${s.best}</span></div>
+    <div class="muted st">${need}</div>
+    <div class="wk">${s.days.map((x, i) => `<span class="${x.c}" title="${["T2", "T3", "T4", "T5", "T6", "T7", "CN"][i]}">${x.c === "ok" ? "🔥" : x.c === "fz" ? "🧊" : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][i]}</span>`).join("")}</div>
+    <div class="muted wsum">Tuần này: <b>${fmtN(s.w.r)}</b> thẻ · <b>${fmtN(s.w.nw)}</b> từ mới${s.ret != null ? ` · nhớ <b>${s.ret}%</b>` : ""} · ${Math.round(s.w.ms / 60000)} phút · 🧊 ${s.fzWeek ? "đã dùng ngày nghỉ" : "còn 1 ngày nghỉ"}</div></div></a>`;
+}
+const fmtN = n => Number(n || 0).toLocaleString("vi-VN");
+// ================= 📅 LỘ TRÌNH HÔM NAY: 4 kỹ năng + từ vựng (04/12/2026) =================
+// Mỗi ngày 5 việc: 🔁 từ vựng · 🎧 nghe · 🗣️ nói · 📖 đọc · ✍️ viết; nội dung đổi theo thứ trong tuần, thời gian chia theo tổng 30 / 45 / 60 phút.
+// Ngày tính từ 4 giờ sáng như Sổ từ vựng. Việc nào đo được thì tự đánh dấu (hết thẻ đến hạn, số lượt luyện nói, câu đã viết, bài đọc hiểu đã nộp),
+// còn lại người học tự tích. Lưu hub:plan = { min, days: { ngày: { done: {việc: 1}, base: {rc: số đoạn đã nộp lúc mở trang đầu ngày} } } }.
+const PD = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - 4 * 3600000) / 86400000);
+const PMIN = { 30: [7, 7, 7, 5, 4], 45: [10, 10, 10, 8, 7], 60: [12, 15, 13, 10, 10] };
+const SB = "tu_vung/so_tu_vung.html", OX = "passage/oxford5000-passages/index.html";
+const VOA = "https://learningenglish.voanews.com/", BBC6 = "https://www.bbc.co.uk/learningenglish/english/features/6-minute-english";
+function planDay(d) {   // việc của ngày d (số ngày), theo thứ trong tuần: 0 CN … 6 T7
+  const wd = new Date(d * 86400000).getUTCDay(), cur = get("ox5k_cur", 0) + 1, due = dueOf("stv:srs", 4).n;
+  const nghe = [
+    ["Nghe lại một bài trong tuần, lần này nhìn transcript", "Gạch chân chỗ nghe sót, đọc to theo transcript một lượt.", VOA, "VOA"],
+    ["Nghe đoạn Oxford đang đọc (Đoạn " + cur + ")", "Nghe 2 lần không nhìn chữ, rồi làm Nghe chép.", OX + "#p" + cur, "Mở đoạn"],
+    ["Nghe giọng thật: 1 bài VOA Learning English", "Chọn mục Beginning Level. Nghe 1 lần không phụ đề, 1 lần có phụ đề.", VOA, "VOA ↗"],
+    ["Nghe đoạn Oxford đang đọc (Đoạn " + cur + ")", "Nghe 2 lần không nhìn chữ, rồi làm Nghe chép.", OX + "#p" + cur, "Mở đoạn"],
+    ["Nghe giọng thật: 1 bài VOA Learning English", "Nghe xong thử tóm tắt bằng 2 câu tiếng Anh.", VOA, "VOA ↗"],
+    ["Nghe đoạn Oxford đang đọc (Đoạn " + cur + ")", "Nghe 2 lần không nhìn chữ, rồi làm Nghe chép.", OX + "#p" + cur, "Mở đoạn"],
+    ["Nghe thử một tập BBC 6 Minute English", "Khó hơn VOA một chút: hiểu ý chính là đạt, có transcript để xem lại.", BBC6, "BBC ↗"]][wd];
+  const noi = [
+    ["Nói 1 phút lại một chủ đề đã nói trong tuần", "So số từ / phút với lần trước; thêm một nhóm âm khó.", SB + "#/noi/1phut", "Nói 1 phút"],
+    ["Nghe – nhại 5–8 câu + 1 chủ đề mẫu câu", "Nhại tới khi đạt từ 90%; nói mẫu câu bằng thông tin thật của bạn.", SB + "#/noi/nhai", "Nghe – nhại"],
+    ["Trò chuyện với AI: 1 tình huống", "Hoàn thành nhiệm vụ của tình huống rồi bấm Kết thúc để xem nhận xét.", SB + "#/noi/ai", "Trò chuyện"],
+    ["Nghe – nhại 5–8 câu + 1 chủ đề mẫu câu", "Chọn chủ đề chưa đạt hết mẫu câu.", SB + "#/noi/mau", "Mẫu câu"],
+    ["Trò chuyện với AI: 1 tình huống mới", "Dùng lại câu đã được sửa ở buổi trước.", SB + "#/noi/ai", "Trò chuyện"],
+    ["Nghe – nhại + 1 nhóm âm khó", "Chọn nhóm âm có điểm thấp nhất.", SB + "#/noi/am", "Âm khó"],
+    ["Nói 1 phút về chủ đề mẫu câu trong tuần", "Nói liền, không dừng tra từ; bấm AI nhận xét.", SB + "#/noi/1phut", "Nói 1 phút"]][wd];
+  const doc = [
+    ["Ôn từ của các đoạn đã đọc trong tuần", "Ôn thẻ Oxford 5000 đến hạn, đọc lướt lại 1 đoạn.", OX + "#review", "Ôn từ Oxford"],
+    ["Đọc đoạn Oxford tiếp theo + làm câu đọc hiểu", "Đọc 1 lượt hiểu ý, 1 lượt kỹ; nộp phần đọc hiểu.", OX + "#p" + cur, "Đọc Đoạn " + cur],
+    ["Đọc lại đoạn hôm qua, xem phân tích câu", "Chú ý cấu trúc câu và điểm ngữ pháp được tô màu.", OX + "#p" + Math.max(1, cur - 1), "Mở đoạn"],
+    ["Đọc đoạn Oxford tiếp theo + làm câu đọc hiểu", "Đọc 1 lượt hiểu ý, 1 lượt kỹ; nộp phần đọc hiểu.", OX + "#p" + cur, "Đọc Đoạn " + cur],
+    ["Đọc lại đoạn hôm qua, xem phân tích câu", "Chú ý cấu trúc câu và điểm ngữ pháp được tô màu.", OX + "#p" + Math.max(1, cur - 1), "Mở đoạn"],
+    ["Đọc đoạn Oxford tiếp theo + làm câu đọc hiểu", "Đọc 1 lượt hiểu ý, 1 lượt kỹ; nộp phần đọc hiểu.", OX + "#p" + cur, "Đọc Đoạn " + cur],
+    ["Đọc một bài VOA Learning English", "Bài có chữ và tiếng: đọc trước, rồi nghe lại.", VOA, "VOA ↗"]][wd];
+  const viet = [
+    ["Xem lại các câu đã viết trong tuần", "Đọc to các câu đã được AI sửa, chép lại 2 câu bạn thích.", SB + "#/luyen/viet", "Câu đã viết"],
+    ["Viết 3 câu với từ mới, nhờ AI sửa", "Mỗi câu một từ vừa học; đọc to câu đã sửa.", SB + "#/luyen/viet", "Viết câu"],
+    ["Dịch ngược 5 câu của đoạn Oxford", "Nhìn câu tiếng Việt, viết lại tiếng Anh, rồi so với bản gốc.", OX + "#p" + Math.max(1, cur - 1), "Dịch ngược"],
+    ["Viết 3 câu với từ mới, nhờ AI sửa", "Ưu tiên từ hay quên.", SB + "#/luyen/viet", "Viết câu"],
+    ["Dịch ngược 5 câu của đoạn Oxford", "Nhìn câu tiếng Việt, viết lại tiếng Anh, rồi so với bản gốc.", OX + "#p" + Math.max(1, cur - 1), "Dịch ngược"],
+    ["Viết 3 câu với từ mới, nhờ AI sửa", "Thử dùng một mẫu câu đã học ở phần nói.", SB + "#/luyen/viet", "Viết câu"],
+    ["Viết 3 câu kể về tuần của bạn", "Dùng thì quá khứ đơn; nhờ AI sửa từng câu.", SB + "#/luyen/viet", "Viết câu"]][wd];
+  return [
+    { k: "voc", ic: "🔁", sk: "Từ vựng", t: due ? "Ôn " + due + " thẻ đến hạn trong Sổ từ vựng" : "Học 10 từ mới trong Sổ từ vựng", d: due ? "Ôn hết thẻ đến hạn trước, còn thời gian thì học thêm từ mới." : "Không còn thẻ đến hạn: học một lượt từ mới.", u: SB + "#/srs", b: due ? "Ôn ngay" : "Học từ mới" },
+    { k: "nghe", ic: "🎧", sk: "Nghe", t: nghe[0], d: nghe[1], u: nghe[2], b: nghe[3] },
+    { k: "noi", ic: "🗣️", sk: "Nói", t: noi[0], d: noi[1], u: noi[2], b: noi[3] },
+    { k: "doc", ic: "📖", sk: "Đọc", t: doc[0], d: doc[1], u: doc[2], b: doc[3] },
+    { k: "viet", ic: "✍️", sk: "Viết", t: viet[0], d: viet[1], u: viet[2], b: viet[3] }];
+}
+function planAuto(d, P) {   // việc nào tự nhận ra là đã làm hôm nay
+  const a = {}, rc = Object.keys(localStorage).filter(k => /^ox5k_rc_\d+$/.test(k) && (get(k, {}) || {}).sub).length;
+  const day = P.days[d] = P.days[d] || { done: {}, base: {} };
+  // mốc = số đoạn đã nộp ở lần mở trang cuối cùng của ngày trước (để vẫn nhận ra nếu hôm nay đọc trước rồi mới mở trang tổng)
+  if (day.base.rc == null) day.base.rc = P.rcLast && P.rcLast.d < d ? Math.min(P.rcLast.n, rc) : rc;
+  P.rcLast = { d, n: rc };
+  const srs = get("stv:srs", {}) || {}, due = dueOf("stv:srs", 4).n;
+  if (!due && Object.keys(srs).length) a.voc = "hết thẻ đến hạn";
+  const noi = get("stv:noi", null); if (noi && noi.days && (noi.days[d] || 0) >= 3) a.noi = noi.days[d] + " lượt luyện nói";
+  const wr = (get("stv:write", []) || []).filter(x => x && x.t && Math.floor((x.t - new Date(x.t).getTimezoneOffset() * 60000 - 4 * 3600000) / 86400000) === d).length;
+  if (wr >= 3) a.viet = wr + " câu đã viết";
+  if (rc > day.base.rc) a.doc = "đã nộp đọc hiểu";
+  return a;
+}
+function planHTML(first) {
+  const d = PD(), P = get("hub:plan", { min: 45, days: {} }); P.days = P.days || {};
+  const auto = planAuto(d, P); Object.keys(P.days).forEach(k => { if (+k < d - 60) delete P.days[k]; }); put("hub:plan", P);
+  const tasks = planDay(d), mins = PMIN[P.min] || PMIN[45], dd = P.days[d].done || {};
+  const isDone = t => !!(dd[t.k] || auto[t.k]), n = tasks.filter(isDone).length;
+  const wdN = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"], wd = new Date(d * 86400000).getUTCDay();
+  const week = []; for (let k = d - ((wd + 6) % 7); k < d - ((wd + 6) % 7) + 7; k++) { const x = P.days[k], c = x ? Object.keys(x.done || {}).length + (k === d ? Object.keys(auto).filter(a => !(x.done || {})[a]).length : 0) : 0; week.push({ k, c, w: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][new Date(k * 86400000).getUTCDay()] }); }
+  return `<section class="card plan ${first ? "fade" : ""}" id="plan">
+    <div class="ph"><div><div class="kicker">📅 Lộ trình hôm nay · ${wdN[wd]}</div><h2 style="margin:2px 0 0">${n === 5 ? "🎉 Xong cả 5 việc hôm nay!" : `${n}/5 việc · khoảng ${mins.reduce((a, b) => a + b, 0)} phút`}</h2></div>
+      <div class="seg pmin">${[30, 45, 60].map(m => `<button class="${(P.min || 45) === m ? "on" : ""}" data-pmin="${m}">${m} phút</button>`).join("")}</div></div>
+    <div class="pbar"><i style="width:${n / 5 * 100}%"></i></div>
+    <div class="ptasks">${tasks.map((t, i) => { const ok = isDone(t), ext = /^https?:/.test(t.u);
+      return `<div class="ptask ${ok ? "ok" : ""}"><label class="pck" title="${auto[t.k] ? "Tự nhận ra: " + esc(auto[t.k]) : "Đánh dấu đã làm"}"><input type="checkbox" data-plan="${t.k}" ${ok ? "checked" : ""} ${auto[t.k] && !dd[t.k] ? "disabled" : ""}><span></span></label>
+        <div class="pt"><div class="psk">${t.ic} ${t.sk} · ${mins[i]} phút${auto[t.k] ? ` · <span class="pauto">✓ ${esc(auto[t.k])}</span>` : ""}</div><b>${esc(t.t)}</b><span class="pd">${esc(t.d)}</span></div>
+        <a class="btn ${ok ? "ghost" : "col"}" style="--c:var(--acc)" href="${t.u}"${ext ? ' target="_blank" rel="noopener"' : ""}>${esc(t.b)}</a></div>`; }).join("")}</div>
+    <div class="pweek">${week.map(x => `<span class="${x.k === d ? "today" : ""} ${x.c >= 5 ? "full" : x.c ? "some" : ""}" title="${x.c}/5 việc"><i>${x.w}</i><b>${x.k > d ? "" : x.c >= 5 ? "✓" : x.c ? x.c : "·"}</b></span>`).join("")}<small class="muted">Nghe giọng thật: <a href="${VOA}" target="_blank" rel="noopener">VOA Learning English</a> (A1–A2) · <a href="${BBC6}" target="_blank" rel="noopener">BBC 6 Minute English</a> (A2–B1)</small></div>
+  </section>`;
+}
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-plan]"); if (!c) return;
+  const P = get("hub:plan", { min: 45, days: {} }), d = PD(); P.days = P.days || {}; P.days[d] = P.days[d] || { done: {}, base: {} };
+  if (c.checked) P.days[d].done[c.dataset.plan] = 1; else delete P.days[d].done[c.dataset.plan]; put("hub:plan", P); render(false);
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-pmin]"); if (!b) return;
+  const P = get("hub:plan", { min: 45, days: {} }); P.min = +b.dataset.pmin; put("hub:plan", P); render(false);
+});
 // Thẻ trọng tâm Sổ từ vựng: số liệu đọc thẳng từ stv:srs (lịch ôn), stv:summary (tổng số từ), stv:write / stv:prac
 function focusStv(s, first) {
   const S = get("stv:summary", null) || {}, srs = get("stv:srs", {}) || {}, ks = Object.keys(srs), d = dueOf("stv:srs", 4);

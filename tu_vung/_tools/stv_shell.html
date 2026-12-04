@@ -67,13 +67,41 @@ select,input[type=search],input[type=text]{padding:9px 12px;border-radius:12px;b
 .days a.p1{background:color-mix(in srgb,var(--acc) 30%,var(--soft));color:var(--ink)}
 .days a.p2{background:color-mix(in srgb,var(--acc) 65%,var(--soft));color:#fff}
 .days a.p3{background:var(--ok);color:#fff}
+.days a.src{width:auto;padding:0 8px;white-space:nowrap}
+/* ✏️ sửa nghĩa · 🔎 soát nghĩa */
+.fixe{margin-top:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;text-align:left;border:2px solid var(--acc)}
+.fxr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fxr input{flex:1;min-width:180px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px}
+.btn .cnt{margin-left:4px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--acc2) 18%,var(--paper));color:var(--acc2);font-size:12.5px}
+.chkl{display:grid;gap:10px}
+/* 📊 thống kê + 🔥 streak */
+.stkchip{font-weight:800}
+.stpage h2{margin:26px 0 10px;font-size:22px}.stpage h2 small{font-size:13px;font-weight:500}
+.stpage .card{padding:16px 18px}.stpage .bd{padding:14px 10px}.brest{margin-top:10px}.brest summary{cursor:pointer;font-weight:700;color:var(--muted)}
+.shero{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.stk{display:flex;gap:16px;align-items:center}.stk .flame{font-size:62px;filter:grayscale(1);opacity:.45;transition:.3s}.stk.on .flame{filter:none;opacity:1;animation:flick 2.4s ease-in-out infinite}
+.stk .big{font-size:54px;line-height:1}
+@keyframes flick{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){.stk.on .flame{animation:none}}
+.scal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:8px}.scal i{font-style:normal;font-size:11.5px;color:var(--muted);text-align:center;font-weight:700}
+.scal span{aspect-ratio:1;max-height:40px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--soft);color:var(--muted)}
+.scal .ok{background:color-mix(in srgb,var(--acc2) 22%,var(--paper));font-size:17px}.scal .fz{background:color-mix(in srgb,#3b82f6 18%,var(--paper));font-size:17px}
+.scal .miss{background:color-mix(in srgb,var(--bad) 9%,var(--soft))}.scal .td{outline:2px dashed var(--acc2);background:var(--paper)}.scal .pre,.scal .fut{opacity:.4}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}.sgrid.rec{grid-template-columns:repeat(4,1fr)}
+.sbox .sg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:8px}.sg b,.rec b{display:block;font-size:26px;line-height:1.1}.sg span,.rec span{font-size:13px;color:var(--muted)}
+.schart{width:100%;height:auto;display:block}.schart .ax,.schart .gl{stroke:var(--line)}.schart .gl80{stroke:var(--ok);stroke-dasharray:4 4;opacity:.6}.schart .tk{font-size:11px;fill:var(--muted)}
+.schart .b1,.lg.b1{fill:var(--acc);background:var(--acc)}.schart .b2,.lg.b2{fill:var(--acc2);background:var(--acc2)}.schart .ln{fill:none;stroke:var(--acc);stroke-width:2.5}.schart .dt{fill:var(--acc)}
+.lg{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.bd{text-align:center;padding:14px 10px;display:flex;flex-direction:column;gap:3px;align-items:center;opacity:.6}.bd .bi{font-size:30px;filter:grayscale(1)}.bd.on{opacity:1;border-color:color-mix(in srgb,var(--acc2) 45%,var(--line))}.bd.on .bi{filter:none}
+.bd span{font-size:12.5px;color:var(--muted)}.bd small{font-size:12px;color:var(--muted)}.bd .qbar{width:100%;height:6px}
+@media (max-width:760px){.shero{grid-template-columns:1fr}.sgrid{grid-template-columns:1fr}.sgrid.rec{grid-template-columns:1fr 1fr}.sbox .sg{grid-template-columns:repeat(4,1fr)}.sg b{font-size:21px}.stk .big{font-size:44px}.stk .flame{font-size:48px}}.chki{padding:14px 16px}.chki .chkb{margin-bottom:0}
 .settings{display:grid;gap:10px;font-size:14px}
 .settings label{display:flex;justify-content:space-between;align-items:center;gap:10px}
 /* word list */
 .wl{display:flex;flex-direction:column;gap:8px}
 .wi{padding:12px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:start;text-decoration:none;transition:transform .15s,border-color .15s}
 .wi:hover{border-color:var(--acc);transform:translateX(3px)}
-.wi .hw{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wi .hw{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wi .rvn{font-size:12px;font-weight:700;color:var(--muted);margin-left:auto}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block;flex:none}
 .dot.l{background:var(--acc)}.dot.k{background:var(--ok)}
 .ipa{font-family:"Segoe UI","Lucida Sans Unicode","DejaVu Sans",sans-serif;color:var(--muted);font-size:14px;font-weight:500}
@@ -112,7 +140,7 @@ body.dark .rt{background:#3a2417;color:#ffb38a;border-color:#5c3825}
 .fc .w{font-size:clamp(34px,7vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .fc .q{font-size:clamp(22px,4vw,30px);font-weight:700;line-height:1.3}
 .fc .tag{position:absolute;top:14px;left:16px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
-.fc .tag.new{color:var(--acc2)}.fc .tag.rev{color:var(--acc)}
+.fc .tag.new{color:var(--acc2)}.fc .tag.rev{color:var(--acc)}.fc .tag .tagn{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:700}
 .fc .ans{width:100%;margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);animation:vin .35s;text-align:left}
 .rate{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
 .rate button{border:1.5px solid var(--line);background:var(--paper);border-radius:14px;padding:10px 6px;cursor:pointer;font-weight:800;transition:.15s}
@@ -351,6 +379,7 @@ body.dark .mic{color:#06201d}body.dark .mic.on{color:#fff}
     <a href="#/mine" data-r="mine">📚 Từ của tôi</a>
     <a href="#/srs" data-r="srs">Ôn tập<span class="badge" id="dueBadge" hidden></span></a>
     <a href="#/lich" data-r="lich">📅 Lịch ôn</a>
+    <a href="#/thongke" data-r="thongke">📊 Thống kê</a>
     <a href="#/luyen" data-r="luyen">✍️ Luyện</a>
     <a href="#/noi" data-r="noi">🗣️ Nói</a>
     <a href="#/quiz" data-r="quiz">Quiz</a>

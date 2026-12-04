@@ -157,9 +157,18 @@ function wordActs(w) {
   if (w.mine) return `${dA}<a class="btn ghost sm" href="#/add/${encodeURIComponent(w.k)}/edit">✏️ Sửa</a><button class="btn ghost sm" data-aa="del" data-k="${esc(w.k)}">🗑 Xoá từ</button>`;
   return `${dA}<a class="btn ghost sm" href="#/add/${encodeURIComponent(w.k)}/edit">${MINE[w.k] ? "✏️ Sửa phần bổ sung" : w.x ? "✏️ Sửa / kiểm tra phần AI" : "🤖 Bổ sung: AI, ảnh, câu gặp"}</a>${w.x ? `<button class="btn ghost sm" data-aa="del" data-k="${esc(w.k)}">🗑 Xoá phần ${MINE[w.k] ? "bổ sung" : "AI"}</button>` : ""}`;
 }
+// phần eJOY của từ: câu bạn gặp, ví dụ, nghĩa bạn lưu trong eJOY (nếu khác chữ với nghĩa trong sổ)
+function ejInfo(w) {
+  const j = w.ej; if (!j) return "";
+  return `<div class="sec ejx" style="margin-top:12px"><h3>📥 Từ eJOY của bạn</h3>
+    ${j.c ? `<div class="ex"><i>“${esc(j.c)}”</i> ${sayBtn(j.c)}<div class="muted" style="font-size:13px">Câu bạn gặp khi lưu từ</div></div>` : ""}
+    ${j.e ? `<div class="ex">${esc(j.e)} ${sayBtn(j.e)}<div class="muted" style="font-size:13px">Câu ví dụ trong eJOY</div></div>` : ""}
+    ${(j.v || []).length ? `<div style="margin-top:4px"><b>Nghĩa bạn lưu trong eJOY:</b> ${j.v.map(esc).join("; ")}</div>` : ""}</div>`;
+}
 function cardExtra(w) {
-  const m = w.x; if (!m) return "";
-  const a = m.ai || {}, ex = m.ctx || (a.examples && a.examples[0] && a.examples[0].en) || "";
+  const m = w.x, j = w.ej || {};
+  if (!m) return j.c || j.e ? `<div class="ex" style="margin-top:6px"><i>${esc(j.c || j.e)}</i> ${sayBtn(j.c || j.e)}</div>` : "";
+  const a = m.ai || {}, ex = m.ctx || j.c || (a.examples && a.examples[0] && a.examples[0].en) || "";
   return `${m.img ? `<div style="margin-top:8px">${picTag(w.k, "pic sm")}</div>` : m.emoji ? `<div class="emo" style="font-size:44px;margin-top:6px">${esc(m.emoji)}</div>` : ""}
     ${ex ? `<div class="ex" style="margin-top:6px"><i>${esc(ex)}</i> ${sayBtn(ex)}</div>` : ""}${a.mnemonic ? `<div class="muted" style="font-size:13.5px;margin-top:4px">💡 ${esc(a.mnemonic)}</div>` : ""}`;
 }
@@ -582,7 +591,7 @@ function libList(ignoreSt) {
     && (!q || w.k.includes(q) || w.s.some(s => norm(s[2]).includes(q)) || (w.x && (w.x.tags || []).some(t => t.includes(q)))));
   const at = w => (w.x && w.x.at) || 0, by = {
     new: (a, b) => b.first - a.first || at(b) - at(a) || b.i - a.i, old: (a, b) => a.first - b.first || a.i - b.i, az: (a, b) => a.k.localeCompare(b.k),
-    due: (a, b) => ((SRS[a.k] ? SRS[a.k].d : 1e9) - (SRS[b.k] ? SRS[b.k].d : 1e9)) || a.first - b.first, hard: (a, b) => lapses(b) - lapses(a) || a.first - b.first };
+    due: (a, b) => ((SRS[a.k] ? SRS[a.k].d : 1e9) - (SRS[b.k] ? SRS[b.k].d : 1e9)) || a.first - b.first, hard: (a, b) => lapses(b) - lapses(a) || a.first - b.first, rv: (a, b) => revN(SRS[b.k]) - revN(SRS[a.k]) || a.first - b.first };
   res.sort(by[LIB.sort] || by.new);
   if (q && LIB.sort === "new") res.sort((a, b) => (+b.k.startsWith(q) - +a.k.startsWith(q)) || (+(b.k === q) - +(a.k === q)));
   return res;
@@ -600,7 +609,7 @@ function libCard(w) {
   return `<a class="wc" href="#/w/${encodeURIComponent(w.k)}"><div class="ph pc-${esc(pos || "x")}${m && m.img ? "" : " noimg"}">${ph}</div>
     <div class="bd"><div class="hw">${esc(w.w)} ${sayBtn(w.w)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}
     <div class="mn">${w.s.slice(0, 2).map(x => `<div>${posTag(x[0])}${esc(x[2])}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
-    <div class="ft"><span class="stt ${c}">${t}</span>${lapses(w) >= 2 ? `<span class="stt hard" title="Quên ${lapses(w)} lần">😵 ${lapses(w)}</span>` : ""}<span class="dt" title="Ngày ghi vào sổ">${dayLabel(w.first)}</span></div></div></a>`;
+    <div class="ft"><span class="stt ${c}">${t}</span>${revN(r) ? `<span class="stt rv" title="${revInfo(r)}">🔁 ${revInfo(r, 1)}</span>` : ""}${lapses(w) >= 2 ? `<span class="stt hard" title="Quên ${lapses(w)} lần">😵 ${lapses(w)}</span>` : ""}<span class="dt" title="Ngày ghi vào sổ">${dayLabel(w.first)}</span></div></div></a>`;
 }
 function viewMine(q) {
   if (q !== null && q !== undefined) { LIB.q = q; LIB.n = LIBDEF.n; saveLib(); }
@@ -614,7 +623,7 @@ function viewMine(q) {
     <select id="lm"><option value="">Mọi tháng</option>${MONTHS.map(m => `<option value="${m}" ${LIB.m == m ? "selected" : ""}>Tháng ${m}</option>`).join("")}</select>
     ${tags.length ? `<select id="ltag"><option value="">Mọi tag</option>${tags.map(t => `<option value="${esc(t)}" ${LIB.tag === t ? "selected" : ""}>#${esc(t)}</option>`).join("")}</select>` : ""}
     <select id="lhas"><option value="">Ảnh / AI: tất cả</option><option value="img" ${LIB.has === "img" ? "selected" : ""}>🖼 Có ảnh</option><option value="ai" ${LIB.has === "ai" ? "selected" : ""}>🤖 Có phần AI</option><option value="noai" ${LIB.has === "noai" ? "selected" : ""}>Chưa bổ sung AI</option><option value="unchk" ${LIB.has === "unchk" ? "selected" : ""}>AI chưa kiểm</option></select>
-    <select id="lsort"><option value="new" ${LIB.sort === "new" ? "selected" : ""}>↓ Mới ghi trước</option><option value="old" ${LIB.sort === "old" ? "selected" : ""}>↑ Cũ trước</option><option value="az" ${LIB.sort === "az" ? "selected" : ""}>A → Z</option><option value="due" ${LIB.sort === "due" ? "selected" : ""}>Sắp đến hạn ôn</option><option value="hard" ${LIB.sort === "hard" ? "selected" : ""}>Hay quên nhất</option></select>
+    <select id="lsort"><option value="new" ${LIB.sort === "new" ? "selected" : ""}>↓ Mới ghi trước</option><option value="old" ${LIB.sort === "old" ? "selected" : ""}>↑ Cũ trước</option><option value="az" ${LIB.sort === "az" ? "selected" : ""}>A → Z</option><option value="due" ${LIB.sort === "due" ? "selected" : ""}>Sắp đến hạn ôn</option><option value="hard" ${LIB.sort === "hard" ? "selected" : ""}>Hay quên nhất</option><option value="rv" ${LIB.sort === "rv" ? "selected" : ""}>Ôn nhiều nhất</option></select>
     <div class="vt"><button class="${LIB.view === "grid" ? "on" : ""}" data-lview="grid" title="Dạng thẻ">▦</button><button class="${LIB.view === "list" ? "on" : ""}" data-lview="list" title="Dạng danh sách">☰</button></div>
   </div>
   <div class="lbar"><span id="lcount"></span><span class="row" style="gap:6px"><a class="btn sm acc" id="llearn" href="#/srs/list">▶ Học & ôn các từ này</a><a class="btn sm ghost" id="lquiz" href="#/quiz/list">📝 Quiz</a><a class="btn sm ghost" href="#/luyen/lib">🎯 Luyện gõ</a><a class="btn sm ghost" id="lenr" href="#/enrich/list">🤖 Bổ sung AI</a><button class="btn sm ghost" data-lreset ${JSON.stringify(Object.assign({}, LIB, { n: 60, view: 0 })) === JSON.stringify(Object.assign({}, LIBDEF, { view: 0 })) ? "hidden" : ""}>✕ Bỏ lọc</button></span></div>
@@ -738,11 +747,14 @@ const EB = 8;
 const DSPRICE = { inP: .3, outP: 1.2, inO: .15, outO: .6 };   // USD / 1 triệu token, deepseek-flash 11/2026 (giờ cao điểm / thấp điểm)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const needAI = w => !w.x;   // từ chưa có phần AI / phần bổ sung nào
+const thinW = w => !w.mine && w.s.every(s => !s[1]);   // sổ chưa có IPA (từ nhập từ eJOY) → xin thêm loại từ + IPA + nghĩa
 function dsPeak(d = new Date()) { const h = d.getUTCHours(), wd = d.getUTCDay(); return wd >= 1 && wd <= 5 && ((h >= 1 && h < 4) || (h >= 6 && h < 10)); }
 function enrPrompt(ws) {
   return `Bạn là từ điển Anh – Việt cho người Việt học tiếng Anh (khoảng B1–B2). Dưới đây là các từ / cụm từ trong sổ của người học, kèm nghĩa họ đã ghi. Với MỖI mục, soạn tư liệu học KHỚP VỚI NGHĨA ĐÃ GHI (nhiều nghĩa thì ưu tiên nghĩa đầu):
-${ws.map((w, i) => `${i + 1}. ${w.w} — ${w.s.map(s => (s[0] ? s[0] + ": " : "") + s[2]).join("; ").slice(0, 140)}`).join("\n")}
+${ws.map((w, i) => `${i + 1}. ${w.w} — ${numMeans(w, 160)}${thinW(w) ? ` [+nghĩa]${w.ej && w.ej.c ? ` (gặp trong câu: "${w.ej.c.slice(0, 160)}")` : ""}` : ""}`).join("\n")}
 Mỗi mục gồm:
+- check: soát các nghĩa đã ghi (đánh số 1), 2)…): {"ok", "bad": số thứ tự nghĩa sai, "fix": nghĩa đúng tương ứng (≤ 12 chữ), "why": lý do ngắn}. ${CHK_RULE}
+- senses: CHỈ với mục có đánh dấu [+nghĩa] (sổ chưa ghi loại từ / phiên âm): tối đa 3 nghĩa phổ biến, nghĩa ĐẦU khớp nghĩa đã ghi (và câu gặp nếu có), dạng {"pos","ipa","vi","cefr"} — pos theo mã n/v/adj/adv/phr/phrv/idiom/…, ipa giọng Mỹ trong /…/, vi tối đa 12 chữ. Mục không đánh dấu: senses = [].
 - word: viết y nguyên như danh sách; lemma: dạng gốc; cefr: A1…C2 hoặc "".
 - examples: 2 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), kèm bản dịch tiếng Việt.
 - collocations: tối đa 4 cụm hay đi kèm.
@@ -754,25 +766,27 @@ Mỗi mục gồm:
 - picturable: true nếu nghĩa là đồ vật / con vật / hành động / cảnh cụ thể chụp ảnh được; false nếu trừu tượng.
 - image_query: 1–3 từ tiếng Anh mô tả ảnh minh hoạ nghĩa đó.
 Trả về JSON dạng {"items": [ … ]} đúng thứ tự và đủ ${ws.length} mục, ví dụ một mục:
-{"word":"","lemma":"","cefr":"","examples":[{"en":"","vi":""}],"collocations":[],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[],"antonyms":[],"confusables":[],"note":"","mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
+{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[],"examples":[{"en":"","vi":""}],"collocations":[],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[],"antonyms":[],"confusables":[],"note":"","mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
 }
-const EITEM = { type: "object", properties: Object.assign({}, ...["word", "lemma", "cefr", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" } }),
+const EITEM = { type: "object", properties: Object.assign({}, ...["word", "lemma", "cefr", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" }, check: CHKP }),
   required: ["word", "lemma", "cefr", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "picturable", "image_query"] };
 const ESCHEMA = { type: "object", properties: { items: { type: "array", items: EITEM } }, required: ["items"] };
 async function enrBatch(ws, withImg) {
   const p = enrPrompt(ws);
-  const j = prov() === "deepseek" ? await dsJSON(p, 600 * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
+  const j = prov() === "deepseek" ? await dsJSON(p, (ws.some(thinW) ? 750 : 600) * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
   const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
   let n = 0;
   await Promise.all(ws.map(async (w, i) => {
     const it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null);
     if (!it || needAI(w) === false) return;
-    const a = normAI(Object.assign({}, it, { found: true, senses: [] })); a.cefr = String(it.cefr || "").toUpperCase().slice(0, 2);
+    if (!w.mine) recordChk(w, it.check);   // 🔎 soát nghĩa luôn (stv_fix.js)
+    const a = normAI(Object.assign({}, it, { found: true, senses: thinW(w) && Array.isArray(it.senses) ? it.senses.slice(0, 3) : [] })); a.cefr = String(it.cefr || "").toUpperCase().slice(0, 2);
     const rec = { w: w.w, at: Date.now(), auto: 1, ai: a, emoji: a.emoji, lemma: a.lemma, ok: false };
     if (withImg && it.picturable && a.image_query) { try { const r = (await imgCommons(a.image_query))[0]; if (r) rec.img = r; } catch (e) {} }
     try { await IDB.xput(w.k, rec); } catch (e) { return; }
-    AUTO[w.k] = rec; markX(w.k); if (!MINE[w.k]) w.x = rec; n++;
+    AUTO[w.k] = rec; markX(w.k); if (!MINE[w.k]) { w.x = rec; aiFill(w); } n++;
   }));
+  saveChk();
   return n;
 }
 function fatalAI(e) { return e && (e.status === 401 || e.status === 402 || e.status === 403 || e.name === "TypeError" || /API key|API_KEY|Chưa có API key/i.test(e.message || "")); }
@@ -851,6 +865,7 @@ function viewEnrich(scope, id) {
     <div id="eprog"></div>
     ${usageLine() ? `<div class="muted" style="font-size:12.5px">Đã dùng tới nay: ${usageLine()}</div>` : ""}
     <div id="ecloud"></div>
+    ${(n => `<div style="font-size:14px">🔎 Bổ sung AI cũng soát luôn nghĩa đã ghi${n ? ` — <a href="#/soat"><b>⚠️ ${n} nghĩa AI nghi sai, bấm để xem lại</b></a>` : ` · <a href="#/soat">mở trang Soát nghĩa</a>`}</div>`)(chkOpen().length)}
   </div>
   ${need.length && need.length < S.ws.length ? "" : ""}
   <p class="muted" style="font-size:13px;margin-top:14px">Mẹo: không cần bổ sung cả sổ một lúc — bật “🤖 Tự bổ sung AI cho thẻ khi ôn” ở trang Tổng quan, mỗi phiên ôn sẽ tự bổ sung đúng những thẻ bạn sắp học. Phần AI tự đồng bộ lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng.</p></div>`;
