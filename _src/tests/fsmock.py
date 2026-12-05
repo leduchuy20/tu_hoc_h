@@ -8,6 +8,7 @@ class FB:
     def __init__(self, project="gth-test"):
         self.P = project; self.users = {}; self.docs = {}; self.n = itertools.count(1); self.calls = []; self.deny = False
         self.totp_on = True; self.verified = set(); self.mfa = {}; self.pend = {}; self.sess = {}; self.mails = []   # xác thực 2 bước giả lập
+        self.revoked = set()   # uid có refresh token bị thu hồi (đổi mật khẩu, bật 2 bước…) → securetoken trả TOKEN_EXPIRED
         self.base = f"projects/{project}/databases/(default)/documents"
     def ts(self):
         k = next(self.n); t = datetime.datetime(2026, 12, 2, 16, 0, 0) + datetime.timedelta(microseconds=k * 1000)
@@ -64,6 +65,7 @@ class FB:
                 del self.pend[b["mfaPendingCredential"]]; return self.ok(route, self.tokens(pc))
         if "securetoken" in u:
             rt = urllib.parse.parse_qs(req.post_data)["refresh_token"][0]; uid = rt.split(":")[1]
+            if uid in self.revoked: return self.ok(route, {"error": {"code": 400, "message": "TOKEN_EXPIRED", "status": "INVALID_ARGUMENT"}}, 400)
             return self.ok(route, {"id_token": "tok:" + uid + ":2", "refresh_token": rt, "expires_in": "3600", "user_id": uid})
         b = json.loads(req.post_data); em, pw = b["email"], b["password"]
         if "signUp" in u:

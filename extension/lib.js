@@ -31,6 +31,7 @@ function vnErr(e) {
   if (/TOO_MANY/.test(m)) return "Thử sai quá nhiều lần — đợi vài phút rồi thử lại.";
   if (/NET/.test(m)) return "Không kết nối được mạng.";
   if (/PERMISSION_DENIED/.test(m)) return "Firebase từ chối quyền (kiểm tra Rules của Firestore).";
+  if (/UNAUTHENTICATED|TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_DISABLED|USER_NOT_FOUND/.test(m)) return "Phiên đăng nhập đã hết — bấm icon 📒 của extension để đăng nhập lại.";
   if (e && e.status === 401) return "API key AI không đúng hoặc đã bị thu hồi.";
   if (e && e.status === 402) return "Tài khoản DeepSeek hết tiền — nạp thêm ở platform.deepseek.com.";
   if (e && e.status === 429) return "AI đang quá tải / hết lượt — thử lại sau ít phút.";
@@ -66,17 +67,28 @@ async function mfaDone(p, code) {
   return setAuth(p.uid, p.email, j);
 }
 async function signOut() { await ST.del("auth"); await ST.del("nb"); const k = (await ST.get("keys")) || {}; if (k.from === "cloud") await ST.del("keys"); }
+const DEAD = /TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|INVALID_GRANT|PROJECT_NUMBER_MISMATCH/;
 async function token() {
   const a = await ST.get("auth"); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
   if (Date.now() < a.exp) return a;
-  const j = await req("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(FB().apiKey),
-    { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.ref) });
+  let j;
+  try {
+    j = await req("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(FB().apiKey),
+      { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.ref) });
+  } catch (e) {   // phiên bị Firebase thu hồi (đổi mật khẩu, bật / tắt 2 bước, tài khoản bị khoá…) → đăng xuất hẳn để popup hiện lại ô đăng nhập
+    if (e.code !== "NET" && (DEAD.test(String(e.code) + " " + e.message) || e.status === 400 || e.status === 401 || e.status === 403)) { await signOut(); throw E("Phiên đăng nhập đã hết — đăng nhập lại", 401, "NOAUTH"); }
+    throw e;
+  }
   a.tok = j.id_token; a.ref = j.refresh_token || a.ref; a.exp = Date.now() + (+j.expires_in || 3600) * 1000 - 120000;
   await ST.set("auth", a); return a;
 }
 const did = k => String(k).replace(/[^A-Za-z0-9_.-]/g, c => "~" + ("000" + c.charCodeAt(0).toString(16)).slice(-4));
 const docs = () => "projects/" + FB().projectId + "/databases/(default)/documents";
-async function fs(path, o = {}) { const a = await token(); return req("https://firestore.googleapis.com/v1/" + path, Object.assign({}, o, { headers: { "Authorization": "Bearer " + a.tok, "Content-Type": "application/json" } })); }
+async function fs(path, o = {}, again) {   // token bị từ chối (401) → làm mới token một lần rồi gọi lại
+  const a = await token();
+  try { return await req("https://firestore.googleapis.com/v1/" + path, Object.assign({}, o, { headers: { "Authorization": "Bearer " + a.tok, "Content-Type": "application/json" } })); }
+  catch (e) { if (e.status === 401 && !again) { a.exp = 0; await ST.set("auth", a); return fs(path, o, true); } throw e; }
+}
 const unF = f => { const o = {}; Object.keys(f || {}).forEach(k => { const v = f[k]; o[k] = "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "booleanValue" in v ? v.booleanValue : null; }); return o; };
 async function kv(uid, k) {   // một khoá localStorage đã đồng bộ (gộp các phần @1, @2…); không có → null
   const base = docs() + "/users/" + uid + "/kv/" + did(k);

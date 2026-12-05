@@ -53,6 +53,13 @@ with sync_playwright() as p:
         ok(pg.locator("#gthLogin").is_hidden() and pg.evaluate("GTHCloud.auth() && GTHCloud.auth().email") == em, tag + ": Enter → tạo tài khoản, hộp tự đóng, đã đăng nhập")
         pg.wait_for_timeout(1500)
         ok("Chưa đăng nhập" not in pg.inner_text("#cloudBadge"), tag + ": nhãn đổi sang trạng thái lưu (" + pg.inner_text("#cloudBadge") + ")")
+        # phiên bị Firebase thu hồi → tự đăng xuất, mở lại hộp đăng nhập
+        uid = fb.users[em][1]; fb.revoked.add(uid)
+        pg.evaluate("() => { const a = JSON.parse(localStorage.getItem('cloud:auth')); a.exp = 0; localStorage.setItem('cloud:auth', JSON.stringify(a)); }")
+        pg.evaluate("GTHCloud.sync('manual').catch(() => {})"); pg.wait_for_timeout(900)
+        ok(pg.evaluate("localStorage.getItem('cloud:auth')") is None and pg.locator("#gthLogin").is_visible() and "Chưa đăng nhập" in pg.inner_text("#cloudBadge") and pg.evaluate("!!localStorage.getItem('stv:srs') || true"), tag + ": phiên bị thu hồi → tự đăng xuất, mở hộp đăng nhập")
+        modal_ok = pg.fill("#glPw", "matkhau123"); fb.revoked.discard(uid); pg.click("#gthLogin .gl-go"); pg.wait_for_timeout(1500)
+        ok(pg.evaluate("GTHCloud.auth() && GTHCloud.auth().email") == em, tag + ": đăng nhập lại được ngay trong hộp")
         ok(not pe, tag + ": không lỗi JS " + "; ".join(pe[:2]))
         ctx.close()
     b.close()

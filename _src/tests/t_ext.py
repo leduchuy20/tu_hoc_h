@@ -239,6 +239,14 @@ with sync_playwright() as p:
     pp.click("#out"); pp.wait_for_timeout(300); pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(600); pp.click("#mx"); pp.wait_for_timeout(200)
     ok(pp.locator("#em").count() == 1, "Huỷ ở bước nhập mã → về form đăng nhập")
     del fb.mfa[uid]
+    # --- phiên bị Firebase thu hồi (đổi mật khẩu / bật 2 bước ở máy khác): làm mới token lỗi → tự đăng xuất, popup hiện lại ô đăng nhập
+    pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1000)
+    ok(sw.evaluate("ST.get('auth').then(a => !!a)"), "đăng nhập lại (không 2 bước)")
+    fb.revoked.add(uid); sw.evaluate("ST.get('auth').then(a => { a.exp = 0; return ST.set('auth', a); })")
+    ok(sw.evaluate("token().then(() => 'ok', e => e.code)") == "NOAUTH" and not sw.evaluate("ST.get('auth').then(a => !!a)"), "refresh token bị thu hồi → báo NOAUTH và tự đăng xuất")
+    pp.reload(); pp.wait_for_timeout(500)
+    ok(pp.locator("#em").count() == 1, "popup hiện lại ô đăng nhập (không còn ‘đã đăng nhập’ giả)")
+    fb.revoked.discard(uid)
     ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))
     pg.bring_to_front(); select("#p1", "serendipity"); pg.wait_for_timeout(100); pg.screenshot(path="/tmp/ext_fab.png", clip={"x": 0, "y": 0, "width": 900, "height": 300})
     c.close()
