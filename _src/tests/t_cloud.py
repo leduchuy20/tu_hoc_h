@@ -88,7 +88,7 @@ with sync_playwright() as p:
     # xoá phần AI ở A → B mất theo
     pa.goto(STV + "#/w/step"); pa.wait_for_timeout(1500)
     pa.click("[data-aa=del]"); pa.click("[data-aa=del]"); pa.wait_for_timeout(400)
-    pa.evaluate("GTH_CLOUD_HOOKS[0](GTHCloud, 'quick')"); pa.wait_for_timeout(800)
+    pa.evaluate("GTH_CLOUD_HOOKS.find(f => f.name === 'cloudIDB')(GTHCloud, 'quick')"); pa.wait_for_timeout(800)
     ok(fb.coll("uid1", "stvx").get("step", {}).get("fields", {}).get("del", {}).get("booleanValue") is True, "xoá phần AI → ghi dấu xoá lên mây")
     pb.goto(HUB); pb.click("[data-cl=sync]"); pb.wait_for_timeout(1200); pb.goto(STV); pb.wait_for_timeout(2500)
     ok(pb.evaluate("!AUTO.step"), "máy B cũng xoá phần AI đó")

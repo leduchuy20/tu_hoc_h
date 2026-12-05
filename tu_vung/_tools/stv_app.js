@@ -115,7 +115,7 @@ function confetti() {
 function wordRow(w) {
   const s = st(w);
   return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}${revN(SRS[w.k]) ? `<span class="rvn" title="${revInfo(SRS[w.k])}">🔁 ${revInfo(SRS[w.k], 1)}</span>` : ""}</div>
-    <div class="senses">${w.s.map(x => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
+    <div class="senses">${w.s.map((x, i) => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}${enLine(w, i, 1)}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
 }
 
 /* ================= TỔNG QUAN ================= */
@@ -127,7 +127,7 @@ function viewHome() {
   <div class="kicker">📒 Khoá học · Góc tự học</div>
   <h1>Sổ từ vựng của bạn</h1>
   <p class="muted" style="max-width:720px;margin-top:0">${fmt(WORDS.length)} từ ghi trong ${DAYS.length} ngày (${dayLabel(0)} → ${dayLabel(DAYS.length - 1)}). Từ xuất hiện nhiều lần được gộp thành một thẻ nhiều nghĩa; ${fmt(WORDS.filter(w => w.t.length).length)} từ được nối với khoá <a href="${GT}">Gốc từ</a>.</p>
-  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a><a class="btn sm ghost" href="#/mine">📚 Từ của tôi (${fmt(WORDS.length)})</a>${stkChip()}<a class="btn sm ghost" href="#/thongke">📊 Thống kê</a><a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI (${fmt(WORDS.filter(w => w.x && w.x.ai).length)}/${fmt(WORDS.length)})</a></div>
+  <div class="row" style="margin:-4px 0 16px"><a class="btn sm" href="#/add">➕ Thêm từ mới</a><a class="btn sm ghost" href="#/mine">📚 Từ của tôi (${fmt(WORDS.length)})</a>${stkChip()}<a class="btn sm ghost" href="#/thongke">📊 Thống kê</a><a class="btn sm ghost" href="#/enrich/all">🤖 Bổ sung AI (${fmt(WORDS.filter(w => w.x && w.x.ai).length)}/${fmt(WORDS.length)})</a><a class="btn sm ghost" href="#/anhanh" title="Định nghĩa tiếng Anh kiểu Cambridge cho từng nghĩa">📖 Anh – Anh (${fmt(WORDS.filter(enFresh).length)}/${fmt(WORDS.length)})</a></div>
   <section class="hero">
     <div class="card today">
       <div class="kicker">Hôm nay</div>
@@ -185,7 +185,7 @@ function viewWord(k) {
   return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
   <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
     <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s && revN(s) ? ` · 🔁 ${revInfo(s)}` : ""}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
-    <div style="margin-top:10px">${w.s.map((x, i) => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}</div>
+    <div style="margin-top:10px">${w.s.map((x, i) => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${enLine(w, i)}${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}${enFoot(w)}</div>
     ${w.mine ? "" : chkBanner(w)}<div id="fixw"></div>
     ${ejInfo(w)}
     ${xInfo(w)}
@@ -410,7 +410,8 @@ function route() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   const [, a, b, c] = (location.hash || "#/").split("/"); const app = $("#app");
   if (a === "day") app.innerHTML = viewDay(+b);
-  else if (a === "w") app.innerHTML = viewWord(b || "");
+  else if (a === "w") { app.innerHTML = viewWord(b || ""); enAuto(KEY[decodeURIComponent(b || "")]); }
+  else if (a === "anhanh") { app.innerHTML = viewEn(b || "all", c); drawEJob(); }
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
   else if (a === "lich") { app.innerHTML = viewLich(); }

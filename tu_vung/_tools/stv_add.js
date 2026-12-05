@@ -82,7 +82,8 @@ const IDB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     // v2: thêm store "x" = phần AI tự bổ sung cho từ cũ (quá lớn cho localStorage: ~2 KB × 5.516 từ)
-    return new Promise((ok, no) => { try { const r = indexedDB.open("stv-img", 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("img")) d.createObjectStore("img"); if (!d.objectStoreNames.contains("x")) d.createObjectStore("x"); }; r.onsuccess = () => { this.db = r.result; ok(this.db); }; r.onerror = () => no(r.error); } catch (e) { no(e); } });
+    // v3 (05/12/2026): thêm store "en" = định nghĩa Anh – Anh (stv_en.js)
+    return new Promise((ok, no) => { try { const r = indexedDB.open("stv-img", 3); r.onupgradeneeded = () => { const d = r.result; ["img", "x", "en"].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); }; r.onsuccess = () => { this.db = r.result; this.db.onversionchange = () => { try { this.db.close(); } catch (e) {} this.db = null; }; ok(this.db); }; r.onerror = () => no(r.error); r.onblocked = () => toast("Có tab Sổ từ vựng bản cũ đang mở — đóng tab đó rồi tải lại trang này"); } catch (e) { no(e); } });
   },
   async op(mode, fn, store = "img") { const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction(store, mode), st = tx.objectStore(store), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); },
   get(k) { return this.op("readonly", s => s.get(k)); },
@@ -91,7 +92,10 @@ const IDB = {
   all() { return this.op("readonly", s => s.getAllKeys()); },
   xput(k, v) { return this.op("readwrite", s => s.put(v, k), "x"); },
   xdel(k) { return this.op("readwrite", s => s.delete(k), "x"); },
-  async xall() { const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction("x", "readonly"), st = tx.objectStore("x"), out = {}; const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } }; tx.oncomplete = () => ok(out); tx.onerror = () => no(tx.error); }); }
+  eput(k, v) { return this.op("readwrite", s => s.put(v, k), "en"); },
+  edel(k) { return this.op("readwrite", s => s.delete(k), "en"); },
+  eall() { return this.xall("en"); },
+  async xall(store = "x") { const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction(store, "readonly"), st = tx.objectStore(store), out = {}; const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } }; tx.oncomplete = () => ok(out); tx.onerror = () => no(tx.error); }); }
 };
 const URLC = {};
 async function shrink(blob, max = 640) {
@@ -608,7 +612,7 @@ function libCard(w) {
   const [c, t] = !r ? ["new", "Chưa học"] : isDue(w) ? ["due", "🔁 Đến hạn ôn"] : r.t ? ["lrn", "⏱ ôn " + inDays(r.d, r.t)] : [s === "k" ? "ok" : "lrn", (s === "k" ? "✓ Thuộc · " : "") + "ôn sau " + ivLabel(r.d - today()) + " (" + dayDate(r.d) + ")"];
   return `<a class="wc" href="#/w/${encodeURIComponent(w.k)}"><div class="ph pc-${esc(pos || "x")}${m && m.img ? "" : " noimg"}">${ph}</div>
     <div class="bd"><div class="hw">${esc(w.w)} ${sayBtn(w.w)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}
-    <div class="mn">${w.s.slice(0, 2).map(x => `<div>${posTag(x[0])}${esc(x[2])}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
+    <div class="mn">${w.s.slice(0, 2).map((x, i) => `<div>${posTag(x[0])}${esc(x[2])}${i ? "" : enLine(w, 0, 1)}</div>`).join("")}${w.s.length > 2 ? `<div class="muted">+${w.s.length - 2} nghĩa</div>` : ""}</div>
     <div class="ft"><span class="stt ${c}">${t}</span>${revN(r) ? `<span class="stt rv" title="${revInfo(r)}">🔁 ${revInfo(r, 1)}</span>` : ""}${lapses(w) >= 2 ? `<span class="stt hard" title="Quên ${lapses(w)} lần">😵 ${lapses(w)}</span>` : ""}<span class="dt" title="Ngày ghi vào sổ">${dayLabel(w.first)}</span></div></div></a>`;
 }
 function viewMine(q) {
@@ -660,7 +664,7 @@ const b2d = b => new Promise(ok => { const r = new FileReader(); r.onload = () =
 async function exportMine() {
   const imgs = {};
   for (const k of Object.keys(MINE)) if (MINE[k].img && MINE[k].img.idb) { try { const b = await IDB.get(k); if (b) imgs[k] = await b2d(b); } catch (e) {} }
-  const blob = new Blob([JSON.stringify({ app: "so-tu-vung-mine", v: 1, at: new Date().toISOString(), mine: MINE, imgs, auto: AUTO })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "so-tu-vung-mine", v: 1, at: new Date().toISOString(), mine: MINE, imgs, auto: AUTO, en: EN })], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tu-cua-toi-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
   toast("Đã xuất " + Object.keys(MINE).length + " từ" + (Object.keys(imgs).length ? " + " + Object.keys(imgs).length + " ảnh" : "") + (Object.keys(AUTO).length ? " + phần AI của " + Object.keys(AUTO).length + " từ cũ" : ""));
 }
@@ -671,6 +675,7 @@ async function importMine(file) {
     for (const [k, m] of Object.entries(j.mine)) { if (!m || !m.w) continue; const o = MINE[k]; if (!o || (m.up || m.at || 0) >= (o.up || o.at || 0)) { MINE[k] = m; n++; } }
     for (const [k, d] of Object.entries(j.imgs || {})) { try { const b = await (await fetch(d)).blob(); await IDB.put(k, b); delete URLC[k]; ni++; markI(k); } catch (e) {} }
     let na = 0; for (const [k, v] of Object.entries(j.auto || {})) { if (!v || MINE[k] || (AUTO[k] && (AUTO[k].at || 0) >= (v.at || 0))) continue; try { await IDB.xput(k, v); AUTO[k] = v; markX(k); na++; } catch (e) {} }
+    for (const [k, v] of Object.entries(j.en || {})) { if (!v || !v.d || (EN[k] && (EN[k].at || 0) >= (v.at || 0))) continue; try { await IDB.eput(k, v); EN[k] = v; markSet(ED_K, k); } catch (e) {} }
     if (saveMine()) { syncMine(); saveSRS(); toast(`Đã nhập ${n} từ${ni ? ", " + ni + " ảnh" : ""}${na ? ", phần AI của " + na + " từ" : ""}`); route(); }
   } catch (e) { toast("Lỗi nhập: " + e.message); }
 }
@@ -1105,4 +1110,4 @@ document.addEventListener("input", e => { if (ED && e.target.closest && e.target
 document.addEventListener("click", e => { const t = e.target.closest("a[data-tag]"); if (t) { MF.tag = t.dataset.tag; } }, true);
 
 /* ================= khởi động ================= */
-AUTO_READY = loadAuto(); saveSRS(); route();
+AUTO_READY = loadAuto(); EN_READY = loadEn(); saveSRS(); route();

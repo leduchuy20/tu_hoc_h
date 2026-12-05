@@ -13,4 +13,4 @@ Chạy trong sandbox có `pdftotext` (poppler) + Python 3 + Node:
 
 Lưu ý: khoá thẻ SRS là từ viết thường, nên dựng lại dữ liệu KHÔNG làm mất tiến độ của các từ cũ.
 
-Mã nguồn giao diện: `stv_shell.html` (khung + CSS), `stv_app.js` (sổ, SRS, quiz, tra cứu), `stv_add.js` (Thêm từ, Từ của tôi, AI Gemini, ảnh; khởi động trang ở cuối file này). Sửa xong: `python _src/build.py tu_vung`, test: `_src/tests/t_tu_vung_add.py`.
+Mã nguồn giao diện: `stv_shell.html` (khung + CSS), `stv_app.js` (sổ, SRS, quiz, tra cứu), `stv_add.js` (Thêm từ, Từ của tôi, AI Gemini, ảnh; khởi động trang ở cuối file này). `stv_en.js` (📖 định nghĩa Anh – Anh, nối ngay TRƯỚC `stv_add.js`; chỉ khai báo — `loadEn()` được gọi ở cuối `stv_add.js`). Sửa xong: `python _src/build.py tu_vung`, test: `_src/tests/t_tu_vung_add.py`, `t_en.py`.
