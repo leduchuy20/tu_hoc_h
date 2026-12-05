@@ -23,10 +23,22 @@ function drawAcc(i, msg, cls) {
     a.innerHTML = '<h3>☁️ Đăng nhập</h3><p class="mut" style="margin:0 0 6px">Dùng tài khoản ☁️ Firebase bạn đã tạo ở trang tổng Góc tự học — để thêm từ thẳng vào sổ và dùng API key đã lưu.</p>' +
       '<label>Email <input type="email" id="em" autocomplete="username"></label><label>Mật khẩu <input type="password" id="pw" autocomplete="current-password"></label>' +
       '<div class="row"><button class="p" id="in">Đăng nhập</button></div>' + (msg ? '<p class="' + (cls || "mut") + '">' + esc(msg) + "</p>" : "");
-    var go = async function () { var b = $("#in"); b.disabled = true; b.textContent = "Đang đăng nhập…"; var x = await send({ type: "signin", email: $("#em").value.trim(), pw: $("#pw").value }); if (x.ok) drawAcc(x.r, "✓ Đã đăng nhập", "ok"); else { b.disabled = false; b.textContent = "Đăng nhập"; drawAcc(i, "❌ " + x.err, "bad"); } };
+    var go = async function () { var b = $("#in"); b.disabled = true; b.textContent = "Đang đăng nhập…"; var x = await send({ type: "signin", email: $("#em").value.trim(), pw: $("#pw").value }); if (x.ok && x.r.mfa) drawMfa(i, x.r.mfa); else if (x.ok) drawAcc(x.r, "✓ Đã đăng nhập", "ok"); else { b.disabled = false; b.textContent = "Đăng nhập"; drawAcc(i, "❌ " + x.err, "bad"); } };
     if (keepEm) $("#em").value = keepEm;
     $("#in").onclick = go; $("#pw").addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
   }
+}
+// Bước 2 của đăng nhập (tài khoản đã bật xác thực 2 bước): mã 6 số từ app xác thực. Mã sai thì nhập lại, không phải gõ lại mật khẩu.
+function drawMfa(i, p, msg) {
+  var a = $("#acc");
+  a.innerHTML = '<h3>🔐 Xác thực 2 bước</h3><p class="mut" style="margin:0 0 6px">Mở app xác thực (Google / Microsoft Authenticator…) và nhập mã 6 số của <b>Góc tự học</b> · ' + esc(p.email) + '</p>' +
+    '<label>Mã 6 số <input type="text" id="mcode" class="k" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>' +
+    '<div class="row"><button class="p" id="mok">Xác nhận</button><button id="mx">Huỷ</button></div>' + (msg ? '<p class="bad">' + esc(msg) + "</p>" : "");
+  var c = $("#mcode"); c.focus();
+  var ok = async function () { var b = $("#mok"); b.disabled = true; b.textContent = "Đang kiểm tra…"; var x = await send({ type: "mfa", p: p, code: c.value }); if (x.ok) drawAcc(x.r, "✓ Đã đăng nhập", "ok"); else if (/hết hạn/.test(x.err)) drawAcc(i, "❌ " + x.err, "bad"); else drawMfa(i, p, "❌ " + x.err); };
+  $("#mok").onclick = ok; $("#mx").onclick = function () { drawAcc(i); };
+  c.addEventListener("keydown", function (e) { if (e.key === "Enter") ok(); });
+  c.addEventListener("input", function () { if (c.value.replace(/\D/g, "").length === 6) ok(); });
 }
 function drawOpt(i) {
   $("#oBtn").checked = i.opt.btn; $("#oDbl").checked = i.opt.dbl; $("#oPages").value = i.pages; $("#oPages").placeholder = i.pages;

@@ -10,6 +10,7 @@ Bôi đen cả câu / đoạn → bản dịch + các từ đáng học. Từ đ
 4. Bấm icon mảnh ghép trên thanh công cụ → ghim 📒 **Góc tự học — Tra từ**.
 5. Bấm icon 📒 → **đăng nhập** bằng email / mật khẩu ☁️ Firebase đã tạo ở trang tổng Góc tự học.
    Extension tự lấy API key DeepSeek / Gemini bạn đã lưu trong Sổ từ vựng (không phải dán lại).
+   Tài khoản đã bật **🔐 xác thực 2 bước** (thẻ ☁️ trên trang tổng → Bảo mật tài khoản): sau mật khẩu, nhập mã 6 số đang hiện trong app xác thực (gõ đủ 6 số là tự xác nhận). Phiên đăng nhập được giữ, không phải nhập mã mỗi lần mở.
 
 Sau khi sửa code trong thư mục này: vào `chrome://extensions` bấm ↻ (Tải lại) ở thẻ extension, rồi tải lại các trang đang mở.
 

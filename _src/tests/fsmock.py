@@ -1,8 +1,13 @@
 """Firebase giả lập cho Playwright: Identity Toolkit + Secure Token + Firestore REST (list, get, commit có điều kiện, runQuery)."""
-import json, re, itertools, urllib.parse, datetime
+import json, re, itertools, urllib.parse, datetime, time, hmac, hashlib, base64, struct, secrets
+def totp(key, t=None, step=0):   # mã TOTP 6 số (RFC 6238, SHA1, 30 giây) — dùng chung cho test
+    k = base64.b32decode(key.upper() + "=" * (-len(key) % 8)); c = int((t or time.time()) // 30) + step
+    h = hmac.new(k, struct.pack(">Q", c), hashlib.sha1).digest(); o = h[-1] & 15
+    return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000)
 class FB:
     def __init__(self, project="gth-test"):
         self.P = project; self.users = {}; self.docs = {}; self.n = itertools.count(1); self.calls = []; self.deny = False
+        self.totp_on = True; self.verified = set(); self.mfa = {}; self.pend = {}; self.sess = {}; self.mails = []   # xác thực 2 bước giả lập
         self.base = f"projects/{project}/databases/(default)/documents"
     def ts(self):
         k = next(self.n); t = datetime.datetime(2026, 12, 2, 16, 0, 0) + datetime.timedelta(microseconds=k * 1000)
@@ -10,10 +15,53 @@ class FB:
     H = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json"}
     def ok(self, route, body, st=200): route.fulfill(status=st, headers=self.H, body=json.dumps(body))
     def err(self, route, st, status, msg): self.ok(route, {"error": {"code": st, "status": status, "message": msg}}, st)
+    def tokens(self, uid, fresh=True):
+        return {"idToken": "tok:" + uid + (":1" if fresh else ":2"), "refreshToken": "ref:" + uid, "expiresIn": "3600"}
+    def em_of(self, uid): return next(e for e, (p, u) in self.users.items() if u == uid)
+    def code_ok(self, key, code): return any(totp(key, step=s) == str(code) for s in (-1, 0, 1))
     def auth(self, route):
         req = route.request
         if req.method == "OPTIONS": return route.fulfill(status=204, headers=self.H)
         u = req.url
+        if "securetoken" not in u:
+            b = json.loads(req.post_data or "{}"); tok = b.get("idToken", ""); uid = tok.split(":")[1] if tok.startswith("tok:") else None
+            fresh = tok.endswith(":1")
+            if "accounts:lookup" in u:
+                em = self.em_of(uid); m = self.mfa.get(uid)
+                us = {"localId": uid, "email": em, "emailVerified": em in self.verified}
+                if m: us["mfaInfo"] = [{"mfaEnrollmentId": m["id"], "displayName": m["name"], "totpInfo": {}, "enrolledAt": "2026-12-05T10:00:00Z"}]
+                return self.ok(route, {"users": [us]})
+            if "accounts:sendOobCode" in u:
+                if b["requestType"] == "VERIFY_EMAIL": self.mails.append(("verify", self.em_of(uid))); return self.ok(route, {"email": self.em_of(uid)})
+                self.mails.append(("reset", b["email"])); return self.ok(route, {"email": b["email"]})
+            if "accounts:update" in u:
+                if not fresh: return self.err(route, 400, "INVALID_ARGUMENT", "CREDENTIAL_TOO_OLD_LOGIN_AGAIN")
+                em = self.em_of(uid); self.users[em] = (b["password"], uid)
+                return self.ok(route, dict(localId=uid, email=em, **self.tokens(uid)))
+            if "mfaEnrollment:start" in u:
+                if not fresh: return self.err(route, 400, "INVALID_ARGUMENT", "CREDENTIAL_TOO_OLD_LOGIN_AGAIN")
+                if self.em_of(uid) not in self.verified: return self.err(route, 400, "INVALID_ARGUMENT", "UNVERIFIED_EMAIL : Need to verify email first before enrolling second factors.")
+                if not self.totp_on: return self.err(route, 400, "INVALID_ARGUMENT", "OPERATION_NOT_ALLOWED : TOTP based MFA not enabled.")
+                key = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("="); sid = "sess:" + secrets.token_hex(4); self.sess[sid] = (uid, key)
+                return self.ok(route, {"totpSessionInfo": {"sharedSecretKey": key, "verificationCodeLength": 6, "hashingAlgorithm": "SHA1", "periodSec": 30, "sessionInfo": sid, "finalizeEnrollmentTime": "2026-12-05T11:00:00Z"}})
+            if "mfaEnrollment:finalize" in u:
+                tv = b["totpVerificationInfo"]; ss = self.sess.get(tv["sessionInfo"])
+                if not ss or ss[0] != uid: return self.err(route, 400, "INVALID_ARGUMENT", "INVALID_SESSION_INFO")
+                if not self.code_ok(ss[1], tv["verificationCode"]): return self.err(route, 400, "INVALID_ARGUMENT", "INVALID_CODE")
+                self.mfa[uid] = {"id": "mfa" + secrets.token_hex(3), "name": b.get("displayName", ""), "key": ss[1]}; del self.sess[tv["sessionInfo"]]
+                return self.ok(route, self.tokens(uid))
+            if "mfaEnrollment:withdraw" in u:
+                if not fresh: return self.err(route, 400, "INVALID_ARGUMENT", "CREDENTIAL_TOO_OLD_LOGIN_AGAIN")
+                m = self.mfa.get(uid)
+                if not m or m["id"] != b["mfaEnrollmentId"]: return self.err(route, 400, "INVALID_ARGUMENT", "MFA_ENROLLMENT_NOT_FOUND")
+                del self.mfa[uid]; return self.ok(route, self.tokens(uid))
+            if "mfaSignIn:finalize" in u:
+                pc = self.pend.get(b["mfaPendingCredential"])
+                if not pc: return self.err(route, 400, "INVALID_ARGUMENT", "INVALID_MFA_PENDING_CREDENTIAL")
+                m = self.mfa.get(pc)
+                if not m or m["id"] != b["mfaEnrollmentId"]: return self.err(route, 400, "INVALID_ARGUMENT", "MFA_ENROLLMENT_NOT_FOUND")
+                if not self.code_ok(m["key"], b["totpVerificationInfo"]["verificationCode"]): return self.err(route, 400, "INVALID_ARGUMENT", "INVALID_CODE")
+                del self.pend[b["mfaPendingCredential"]]; return self.ok(route, self.tokens(pc))
         if "securetoken" in u:
             rt = urllib.parse.parse_qs(req.post_data)["refresh_token"][0]; uid = rt.split(":")[1]
             return self.ok(route, {"id_token": "tok:" + uid + ":2", "refresh_token": rt, "expires_in": "3600", "user_id": uid})
@@ -24,6 +72,9 @@ class FB:
             self.users[em] = (pw, "uid%d" % (len(self.users) + 1))
         elif em not in self.users or self.users[em][0] != pw: return self.err(route, 400, "INVALID_ARGUMENT", "INVALID_LOGIN_CREDENTIALS")
         uid = self.users[em][1]
+        if uid in self.mfa:   # đã bật 2 bước: chưa cấp token, trả phiếu chờ mã
+            pc = "pend:" + secrets.token_hex(6); self.pend[pc] = uid; m = self.mfa[uid]
+            return self.ok(route, {"localId": uid, "email": em, "mfaPendingCredential": pc, "mfaInfo": [{"mfaEnrollmentId": m["id"], "displayName": m["name"], "totpInfo": {}}]})
         return self.ok(route, {"localId": uid, "email": em, "idToken": "tok:" + uid + ":1", "refreshToken": "ref:" + uid, "expiresIn": "3600"})
     def fs(self, route):
         req = route.request

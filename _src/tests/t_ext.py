@@ -223,6 +223,22 @@ with sync_playwright() as p:
     with c.expect_page() as np: pg.click("gth-tra [data-act=add]")
     n2 = np.value; n2.wait_for_timeout(1500)
     ok("#/add/serendipity/ctx=" in n2.url and n2.evaluate("ED && ED.ctx || ''").startswith("Finding that old book"), "trang Thêm từ mở sẵn từ + câu gặp")
+    # --- đăng nhập khi tài khoản đã bật xác thực 2 bước (app xác thực)
+    from fsmock import totp
+    uid = fb.users["me@test.vn"][1]; key = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"; fb.mfa[uid] = {"id": "mfaX", "name": "app", "key": key}
+    pp.bring_to_front(); pp.reload(); pp.wait_for_timeout(300)
+    if pp.locator("#out").count(): pp.click("#out"); pp.wait_for_timeout(300)
+    pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(700)
+    ok(pp.locator("#mcode").count() == 1 and "xác thực 2 bước" in pp.inner_text("#acc").lower() and not sw.evaluate("ST.get('auth').then(a => !!a)"), "tài khoản bật 2 bước → hỏi mã 6 số, chưa lưu phiên")
+    pp.fill("#mcode", "000000"); pp.click("#mok"); pp.wait_for_timeout(600)
+    ok("Mã 6 số không đúng" in pp.inner_text("#acc") and pp.locator("#mcode").count() == 1, "mã sai → báo lỗi, nhập lại được (không phải gõ lại mật khẩu)")
+    pp.screenshot(path="/tmp/ext_mfa.png")
+    pp.fill("#mcode", totp(key)); pp.wait_for_timeout(1500)
+    t = pp.inner_text("#acc")
+    ok("Đã đăng nhập" in t and "me@test.vn" in t and sw.evaluate("ST.get('auth').then(a => a && a.uid)") == uid, "gõ đủ 6 số đúng → tự xác nhận, đăng nhập xong")
+    pp.click("#out"); pp.wait_for_timeout(300); pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(600); pp.click("#mx"); pp.wait_for_timeout(200)
+    ok(pp.locator("#em").count() == 1, "Huỷ ở bước nhập mã → về form đăng nhập")
+    del fb.mfa[uid]
     ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))
     pg.bring_to_front(); select("#p1", "serendipity"); pg.wait_for_timeout(100); pg.screenshot(path="/tmp/ext_fab.png", clip={"x": 0, "y": 0, "width": 900, "height": 300})
     c.close()

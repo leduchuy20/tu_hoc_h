@@ -18,11 +18,16 @@ def device(b, name, vp=(1200, 900)):
     pg = ctx.new_page(); pg.errs = []
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     return ctx, pg
-def login(pg, email, pw, create):
-    pg.goto(HUB); pg.wait_for_selector("#cloudBox textarea, #cloudBox #clEmail, #cloudBox [data-cl=sync]", timeout=5000)
+def login(pg, email, pw, create):   # thẻ ☁️ trang tổng → hộp đăng nhập nổi (#gthLogin)
+    pg.goto(HUB); pg.wait_for_selector("#cloudBox textarea, #cloudBox [data-cl=login], #cloudBox [data-cl=sync]", timeout=5000)
     if pg.locator("#clCfg").count():
-        pg.fill("#clCfg", CFG); pg.click("[data-cl=cfg]"); pg.wait_for_selector("#clEmail")
-    pg.fill("#clEmail", email); pg.fill("#clPw", pw); pg.click("[data-cl=up]" if create else "[data-cl=in]")
+        pg.fill("#clCfg", CFG); pg.click("[data-cl=cfg]"); pg.wait_for_selector("[data-cl=login]")
+    pg.click("[data-cl=signup]" if create else "[data-cl=login]"); pg.wait_for_selector("#glEmail")
+    modal(pg, email, pw, create)
+def modal(pg, email, pw, create=False):
+    pg.fill("#glEmail", email); pg.fill("#glPw", pw)
+    if create: pg.fill("#glPw2", pw)
+    pg.click("#gthLogin .gl-go")
 def ls(pg, k): return pg.evaluate("k => localStorage.getItem(k)", k)
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -41,8 +46,9 @@ with sync_playwright() as p:
     pa.reload(); pa.wait_for_timeout(500)
     ok(pa.evaluate("Object.keys(AUTO).length") == 3, "máy A có 3 từ AI trong IndexedDB")
     login(pa, "huy@test.vn", "123", True); pa.wait_for_timeout(500)
-    ok("ít nhất 6" in pa.inner_text("#cloudBox"), "mật khẩu ngắn → báo lỗi: " + pa.inner_text("#cloudBox .msg")[:60])
-    pa.fill("#clPw", "matkhau123"); pa.click("[data-cl=up]"); pa.wait_for_timeout(1500)
+    ok("ít nhất 6" in pa.inner_text("#gthLogin"), "mật khẩu ngắn → báo lỗi: " + pa.inner_text("#gthLogin .gl-msg")[:60])
+    modal(pa, "huy@test.vn", "matkhau123", True); pa.wait_for_timeout(1500)
+    ok(pa.locator("#gthLogin").is_hidden(), "tạo tài khoản xong → hộp đăng nhập tự đóng")
     t = pa.inner_text("#cloudBox")
     ok("Đang đồng bộ với" in t and "huy@test.vn" in t, "máy A tạo tài khoản + đồng bộ")
     kv = fb.kv("uid1")
@@ -56,8 +62,8 @@ with sync_playwright() as p:
     B, pb = device(b, "B", (390, 844))
     pb.goto(STV); pb.wait_for_timeout(300)   # trang tạo dữ liệu mặc định (stv:summary…)
     login(pb, "huy@test.vn", "sai-mat-khau", False); pb.wait_for_timeout(800)
-    ok("Sai email hoặc mật khẩu" in pb.inner_text("#cloudBox"), "sai mật khẩu → báo lỗi")
-    pb.fill("#clPw", "matkhau123"); pb.click("[data-cl=in]"); pb.wait_for_timeout(2500)
+    ok("Sai email hoặc mật khẩu" in pb.inner_text("#gthLogin") and pb.input_value("#glEmail") == "huy@test.vn", "sai mật khẩu → báo lỗi, giữ email")
+    pb.fill("#glPw", "matkhau123"); pb.click("#gthLogin .gl-go"); pb.wait_for_timeout(2500)
     ok(json.loads(ls(pb, "stv:srs") or "{}").get("step", {}).get("r") == 2, "máy B kéo tiến độ Sổ từ vựng về")
     ok(json.loads(ls(pb, "wf:quiz") or "{}").get("0") == 80 and json.loads(ls(pb, "npaz-done") or "{}").get("ch1"), "máy B có tiến độ Word form + Ngữ pháp")
     ok(ls(pb, "aikey:deepseek") == "sk-SECRET", "máy B đăng nhập là có API key, không phải dán lại")
@@ -98,7 +104,7 @@ with sync_playwright() as p:
     fb.deny = False
     # đăng xuất giữ dữ liệu
     pb.goto(HUB); pb.click("[data-cl=out]"); pb.wait_for_timeout(300)
-    ok(ls(pb, "stv:srs") and ls(pb, "cloud:auth") is None and pb.locator("#clEmail").count() == 1, "đăng xuất: còn dữ liệu, hiện ô đăng nhập")
+    ok(ls(pb, "stv:srs") and ls(pb, "cloud:auth") is None and pb.locator("[data-cl=login]").count() == 1, "đăng xuất: còn dữ liệu, hiện nút đăng nhập")
     # trang khác (Word form) cũng có đồng bộ
     pa.goto(WF); pa.wait_for_timeout(800)
     ok(pa.evaluate("!!window.GTHCloud && !!GTHCloud.auth()"), "Word form cũng chạy đồng bộ")
@@ -109,7 +115,9 @@ with sync_playwright() as p:
     D, pd = device(b, "D"); pd.on("dialog", lambda d: (pd.dialogs.append(d.type), d.accept()) if hasattr(pd, "dialogs") else d.accept()); pd.dialogs = []
     pd.goto(HUB); pd.wait_for_timeout(300); pd.fill("#clCfg", CFG); pd.click("[data-cl=cfg]"); pd.wait_for_timeout(200)
     ok("Chưa đăng nhập" in pd.inner_text("#cloudBadge"), "nhãn: chưa đăng nhập")
-    pd.fill("#clEmail", "huy@test.vn"); pd.fill("#clPw", "matkhau123"); pd.click("[data-cl=in]"); pd.wait_for_timeout(3500)
+    pd.click("#cloudBadge"); pd.wait_for_selector("#glEmail")
+    ok(pd.url.endswith("index.html") or "#" not in pd.url, "bấm nhãn ‘Chưa đăng nhập’ → mở hộp đăng nhập ngay tại trang")
+    modal(pd, "huy@test.vn", "matkhau123"); pd.wait_for_timeout(3500)
     pd.goto(STV); pd.wait_for_timeout(6000)
     ok("Đã lưu" in pd.inner_text("#cloudBadge"), "nhãn: đã lưu sau khi mở trang (" + pd.inner_text("#cloudBadge") + ")")
     bx = pd.evaluate("[document.getElementById('cloudBadge').getBoundingClientRect().left, document.getElementById('hubBack').getBoundingClientRect().right]")
@@ -139,7 +147,7 @@ with sync_playwright() as p:
     pd3.goto(STV); pd3.wait_for_timeout(5000)
     ok("Lỗi" in pd3.inner_text("#cloudBadge"), "lỗi Firestore → nhãn 'Lỗi lưu' (" + pd3.inner_text("#cloudBadge") + ")")
     fb.deny = False
-    D2, pm = device(b, "D2", (390, 844)); pm.goto(HUB); pm.fill("#clCfg", CFG); pm.click("[data-cl=cfg]"); pm.fill("#clEmail", "huy@test.vn"); pm.fill("#clPw", "matkhau123"); pm.click("[data-cl=in]"); pm.wait_for_timeout(3500)
+    D2, pm = device(b, "D2", (390, 844)); pm.goto(HUB); pm.fill("#clCfg", CFG); pm.click("[data-cl=cfg]"); pm.click("[data-cl=login]"); modal(pm, "huy@test.vn", "matkhau123"); pm.wait_for_timeout(3500)
     pm.goto(STV); pm.wait_for_function("GTHCloud.state() === 'saved'", timeout=15000); pm.wait_for_timeout(300); pm.screenshot(path="/tmp/badge_m.png")
     w = pm.evaluate("document.getElementById('cloudBadge').getBoundingClientRect().width")
     ok(w < 70, "điện thoại: đã lưu thì nhãn gọn (chỉ ✓, %d px)" % w)

@@ -26,6 +26,8 @@ async function req(u, o) {
 function vnErr(e) {
   const m = String((e && [e.code, e.message].filter(Boolean).join(" ")) || e);
   if (/INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(m)) return "Sai email hoặc mật khẩu.";
+  if (/INVALID_CODE|INVALID_VERIFICATION_CODE|MISSING_CODE/.test(m)) return "Mã 6 số không đúng — xem lại app xác thực (mã đổi mỗi 30 giây; kiểm tra giờ trên điện thoại).";
+  if (/INVALID_MFA_PENDING_CREDENTIAL|SESSION_EXPIRED/.test(m)) return "Phiên nhập mã đã hết hạn — đăng nhập lại.";
   if (/TOO_MANY/.test(m)) return "Thử sai quá nhiều lần — đợi vài phút rồi thử lại.";
   if (/NET/.test(m)) return "Không kết nối được mạng.";
   if (/PERMISSION_DENIED/.test(m)) return "Firebase từ chối quyền (kiểm tra Rules của Firestore).";
@@ -37,14 +39,31 @@ function vnErr(e) {
 
 /* ---------- Firebase ---------- */
 const FB = () => GTH_CFG.fb;
-async function signIn(email, pw) {
+function jwtUid(t) { try { const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return p.user_id || p.sub; } catch (e) { return null; } }
+async function idt(path, body, v2) {
   if (!FB()) throw E("Bản extension này chưa có cấu hình Firebase");
-  const j = await req("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + encodeURIComponent(FB().apiKey),
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw, returnSecureToken: true }) });
-  const a = { uid: j.localId, email: j.email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000 };
+  return req("https://identitytoolkit.googleapis.com/" + (v2 ? "v2/" : "v1/") + path + "?key=" + encodeURIComponent(FB().apiKey),
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+async function setAuth(uid, email, j) {
+  const a = { uid: uid || jwtUid(j.idToken), email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000 };
   await ST.set("auth", a); await ST.del("nb");
   await refreshCloud(true).catch(() => {});
   return a;
+}
+// Tài khoản đã bật xác thực 2 bước (app xác thực): Firebase trả mfaPendingCredential thay cho token → trả { mfa } để popup hỏi mã 6 số.
+async function signIn(email, pw) {
+  const j = await idt("accounts:signInWithPassword", { email, password: pw, returnSecureToken: true });
+  if (j.mfaPendingCredential) {
+    const f = (j.mfaInfo || []).filter(x => x.totpInfo)[0];
+    if (!f) throw E("Tài khoản dùng loại xác thực 2 bước mà extension chưa hỗ trợ (chỉ hỗ trợ app xác thực).");
+    return { mfa: { cred: j.mfaPendingCredential, id: f.mfaEnrollmentId, uid: j.localId, email: j.email || email } };
+  }
+  return setAuth(j.localId, j.email, j);
+}
+async function mfaDone(p, code) {
+  const j = await idt("accounts/mfaSignIn:finalize", { mfaPendingCredential: p.cred, mfaEnrollmentId: p.id, totpVerificationInfo: { verificationCode: String(code || "").replace(/\D/g, "") } }, true);
+  return setAuth(p.uid, p.email, j);
 }
 async function signOut() { await ST.del("auth"); await ST.del("nb"); const k = (await ST.get("keys")) || {}; if (k.from === "cloud") await ST.del("keys"); }
 async function token() {

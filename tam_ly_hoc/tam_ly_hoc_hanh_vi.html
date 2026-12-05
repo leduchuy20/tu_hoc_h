@@ -3690,6 +3690,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var m = String((e && e.message) || e), c = String((e && e.code) || "");
     if (m === "NET") return "Không kết nối được tới Firebase (mất mạng, hoặc trình duyệt chặn khi mở trang bằng file — thử mở bản GitHub Pages).";
     if (/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(m)) return "Sai email hoặc mật khẩu.";
+    if (/INVALID_CODE|INVALID_VERIFICATION_CODE|INVALID_TOTP|MISSING_CODE/.test(m)) return "Mã 6 số không đúng (hoặc đã hết 30 giây) — nhập mã đang hiện trong app xác thực.";
+    if (/INVALID_MFA_PENDING_CREDENTIAL|SESSION_EXPIRED|INVALID_SESSION_INFO|MISSING_SESSION_INFO/.test(m)) return "Phiên nhập mã đã hết hạn — làm lại từ đầu.";
+    if (/UNVERIFIED_EMAIL/.test(m)) return "Cần xác minh email trước khi bật xác thực 2 bước.";
+    if (/CREDENTIAL_TOO_OLD|REQUIRES_RECENT_LOGIN/.test(m)) return "Cần nhập lại mật khẩu để làm việc này.";
+    if (/TOTP|MFA|MULTI_FACTOR|SECOND_FACTOR/i.test(m) && /NOT_ALLOWED|NOT_ENABLED|NOT_FOUND|DISABLED|UNSUPPORTED/i.test(m + c)) return "Project Firebase chưa bật xác thực 2 bước bằng app — làm 2 bước trong mục “Cách bật trên Firebase” bên dưới.";
+    if (/RESET_PASSWORD_EXCEED_LIMIT|QUOTA_EXCEEDED/.test(m)) return "Gửi thư quá nhiều lần — đợi một lúc rồi thử lại.";
     if (/EMAIL_EXISTS/.test(m)) return "Email này đã có tài khoản — bấm Đăng nhập.";
     if (/WEAK_PASSWORD/.test(m)) return "Mật khẩu quá ngắn (ít nhất 6 ký tự).";
     if (/INVALID_EMAIL/.test(m)) return "Email không hợp lệ.";
@@ -3704,17 +3710,68 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
 
   /* ---------- đăng nhập (Identity Toolkit REST) ---------- */
-  async function signIn(email, pw, create) {
+  function idt(path, body, v2) {   // Identity Toolkit REST (v1 / v2)
     var c = cfg(); if (!c) throw E("Chưa có cấu hình Firebase");
-    var j = await req("https://identitytoolkit.googleapis.com/v1/accounts:" + (create ? "signUp" : "signInWithPassword") + "?key=" + encodeURIComponent(c.apiKey),
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email, password: pw, returnSecureToken: true }) });
-    var a = { uid: j.localId, email: j.email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000 };
+    return req("https://identitytoolkit.googleapis.com/" + (v2 ? "v2/" : "v1/") + path + "?key=" + encodeURIComponent(c.apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }
+  function setAuth(uid, email, j) {   // lưu phiên đăng nhập (j: idToken, refreshToken, expiresIn?)
+    var a = { uid: uid, email: email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000 };
     var old = auth(); if (!old || old.uid !== a.uid) { LS.s("cloud:meta", null); clearPull(); }
     LS.s("cloud:auth", JSON.stringify(a)); LS.s("cloud:err", null);
     return a;
   }
+  /* Đăng nhập. Tài khoản đã bật xác thực 2 bước: Firebase KHÔNG trả token mà trả mfaPendingCredential → trả { mfa } để hỏi mã 6 số (mfaDone). */
+  async function signIn(email, pw, create) {
+    var j = await idt("accounts:" + (create ? "signUp" : "signInWithPassword"), { email: email, password: pw, returnSecureToken: true });
+    if (j.mfaPendingCredential) {
+      var f = (j.mfaInfo || []).filter(function (x) { return x.totpInfo; })[0] || (j.mfaInfo || [])[0];
+      if (!f || !f.totpInfo) throw E("Tài khoản dùng loại xác thực 2 bước mà trang chưa hỗ trợ (chỉ hỗ trợ app xác thực).");
+      return { mfa: { cred: j.mfaPendingCredential, id: f.mfaEnrollmentId, uid: j.localId, email: j.email || email } };
+    }
+    return setAuth(j.localId, j.email, j);
+  }
+  async function mfaDone(p, code) {   // bước 2 của đăng nhập: mã 6 số từ app
+    var j = await idt("accounts/mfaSignIn:finalize", { mfaPendingCredential: p.cred, mfaEnrollmentId: p.id, totpVerificationInfo: { verificationCode: String(code).replace(/\D/g, "") } }, true);
+    return setAuth(p.uid, p.email, j);
+  }
+  /* Xác thực lại (đổi mật khẩu, bật / tắt 2 bước cần phiên vừa đăng nhập): mật khẩu + mã (nếu đã bật 2 bước). */
+  async function reauth(pw, code) {
+    var a = auth(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
+    var r = await signIn(a.email, pw, false);
+    if (r.mfa) { if (!code) throw E("MISSING_CODE"); r = await mfaDone(r.mfa, code); }
+    return r;
+  }
+  async function lookup() {   // { ev: email đã xác minh?, mfa: [{id, name, at}] } — lưu cloud:sec (riêng máy này)
+    var j = await idt("accounts:lookup", { idToken: await token() }), u = (j.users || [])[0] || {};
+    var s = { ev: !!u.emailVerified, mfa: (u.mfaInfo || []).map(function (x) { return { id: x.mfaEnrollmentId, name: x.displayName || "", at: x.enrolledAt || "", totp: !!x.totpInfo }; }), t: Date.now() };
+    LS.s("cloud:sec", JSON.stringify(s)); return s;
+  }
+  function sendVerify() { return token().then(function (t) { return idt("accounts:sendOobCode", { requestType: "VERIFY_EMAIL", idToken: t }); }); }
+  function sendReset(email) { return idt("accounts:sendOobCode", { requestType: "PASSWORD_RESET", email: email }); }
+  async function changePw(oldPw, code, newPw) {
+    var a = await reauth(oldPw, code);
+    var j = await idt("accounts:update", { idToken: a.tok, password: newPw, returnSecureToken: true });
+    return setAuth(a.uid, a.email, j);
+  }
+  async function enrollStart(pw) {   // → { key, uri, sess, len }
+    var a = await reauth(pw);
+    var j = await idt("accounts/mfaEnrollment:start", { idToken: a.tok, totpEnrollmentInfo: {} }, true), t = j.totpSessionInfo || {};
+    if (!t.sharedSecretKey) throw E("TOTP_NOT_ENABLED");
+    var iss = "Góc tự học", lab = encodeURIComponent(iss) + ":" + encodeURIComponent(a.email);
+    return { key: t.sharedSecretKey, sess: t.sessionInfo, len: t.verificationCodeLength || 6,
+      uri: "otpauth://totp/" + lab + "?secret=" + t.sharedSecretKey + "&issuer=" + encodeURIComponent(iss) + "&algorithm=" + (t.hashingAlgorithm || "SHA1") + "&digits=" + (t.verificationCodeLength || 6) + "&period=" + (t.periodSec || 30) };
+  }
+  async function enrollDone(sess, code) {
+    var a = auth(), j = await idt("accounts/mfaEnrollment:finalize", { idToken: await token(), displayName: "App xác thực", totpVerificationInfo: { sessionInfo: sess, verificationCode: String(code).replace(/\D/g, "") } }, true);
+    setAuth(a.uid, a.email, j); return lookup();
+  }
+  async function unenroll(pw, code) {
+    var a = await reauth(pw, code), s = await lookup(), out = a;
+    for (var i = 0; i < s.mfa.length; i++) { var j = await idt("accounts/mfaEnrollment:withdraw", { idToken: out.tok, mfaEnrollmentId: s.mfa[i].id }, true); out = setAuth(a.uid, a.email, j); }
+    return lookup();
+  }
   function clearPull() { try { Object.keys(localStorage).forEach(function (k) { if (/^cloud:(pull|xinit)/.test(k)) localStorage.removeItem(k); }); } catch (e) {} }
-  function signOut() { LS.s("cloud:auth", null); LS.s("cloud:meta", null); LS.s("cloud:last", null); LS.s("cloud:err", null); clearPull(); }
+  function signOut() { LS.s("cloud:auth", null); LS.s("cloud:meta", null); LS.s("cloud:last", null); LS.s("cloud:err", null); LS.s("cloud:sec", null); clearPull(); }
   async function token() {
     var a = auth(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
     if (Date.now() < a.exp) return a.tok;
@@ -3928,14 +3985,14 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       BADGE = document.createElement("a"); BADGE.id = "cloudBadge"; document.body.appendChild(BADGE);
       var st = document.createElement("style"); st.textContent = "#cloudBadge{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;background:#fffdf8;color:#1f1b14!important;border:1px solid #e7dfd0;font:700 12.5px/1 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-decoration:none!important;box-shadow:0 6px 18px -10px rgba(0,0,0,.45);cursor:pointer;transition:transform .25s,opacity .25s}#cloudBadge i{font-style:normal}#cloudBadge.ok{color:#15803d!important}#cloudBadge.warn{color:#b45309!important}#cloudBadge.bad{color:#b91c1c!important;border-color:#fca5a5}#cloudBadge.off{color:#6f685b!important}#cloudBadge .sp{width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:cbs .8s linear infinite}@keyframes cbs{to{transform:rotate(360deg)}}#cloudBadge.hb-hide{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}body.dark #cloudBadge,:root[data-theme=dark] #cloudBadge{background:#1f1d17;border-color:#353026;color:#f1ebdf!important}body.dark #cloudBadge.ok{color:#4ade80!important}@media (max-width:640px){#cloudBadge{height:40px;padding:0 12px}#cloudBadge.ok .tx{display:none}}@media print{#cloudBadge{display:none}}";
       document.head.appendChild(st);
-      BADGE.addEventListener("click", function (e) { if (auth() && ST.s !== "error") { e.preventDefault(); saveNow(); } });
+      BADGE.addEventListener("click", function (e) { if (!auth() && cfg()) { e.preventDefault(); openLogin("in"); } else if (auth() && ST.s !== "error") { e.preventDefault(); saveNow(); } });
       var hb = document.getElementById("hubBack");
       var place = function () { var r = hb && hb.getBoundingClientRect(); BADGE.style.left = (r && r.width ? r.right + 8 : 16) + "px"; };
       place(); addEventListener("resize", place); setTimeout(place, 900);
       if (hb && window.MutationObserver) new MutationObserver(function () { BADGE.classList.toggle("hb-hide", hb.classList.contains("hb-hide")); place(); }).observe(hb, { attributes: true, attributeFilter: ["class"] });
     }
     var a = auth(), s = ST.s, cls = "", ic = "☁️", tx = "", ti = "";
-    if (!a) { cls = "off"; tx = "Chưa đăng nhập"; ti = "Tiến độ chỉ lưu trên trình duyệt này — bấm để đăng nhập lưu trữ đám mây"; BADGE.href = hubHref(); }
+    if (!a) { cls = "off"; tx = "Chưa đăng nhập"; ti = "Tiến độ chỉ lưu trên trình duyệt này — bấm để đăng nhập"; BADGE.href = hubHref(); }
     else {
       BADGE.href = hubHref();
       var hm = function (t) { var d = new Date(t); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); };
@@ -3983,15 +4040,96 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   var hq = 0; function hooksQuick() { if (Date.now() - hq < 25000) return; hq = Date.now(); return hooks("quick"); }   // “quick”: trang chỉ đẩy phần đã đổi, không kéo về
 
+  /* ---------- mã QR (byte mode, mức sửa lỗi M, phiên bản 1–15) — thuật toán theo qrcodegen của Nayuki, viết gọn, không thư viện ---------- */
+  var QR = (function () {
+    var ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24], NB = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10];
+    function raw(v) { var r = (16 * v + 128) * v + 64; if (v >= 2) { var n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; }
+    function ndc(v) { return Math.floor(raw(v) / 8) - ECC[v] * NB[v]; }
+    function mul(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; }
+    function rsDiv(d) { var r = []; for (var i = 0; i < d - 1; i++) r.push(0); r.push(1); var root = 1; for (i = 0; i < d; i++) { for (var j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; }
+    function rsRem(data, dv) { var r = dv.map(function () { return 0; }); data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); dv.forEach(function (c, i) { r[i] ^= mul(c, f); }); }); return r; }
+    function make(text) {
+      var bytes = Array.from(new TextEncoder().encode(text)), v;
+      for (v = 1; v <= 15; v++) if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= ndc(v) * 8) break;
+      if (v > 15) throw new Error("QR: chuỗi quá dài");
+      var bb = []; function app(x, n) { for (var i = n - 1; i >= 0; i--) bb.push((x >>> i) & 1); }
+      app(4, 4); app(bytes.length, v < 10 ? 8 : 16); bytes.forEach(function (b) { app(b, 8); });
+      var cap = ndc(v) * 8; app(0, Math.min(4, cap - bb.length)); app(0, (8 - bb.length % 8) % 8);
+      for (var pad = 0xEC; bb.length < cap; pad ^= 0xEC ^ 0x11) app(pad, 8);
+      var data = []; for (var i = 0; i < bb.length; i += 8) { var x = 0; for (var j = 0; j < 8; j++) x = (x << 1) | bb[i + j]; data.push(x); }
+      var nb = NB[v], el = ECC[v], rc = Math.floor(raw(v) / 8), nShort = nb - rc % nb, sl = Math.floor(rc / nb), dv = rsDiv(el), blocks = [], res = [];
+      for (i = 0, j = 0; i < nb; i++) { var dat = data.slice(j, j + sl - el + (i < nShort ? 0 : 1)); j += dat.length; var e = rsRem(dat, dv); if (i < nShort) dat.push(0); blocks.push(dat.concat(e)); }
+      for (i = 0; i < blocks[0].length; i++) blocks.forEach(function (b, k) { if (i !== sl - el || k >= nShort) res.push(b[i]); });
+      var n = v * 4 + 17, M = [], F = [];
+      for (i = 0; i < n; i++) { M.push(new Array(n).fill(false)); F.push(new Array(n).fill(false)); }
+      function set(x, y, d) { M[y][x] = d; F[y][x] = true; }
+      for (i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+      function finder(x, y) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy; if (xx >= 0 && xx < n && yy >= 0 && yy < n) set(xx, yy, d !== 2 && d !== 4); } }
+      finder(3, 3); finder(n - 4, 3); finder(3, n - 4);
+      var al = []; if (v > 1) { var na = Math.floor(v / 7) + 2, st = Math.ceil((v * 4 + 4) / (na * 2 - 2)) * 2; al = [6]; for (var p = n - 7; al.length < na; p -= st) al.splice(1, 0, p); }
+      al.forEach(function (a, ai) { al.forEach(function (b, bi) { if ((ai === 0 && bi === 0) || (ai === 0 && bi === al.length - 1) || (ai === al.length - 1 && bi === 0)) return; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }); });
+      function fmt(mask) {
+        var d = mask, r = d; for (var i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); var bits = ((d << 10) | r) ^ 0x5412, g = function (k) { return ((bits >>> k) & 1) !== 0; };   // mức M: 2 bit đầu = 00
+        for (i = 0; i <= 5; i++) set(8, i, g(i)); set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8));
+        for (i = 9; i < 15; i++) set(14 - i, 8, g(i));
+        for (i = 0; i < 8; i++) set(n - 1 - i, 8, g(i)); for (i = 8; i < 15; i++) set(8, n - 15 + i, g(i)); set(8, n - 8, true);
+      }
+      fmt(0);
+      if (v >= 7) { var r = v; for (i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); var vb = (v << 12) | r; for (i = 0; i < 18; i++) { var c = ((vb >>> i) & 1) !== 0, a = n - 11 + i % 3, b = Math.floor(i / 3); set(a, b, c); set(b, a, c); } }
+      for (var right = n - 1, k = 0; right >= 1; right -= 2) { if (right === 6) right = 5; for (var vert = 0; vert < n; vert++) for (j = 0; j < 2; j++) { var X = right - j, up = ((right + 1) & 2) === 0, Y = up ? n - 1 - vert : vert; if (!F[Y][X] && k < res.length * 8) { M[Y][X] = ((res[k >>> 3] >>> (7 - (k & 7))) & 1) !== 0; k++; } } }
+      function msk(m) { for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { if (F[y][x]) continue; var t = [(x + y) % 2, y % 2, x % 3, (x + y) % 3, (Math.floor(x / 3) + Math.floor(y / 2)) % 2, x * y % 2 + x * y % 3, (x * y % 2 + x * y % 3) % 2, ((x + y) % 2 + x * y % 3) % 2][m]; if (t === 0) M[y][x] = !M[y][x]; } }
+      function pen() {   // điểm phạt rút gọn (chạy dài + khối 2×2 + cân bằng sáng / tối) — chỉ để chọn mặt nạ đẹp, mặt nạ nào cũng quét được
+        var s = 0, dark = 0;
+        for (var y = 0; y < n; y++) { var run = 1, run2 = 1; for (var x = 0; x < n; x++) { if (M[y][x]) dark++; if (x) { if (M[y][x] === M[y][x - 1]) { run++; if (run === 5) s += 3; else if (run > 5) s++; } else run = 1; if (M[x][y] === M[x - 1][y]) { run2++; if (run2 === 5) s += 3; else if (run2 > 5) s++; } else run2 = 1; } if (x && y && M[y][x] === M[y][x - 1] && M[y][x] === M[y - 1][x] && M[y][x] === M[y - 1][x - 1]) s += 3; } }
+        return s + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
+      }
+      var best = 0, bp = 1e9; for (var m = 0; m < 8; m++) { msk(m); fmt(m); var pp = pen(); if (pp < bp) { bp = pp; best = m; } msk(m); }
+      msk(best); fmt(best);
+      return M;
+    }
+    function svg(text, px) {   // ảnh SVG (có viền trắng 4 ô) — luôn nền trắng, chấm đen, kể cả chế độ tối
+      var M = make(text), n = M.length, d = "";
+      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (M[y][x]) d += "M" + (x + 4) + "," + (y + 4) + "h1v1h-1z";
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 8) + " " + (n + 8) + '" width="' + (px || 200) + '" height="' + (px || 200) + '" shape-rendering="crispEdges" role="img" aria-label="Mã QR"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+    }
+    return { make: make, svg: svg };
+  })();
+
   /* ---------- giao diện (chỉ vẽ nếu trang có #cloudBox — trang tổng) ---------- */
   var RULES = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /users/{uid}/{document=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n  }\n}";
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function ago(t) { var s = Math.round((Date.now() - t) / 1000); return s < 60 ? "vừa xong" : s < 3600 ? Math.round(s / 60) + " phút trước" : s < 86400 ? Math.round(s / 3600) + " giờ trước" : new Date(t).toLocaleString("vi-VN"); }
-  var UI = { msg: "", cls: "", edit: false };
+  var UI = { msg: "", cls: "", edit: false, pend: null, step: "", en: null, secOpen: false };   // pend = đăng nhập chờ mã 6 số; step = màn hình trong 🔐 Bảo mật; en = khoá đang bật (chỉ trong bộ nhớ)
+  var KEEP = ["clCfg", "clRePw", "clCode2", "clOldPw", "clNewPw", "clNewPw2", "clPwCode", "clOffPw", "clOffCode"];
+  function v(id) { var el = document.getElementById(id); return el ? (el.value || "") : ""; }
+  function codeIn(id, ph) { return '<input id="' + id + '" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="' + (ph || "Mã 6 số") + '" class="cl-code">'; }
+  function cmdOn(pid) { return 'curl -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/' + pid + '/config?updateMask=mfa" \\\n  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -H "X-Goog-User-Project: ' + pid + '" \\\n  -d \'{"mfa":{"providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":5}}]}}\''; }
+  function keyFmt(k) { return String(k).replace(/(.{4})/g, "$1 ").trim(); }
+  function secHTML(a, c) {   // 🔐 Bảo mật tài khoản: xác minh email, xác thực 2 bước, đổi mật khẩu
+    var s = J("cloud:sec", null), on = !!(s && s.mfa.length), b = "";
+    if (UI.step === "on1") b = !s || !s.ev ? '<p>⚠️ Firebase yêu cầu <b>xác minh email</b> trước khi bật xác thực 2 bước (để không ai dùng email của người khác rồi khoá chủ thật ra ngoài).</p><div class="row"><button class="btn" data-cl="verify">📧 Gửi thư xác minh</button><button class="btn ghost" data-cl="seccheck">Tôi đã bấm link trong thư — kiểm tra lại</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>'
+      : '<p><b>Bật xác thực 2 bước — bước 1/2:</b> nhập lại mật khẩu.</p><div class="row"><input type="password" id="clRePw" placeholder="Mật khẩu hiện tại" autocomplete="current-password"></div><div class="row"><button class="btn" data-cl="en1">Tiếp tục →</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>';
+    else if (UI.step === "on2" && UI.en) b = '<p><b>Bước 2/2:</b> mở app xác thực (Google Authenticator, Microsoft Authenticator…) → <b>Thêm</b> → <b>Quét mã QR</b>:</p><div class="cl-qr">' + QR.svg(UI.en.uri, 210) + '</div>' +
+      '<p class="cl-note">Không quét được? Chọn “Nhập khoá thiết lập” trong app và gõ khoá dưới đây (loại: theo thời gian).</p><div class="cl-key"><code id="clKey">' + esc(keyFmt(UI.en.key)) + '</code><button class="btn ghost" data-cl="copykey">📋 Chép khoá</button></div>' +
+      '<p class="msg warn">🔑 <b>Lưu khoá thiết lập này ở nơi an toàn</b> (trình quản lý mật khẩu, hoặc chép ra giấy cất kỹ). Mất điện thoại thì thêm lại khoá này vào app mới là có mã — Firebase không có mã dự phòng nào khác.</p>' +
+      '<label class="cl-chk"><input type="checkbox" id="clSaved"> Tôi đã lưu khoá thiết lập ở nơi an toàn</label><div class="row">' + codeIn("clCode2") + '<button class="btn" data-cl="en2">✓ Xác nhận bật</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>';
+    else if (UI.step === "off") b = '<p><b>Tắt xác thực 2 bước:</b> nhập mật khẩu và mã 6 số đang hiện trong app.</p><div class="row"><input type="password" id="clOffPw" placeholder="Mật khẩu" autocomplete="current-password">' + codeIn("clOffCode") + '</div><div class="row"><button class="btn" data-cl="off">Tắt xác thực 2 bước</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>';
+    else if (UI.step === "pw") b = '<p><b>Đổi mật khẩu</b></p><div class="row"><input type="password" id="clOldPw" placeholder="Mật khẩu hiện tại" autocomplete="current-password">' + (on ? codeIn("clPwCode") : "") + '</div><div class="row"><input type="password" id="clNewPw" placeholder="Mật khẩu mới (≥ 6 ký tự)" autocomplete="new-password"><input type="password" id="clNewPw2" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password"></div><div class="row"><button class="btn" data-cl="chpw">🔑 Đổi mật khẩu</button><button class="btn ghost" data-cl="secx">Huỷ</button></div><p class="cl-note">Đổi xong, các máy khác có thể phải đăng nhập lại bằng mật khẩu mới.</p>';
+    else b = !s ? '<p class="cl-note">⏳ Đang lấy thông tin tài khoản…</p>' :
+      '<p>Email: <b>' + esc(a.email) + '</b> · ' + (s.ev ? "✓ đã xác minh" : '<span class="cl-warn">chưa xác minh</span> · <a href="#" data-cl="verify">gửi thư xác minh</a>') + '</p>' +
+      '<p>Xác thực 2 bước: ' + (on ? '<b class="cl-ok">✓ Đang bật</b> — đăng nhập trên máy mới cần thêm mã 6 số từ app xác thực.' : '<b>chưa bật</b> — lộ mật khẩu là người khác vào được tài khoản (và API key AI lưu trong đó).') + '</p>' +
+      '<div class="row">' + (on ? '<button class="btn ghost" data-cl="step" data-s="off">Tắt xác thực 2 bước</button>' : '<button class="btn" data-cl="step" data-s="on1">🔐 Bật xác thực 2 bước</button>') + '<button class="btn ghost" data-cl="step" data-s="pw">🔑 Đổi mật khẩu</button><button class="btn ghost" data-cl="seccheck" title="Lấy lại trạng thái từ Firebase">↻</button></div>' +
+      '<details class="cl-more"><summary>Cách bật trên Firebase (làm một lần, trước khi bấm “Bật xác thực 2 bước”)</summary><ol class="cl-steps">' +
+      '<li><a href="https://console.firebase.google.com/project/' + encodeURIComponent(c.projectId) + '/authentication/settings" target="_blank" rel="noopener">Firebase Console → Authentication → Settings</a> → nâng cấp lên <b>Firebase Authentication with Identity Platform</b> (miễn phí tới 50.000 người dùng hoạt động / tháng — đọc kỹ màn hình trước khi bấm).</li>' +
+      '<li>Mở <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Shell</a> bằng tài khoản Google chủ project, dán lệnh dưới đây → Enter (hỏi <i>Authorize</i> thì bấm Authorize). Kết quả có chữ <code>totpProviderConfig</code> là xong:<pre class="cl-pre">' + esc(cmdOn(c.projectId)) + '</pre><button class="btn ghost" data-cl="copycmd">📋 Chép lệnh</button></li></ol></details>' +
+      '<details class="cl-more"><summary>Mất app xác thực / quên mật khẩu thì sao?</summary><ul class="cl-steps"><li><b>Quên mật khẩu:</b> đăng xuất → ô đăng nhập có “Quên mật khẩu?” → Firebase gửi link đặt lại vào email (xem cả Spam). Đặt lại mật khẩu vẫn phải nhập mã 6 số nếu đã bật 2 bước.</li><li><b>Mất điện thoại:</b> thêm <b>khoá thiết lập</b> đã lưu vào app xác thực ở máy mới là có lại mã.</li><li><b>Mất cả khoá:</b> bạn là chủ project nên gỡ được 2 bước bằng lệnh trong Cloud Shell (ghi trong CLAUDE.md của thư mục goc_tu_hoc), rồi đăng nhập lại bằng mật khẩu.</li></ul></details>';
+    return '<details class="cl-sec" id="clSec"' + (UI.secOpen || UI.step ? " open" : "") + '><summary>🔐 Bảo mật tài khoản' + (s ? (on ? ' · <span class="cl-ok">2 bước: đang bật</span>' : ' · 2 bước: chưa bật') : "") + '</summary><div class="cl-secb">' + b + '</div></details>';
+  }
   function draw() {
     badge();
     var box = document.getElementById("cloudBox"); if (!box) return;
-    var keep = {}; ["clEmail", "clPw", "clCfg"].forEach(function (id) { var el = document.getElementById(id); if (el) keep[id] = el.value; });   // vẽ lại không xoá chữ đang gõ
+    var keep = {}; KEEP.forEach(function (id) { var el = document.getElementById(id); if (el) keep[id] = el.value; });   // vẽ lại không xoá chữ đang gõ
+    var sv = document.getElementById("clSaved"), saved = sv && sv.checked;
     var c = cfg(), a = auth(), l = J("cloud:last", null), er = J("cloud:err", null), h = "";
     if (!c || UI.edit) {
       h = '<p><b>Bước 1 — tạo project Firebase miễn phí</b> (khoảng 5 phút, chỉ làm một lần):</p><ol class="cl-steps">' +
@@ -4006,19 +4144,30 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<p class="cl-note">apiKey của Firebase dùng để trang biết gọi project nào, không phải mật khẩu; dữ liệu được bảo vệ bằng đăng nhập + Rules ở trên.</p>';
     } else if (!a) {
       h = '<p>Project: <b>' + esc(c.projectId) + '</b> · <a href="#" data-cl="edit">đổi cấu hình</a></p>' +
-        '<p>Đăng nhập (máy đầu tiên thì bấm <b>Tạo tài khoản</b>; máy tính và điện thoại dùng <b>cùng</b> email này):</p>' +
-        '<div class="row"><input type="email" id="clEmail" placeholder="Email" autocomplete="username"><input type="password" id="clPw" placeholder="Mật khẩu (≥ 6 ký tự)" autocomplete="current-password"></div>' +
-        '<div class="row"><button class="btn" data-cl="in">🔐 Đăng nhập</button><button class="btn ghost" data-cl="up">✨ Tạo tài khoản</button></div>';
+        '<p>Chưa đăng nhập — tiến độ hiện <b>chỉ lưu trên trình duyệt này</b>. Đăng nhập (máy đầu tiên thì tạo tài khoản) để máy tính và điện thoại dùng chung một tiến độ.</p>' +
+        '<div class="row"><button class="btn" data-cl="login">🔐 Đăng nhập</button><button class="btn ghost" data-cl="signup">✨ Tạo tài khoản</button></div>';
     } else {
       h = '<p>✅ Đang đồng bộ với <b>' + esc(a.email) + '</b> · project <b>' + esc(c.projectId) + '</b></p>' +
         '<p>' + (busy ? "⏳ Đang đồng bộ…" : l ? "Lần đồng bộ gần nhất: <b>" + ago(l.t) + "</b> · " + (l.keys || 0) + " mục dữ liệu trên mây" : "Chưa đồng bộ lần nào.") + '</p>' +
         '<div class="row"><button class="btn" data-cl="sync">🔄 Đồng bộ ngay</button><button class="btn ghost" data-cl="resync" title="Máy này thiếu dữ liệu so với máy khác? Bấm để so lại và kéo lại toàn bộ từ Firebase">⤵ Lấy lại toàn bộ từ Firebase</button><button class="btn ghost" data-cl="out">Đăng xuất khỏi máy này</button></div>' +
-        '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi (nhãn ☁️ ở góc dưới trái mọi trang: <b>✓ Đã lưu</b> / <b>Chưa lưu</b> / <b>Đang lưu…</b>). Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>';
+        '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi (nhãn ☁️ ở góc dưới trái mọi trang: <b>✓ Đã lưu</b> / <b>Chưa lưu</b> / <b>Đang lưu…</b>). Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
     }
     if (er && a) h += '<p class="msg err">⚠️ ' + esc(er.m) + '</p>';
     if (UI.msg) h += '<p class="msg ' + UI.cls + '">' + esc(UI.msg) + '</p>';
     box.innerHTML = h;
-    Object.keys(keep).forEach(function (id) { var el = document.getElementById(id); if (el && keep[id]) el.value = keep[id]; });  }
+    Object.keys(keep).forEach(function (id) { var el = document.getElementById(id); if (el && keep[id]) el.value = keep[id]; });
+    if (saved && document.getElementById("clSaved")) document.getElementById("clSaved").checked = true;
+    var fc = document.querySelector("#cloudBox .cl-code"); if (fc && UI.step === "on2" && document.activeElement === document.body) fc.focus();
+  }
+  document.addEventListener("keydown", function (e) {   // Enter trong ô mã / mật khẩu = bấm nút tương ứng
+    if (e.key !== "Enter" || !e.target || !e.target.id) return;
+    var m = { clCode2: "en2", clRePw: "en1", clOffCode: "off", clNewPw2: "chpw", clPwCode: "chpw" }[e.target.id];
+    var bt = m && document.querySelector('#cloudBox [data-cl="' + m + '"]'); if (bt) { e.preventDefault(); bt.click(); }
+  });
+  document.addEventListener("toggle", function (e) {   // mở 🔐 Bảo mật → lấy trạng thái từ Firebase
+    if (!e.target || e.target.id !== "clSec") return; UI.secOpen = e.target.open;
+    if (e.target.open && auth()) { var s = J("cloud:sec", null); if (!s || Date.now() - s.t > 60000) lookup().then(draw, function (er) { say("❌ " + vnErr(er), "err"); }); }
+  }, true);
   function say(m, cls) { UI.msg = m; UI.cls = cls || ""; draw(); }
   document.addEventListener("click", async function (e) {
     var b = e.target.closest && e.target.closest("[data-cl]"); if (!b) return;
@@ -4033,20 +4182,230 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (old && old.projectId !== p[1].trim()) signOut();
       UI.edit = false; say("✓ Đã lưu cấu hình. Giờ đăng nhập / tạo tài khoản.", "ok");
     }
-    if (act === "in" || act === "up") {
-      var em = (document.getElementById("clEmail").value || "").trim(), pw = document.getElementById("clPw").value || "";
-      if (!em || !pw) { say("Nhập email và mật khẩu.", "err"); return; }
-      b.disabled = true; say("⏳ Đang " + (act === "up" ? "tạo tài khoản" : "đăng nhập") + "…");
-      try { await signIn(em, pw, act === "up"); say("⏳ Đã đăng nhập — đang đồng bộ lần đầu (đẩy / gộp toàn bộ tiến độ)…"); var r = await syncNow("login"); if (r && !r.pulled.length) { say("✓ Đồng bộ xong: đã lưu " + r.pushed + " mục lên mây.", "ok"); setST(pending() ? "pending" : "saved"); } start2(); }
-      catch (er) { b.disabled = false; if (auth()) setErr(er); say("❌ " + vnErr(er), "err"); }
+    if (act === "login" || act === "signup") openLogin(act === "signup" ? "up" : "in");
+    if (act === "step") { UI.step = b.getAttribute("data-s"); UI.msg = ""; draw(); }
+    if (act === "secx") { UI.step = ""; UI.en = null; UI.msg = ""; draw(); }
+    if (act === "seccheck") { say("⏳ Đang kiểm tra…"); try { var sc = await lookup(); say(sc.ev ? "✓ Đã cập nhật trạng thái tài khoản." : "Email vẫn chưa xác minh — bấm link trong thư Firebase gửi (xem cả Spam), rồi bấm kiểm tra lại.", sc.ev ? "ok" : "err"); } catch (er) { say("❌ " + vnErr(er), "err"); } }
+    if (act === "verify") { say("⏳ Đang gửi thư xác minh…"); try { await sendVerify(); say("📧 Đã gửi thư xác minh tới " + auth().email + " — bấm link trong thư (xem cả Spam), rồi quay lại bấm “kiểm tra lại”.", "ok"); } catch (er) { say("❌ " + vnErr(er), "err"); } }
+    if (act === "en1") {
+      var rp = v("clRePw"); if (!rp) { say("Nhập mật khẩu hiện tại.", "err"); return; }
+      b.disabled = true; say("⏳ Đang tạo khoá…");
+      try { UI.en = await enrollStart(rp); UI.step = "on2"; var rpe = document.getElementById("clRePw"); if (rpe) rpe.value = ""; say(""); }
+      catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
+    }
+    if (act === "copykey" || act === "copycmd") { var txt = act === "copykey" ? UI.en.key : cmdOn(cfg().projectId); try { await navigator.clipboard.writeText(txt); say(act === "copykey" ? "✓ Đã chép khoá thiết lập — dán vào trình quản lý mật khẩu." : "✓ Đã chép lệnh — dán vào Cloud Shell.", "ok"); } catch (er) { say("Không chép được — bôi đen rồi Ctrl+C.", "err"); } }
+    if (act === "en2") {
+      if (!(document.getElementById("clSaved") || {}).checked) { say("Đánh dấu “Tôi đã lưu khoá thiết lập” trước — mất khoá này là khó vào lại tài khoản.", "err"); return; }
+      var c2 = v("clCode2").replace(/\D/g, ""); if (c2.length < 6) { say("Nhập đủ 6 số app đang hiện.", "err"); return; }
+      b.disabled = true; say("⏳ Đang xác nhận…");
+      try { await enrollDone(UI.en.sess, c2); UI.en = null; UI.step = ""; say("✅ Đã bật xác thực 2 bước. Từ giờ đăng nhập trên máy mới cần thêm mã 6 số. Các máy đang đăng nhập vẫn dùng bình thường.", "ok"); }
+      catch (er) { b.disabled = false; var c2e = document.getElementById("clCode2"); if (c2e) c2e.value = ""; if (/SESSION|INVALID_SESSION/.test(er.message)) { UI.en = null; UI.step = "on1"; } say("❌ " + vnErr(er), "err"); }
+    }
+    if (act === "off") {
+      var op = v("clOffPw"), oc = v("clOffCode").replace(/\D/g, ""); if (!op || oc.length < 6) { say("Nhập mật khẩu và mã 6 số.", "err"); return; }
+      b.disabled = true; say("⏳ Đang tắt…");
+      try { await unenroll(op, oc); UI.step = ""; say("Đã tắt xác thực 2 bước. Có thể xoá mục “Góc tự học” trong app xác thực.", "ok"); }
+      catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
+    }
+    if (act === "chpw") {
+      var o1 = v("clOldPw"), n1 = v("clNewPw"), n2 = v("clNewPw2"), pc = v("clPwCode").replace(/\D/g, ""), sx = J("cloud:sec", null);
+      if (!o1 || !n1) { say("Nhập mật khẩu hiện tại và mật khẩu mới.", "err"); return; }
+      if (n1 !== n2) { say("Hai lần nhập mật khẩu mới không giống nhau.", "err"); return; }
+      if (n1.length < 6) { say("Mật khẩu mới quá ngắn (ít nhất 6 ký tự).", "err"); return; }
+      if (sx && sx.mfa.length && pc.length < 6) { say("Nhập mã 6 số trong app xác thực.", "err"); return; }
+      b.disabled = true; say("⏳ Đang đổi mật khẩu…");
+      try { await changePw(o1, pc, n1); UI.step = ""; ["clOldPw", "clNewPw", "clNewPw2", "clPwCode"].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ""; }); say("✅ Đã đổi mật khẩu.", "ok"); }
+      catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
     }
     if (act === "sync") { b.disabled = true; say("⏳ Đang đồng bộ…"); try { var r2 = await syncNow("manual"); if (r2 && !r2.pulled.length) { say("✓ Đã đồng bộ · đẩy lên " + r2.pushed + " mục", "ok"); setST(pending() ? "pending" : "saved"); } } catch (er) { say("❌ " + vnErr(er), "err"); } }
     if (act === "resync") { b.disabled = true; say("⏳ Đang so lại và kéo toàn bộ dữ liệu từ Firebase…"); try { var r3 = await resync(); if (r3 && !r3.pulled.length) { say("✓ Máy này đã khớp với Firebase.", "ok"); setST(pending() ? "pending" : "saved"); } } catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); } }
-    if (act === "out") { signOut(); setST(""); say("Đã đăng xuất. Dữ liệu trên máy này vẫn còn nguyên.", "ok"); }
+    if (act === "out") { signOut(); UI.step = ""; UI.en = null; setST(""); say("Đã đăng xuất. Dữ liệu trên máy này vẫn còn nguyên.", "ok"); }
   });
+  /* ---------- 🔐 Hộp đăng nhập nổi (mọi trang): Đăng nhập · Tạo tài khoản · Mã 6 số · Quên mật khẩu ----------
+     Mở bằng nhãn ☁️ “Chưa đăng nhập” ở góc dưới trái, nút trên thẻ ☁️ trang tổng, hoặc GTHCloud.login(). DOM thường (không shadow)
+     để phím tắt của trang tự bỏ qua ô nhập; CSS gói trong #gthLogin; phím gõ trong hộp không lan ra trang. */
+  var LG = { el: null, mode: "in", pend: null, busy: false, back: null, em: "" };
+  var EYE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+  var EYE2 = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.5 4.5-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var LGCSS = "html.gl-lock,html.gl-lock body{overflow:hidden!important}" +
+    "#gthLogin{--g-bg:#fffdf8;--g-ink:#1f1b14;--g-mut:#6f685b;--g-line:#e3d9c7;--g-in:#fff;--g-soft:#f1ebdf;--g-acc:#e2560b;--g-ring:rgba(226,86,11,.22);--g-btn:#1f1b14;--g-btx:#fff;--g-ok:#15803d;--g-okb:#ecfdf3;--g-bad:#b91c1c;--g-badb:#fef2f2;position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;font:400 15px/1.5 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--g-ink);-webkit-text-size-adjust:100%}" +
+    "#gthLogin[hidden]{display:none}#gthLogin.dk{--g-bg:#1f1d17;--g-ink:#f1ebdf;--g-mut:#a8a092;--g-line:#3b352a;--g-in:#16150f;--g-soft:#2a2720;--g-acc:#fb923c;--g-ring:rgba(251,146,60,.25);--g-btn:#f1ebdf;--g-btx:#1f1b14;--g-ok:#4ade80;--g-okb:rgba(74,222,128,.1);--g-bad:#fca5a5;--g-badb:rgba(248,113,113,.1)}" +
+    "#gthLogin *,#gthLogin *::before,#gthLogin *::after{box-sizing:border-box}" +
+    "#gthLogin .gl-bg{position:fixed;inset:0;background:rgba(24,20,14,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;transition:opacity .2s}" +
+    "#gthLogin .gl-card{position:relative;margin:auto;width:100%;max-width:400px;background:var(--g-bg);color:var(--g-ink);border:1px solid var(--g-line);border-radius:22px;padding:30px 28px 22px;box-shadow:0 30px 70px -24px rgba(0,0,0,.55);opacity:0;transform:translateY(10px) scale(.985);transition:opacity .22s,transform .22s}" +
+    "#gthLogin.on .gl-bg{opacity:1}#gthLogin.on .gl-card{opacity:1;transform:none}" +
+    "#gthLogin p,#gthLogin h2,#gthLogin form,#gthLogin label{margin:0;padding:0;text-transform:none;letter-spacing:normal;float:none}" +
+    "#gthLogin a{color:var(--g-acc);font-weight:600;text-decoration:none;cursor:pointer}#gthLogin a:hover{text-decoration:underline}" +
+    "#gthLogin button{font:inherit;color:inherit;margin:0;text-transform:none;letter-spacing:normal;box-shadow:none;min-width:0;width:auto;height:auto}" +
+    "#gthLogin .gl-x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--g-mut);font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}#gthLogin .gl-x:hover{background:var(--g-soft);color:var(--g-ink)}" +
+    "#gthLogin .gl-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;color:var(--g-mut)}" +
+    "#gthLogin .gl-logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:var(--g-soft);border:1px solid var(--g-line)}" +
+    "#gthLogin h2{font-size:24px;line-height:1.25;font-weight:800;margin:18px 0 6px;color:var(--g-ink);border:0;background:none}" +
+    "#gthLogin .gl-sub{color:var(--g-mut);font-size:14.5px;margin-bottom:18px}#gthLogin .gl-sub b{color:var(--g-ink)}" +
+    "#gthLogin .gl-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:var(--g-soft);margin-bottom:18px}" +
+    "#gthLogin .gl-tabs button{border:0;border-radius:10px;padding:9px 6px;background:transparent;color:var(--g-mut);font-weight:700;font-size:14px;cursor:pointer;transition:background .15s,color .15s}" +
+    "#gthLogin .gl-tabs button.on{background:var(--g-bg);color:var(--g-ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}" +
+    "#gthLogin form{display:grid;gap:14px}" +
+    "#gthLogin .gl-f{display:grid;gap:6px}#gthLogin .gl-f>label,#gthLogin .gl-lr label{font-size:13.5px;font-weight:700;color:var(--g-ink)}" +
+    "#gthLogin .gl-lr{display:flex;align-items:baseline;justify-content:space-between;gap:10px}#gthLogin .gl-lr a{font-size:13.5px}" +
+    "#gthLogin input{display:block;width:100%;min-width:0;height:48px;margin:0;padding:0 14px;font:inherit;font-size:16px;color:var(--g-ink);background:var(--g-in);border:1.5px solid var(--g-line);border-radius:12px;outline:none;box-shadow:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}" +
+    "#gthLogin input::placeholder{color:var(--g-mut);opacity:.75}" +
+    "#gthLogin input:focus{border-color:var(--g-acc);box-shadow:0 0 0 4px var(--g-ring)}" +
+    "#gthLogin input.bad{border-color:var(--g-bad)}" +
+    "#gthLogin .gl-pw{position:relative}#gthLogin .gl-pw input{padding-right:50px}" +
+    "#gthLogin .gl-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--g-mut);cursor:pointer;display:grid;place-items:center;padding:0}#gthLogin .gl-eye:hover{color:var(--g-ink);background:var(--g-soft)}" +
+    "#gthLogin .gl-hint{font-size:12.5px;color:var(--g-mut)}" +
+    "#gthLogin .gl-go{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;margin-top:4px;border:0;border-radius:13px;background:var(--g-btn);color:var(--g-btx);font-weight:700;font-size:16px;cursor:pointer;transition:transform .1s,opacity .15s}" +
+    "#gthLogin .gl-go:hover{opacity:.92}#gthLogin .gl-go:active{transform:scale(.99)}#gthLogin .gl-go:disabled{opacity:.6;cursor:progress}" +
+    "#gthLogin .gl-sp{width:16px;height:16px;border:2.2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:glsp .75s linear infinite}@keyframes glsp{to{transform:rotate(360deg)}}" +
+    "#gthLogin .gl-otp{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}" +
+    "#gthLogin .gl-otp input{height:56px;padding:0;text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}" +
+    "#gthLogin .gl-ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:var(--g-soft);border:1px solid var(--g-line);margin-top:6px}" +
+    "#gthLogin .gl-msg{margin-top:14px;padding:10px 12px;border-radius:11px;font-size:14px;line-height:1.45}#gthLogin .gl-msg:empty{display:none}" +
+    "#gthLogin .gl-msg.err{background:var(--g-badb);color:var(--g-bad)}#gthLogin .gl-msg.ok{background:var(--g-okb);color:var(--g-ok)}" +
+    "#gthLogin .gl-foot{margin-top:18px;text-align:center;font-size:14px;color:var(--g-mut)}" +
+    "#gthLogin .gl-note{margin-top:14px;font-size:12.5px;line-height:1.5;color:var(--g-mut);text-align:center}" +
+    "#gthLogin .gl-proj{margin-top:16px;padding-top:12px;border-top:1px solid var(--g-line);font-size:12px;color:var(--g-mut);text-align:center}" +
+    "@media (max-width:480px){#gthLogin{padding:10px}#gthLogin .gl-card{padding:26px 18px 18px;border-radius:20px}#gthLogin h2{font-size:22px}#gthLogin .gl-otp{gap:6px}#gthLogin .gl-otp input{height:52px;font-size:22px}}" +
+    "@media (prefers-reduced-motion:reduce){#gthLogin .gl-bg,#gthLogin .gl-card{transition:none}#gthLogin .gl-sp{animation-duration:2s}}";
+  function lgDark() {   // trang đang ở chế độ tối? (mỗi khoá có công tắc riêng → đo màu nền thật)
+    var els = [document.body, document.documentElement];
+    for (var i = 0; i < els.length; i++) {
+      var m = els[i] && getComputedStyle(els[i]).backgroundColor.match(/[\d.]+/g);
+      if (m && (m.length < 4 || +m[3] > 0)) return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 < 0.4;
+    }
+    return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  function lgQ(s) { return LG.el && LG.el.querySelector(s); }
+  function lgHTML() {
+    var m = LG.mode, c = cfg() || {}, h = '<div class="gl-bg" data-gl="x"></div><div class="gl-card" role="dialog" aria-modal="true" aria-labelledby="glT"><button type="button" class="gl-x" data-gl="x" aria-label="Đóng">✕</button>';
+    var em = '<div class="gl-f"><label for="glEmail">Email</label><input id="glEmail" type="email" autocomplete="username" inputmode="email" placeholder="ban@email.com" value="' + esc(LG.em) + '"></div>';
+    var pw = function (id, lab, ac, ph, extra) { return '<div class="gl-f"><div class="gl-lr"><label for="' + id + '">' + lab + '</label>' + (extra || "") + '</div><div class="gl-pw"><input id="' + id + '" type="password" autocomplete="' + ac + '" placeholder="' + ph + '"><button type="button" class="gl-eye" data-gl="eye" aria-label="Hiện mật khẩu">' + EYE + '</button></div></div>'; };
+    var tabs = '<div class="gl-tabs" role="tablist"><button type="button" role="tab" data-gl="in" class="' + (m === "in" ? "on" : "") + '" aria-selected="' + (m === "in") + '">Đăng nhập</button><button type="button" role="tab" data-gl="up" class="' + (m === "up" ? "on" : "") + '" aria-selected="' + (m === "up") + '">Tạo tài khoản</button></div>';
+    var brand = '<div class="gl-brand"><span class="gl-logo">📚</span>Góc tự học · ☁️ Lưu trữ đám mây</div>';
+    if (m === "in") h += brand + '<h2 id="glT">Đăng nhập</h2><p class="gl-sub">Lưu tiến độ mọi khoá lên mây — máy tính và điện thoại dùng chung một tiến độ.</p>' + tabs +
+      '<form data-f="in" novalidate>' + em + pw("glPw", "Mật khẩu", "current-password", "Mật khẩu của bạn", '<a href="#" data-gl="forgot">Quên mật khẩu?</a>') + '<button class="gl-go" type="submit">Đăng nhập</button></form>' +
+      '<div class="gl-msg" role="status" aria-live="polite"></div><p class="gl-foot">Chưa có tài khoản? <a href="#" data-gl="up">Tạo tài khoản</a></p>';
+    else if (m === "up") h += brand + '<h2 id="glT">Tạo tài khoản</h2><p class="gl-sub">Chỉ cần làm một lần. Máy khác đăng nhập bằng <b>cùng email</b> này là có lại toàn bộ tiến độ.</p>' + tabs +
+      '<form data-f="up" novalidate>' + em + pw("glPw", "Mật khẩu", "new-password", "Ít nhất 6 ký tự") + pw("glPw2", "Nhập lại mật khẩu", "new-password", "Nhập lại để chắc chắn") + '<button class="gl-go" type="submit">Tạo tài khoản</button></form>' +
+      '<div class="gl-msg" role="status" aria-live="polite"></div><p class="gl-foot">Đã có tài khoản? <a href="#" data-gl="in">Đăng nhập</a></p>';
+    else if (m === "code") { var o = ""; for (var i = 0; i < 6; i++) o += '<input id="glC' + i + '" inputmode="numeric" pattern="[0-9]*"' + (i ? "" : ' autocomplete="one-time-code"') + ' aria-label="Số thứ ' + (i + 1) + '">';
+      h += '<div class="gl-ico">🔐</div><h2 id="glT">Xác thực 2 bước</h2><p class="gl-sub">Mở app xác thực (Google / Microsoft Authenticator…) và nhập mã 6 số của <b>Góc tự học</b> · ' + esc(LG.pend ? LG.pend.email : "") + '</p>' +
+        '<form data-f="code" novalidate><div class="gl-otp">' + o + '</div><button class="gl-go" type="submit">Xác nhận</button></form>' +
+        '<div class="gl-msg" role="status" aria-live="polite"></div><p class="gl-foot"><a href="#" data-gl="in">← Đăng nhập tài khoản khác</a></p>' +
+        '<p class="gl-note">Mã đổi mỗi 30 giây. Mất điện thoại? Thêm lại <b>khoá thiết lập</b> đã lưu vào app trên máy mới.</p>'; }
+    else h += '<div class="gl-ico">🔑</div><h2 id="glT">Quên mật khẩu</h2><p class="gl-sub">Nhập email tài khoản — Firebase sẽ gửi link để bạn đặt mật khẩu mới.</p>' +
+      '<form data-f="forgot" novalidate>' + em + '<button class="gl-go" type="submit">Gửi link đặt lại</button></form>' +
+      '<div class="gl-msg" role="status" aria-live="polite"></div><p class="gl-foot"><a href="#" data-gl="in">← Quay lại đăng nhập</a></p>';
+    if (m === "in" || m === "up") h += '<p class="gl-proj">Dữ liệu lưu trong project Firebase <b>' + esc(c.projectId || "") + '</b> của riêng bạn.</p>';
+    return h + "</div>";
+  }
+  function lgDraw(mode) {
+    if (mode) LG.mode = mode;
+    LG.el.innerHTML = lgHTML();
+    var f = LG.mode === "code" ? lgQ("#glC0") : !LG.em ? lgQ("#glEmail") : lgQ("#glPw") || lgQ("#glEmail");
+    if (f) setTimeout(function () { try { f.focus(); } catch (e) {} }, 30);
+  }
+  function lgMsg(t, cls) { var m = lgQ(".gl-msg"); if (m) { m.className = "gl-msg " + (cls || ""); m.textContent = t || ""; } }
+  function lgBusy(on, label) {
+    LG.busy = on; var b = lgQ(".gl-go"); if (!b) return;
+    if (on) { b.dataset.t = b.textContent; b.disabled = true; b.innerHTML = '<span class="gl-sp"></span>' + esc(label); } else { b.disabled = false; b.textContent = b.dataset.t || b.textContent; }
+  }
+  function openLogin(mode) {
+    if (!cfg()) { location.href = hubHref(); return; }   // chưa có cấu hình Firebase → thẻ ☁️ trang tổng
+    if (auth() || !document.body) return;
+    if (!LG.el) {
+      var st = document.createElement("style"); st.id = "gthLoginCss"; st.textContent = LGCSS; document.head.appendChild(st);
+      LG.el = document.createElement("div"); LG.el.id = "gthLogin"; LG.el.hidden = true; document.body.appendChild(LG.el);
+      ["keydown", "keyup", "keypress"].forEach(function (t) { LG.el.addEventListener(t, function (e) { if (t === "keydown") lgKey(e); e.stopPropagation(); }); });
+      LG.el.addEventListener("click", lgClick); LG.el.addEventListener("submit", lgSubmit); LG.el.addEventListener("input", lgInput);
+    }
+    if (!LG.el.hidden) { lgDraw(mode || LG.mode); return; }
+    LG.back = document.activeElement; LG.pend = null; LG.busy = false;
+    LG.el.classList.toggle("dk", lgDark()); LG.el.classList.remove("on"); LG.el.hidden = false; document.documentElement.classList.add("gl-lock");
+    lgDraw(mode || "in"); void LG.el.offsetWidth; LG.el.classList.add("on");
+  }
+  function closeLogin(force) {
+    if (!LG.el || LG.el.hidden || (LG.busy && !force)) return;
+    LG.el.hidden = true; LG.el.classList.remove("on"); LG.el.innerHTML = ""; LG.pend = null; LG.busy = false;
+    document.documentElement.classList.remove("gl-lock");
+    try { if (LG.back && LG.back.focus) LG.back.focus(); } catch (e) {}
+  }
+  function lgKey(e) {
+    if (e.key === "Escape") { e.preventDefault(); closeLogin(); return; }
+    if (e.key === "Tab") {   // giữ Tab trong hộp
+      var fs = [].slice.call(LG.el.querySelectorAll("a[href],button:not([disabled]),input")).filter(function (x) { return x.offsetParent !== null; });
+      if (!fs.length) return; var i = fs.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && i === fs.length - 1) { e.preventDefault(); fs[0].focus(); }
+      return;
+    }
+    var t = e.target, m = t && t.id && t.id.match(/^glC(\d)$/); if (!m) return;
+    var k = +m[1];
+    if (e.key === "Backspace" && !t.value && k > 0) { e.preventDefault(); var p = lgQ("#glC" + (k - 1)); p.value = ""; p.focus(); }
+    else if (e.key === "ArrowLeft" && k > 0) { e.preventDefault(); lgQ("#glC" + (k - 1)).focus(); }
+    else if (e.key === "ArrowRight" && k < 5) { e.preventDefault(); lgQ("#glC" + (k + 1)).focus(); }
+  }
+  function lgCode() { var s = ""; for (var i = 0; i < 6; i++) s += (lgQ("#glC" + i) || {}).value || ""; return s; }
+  function lgInput(e) {
+    var t = e.target; if (!t) return;
+    if (t.id === "glEmail") LG.em = t.value.trim();
+    t.classList.remove("bad");
+    var m = t.id && t.id.match(/^glC(\d)$/); if (!m) return;
+    var d = t.value.replace(/\D/g, ""), k = +m[1];   // dán / tự điền cả mã → rải ra các ô
+    if (d.length > 1) { for (var i = 0; i < d.length && k + i < 6; i++) lgQ("#glC" + (k + i)).value = d.charAt(i); k = Math.min(5, k + d.length - 1); }
+    else t.value = d;
+    if (d && k < 5) lgQ("#glC" + (k + 1)).focus();
+    if (/^\d{6}$/.test(lgCode()) && !LG.busy) lgSubmit();
+  }
+  function lgClick(e) {
+    var b = e.target.closest && e.target.closest("[data-gl]"); if (!b) return;
+    var a = b.getAttribute("data-gl"); e.preventDefault();
+    if (a === "x") { closeLogin(); return; }
+    if (LG.busy) return;
+    if (a === "eye") { var inp = b.parentNode.querySelector("input"), sh = inp.type === "password"; inp.type = sh ? "text" : "password"; b.innerHTML = sh ? EYE2 : EYE; b.setAttribute("aria-label", sh ? "Ẩn mật khẩu" : "Hiện mật khẩu"); inp.focus(); return; }
+    if (a === "in" || a === "up" || a === "forgot") { if (a === "in") LG.pend = null; lgDraw(a); }
+  }
+  async function lgDone(email) {
+    LG.busy = false; closeLogin(true);
+    toast("✓ Đã đăng nhập · " + email + " — đang đồng bộ tiến độ…");
+    try { await firstSync(); } catch (er) { setErr(er); say("❌ " + vnErr(er), "err"); }
+  }
+  async function lgSubmit(e) {
+    if (e) e.preventDefault(); if (LG.busy) return;
+    var m = LG.mode, bad = function (id, t) { var el = lgQ(id); if (el) { el.classList.add("bad"); el.focus(); } lgMsg(t, "err"); };
+    if (m === "in" || m === "up" || m === "forgot") {
+      var em = (lgQ("#glEmail").value || "").trim(); LG.em = em;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return bad("#glEmail", "Nhập email hợp lệ (ví dụ ban@gmail.com).");
+      if (m === "forgot") {
+        lgBusy(true, "Đang gửi…"); lgMsg("");
+        try { await sendReset(em); lgBusy(false); lgQ(".gl-go").textContent = "Gửi lại link"; lgMsg("📧 Nếu " + em + " có tài khoản, Firebase đã gửi link đặt lại mật khẩu (xem cả mục Spam). Đặt xong quay lại đăng nhập bằng mật khẩu mới.", "ok"); }
+        catch (er) { lgBusy(false); lgMsg("❌ " + vnErr(er), "err"); }
+        return;
+      }
+      var pw = lgQ("#glPw").value || "";
+      if (!pw) return bad("#glPw", "Nhập mật khẩu.");
+      if (m === "up") { if (pw.length < 6) return bad("#glPw", "Mật khẩu cần ít nhất 6 ký tự."); if (pw !== lgQ("#glPw2").value) return bad("#glPw2", "Hai lần nhập mật khẩu không giống nhau."); }
+      lgBusy(true, m === "up" ? "Đang tạo tài khoản…" : "Đang đăng nhập…"); lgMsg("");
+      try { var r = await signIn(em, pw, m === "up"); if (r && r.mfa) { LG.busy = false; LG.pend = r.mfa; lgDraw("code"); return; } await lgDone(em); }
+      catch (er) { lgBusy(false); lgMsg("❌ " + vnErr(er), "err"); var pe = lgQ("#glPw"); if (pe && /mật khẩu/i.test(vnErr(er))) { pe.select(); pe.focus(); } }
+      return;
+    }
+    if (m === "code") {
+      var cd = lgCode(); if (!/^\d{6}$/.test(cd)) return bad("#glC" + Math.min(5, cd.length), "Nhập đủ 6 số.");
+      lgBusy(true, "Đang kiểm tra…"); lgMsg("");
+      try { await mfaDone(LG.pend, cd); await lgDone(LG.pend ? LG.pend.email : ""); }
+      catch (er) {
+        lgBusy(false);
+        if (/INVALID_MFA_PENDING|SESSION_EXPIRED/.test(er.message)) { LG.pend = null; lgDraw("in"); lgMsg("❌ " + vnErr(er), "err"); return; }
+        for (var i = 0; i < 6; i++) { var c = lgQ("#glC" + i); c.value = ""; c.classList.add("bad"); }
+        lgQ("#glC0").focus(); lgMsg("❌ " + vnErr(er), "err");
+      }
+    }
+  }
+  async function firstSync() { say("⏳ Đã đăng nhập — đang đồng bộ lần đầu (đẩy / gộp toàn bộ tiến độ)…"); var r = await syncNow("login"); if (r && !r.pulled.length) { say("✓ Đồng bộ xong: đã lưu " + r.pushed + " mục lên mây.", "ok"); setST(pending() ? "pending" : "saved"); } start2(); }
   var started2 = false; function start2() { if (started2) return; started2 = true; start(); }
 
-  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, fs: fs, commit: commit, write: write, query: query, count: count, resync: resync, did: did, undid: undid, sync: syncNow, push: quickPush, save: saveNow, pending: pending, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
+  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, fs: fs, commit: commit, write: write, query: query, count: count, resync: resync, did: did, undid: undid, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
 })();
 
