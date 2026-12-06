@@ -17,6 +17,7 @@ Sau khi sửa code trong thư mục này: vào `chrome://extensions` bấm ↻ (
 ## Dùng
 - **Bôi đen** một từ → nút 📒 cạnh vùng chọn → bấm để tra. `Esc` hoặc bấm ra ngoài để đóng.
 - **Chuột phải** vào chữ đã bôi đen → “📒 Tra … · Góc tự học”, hoặc phím **Alt + Shift + L** (đổi ở `chrome://extensions/shortcuts`).
+- **Chữ trong khung nhúng (iframe)** — ví dụ bài Word of the Year trên dictionaryblog.cambridge.org nằm trọn trong iframe view.ceros.com: từ bản 1.1.0 extension chạy trong mọi khung, bôi đen là có nút 📒 như bình thường. Cập nhật xong nhớ ↻ Reload extension và tải lại trang.
 - **Trang PDF / trang không chạy được extension**: chuột phải → Tra (mở cửa sổ nhỏ), hoặc bấm icon 📒 rồi gõ / dán từ.
 - Cài đặt (trong popup): tắt nút 📒 khi bôi đen, bật “nhấp đúp là tra ngay”, địa chỉ Sổ từ vựng, API key nhập tay (khi không đăng nhập).
 

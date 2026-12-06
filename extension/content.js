@@ -61,6 +61,7 @@
     inner.style.maxHeight = Math.max(200, Math.min(560, H)) + "px";
     if (H < 200) { box.style.transform = ""; box.style.top = (window.scrollY + 12) + "px"; inner.style.maxHeight = Math.min(560, window.innerHeight - 24) + "px"; }   // chữ quá sát mép: hiện khung ở đầu màn hình
     root.appendChild(box);
+    if (window !== window.top) { try { inner.scrollIntoView({ block: "nearest" }); } catch (e) {} }   // trong khung nhúng (iframe) cao: kéo trang ngoài tới khung tra
     ctl = GTHCtl(inner, { url: location.href, title: document.title, onClose: close });
     ctl.run(t, s ? ctxOf(s.r, s.t) : "");
   }
@@ -79,7 +80,13 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && (box || fab)) close(); }, true);
   try {
     chrome.runtime.onMessage.addListener(function (m, _, reply) {
-      if (m && m.type === "open") { var s = getSel(); if (s && (!m.text || s.t.indexOf(m.text.trim().slice(0, 20)) >= 0)) open(s); else if (m.text) open(null, m.text); else if (s) open(s); reply({ ok: !!(s || m.text) }); }
+      // chạy trong mọi khung (all_frames): chuột phải → bg gửi đúng khung có chữ (frameId); Alt+Shift+L → gửi mọi khung, chỉ khung đang có vùng chọn trả lời
+      if (m && m.type === "open") {
+        var s = getSel();
+        if (s && (!m.text || s.t.indexOf(m.text.trim().slice(0, 20)) >= 0)) { open(s); reply({ ok: true }); }
+        else if (m.text && m.frame) { open(null, m.text); reply({ ok: true }); }
+        else if (m.text && window === window.top) { open(null, m.text); reply({ ok: true }); }
+      }
     });
   } catch (e) {}
 })();

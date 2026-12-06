@@ -5,11 +5,15 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => chrome.contextMenus.create({ id: "gth", title: "📒 Tra “%s” · Góc tự học", contexts: ["selection"] }));
 });
 // Mở khung tra: trong trang nếu được (content script), không thì cửa sổ nhỏ (trang PDF, chrome://, Web Store…)
-async function openIn(tab, text) {
-  try { if (tab && tab.id >= 0) { const r = await chrome.tabs.sendMessage(tab.id, { type: "open", text: text || "" }); if (r && r.ok) return; } } catch (e) {}
+async function openIn(tab, text, frameId) {   // frameId: khung (iframe) chứa chữ bôi đen khi bấm chuột phải
+  const go = (o, m) => chrome.tabs.sendMessage(tab.id, m, o).then(r => !!(r && r.ok), () => false);
+  if (tab && tab.id >= 0) {
+    if (frameId >= 0 && await go({ frameId }, { type: "open", text: text || "", frame: 1 })) return;
+    if (await go(undefined, { type: "open", text: text || "" })) return;
+  }
   chrome.windows.create({ url: chrome.runtime.getURL("popup.html") + "?win=1&q=" + encodeURIComponent(text || ""), type: "popup", width: 440, height: 640 });
 }
-chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === "gth") openIn(tab, info.selectionText); });
+chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === "gth") openIn(tab, info.selectionText, info.frameId); });
 chrome.commands.onCommand.addListener(async cmd => {
   if (cmd !== "lookup") return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
