@@ -36,6 +36,12 @@ function logRate(q, isNew, ms) {
   if (!before && dayOk(dayAgg(t))) { const s = stkCalc(); setTimeout(() => toast(`🔥 Hôm nay đã tính vào chuỗi — ${s.cur} ngày liên tiếp!`), 300); }
   checkBadges(true);
 }
+function unlogRate(q, isNew, ms) {   // ↶ hoàn tác lần chấm vừa rồi (giao diện ôn)
+  const e = LOG[today()], x = e && e[devId()]; if (!x || !x.r) return;
+  x.r--; if (isNew) x.nw = Math.max(0, x.nw - 1); else x.q[q - 1] = Math.max(0, x.q[q - 1] - 1); x.ms = Math.max(0, x.ms - Math.max(0, Math.min(60000, ms || 0)));
+  if (WORDS.some(isDue)) delete x.cl;
+  put("log", LOG);
+}
 function todayNeed() {   // còn thiếu gì để hôm nay tính vào streak
   const a = dayAgg(today()) || { r: 0 }, due = WORDS.filter(isDue).length;
   if (dayOk(a)) return "";

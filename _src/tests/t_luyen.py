@@ -31,7 +31,7 @@ with sync_playwright() as p:
       const w = ws[0]; AUTO[w.k] = { ai: { examples: [{ en: "We always " + w.k + " together.", vi: "Chúng tôi luôn … cùng nhau." }] } }; w.x = AUTO[w.k];
       localStorage.removeItem('ses:stv'); return ws.map(w => w.k); }""")
     # --- SRS kiểu Gõ từ
-    pg.goto(BASE + "#/"); pg.select_option("[data-pref=dir]", "type"); pg.select_option("[data-pref=first]", "old"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
+    pg.goto(BASE + "#/"); pg.evaluate("sessionStorage.setItem('stvSet', '1'); route()"); pg.select_option("[data-pref=dir]", "type"); pg.select_option("[data-pref=first]", "old"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     c0 = pg.evaluate("SES.q[0]")
     ok(pg.locator("#dIn").count() == 1 and pg.locator(".fc [data-act=flip]").count() == 0 and pg.evaluate("SES.q[0].dir") == "type", "SRS · Gõ từ: thẻ có ô gõ, không có nút lật")
     k0 = pg.evaluate("SES.q[0].w.k"); pg.fill("#dIn", "zzzzzz"); pg.press("#dIn", "Enter"); pg.wait_for_timeout(150)
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     ok("Chưa có từ hay quên" in pg.inner_text("#app"), "chưa có từ hay quên")
     pg.evaluate("ks => { ks.slice(0, 3).forEach((k, i) => SRS[k].l = 2 + i); saveSRS(); }", ks)
     pg.goto(BASE + "#/"); pg.wait_for_timeout(200)
-    ok("3 từ hay quên" in pg.inner_text("#app"), "trang chủ: nút 😵 3 từ hay quên")
+    ok(pg.inner_text(".tile[href='#/luyen/quen'] .tn") == "3" and pg.locator(".hatt .chip").count() == 3, "trang chủ: ô 😵 Từ hay quên (3) + danh sách 3 từ")
     pg.goto(BASE + "#/luyen/quen"); pg.wait_for_timeout(200)
     ok(pg.locator(".lyrow").count() == 3 and pg.locator(".lyrow b").first.inner_text() == pg.evaluate("k => KEY[k].w", ks[2]), "danh sách hay quên, quên nhiều nhất lên đầu")
     pg.click("[data-act=pleech]"); pg.wait_for_timeout(300)

@@ -1,0 +1,76 @@
+"""Test giao diện ôn tập mới của Sổ từ vựng (06/12/2026): đầu lượt 3 nhóm, mặt sau chia khối, nút chấm, ↶ hoàn tác, điện thoại.
+Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, rồi  python _src/tests/t_review.py"""
+import json, re, sys
+from playwright.sync_api import sync_playwright
+BASE = "http://localhost:8765/goc_tu_hoc/tu_vung/so_tu_vung.html"
+errs = []
+def ok(c, m):
+    print(("PASS " if c else "FAIL ") + m)
+    if not c: errs.append(m)
+def ds(route):
+    h = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json"}
+    if route.request.method == "OPTIONS": return route.fulfill(status=204, headers=h)
+    if route.request.url.endswith("/models"): return route.fulfill(status=200, headers=h, body=json.dumps({"data": [{"id": "deepseek-flash"}]}))
+    txt = json.loads(route.request.post_data)["messages"][-1]["content"]
+    rows = re.findall(r"^\d+\. (.+?) — (.*)$", txt, re.M)
+    items = [{"word": w, "d": [{"gw": "", "def": "card definition %d of %s" % (j + 1, w), "lv": "B1"} for j in range(len(re.findall(r"(?:^|\s)\d+\) ", " " + r)))]} for w, r in rows]
+    route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": json.dumps({"items": items})}}]}))
+SETUP = """() => { const w = KEY['unwind'] || WORDS.find(w => w.s.length >= 2 && !w.mine && w.s[0][1]);
+  AUTO[w.k] = {w: w.w, at: 1, auto: 1, emoji: '🛋️', ai: {examples: [{en: 'After work I like to unwinding with a good book.', vi: 'Sau giờ làm tôi thích thư giãn.'}], mnemonic: 'un + wind', senses: []}}; w.x = AUTO[w.k];
+  EN[w.k] = {h: enSig(w), d: w.s.map((x, i) => ['G' + i, 'definition number ' + i, 'B2']), at: 1};
+  SRS[w.k] = {r: 3, i: 6, e: 2.4, l: 1, d: 0, n: 5}; saveSRS(); return w.k; }"""
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for vp, name in [((1280, 900), "máy tính"), ((390, 844), "điện thoại")]:
+        mob = vp[0] < 500
+        ctx = b.new_context(viewport={"width": vp[0], "height": vp[1]}, has_touch=mob, is_mobile=mob)
+        ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body="")); ctx.route("https://api.deepseek.com/**", ds)
+        pg = ctx.new_page(); pe = []; pg.on("pageerror", lambda e: pe.append(str(e)))
+        pg.goto(BASE); pg.wait_for_timeout(600)
+        k = pg.evaluate(SETUP); clear = pg.evaluate("clearSes()")
+        pg.goto(BASE + "#/srs"); pg.wait_for_timeout(500)
+        pg.evaluate("k => { SES.q.splice(SES.pos, 0, {w: KEY[k], nw: 0, dir: 'vi'}); drawCard(); }", k); pg.wait_for_timeout(200)
+        tot = pg.evaluate("SES.q.length - SES.pos")
+        n = [int(x) for x in re.findall(r"(\d+)", " ".join(pg.locator(".sc b").all_inner_texts()))]
+        ok(sum(n) == tot and pg.locator(".sc.cur").count() == 1 and "ln" in pg.get_attribute(".sc.cur", "class"), name + ": đầu lượt 3 nhóm (mới / đang học / ôn lại) cộng đúng %d thẻ, đánh dấu nhóm thẻ hiện tại" % tot)
+        ok("đang học" in pg.inner_text(".fc .tag").lower(), name + ": nhãn thẻ khớp nhóm (Đang học)")
+        pg.click("[data-act=flip]"); pg.wait_for_timeout(400)
+        ns = pg.evaluate("k => KEY[k].s.length", k)
+        ok(pg.locator("#ansm .as").count() == ns and pg.locator("#ansm .as .en").count() == ns, name + ": mặt sau: %d nghĩa đánh số, mỗi nghĩa có dòng Anh – Anh" % ns)
+        ok(pg.locator(".ans .ipa").count() == 1, name + ": IPA chỉ hiện một lần")
+        ok(pg.inner_text(".exs .hl").lower().startswith("unwind") or pg.locator(".exs .hl").count() == 1, name + ": tô đậm từ trong câu ví dụ (cả dạng chia): " + pg.inner_text(".exs .hl"))
+        ok("thư giãn" in pg.inner_text(".exv").lower() and pg.locator(".memo .emo").count() == 1 and "un + wind" in pg.inner_text(".memo"), name + ": khối ví dụ có dịch, khối mẹo nhớ có hình / emoji")
+        ok(pg.locator("#rates .rate button").count() == 4 and "7 ngày" in pg.inner_text("#rates .r2"), name + ": 4 nút chấm có số ngày gặp lại")
+        if mob:
+            ok(pg.evaluate("getComputedStyle(document.querySelector('#rates .rate')).position") == "fixed", "điện thoại: nút chấm ghim đáy màn hình")
+            tops = pg.evaluate("[...document.querySelectorAll('#rates .rate button')].map(b => Math.round(b.getBoundingClientRect().top))")
+            ok(len(set(tops)) == 1, "điện thoại: 4 nút một hàng")
+            ok(not pg.locator("#hubBack").is_visible() and not pg.locator(".top .nav").is_visible(), "điện thoại: ẩn nút 🏠 (hết đè nút Nhớ) và thanh menu khi đang ôn")
+            ok(pg.locator(".srs .sexit").is_visible() and not pg.locator(".khint").is_visible(), "điện thoại: có ✕ thoát, ẩn dòng phím tắt")
+            pg.screenshot(path="/tmp/rv_m.png")
+        else:
+            pg.screenshot(path="/tmp/rv_d.png")
+        before = pg.evaluate("k => JSON.stringify(SRS[k])", k); log0 = pg.evaluate("(() => { const e = LOG[today()]; return e ? Object.values(e).reduce((a, x) => a + x.r, 0) : 0; })()")
+        pg.click("#rates .r3"); pg.wait_for_timeout(300)
+        ok(pg.evaluate("k => SRS[k].i", k) > 6 and "unwind" in pg.inner_text("#sundo").lower() and "Nhớ" in pg.inner_text("#sundo"), name + ": chấm Nhớ → hiện nút ↶ Hoàn tác (từ → Nhớ)")
+        ok("1 Nhớ" in pg.inner_text(".sst"), name + ": dòng thống kê đã chấm")
+        if mob: pg.click("[data-act=undo]")
+        else: pg.keyboard.press("z")
+        pg.wait_for_timeout(300)
+        log1 = pg.evaluate("(() => { const e = LOG[today()]; return e ? Object.values(e).reduce((a, x) => a + x.r, 0) : 0; })()")
+        ok(pg.evaluate("k => JSON.stringify(SRS[k])", k) == before and pg.evaluate("SES.q[SES.pos].w.k") == k and not pg.evaluate("SES.flipped") and log1 == log0, name + ": ↶ hoàn tác → thẻ trở lại, tiến độ SRS và thống kê như trước")
+        ok(pg.locator("#sundo .undo").count() == 0, name + ": hoàn tác xong thì ẩn nút")
+        # chưa có định nghĩa Anh – Anh + có key → lật thẻ là AI viết
+        pg.evaluate("localStorage.setItem('aikey:provider','deepseek'); localStorage.setItem('aikey:deepseek','sk-T'); localStorage.setItem('aikey:dsmodels','[\"deepseek-flash\"]')")
+        k2 = pg.evaluate("WORDS.find(w => !enFresh(w) && !w.mine && w.s.length === 1 && !SRS[w.k]).k")
+        pg.evaluate("k => { SES.q.splice(SES.pos, 0, {w: KEY[k], nw: 1, dir: 'en'}); drawCard(); }", k2); pg.keyboard.press("Space") if not mob else pg.click("[data-act=flip]"); pg.wait_for_timeout(1500)
+        ok("card definition 1" in pg.inner_text("#ansm"), name + ": lật thẻ chưa có định nghĩa → AI viết và hiện ngay dưới nghĩa")
+        ok(not pe, name + ": không lỗi JS " + "; ".join(pe[:2]))
+        ctx.close()
+    # chế độ tối
+    ctx = b.new_context(viewport={"width": 390, "height": 844}); ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
+    pg = ctx.new_page(); pg.goto(BASE); pg.wait_for_timeout(500); k = pg.evaluate(SETUP); pg.evaluate("setTheme(true); clearSes()")
+    pg.goto(BASE + "#/srs"); pg.wait_for_timeout(400); pg.evaluate("k => { SES.q.splice(SES.pos, 0, {w: KEY[k], nw: 0, dir: 'en'}); drawCard(); flip(); }", k); pg.wait_for_timeout(400)
+    pg.screenshot(path="/tmp/rv_dark.png")
+    b.close()
+print("\n%d lỗi" % len(errs)); sys.exit(1 if errs else 0)

@@ -222,7 +222,7 @@ with sync_playwright() as p:
     # 11. trang chủ + hub
     pg.goto(BASE + "#/"); pg.wait_for_timeout(300)
     t = pg.inner_text("#app")
-    ok("Tháng 12" in t and "từ ghi trong" in t and "tự thêm" not in t, "trang chủ: từ tự thêm nằm chung lịch tháng / ngày")
+    ok("ghi từ" in t and "tự thêm" not in t and pg.evaluate("WORDS.filter(w => w.mine).every(w => w.days.length)"), "từ tự thêm nằm chung lịch ngày (Tổng quan không còn thẻ tháng)")
     pg.goto("http://localhost:8765/goc_tu_hoc/index.html"); pg.wait_for_timeout(800)
     ok(pg.locator(".fcard").count() == 2 and "thẻ đến hạn ôn" in pg.inner_text(".fcard >> nth=0") and "đã học" in pg.inner_text(".fcard >> nth=0"), "trang tổng đọc được Sổ từ vựng (thẻ trọng tâm)")
     cons[:] = [c for c in cons if "429" not in c and "404" not in c]

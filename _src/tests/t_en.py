@@ -62,7 +62,7 @@ with sync_playwright() as p:
     pg.fill("#enlim", "60"); pg.click("[data-ena=start]"); pg.wait_for_timeout(3500)
     ok(pg.evaluate("MONW[5].filter(enFresh).length") >= 60 and "xong" in pg.inner_text("#enprog"), "viết theo lô: 60 từ (" + pg.inner_text("#enprog").split("\n")[0] + ")")
     ok(all(len(re.findall(r"^\d+\. ", r, re.M)) <= 25 for r in reqs[2:]), "mỗi lần gọi ≤ 25 từ (%d lần)" % len(reqs[2:]))
-    ok("📖 Anh – Anh (" in pg.evaluate("viewHome()"), "trang chủ có nút 📖 Anh – Anh")
+    ok("#/anhanh" in pg.evaluate("viewHome()") and "Anh – Anh" in pg.evaluate("viewHome()"), "trang chủ có ô 📖 Anh – Anh")
     # lỗi máy chủ → báo, không treo
     MODE["fail"] = True; pg.goto(BASE + "#/"); w1 = pg.evaluate("WORDS.find(w => !enFresh(w) && !w.mine).k"); pg.goto(BASE + "#/w/" + w1); pg.wait_for_timeout(2500)
     ok("⚠️" in pg.inner_text("#enfoot") and "thử lại" in pg.inner_text("#enfoot"), "AI lỗi → chân trang báo lỗi + thử lại: " + pg.inner_text("#enfoot")[:80])
@@ -84,6 +84,8 @@ with sync_playwright() as p:
     p2 = c2.new_page(); p2.on("pageerror", lambda e: cons.append("m: " + str(e)))
     p2.goto(BASE); p2.evaluate("localStorage.setItem('cloud:cfg', JSON.stringify({apiKey: 'test', projectId: 'gth-test'})); localStorage.setItem('stv:dark','1')"); p2.reload(); p2.wait_for_timeout(500)
     p2.click("#cloudBadge"); p2.fill("#glEmail", "en@test.vn"); p2.fill("#glPw", "matkhau1"); p2.click("#gthLogin .gl-go"); p2.wait_for_timeout(5000)
+    try: p2.wait_for_function("n => Object.keys(EN).length >= n", arg=nloc, timeout=15000)
+    except Exception: pass
     ok(p2.evaluate("Object.keys(EN).length") == nloc, "máy thứ hai (chưa có key) kéo về đủ %d định nghĩa" % nloc)
     p2.goto(BASE + "#/w/" + w0); p2.wait_for_timeout(600)
     ok(p2.locator(".sense .en").count() == n0, "máy thứ hai thấy định nghĩa ở trang từ")

@@ -46,8 +46,8 @@ with sync_playwright() as p:
     ok(pg.evaluate("dayAgg(today()).r") == 100, "gộp số liệu của nhiều máy trong một ngày")
     # ---------- trang 📊 Thống kê ----------
     pg.goto(BASE + "#/"); pg.wait_for_timeout(300)
-    ok(("🔥 %d ngày ✓" % (14 + t - mon)) in pg.inner_text(".stkchip") and pg.locator("a[href='#/thongke']").count() >= 2, "Tổng quan có chip streak + nút Thống kê")
-    pg.click(".nav a[data-r=thongke]"); pg.wait_for_timeout(400)
+    ok(pg.inner_text(".hstk b") == str(14 + t - mon) and "Hôm nay đã tính" in pg.inner_text(".hstk") and pg.locator("a[href='#/thongke']").count() >= 2, "Tổng quan có ô streak + link Thống kê")
+    pg.click("#nav .dd[data-g=tien] .ddb"); pg.click("#nav .dd[data-g=tien] a[data-r=thongke]"); pg.wait_for_timeout(400)
     tx = pg.inner_text("#app")
     ok(str(14 + t - mon) in pg.inner_text(".stk .big") and "Hôm nay đã tính vào chuỗi" in tx and "đã dùng ngày nghỉ của tuần này" not in tx, "khối streak")
     ok(pg.locator(".scal span").count() == 28 and pg.locator(".scal .fz").count() == 1 and pg.locator(".scal .ok").count() >= 14, "lịch 4 tuần: 🔥 / 🧊")

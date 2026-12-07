@@ -59,7 +59,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('aikey:provider','deepseek'); localStorage.setItem('aikey:deepseek','sk-TEST'); localStorage.setItem('aikey:dsmodels','[\"deepseek-flash\"]')")
     pg.evaluate("() => { const r = {}; ['modest', 'hinder', 'slope', 'adhere', 'unwind'].forEach(k => r[k] = { r: 1, i: 1, e: 2.5, l: 0, d: today() + 2 }); localStorage.setItem('stv:srs', JSON.stringify(r)); }")
     pg.goto(BASE + "#/"); pg.reload(); pg.wait_for_timeout(400)
-    ok(pg.locator("a[href='#/soat']").count() == 1 and "Soát nghĩa" in pg.inner_text("a[href='#/soat']"), "trang chủ có nút 🔎 Soát nghĩa")
+    ok(pg.locator(".tile[href='#/soat']").count() == 1 and "Soát nghĩa" in pg.inner_text(".tile[href='#/soat']"), "trang chủ có ô 🔎 Soát nghĩa")
     pg.goto(BASE + "#/soat/learned"); pg.wait_for_timeout(300)
     ok("5 từ chưa soát" in pg.inner_text("#app") and "$" in pg.inner_text("#app"), "trang soát: phạm vi + ước tính chi phí")
     pg.click("[data-ca=start]"); pg.wait_for_function("CJOB && !CJOB.running", timeout=15000); pg.wait_for_timeout(400)
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     pg.click("#ans .chkb [data-fx=use]"); pg.wait_for_timeout(300)
     ok("Chậm chạp, uể oải" in pg.inner_text("#ansm") and pg.locator("#ans .chkb").count() == 0 and pg.locator("#rates button").count() == 4, "dùng đề xuất ngay trên thẻ, vẫn chấm được")
     pg.goto(BASE + "#/"); pg.wait_for_timeout(300)
-    ok("🔎 Soát nghĩa" in pg.inner_text("#app"), "trang chủ: hết nghĩa cần xem lại")
+    ok("Soát nghĩa" in pg.inner_text("#app") and "⚠️" not in pg.inner_text(".tile[href='#/soat']"), "trang chủ: hết nghĩa cần xem lại")
     ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))
     # điện thoại + tối
     m = b.new_context(viewport={"width": 390, "height": 844}, color_scheme="dark"); m.route("https://api.deepseek.com/**", handle_ds)

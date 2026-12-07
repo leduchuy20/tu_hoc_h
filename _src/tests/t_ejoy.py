@@ -48,9 +48,9 @@ with sync_playwright() as p:
     ok(pg.evaluate("!JSON.stringify(D.words).includes('**') && KEY.encyclopedia.ej.c.endsWith('…') && !(KEY.guarantee.ej || {}).c"), "bỏ chữ che **** của eJOY (câu quá ngắn thì bỏ câu)")
     said = pg.evaluate("""() => { const out = []; speechSynthesis.speak = u => out.push(u.text); speak('Does the job guarantee ************ now?'); return out[0]; }""")
     ok(said == "Does the job guarantee now?", "đọc câu không đọc dấu * (%s)" % said)
-    # trang chủ: thẻ tháng 12 có ô “4 · eJOY”
-    pg.goto(BASE + "#/"); pg.wait_for_timeout(300)
-    ok(pg.locator("#m12 .days a.src").count() == 1 and pg.inner_text("#m12 .days a.src") == "4 · eJOY", "lịch tháng 12 có ô 4 · eJOY")
+    # ngày ảo “4/12 · eJOY” (Tổng quan không còn lịch tháng từ 06/12/2026 — trang ngày vẫn mở được)
+    di = pg.evaluate("DAYS.findIndex(d => d[3] === 'eJOY')"); pg.goto(BASE + "#/day/%d" % di); pg.wait_for_timeout(300)
+    ok(pg.evaluate("dayLabel(%d)" % di) == "4/12 · eJOY" and "eJOY" in pg.inner_text("#app"), "ngày 4/12 · eJOY mở được")
     # trang từ
     pg.goto(BASE + "#/w/sluggish"); pg.wait_for_timeout(300)
     t = pg.inner_text(".wp")
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     m = b.new_context(viewport={"width": 390, "height": 844}, color_scheme="dark"); mp = m.new_page(); mc = []; mp.on("pageerror", lambda e: mc.append(str(e)))
     mp.goto(BASE); mp.evaluate("localStorage.setItem('stv:dark','true')"); mp.goto(BASE + "#/w/sluggish"); mp.reload(); mp.wait_for_timeout(500)
     mp.screenshot(path="/tmp/ej_word_m.png", full_page=True)
-    mp.goto(BASE + "#/"); mp.wait_for_timeout(300); mp.locator("#m12").scroll_into_view_if_needed(); mp.locator("#m12").screenshot(path="/tmp/ej_m12.png")
+    mp.goto(BASE + "#/"); mp.wait_for_timeout(300); mp.screenshot(path="/tmp/ej_home_m.png")
     ok(not mc, "điện thoại không lỗi JS")
     # trang tổng: chương Tháng 12
     hp = m.new_page(); hp.goto(HUB); hp.wait_for_timeout(500)
