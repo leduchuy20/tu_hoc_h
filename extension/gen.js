@@ -10,24 +10,26 @@ const AISCHEMA = {
     senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
     context_vi: { type: "string" },
     examples: { type: "array", items: { type: "object", properties: { en: { type: "string" }, vi: { type: "string" } }, required: ["en", "vi"] } },
-    collocations: { type: "array", items: { type: "string" } },
+    collocations: { type: "array", items: { type: "object", properties: { c: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["c", "vi", "ex"] } },
     family: { type: "array", items: { type: "object", properties: { w: { type: "string" }, pos: { type: "string", enum: POSC }, vi: { type: "string" } }, required: ["w", "pos", "vi"] } },
     parts: { type: "array", items: { type: "object", properties: { part: { type: "string" }, meaning: { type: "string" } }, required: ["part", "meaning"] } },
-    synonyms: { type: "array", items: { type: "string" } }, antonyms: { type: "array", items: { type: "string" } },
+    idioms: { type: "array", items: { type: "object", properties: { i: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["i", "vi", "ex"] } },
+    synonyms: { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, note: { type: "string" } }, required: ["w", "vi", "note"] } }, antonyms: { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, note: { type: "string" } }, required: ["w", "vi", "note"] } },
     confusables: { type: "array", items: { type: "object", properties: { w: { type: "string" }, diff: { type: "string" } }, required: ["w", "diff"] } },
     note: { type: "string" }, mnemonic: { type: "string" }, emoji: { type: "string" }, image_query: { type: "string" }
   },
-  required: ["word", "lemma", "found", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"]
+  required: ["word", "lemma", "found", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "idioms", "confusables", "note", "mnemonic", "emoji", "image_query"]
 };
 function aiPrompt(word, ctx, manual) {
   return `Bạn là từ điển Anh – Việt cho người Việt đang học tiếng Anh (khoảng B1–B2). Phân tích từ / cụm từ tiếng Anh: "${word}".
 ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TRONG CÂU NÀY vào context_vi.\n` : ""}Yêu cầu:
 - senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc.
 - examples: 3 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), mỗi câu kèm bản dịch tiếng Việt.
-- collocations: 3–6 cụm hay đi kèm.
+- collocations: 3–6 collocation hay dùng nhất có chứa từ này, mỗi cụm {"c": cụm, "vi": nghĩa tiếng Việt ngắn, "ex": một câu ví dụ ngắn (≤ 14 từ)}.
 - family: các dạng khác cùng họ từ (không lặp lại chính từ này), kèm mã loại từ và nghĩa ngắn.
 - parts: tách tiền tố / gốc / hậu tố (ví dụ "re-", "spect", "-able") kèm nghĩa tiếng Việt, CHỈ khi cấu tạo rõ ràng và đúng từ nguyên; không chắc thì để mảng rỗng. Không bịa từ nguyên.
-- synonyms, antonyms: tối đa 4 từ mỗi loại.
+- synonyms: tối đa 5, antonyms: tối đa 4 từ / cụm thông dụng, ĐÚNG với nghĩa chính; mỗi mục {"w", "vi": nghĩa tiếng Việt ngắn, "note": sắc thái / cách dùng khác từ gốc thế nào (≤ 10 chữ, "" nếu như nhau)}; không có thì [].
+- idioms: tối đa 3 thành ngữ / cách nói cố định thông dụng CÓ CHỨA từ này hoặc gắn với nghĩa chính, mỗi mục {"i": thành ngữ, "vi": nghĩa tiếng Việt, "ex": câu ví dụ ≤ 14 từ}; chỉ đưa thành ngữ có thật; không có thì [].
 - confusables: tối đa 2 từ dễ nhầm, diff = cách phân biệt bằng tiếng Việt.
 - note: lưu ý cách dùng (trang trọng / thân mật, đếm được hay không, giới từ đi kèm…), tiếng Việt, tối đa 2 câu.
 - mnemonic: một mẹo nhớ ngắn bằng tiếng Việt, dễ hình dung.
@@ -35,7 +37,7 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
 - lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
-{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[],"antonyms":[],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":""}` : "Chỉ trả về JSON."}`;
+{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":""}` : "Chỉ trả về JSON."}`;
 }
 function normAI(j) {
   const arr = x => Array.isArray(x) ? x : [], str = x => typeof x === "string" ? x.trim() : "";
@@ -45,10 +47,12 @@ function normAI(j) {
     senses: arr(j.senses).slice(0, 5).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2) })).filter(s => s.vi),
     context_vi: str(j.context_vi),
     examples: arr(j.examples).slice(0, 4).map(e => ({ en: str(e.en), vi: str(e.vi) })).filter(e => e.en),
-    collocations: arr(j.collocations).map(str).filter(Boolean).slice(0, 8),
+    collocations: arr(j.collocations).map(c => typeof c === "string" ? { c: c.trim(), vi: "", ex: "" } : { c: str(c && (c.c || c.w)), vi: str(c && c.vi), ex: str(c && c.ex) }).filter(c => c.c).slice(0, 8),   // 07/12/2026: cụm + nghĩa + ví dụ (bản cũ chỉ là chuỗi)
     family: arr(j.family).slice(0, 8).map(f => ({ w: str(f.w), pos: pos(f.pos), vi: str(f.vi) })).filter(f => f.w),
     parts: arr(j.parts).slice(0, 5).map(p => ({ part: str(p.part), meaning: str(p.meaning) })).filter(p => p.part),
-    synonyms: arr(j.synonyms).map(str).filter(Boolean).slice(0, 5), antonyms: arr(j.antonyms).map(str).filter(Boolean).slice(0, 5),
+    synonyms: arr(j.synonyms).map(x => typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: str(x && x.w), vi: str(x && x.vi), note: str(x && x.note) }).filter(x => x.w).slice(0, 6),
+    antonyms: arr(j.antonyms).map(x => typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: str(x && x.w), vi: str(x && x.vi), note: str(x && x.note) }).filter(x => x.w).slice(0, 5),
+    idioms: arr(j.idioms).map(x => typeof x === "string" ? { i: x.trim(), vi: "", ex: "" } : { i: str(x && (x.i || x.w)), vi: str(x && x.vi), ex: str(x && x.ex) }).filter(x => x.i).slice(0, 4),
     confusables: arr(j.confusables).slice(0, 3).map(c => ({ w: str(c.w), diff: str(c.diff) })).filter(c => c.w),
     note: str(j.note), mnemonic: str(j.mnemonic), emoji: str(j.emoji).slice(0, 8), image_query: str(j.image_query)
   };

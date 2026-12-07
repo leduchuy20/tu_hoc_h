@@ -52,7 +52,7 @@ with sync_playwright() as p:
     ok(str(14 + t - mon) in pg.inner_text(".stk .big") and "Hôm nay đã tính vào chuỗi" in tx and "đã dùng ngày nghỉ của tuần này" not in tx, "khối streak")
     ok(pg.locator(".scal span").count() == 28 and pg.locator(".scal .fz").count() == 1 and pg.locator(".scal .ok").count() >= 14, "lịch 4 tuần: 🔥 / 🧊")
     ok(pg.locator(".sbox").count() == 3 and "100" in pg.inner_text(".sbox >> nth=0"), "ô Hôm nay / 7 ngày / 30 ngày")
-    ok(pg.locator("svg.schart").count() == 2 and pg.locator("svg.schart rect.b1").count() >= 15, "biểu đồ thẻ ôn + tỉ lệ nhớ")
+    ok(pg.locator("svg.schart").count() == 2 and pg.locator("svg.schart rect.b1").count() >= 14, "biểu đồ thẻ ôn + tỉ lệ nhớ")   # ≥ 14 ngày có ôn (thứ Hai thì đúng 14)
     ok(pg.locator(".bd.on").count() >= 5 and pg.locator(".bd:not(.on) .qbar").count() >= 4 and pg.locator("details.brest .bd").count() >= 10, "huy hiệu: đã đạt + đang tiến tới")
     ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))
     # ---------- trang tổng ----------

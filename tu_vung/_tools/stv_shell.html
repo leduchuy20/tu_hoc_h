@@ -530,6 +530,28 @@ body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.
   html.srs-on .tabbar,html.srs-on .subnav{display:none}
   html.srs-on body #cloudBadge{bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
 }
+
+/* ---- 🔗 từ liên quan (07/12/2026) ---- */
+.relb{margin-top:16px;padding:14px 16px 12px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.relb h3{margin:0 0 10px;font-size:16px}
+.relb .rti{position:absolute;opacity:0;pointer-events:none}
+.rtabs{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:12px;background:var(--soft);margin-bottom:10px}
+.rtl{flex:1 1 auto;text-align:center;padding:7px 10px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.rtl b{font-size:12px;padding:0 6px;border-radius:99px;background:var(--line);color:var(--ink);margin-left:2px}
+.rtl.off{opacity:.45;cursor:default}
+@media (max-width:640px){.rtabs{gap:3px;padding:3px}.rtl{padding:6px 4px;font-size:12px}.rtl b{font-size:10.5px;padding:0 4px;margin-left:1px}}
+.rp{display:none}
+.rti-syn:checked~.rtabs .rtl-syn,.rti-ant:checked~.rtabs .rtl-ant,.rti-col:checked~.rtabs .rtl-col,.rti-idi:checked~.rtabs .rtl-idi,.rti-fam:checked~.rtabs .rtl-fam{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rti-syn:checked~.rp-syn,.rti-ant:checked~.rp-ant,.rti-col:checked~.rp-col,.rti-idi:checked~.rp-idi,.rti-fam:checked~.rp-fam{display:block}
+.rti:focus-visible~.rtabs{outline:2px solid var(--acc);outline-offset:2px}
+.rr{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;padding:7px 2px;border-bottom:1px dashed var(--line);font-size:15px}
+.rr:last-child{border-bottom:0}
+.rr .rw{font-weight:800;color:var(--ink);text-decoration:none}a.rw:hover{color:var(--acc)}.rr .rin{font-size:12px}
+.rr .rv{color:var(--ink)}.rr .rn{font-size:12.5px;color:var(--muted);font-style:italic}.rr .rn::before{content:"· "}
+.rr .say{font-size:13px;padding:0 2px}
+.rr.rc{display:block}.rr.rc .rv::before{content:"— ";color:var(--muted)}
+.rr .rx{font-size:14px;color:var(--muted);margin-top:2px}.rr .rx .hl,.rr .rw .hl{background:none;padding:0;font-weight:800;color:inherit}
+.rfoot{margin-top:8px;font-size:12.5px;color:var(--muted)}.rfoot a{color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>

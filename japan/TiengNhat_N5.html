@@ -1217,7 +1217,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   /* ---------- trạng thái lưu (nhãn ☁️ góc dưới trái) ---------- */
   var ST = { s: "", t: 0, m: "" }, pTimer = null;
-  function dirtyIDB() { var n = 0; ["cloud:xdirty", "cloud:idirty", "cloud:edirty"].forEach(function (k) { n += (J(k, []) || []).length; }); return n; }
+  function dirtyIDB() { var n = 0; ["cloud:xdirty", "cloud:idirty", "cloud:edirty", "cloud:rdirty"].forEach(function (k) { n += (J(k, []) || []).length; }); return n; }
   function pending() {   // số mục chưa lên mây
     if (!auth()) return 0;
     var meta = J("cloud:meta", {}); if (!Object.keys(meta).length) return 1;
@@ -1243,7 +1243,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   (function hookStorage() {   // bắt mọi lần trang ghi localStorage của các khoá cần đồng bộ
     try {
       var P = Storage.prototype, set = P.setItem, rm = P.removeItem;
-      P.setItem = function (k) { set.apply(this, arguments); try { if (this === localStorage && (own(k) || k === "cloud:xdirty" || k === "cloud:idirty" || k === "cloud:edirty")) changed(); } catch (e) {} };
+      P.setItem = function (k) { set.apply(this, arguments); try { if (this === localStorage && (own(k) || k === "cloud:xdirty" || k === "cloud:idirty" || k === "cloud:edirty" || k === "cloud:rdirty")) changed(); } catch (e) {} };
       P.removeItem = function (k) { rm.apply(this, arguments); try { if (this === localStorage && own(k)) changed(); } catch (e) {} };
     } catch (e) {}
   })();

@@ -14,7 +14,7 @@ def ok(c, m):
     if not c: errs.append(m)
 WORD = {"word": "serendipity", "lemma": "serendipity", "found": True, "suggestion": "", "senses": [{"pos": "n", "ipa": "/ˌsɛrənˈdɪpɪti/", "vi": "sự tình cờ may mắn", "en": "finding good things by chance", "cefr": "C1"}],
   "context_vi": "một sự tình cờ may mắn", "examples": [{"en": "Meeting her was pure serendipity.", "vi": "Gặp cô ấy hoàn toàn là tình cờ may mắn."}], "collocations": ["pure serendipity"], "family": [{"w": "serendipitous", "pos": "adj", "vi": "tình cờ may mắn"}],
-  "parts": [], "synonyms": ["chance"], "antonyms": [], "confusables": [], "note": "Danh từ không đếm được.", "mnemonic": "Serendip = tên cũ của Sri Lanka", "emoji": "🍀", "image_query": "lucky find", "picturable": False}
+  "parts": [], "synonyms": [{"w": "chance", "vi": "sự tình cờ", "note": "trung tính"}, "fluke"], "antonyms": [{"w": "misfortune", "vi": "điều không may", "note": ""}], "idioms": [{"i": "a happy accident", "vi": "một sự tình cờ may mắn", "ex": "The discovery was a happy accident."}], "confusables": [], "note": "Danh từ không đếm được.", "mnemonic": "Serendip = tên cũ của Sri Lanka", "emoji": "🍀", "image_query": "lucky find", "picturable": False}
 STREAM = dict(WORD, word="stream", lemma="stream", senses=[{"pos": "n", "ipa": "/striːm/", "vi": "dòng suối", "en": "a small river", "cefr": "B1"}], context_vi="dòng suối")
 TR = {"vi": "Uỷ ban hoãn quyết định vì vài thành viên vắng mặt. Họ sẽ họp lại vào tuần sau.", "words": [{"w": "postpone", "pos": "v", "vi": "hoãn lại"}, {"w": "committee", "pos": "n", "vi": "uỷ ban"}, {"w": "stream", "pos": "n", "vi": "dòng"}, {"w": "quorum", "pos": "n", "vi": "số đại biểu tối thiểu"}]}
 prompts = []
@@ -83,6 +83,14 @@ with sync_playwright() as p:
     ok(any("Finding that old book in the attic was pure serendipity." in x for x in prompts), "gửi kèm câu chứa từ cho AI")
     ok(any(x.startswith("Tra nhanh") and "serendipity" in x for x in prompts) and any(x.startswith("Bạn là từ điển") and '"serendipity"' in x for x in prompts), "tra 2 bước: câu lệnh ngắn + câu lệnh đầy đủ chạy song song")
     ok("Xem thêm" in t or "mẹo nhớ" in t.lower(), "phần đầy đủ tới → thẻ có mục Xem thêm")
+    ok(pg.locator("gth-tra .rel .rtl").count() == 5 and "sự tình cờ" in pg.inner_text("gth-tra .rel .rp-syn") and "fluke" in pg.inner_text("gth-tra .rel .rp-syn"), "🔗 Từ liên quan 5 tab: đồng nghĩa có nghĩa (dạng mới) + dạng cũ chỉ có chữ")
+    pg.click("gth-tra .rel .rtl-col"); pg.wait_for_timeout(100)
+    ok(pg.locator("gth-tra .rel .rp-col").is_visible() and "pure serendipity" in pg.inner_text("gth-tra .rel .rp-col"), "bấm tab Cụm hay dùng")
+    pg.click("gth-tra .rel .rtl-idi"); pg.wait_for_timeout(100)
+    ok("a happy accident" in pg.inner_text("gth-tra .rel .rp-idi") and "happy accident." in pg.inner_text("gth-tra .rel .rp-idi"), "tab Thành ngữ: idiom + nghĩa + ví dụ")
+    pg.click("gth-tra .rel .rtl-fam"); pg.wait_for_timeout(100)
+    ok("serendipitous" in pg.inner_text("gth-tra .rel .rp-fam") and "tình cờ may mắn" in pg.inner_text("gth-tra .rel .rp-fam"), "tab Họ từ có nghĩa")
+    pg.locator("gth-tra .gth").screenshot(path="/tmp/ext_rel.png")
     n0 = len(prompts); sw.evaluate("MEM.clear()")
     r = sw.evaluate("lookup('serendipity', 'Finding that old book in the attic was pure serendipity.')")
     ok(len(prompts) == n0 and r["full"] and r["ai"]["mnemonic"], "tra lại (kể cả sau khi extension khởi động lại): lấy từ bộ nhớ, không gọi AI")

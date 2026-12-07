@@ -154,7 +154,7 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
   const tools = `<div class="tgroups">
       <div class="tg"><h3>Học & luyện</h3>${tile("#/luyen", "✍️", "Luyện", "Gõ từ, nghe – viết, điền vào câu, viết câu")}${tile("#/quiz", "📝", "Quiz", "Trắc nghiệm nhanh 10 câu")}${tile("#/noi", "🗣️", "Luyện nói", "Nghe – nhại, mẫu câu, trò chuyện với AI")}${tile("#/luyen/quen", "😵", "Từ hay quên", "Quên từ 2 lần trở lên", leech.length || null, leech.length)}</div>
       <div class="tg"><h3>Sổ của tôi</h3>${tile("#/add", "➕", "Thêm từ", "Gõ, dán đoạn văn, hoặc từ extension")}${tile("#/mine", "📚", "Từ của tôi", "Tìm, lọc, sửa mọi từ trong sổ", fmt(WORDS.length))}${tile("#/soat", "🔎", "Soát nghĩa", chk ? "Nghĩa AI nghi sai, cần bạn xem lại" : "AI kiểm tra nghĩa đã ghi", chk ? "⚠️ " + chk : null, chk)}${tile("#/roots", "🧬", "Gốc từ", "Từ trong sổ nối với khoá Gốc từ", fmt(WORDS.filter(w => w.t.length).length))}</div>
-      <div class="tg"><h3>AI bổ sung</h3>${tile("#/enrich/all", "🤖", "Bổ sung AI", "Câu ví dụ, mẹo nhớ, họ từ, hình", fmt(ai) + "/" + fmt(WORDS.length))}${tile("#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh kiểu Cambridge", fmt(en) + "/" + fmt(WORDS.length))}${tile("#/ai", "⚙️", "Key AI", "DeepSeek / Gemini dùng cho các phần AI", aiKey() ? "✓" : "chưa có", !aiKey())}</div>
+      <div class="tg"><h3>AI bổ sung</h3>${tile("#/enrich/all", "🤖", "Bổ sung AI", "Câu ví dụ, mẹo nhớ, họ từ, hình", fmt(ai) + "/" + fmt(WORDS.length))}${tile("#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh kiểu Cambridge", fmt(en) + "/" + fmt(WORDS.length))}${tile("#/lienquan", "🔗", "Từ liên quan", "Đồng / trái nghĩa, collocation, thành ngữ, họ từ", fmt(WORDS.filter(relOk).length) + "/" + fmt(WORDS.length))}${tile("#/ai", "⚙️", "Key AI", "DeepSeek / Gemini dùng cho các phần AI", aiKey() ? "✓" : "chưa có", !aiKey())}</div>
     </div>`;
   // cần chú ý: hay quên + vừa thêm
   const chip = w => `<a class="chip" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">${esc(w.w)}</a>`;
@@ -164,7 +164,7 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
   const dirL = { en: "Anh → nghĩa", vi: "nghĩa → Anh", mix: "trộn hai chiều", type: "gõ từ", listen: "nghe → viết", cloze: "điền vào câu", speak: "nói từ", all: "trộn mọi kiểu" }[PREF.dir] || "";
   const sets = `<details class="card setbox"${sessionStorage.getItem("stvSet") ? " open" : ""}><summary><span>⚙️ Cài đặt ôn tập</span><small>${PREF.perSes || "Tất cả"} thẻ / lượt · ${dirL} · ${{ old: "cũ trước", new: "mới trước", mix: "xen kẽ" }[PREF.first]}</small></summary>
     <div class="settings">
-      <label>Số thẻ mỗi lượt ôn <select data-pref="perSes">${[10, 15, 20, 30, 50, 100, 0].map(n => `<option value="${n}" ${n == PREF.perSes ? "selected" : ""}>${n || "Tất cả"}</option>`).join("")}</select></label>
+      <label>Số thẻ mỗi lượt ôn <select data-pref="perSes">${[10, 15, 20, 30, 50, 100, 200, 0].map(n => `<option value="${n}" ${n == PREF.perSes ? "selected" : ""}>${n || "Tất cả"}</option>`).join("")}</select></label>
       <label>Ưu tiên trong lượt <select data-pref="first"><option value="old" ${PREF.first === "old" ? "selected" : ""}>Ôn từ cũ trước</option><option value="new" ${PREF.first === "new" ? "selected" : ""}>Học từ mới trước</option><option value="mix" ${PREF.first === "mix" ? "selected" : ""}>Xen kẽ cũ / mới</option></select></label>
       <label>Thứ tự học từ mới <select data-pref="order"><option value="seq" ${PREF.order === "seq" ? "selected" : ""}>Theo ngày trong sổ</option><option value="rand" ${PREF.order === "rand" ? "selected" : ""}>Ngẫu nhiên</option></select></label>
       <label>Kiểu thẻ khi ôn <select data-pref="dir">${[["en", "Lật thẻ · tiếng Anh → nghĩa"], ["vi", "Lật thẻ · nghĩa → tiếng Anh"], ["mix", "Lật thẻ · trộn hai chiều"], ["type", "✍️ Gõ từ (nhìn nghĩa)"], ["listen", "🎧 Nghe → viết"], ["cloze", "🧩 Điền vào câu"], ["speak", "🗣️ Nói từ (nhìn nghĩa)"], ["all", "🎲 Trộn mọi kiểu"]].map(([v, l]) => `<option value="${v}" ${PREF.dir === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -208,6 +208,7 @@ function viewWord(k) {
     <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s && revN(s) ? ` · 🔁 ${revInfo(s)}` : ""}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
     <div style="margin-top:10px">${w.s.map((x, i) => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${enLine(w, i)}${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}${enFoot(w)}</div>
     ${w.mine ? "" : chkBanner(w)}<div id="fixw"></div>
+    ${relBlock(w)}
     ${ejInfo(w)}
     ${xInfo(w)}
     ${pz}
@@ -480,7 +481,8 @@ function route() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   const [, a, b, c] = (location.hash || "#/").split("/"); const app = $("#app");
   if (a === "day") app.innerHTML = viewDay(+b);
-  else if (a === "w") { app.innerHTML = viewWord(b || ""); enAuto(KEY[decodeURIComponent(b || "")]); }
+  else if (a === "w") { app.innerHTML = viewWord(b || ""); const ww = KEY[decodeURIComponent(b || "")]; enAuto(ww); relAuto(ww); }
+  else if (a === "lienquan") { app.innerHTML = viewRel(b || "all", c); drawRJob(); }
   else if (a === "anhanh") { app.innerHTML = viewEn(b || "all", c); drawEJob(); }
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
   else if (a === "roots") app.innerHTML = viewRoots();
@@ -539,10 +541,10 @@ document.addEventListener("keydown", e => {
    Điện thoại (≤ 640px): thanh tab đáy 🏠 Tổng quan · 🔁 Ôn · ➕ Thêm · ✍️ Luyện · 📚 Sổ; tìm bằng nút 🔍; nút 🏠 góc trái = về Góc tự học. */
 const NAVG = {
   luyen: { t: "Luyện", items: [["luyen", "#/luyen", "✍️", "Luyện", "Gõ từ, nghe – viết, điền câu"], ["quiz", "#/quiz", "📝", "Quiz", "Trắc nghiệm nhanh"], ["noi", "#/noi", "🗣️", "Nói", "Nghe – nhại, trò chuyện với AI"]] },
-  so: { t: "Sổ của tôi", items: [["mine", "#/mine", "📚", "Từ của tôi", "Tìm, lọc, sửa mọi từ"], ["add", "#/add", "➕", "Thêm từ", "Gõ, dán đoạn văn, extension"], ["roots", "#/roots", "🧬", "Gốc từ", "Từ nối với khoá Gốc từ"], ["soat", "#/soat", "🔎", "Soát nghĩa", "AI kiểm tra nghĩa đã ghi"], ["enrich", "#/enrich/all", "🤖", "Bổ sung AI", "Ví dụ, mẹo nhớ, hình"], ["anhanh", "#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh"]] },
+  so: { t: "Sổ của tôi", items: [["mine", "#/mine", "📚", "Từ của tôi", "Tìm, lọc, sửa mọi từ"], ["add", "#/add", "➕", "Thêm từ", "Gõ, dán đoạn văn, extension"], ["roots", "#/roots", "🧬", "Gốc từ", "Từ nối với khoá Gốc từ"], ["soat", "#/soat", "🔎", "Soát nghĩa", "AI kiểm tra nghĩa đã ghi"], ["enrich", "#/enrich/all", "🤖", "Bổ sung AI", "Ví dụ, mẹo nhớ, hình"], ["anhanh", "#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh"], ["lienquan", "#/lienquan", "🔗", "Từ liên quan", "Đồng / trái nghĩa, collocation, thành ngữ"]] },
   tien: { t: "Tiến độ", items: [["lich", "#/lich", "📅", "Lịch ôn", "Thẻ đến hạn theo ngày"], ["thongke", "#/thongke", "📊", "Thống kê", "Streak, biểu đồ, huy hiệu"]] }
 };
-const PAGEG = { luyen: "luyen", quiz: "luyen", noi: "luyen", mine: "so", add: "so", roots: "so", soat: "so", enrich: "so", anhanh: "so", ai: "so", w: "so", day: "so", lich: "tien", thongke: "tien", srs: "srs" };
+const PAGEG = { luyen: "luyen", quiz: "luyen", noi: "luyen", mine: "so", add: "so", roots: "so", soat: "so", enrich: "so", anhanh: "so", lienquan: "so", ai: "so", w: "so", day: "so", lich: "tien", thongke: "tien", srs: "srs" };
 const pageKey = a => a === "ai" ? "enrich" : a;
 function navInit() {
   const dd = g => `<div class="dd" data-g="${g}"><button class="ddb" type="button" aria-haspopup="true" aria-expanded="false">${NAVG[g].t}<span class="car">▾</span></button><div class="ddm" role="menu">${NAVG[g].items.map(([k, h, i, t, d]) => `<a href="${h}" data-r="${k}" role="menuitem"><i>${i}</i><span><b>${t}</b><small>${d}</small></span></a>`).join("")}</div></div>`;

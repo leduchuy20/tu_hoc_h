@@ -14,7 +14,7 @@
 - ic3    : _src/ic3/{shell.html,style.css,data.js,app.js} -> ic3/ic3.html (ngân hàng 45 câu IC3 Level 2)
 - tap_trung: _src/tap_trung/{shell.html,style.css,data.js,l1-l4.js,app1-app3.js} -> tap_trung/tap_trung.html
 - ext: _src/ext_build.py -> extension/gen.js (cấu hình Firebase, từ trong sổ, câu lệnh AI chép từ stv_add.js) + extension/icons/ (cũng chạy kèm tu_vung)
-- tu_vung: _src/tu_vung_data/stv_data.json + tu_vung/_tools/{stv_shell.html,stv_app.js,stv_luyen.js,stv_noi_data.js,stv_noi.js,stv_fix.js,stv_stat.js,stv_en.js,stv_add.js} + câu Oxford 5000 A1–A2 (SHADOW) + chỉ mục liên khoá (xlink.notebook_xi) -> tu_vung/so_tu_vung.html
+- tu_vung: _src/tu_vung_data/stv_data.json + tu_vung/_tools/{stv_shell.html,stv_app.js,stv_luyen.js,stv_noi_data.js,stv_noi.js,stv_fix.js,stv_stat.js,stv_en.js,stv_rel.js,stv_add.js} + câu Oxford 5000 A1–A2 (SHADOW) + chỉ mục liên khoá (xlink.notebook_xi) -> tu_vung/so_tu_vung.html
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.
 Khối animation Ngữ pháp/Tiếng Nhật: python _src/enhance/inject.py <file gốc> <np_enh.html|jp_enh.html> <file ra> <NPX|JPX>
@@ -157,7 +157,7 @@ def tu_vung():
     import xlink
     xi = json.dumps(xlink.notebook_xi(), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     data = rd("tu_vung_data", "stv_data.json").strip()
-    s = r("stv_shell.html").replace("/*DATA*/", data).replace("/*XI*/", xi).replace("/*APP*/", r("stv_app.js") + "\n" + r("stv_luyen.js") + "\n" + r("stv_noi_data.js") + "\nconst SHADOW = " + stv_shadow() + ";\n" + r("stv_noi.js") + "\n" + r("stv_fix.js") + "\n" + r("stv_stat.js") + "\n" + r("stv_en.js") + "\n" + r("stv_add.js"))
+    s = r("stv_shell.html").replace("/*DATA*/", data).replace("/*XI*/", xi).replace("/*APP*/", r("stv_app.js") + "\n" + r("stv_luyen.js") + "\n" + r("stv_noi_data.js") + "\nconst SHADOW = " + stv_shadow() + ";\n" + r("stv_noi.js") + "\n" + r("stv_fix.js") + "\n" + r("stv_stat.js") + "\n" + r("stv_en.js") + "\n" + r("stv_rel.js") + "\n" + r("stv_add.js"))
     open(os.path.join(R, "tu_vung", "so_tu_vung.html"), "w", encoding="utf8", newline="\n").write(s); print("tu_vung/so_tu_vung.html", len(s))
 def ext():   # extension Chrome “Góc tự học — Tra từ”: sinh extension/gen.js + icon (xem _src/ext_build.py)
     sys.path.insert(0, os.path.join(R, "_src")); import ext_build; ext_build.build()

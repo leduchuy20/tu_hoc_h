@@ -46,7 +46,7 @@ function GTHCtl(box, o) {
     else if (a === "retry") run(S.text, S.ctx);
     else if (a === "asT") run(S.text, S.ctx, "t");   // 🌐 Dịch cả câu
     else if (a === "asW") run(S.text, S.ctx, "w");   // 📖 Tra như cụm từ / thành ngữ
-    else if (a === "look") run(b.getAttribute("data-w"), S.r && S.r.mode === "t" ? sentenceWith(S.r.text, b.getAttribute("data-w")) : S.ctx);
+    else if (a === "look") run(b.getAttribute("data-w"), b.classList.contains("rw") ? "" : S.r && S.r.mode === "t" ? sentenceWith(S.r.text, b.getAttribute("data-w")) : S.ctx);   // từ trong 🔗 Từ liên quan: tra không kèm câu cũ
     else if (a === "qadd") {   // thêm một từ trong bản dịch mà không rời bản dịch
       var w = b.getAttribute("data-w"), ctx = sentenceWith(S.r.text, w), key = w.toLowerCase(), r0 = S.r;
       if (!(S.st.info && S.st.info.email)) { send({ type: "openNb", hash: nbHash(w, ctx) }); return; }

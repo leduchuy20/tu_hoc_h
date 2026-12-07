@@ -83,7 +83,8 @@ const IDB = {
     if (this.db) return Promise.resolve(this.db);
     // v2: thêm store "x" = phần AI tự bổ sung cho từ cũ (quá lớn cho localStorage: ~2 KB × 5.516 từ)
     // v3 (05/12/2026): thêm store "en" = định nghĩa Anh – Anh (stv_en.js)
-    return new Promise((ok, no) => { try { const r = indexedDB.open("stv-img", 3); r.onupgradeneeded = () => { const d = r.result; ["img", "x", "en"].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); }; r.onsuccess = () => { this.db = r.result; this.db.onversionchange = () => { try { this.db.close(); } catch (e) {} this.db = null; }; ok(this.db); }; r.onerror = () => no(r.error); r.onblocked = () => toast("Có tab Sổ từ vựng bản cũ đang mở — đóng tab đó rồi tải lại trang này"); } catch (e) { no(e); } });
+    // v4 (07/12/2026): thêm store "rel" = từ liên quan: đồng / trái nghĩa, collocation, họ từ (stv_rel.js)
+    return new Promise((ok, no) => { try { const r = indexedDB.open("stv-img", 4); r.onupgradeneeded = () => { const d = r.result; ["img", "x", "en", "rel"].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); }; r.onsuccess = () => { this.db = r.result; this.db.onversionchange = () => { try { this.db.close(); } catch (e) {} this.db = null; }; ok(this.db); }; r.onerror = () => no(r.error); r.onblocked = () => toast("Có tab Sổ từ vựng bản cũ đang mở — đóng tab đó rồi tải lại trang này"); } catch (e) { no(e); } });
   },
   async op(mode, fn, store = "img") { const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction(store, mode), st = tx.objectStore(store), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); },
   get(k) { return this.op("readonly", s => s.get(k)); },
@@ -95,6 +96,9 @@ const IDB = {
   eput(k, v) { return this.op("readwrite", s => s.put(v, k), "en"); },
   edel(k) { return this.op("readwrite", s => s.delete(k), "en"); },
   eall() { return this.xall("en"); },
+  rput(k, v) { return this.op("readwrite", s => s.put(v, k), "rel"); },
+  rdel(k) { return this.op("readwrite", s => s.delete(k), "rel"); },
+  rall() { return this.xall("rel"); },
   async xall(store = "x") { const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction(store, "readonly"), st = tx.objectStore(store), out = {}; const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } }; tx.oncomplete = () => ok(out); tx.onerror = () => no(tx.error); }); }
 };
 const URLC = {};
@@ -145,10 +149,8 @@ function xInfo(w) {
     ${w.mine ? "" : a.senses && a.senses.length ? sec("Nghĩa AI gợi ý", a.senses.map(s => `<div>${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}${esc(s.vi)}${s.cefr ? ` <span class="pos">${esc(s.cefr)}</span>` : ""}</div>`).join(""), 1) : ""}
     ${m.ctx ? sec("📌 Gặp trong câu", `<div class="ex"><i>“${esc(m.ctx)}”</i> ${sayBtn(m.ctx)}${m.ref ? `<div class="muted" style="font-size:13px">Nguồn: ${/^https?:\/\//.test(m.ref) ? `<a href="${esc(m.ref)}" target="_blank" rel="noopener">${esc(m.ref)}</a>` : esc(m.ref)}</div>` : ""}</div>${a.context_vi ? `<div><b>Nghĩa trong câu này:</b> ${esc(a.context_vi)}</div>` : ""}`) : ""}
     ${sec("Câu ví dụ", (a.examples || []).map(e => `<div class="ex">${esc(e.en)} ${sayBtn(e.en)}<div class="vi">${esc(e.vi || "")}</div></div>`).join(""), 1)}
-    ${sec("Hay đi với", (a.collocations || []).length ? `<div class="chips">${a.collocations.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : "", 1)}
     ${sec("Cấu tạo từ", partsHTML(a.parts), 1)}
-    ${sec("Họ từ", (a.family || []).length ? `<div class="chips">${a.family.map(f => `${KEY[String(f.w).toLowerCase()] ? `<a class="chip" href="#/w/${encodeURIComponent(String(f.w).toLowerCase())}">` : `<span class="chip">`}${posTag(f.pos)}${esc(f.w)} <span class="muted" style="font-weight:500">${esc(f.vi || "")}</span>${KEY[String(f.w).toLowerCase()] ? "</a>" : "</span>"}`).join("")}</div>` : "", 1)}
-    ${sec("Đồng nghĩa · trái nghĩa", (a.synonyms || []).length || (a.antonyms || []).length ? `<div class="chips">${(a.synonyms || []).map(wordChip).join("")}${(a.antonyms || []).length ? `<span class="muted" style="align-self:center;margin:0 4px">≠</span>${a.antonyms.map(wordChip).join("")}` : ""}</div>` : "", 1)}
+    ${w.preview ? relBlock(w, a) : ""}
     ${sec("Dễ nhầm với", (a.confusables || []).map(c => `<div style="margin:3px 0"><b>${esc(c.w)}</b> — ${esc(c.diff)}</div>`).join(""), 1)}
     ${sec("Lưu ý cách dùng", a.note ? esc(a.note) : "", 1)}
     ${sec("💡 Mẹo nhớ", a.mnemonic ? esc(a.mnemonic) : "", 1)}
@@ -320,24 +322,26 @@ const AISCHEMA = {
     senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
     context_vi: { type: "string" },
     examples: { type: "array", items: { type: "object", properties: { en: { type: "string" }, vi: { type: "string" } }, required: ["en", "vi"] } },
-    collocations: { type: "array", items: { type: "string" } },
+    collocations: { type: "array", items: { type: "object", properties: { c: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["c", "vi", "ex"] } },
     family: { type: "array", items: { type: "object", properties: { w: { type: "string" }, pos: { type: "string", enum: POSC }, vi: { type: "string" } }, required: ["w", "pos", "vi"] } },
     parts: { type: "array", items: { type: "object", properties: { part: { type: "string" }, meaning: { type: "string" } }, required: ["part", "meaning"] } },
-    synonyms: { type: "array", items: { type: "string" } }, antonyms: { type: "array", items: { type: "string" } },
+    idioms: { type: "array", items: { type: "object", properties: { i: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["i", "vi", "ex"] } },
+    synonyms: { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, note: { type: "string" } }, required: ["w", "vi", "note"] } }, antonyms: { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, note: { type: "string" } }, required: ["w", "vi", "note"] } },
     confusables: { type: "array", items: { type: "object", properties: { w: { type: "string" }, diff: { type: "string" } }, required: ["w", "diff"] } },
     note: { type: "string" }, mnemonic: { type: "string" }, emoji: { type: "string" }, image_query: { type: "string" }
   },
-  required: ["word", "lemma", "found", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"]
+  required: ["word", "lemma", "found", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "idioms", "confusables", "note", "mnemonic", "emoji", "image_query"]
 };
 function aiPrompt(word, ctx, manual) {
   return `Bạn là từ điển Anh – Việt cho người Việt đang học tiếng Anh (khoảng B1–B2). Phân tích từ / cụm từ tiếng Anh: "${word}".
 ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TRONG CÂU NÀY vào context_vi.\n` : ""}Yêu cầu:
 - senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc.
 - examples: 3 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), mỗi câu kèm bản dịch tiếng Việt.
-- collocations: 3–6 cụm hay đi kèm.
+- collocations: 3–6 collocation hay dùng nhất có chứa từ này, mỗi cụm {"c": cụm, "vi": nghĩa tiếng Việt ngắn, "ex": một câu ví dụ ngắn (≤ 14 từ)}.
 - family: các dạng khác cùng họ từ (không lặp lại chính từ này), kèm mã loại từ và nghĩa ngắn.
 - parts: tách tiền tố / gốc / hậu tố (ví dụ "re-", "spect", "-able") kèm nghĩa tiếng Việt, CHỈ khi cấu tạo rõ ràng và đúng từ nguyên; không chắc thì để mảng rỗng. Không bịa từ nguyên.
-- synonyms, antonyms: tối đa 4 từ mỗi loại.
+- synonyms: tối đa 5, antonyms: tối đa 4 từ / cụm thông dụng, ĐÚNG với nghĩa chính; mỗi mục {"w", "vi": nghĩa tiếng Việt ngắn, "note": sắc thái / cách dùng khác từ gốc thế nào (≤ 10 chữ, "" nếu như nhau)}; không có thì [].
+- idioms: tối đa 3 thành ngữ / cách nói cố định thông dụng CÓ CHỨA từ này hoặc gắn với nghĩa chính, mỗi mục {"i": thành ngữ, "vi": nghĩa tiếng Việt, "ex": câu ví dụ ≤ 14 từ}; chỉ đưa thành ngữ có thật; không có thì [].
 - confusables: tối đa 2 từ dễ nhầm, diff = cách phân biệt bằng tiếng Việt.
 - note: lưu ý cách dùng (trang trọng / thân mật, đếm được hay không, giới từ đi kèm…), tiếng Việt, tối đa 2 câu.
 - mnemonic: một mẹo nhớ ngắn bằng tiếng Việt, dễ hình dung.
@@ -345,7 +349,7 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
 - lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
-{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[],"antonyms":[],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":""}` : "Chỉ trả về JSON."}`;
+{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":""}` : "Chỉ trả về JSON."}`;
 }
 function normAI(j) {
   const arr = x => Array.isArray(x) ? x : [], str = x => typeof x === "string" ? x.trim() : "";
@@ -355,10 +359,12 @@ function normAI(j) {
     senses: arr(j.senses).slice(0, 5).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2) })).filter(s => s.vi),
     context_vi: str(j.context_vi),
     examples: arr(j.examples).slice(0, 4).map(e => ({ en: str(e.en), vi: str(e.vi) })).filter(e => e.en),
-    collocations: arr(j.collocations).map(str).filter(Boolean).slice(0, 8),
+    collocations: arr(j.collocations).map(c => typeof c === "string" ? { c: c.trim(), vi: "", ex: "" } : { c: str(c && (c.c || c.w)), vi: str(c && c.vi), ex: str(c && c.ex) }).filter(c => c.c).slice(0, 8),   // 07/12/2026: cụm + nghĩa + ví dụ (bản cũ chỉ là chuỗi)
     family: arr(j.family).slice(0, 8).map(f => ({ w: str(f.w), pos: pos(f.pos), vi: str(f.vi) })).filter(f => f.w),
     parts: arr(j.parts).slice(0, 5).map(p => ({ part: str(p.part), meaning: str(p.meaning) })).filter(p => p.part),
-    synonyms: arr(j.synonyms).map(str).filter(Boolean).slice(0, 5), antonyms: arr(j.antonyms).map(str).filter(Boolean).slice(0, 5),
+    synonyms: arr(j.synonyms).map(x => typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: str(x && x.w), vi: str(x && x.vi), note: str(x && x.note) }).filter(x => x.w).slice(0, 6),
+    antonyms: arr(j.antonyms).map(x => typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: str(x && x.w), vi: str(x && x.vi), note: str(x && x.note) }).filter(x => x.w).slice(0, 5),
+    idioms: arr(j.idioms).map(x => typeof x === "string" ? { i: x.trim(), vi: "", ex: "" } : { i: str(x && (x.i || x.w)), vi: str(x && x.vi), ex: str(x && x.ex) }).filter(x => x.i).slice(0, 4),
     confusables: arr(j.confusables).slice(0, 3).map(c => ({ w: str(c.w), diff: str(c.diff) })).filter(c => c.w),
     note: str(j.note), mnemonic: str(j.mnemonic), emoji: str(j.emoji).slice(0, 8), image_query: str(j.image_query)
   };
@@ -528,7 +534,7 @@ function drawEd(noRead) {
   hydrateImgs();
 }
 function xInfoPreview(e) {   // xem trước phần AI giống trang từ, dùng chung xInfo
-  const fake = { k: e.k, w: e.w, mine: !e.base, x: { ai: e.ai, ok: true, lemma: e.lemma } };
+  const fake = { k: e.k, w: e.w, mine: !e.base, preview: 1, x: { ai: e.ai, ok: true, lemma: e.lemma } };
   return (e.ai && e.ai.context_vi && (e.ctx || "").trim() ? `<div class="note ok" style="margin-top:4px"><b>📌 Nghĩa trong câu bạn gặp:</b> ${esc(e.ai.context_vi)}</div>` : "") + xInfo(fake).replace(/<div class="kicker" style="margin-top:14px">Ở các khoá khác<\/div>[\s\S]*$/, "");
 }
 function readForm() {
@@ -664,7 +670,7 @@ const b2d = b => new Promise(ok => { const r = new FileReader(); r.onload = () =
 async function exportMine() {
   const imgs = {};
   for (const k of Object.keys(MINE)) if (MINE[k].img && MINE[k].img.idb) { try { const b = await IDB.get(k); if (b) imgs[k] = await b2d(b); } catch (e) {} }
-  const blob = new Blob([JSON.stringify({ app: "so-tu-vung-mine", v: 1, at: new Date().toISOString(), mine: MINE, imgs, auto: AUTO, en: EN })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ app: "so-tu-vung-mine", v: 1, at: new Date().toISOString(), mine: MINE, imgs, auto: AUTO, en: EN, rel: REL })], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tu-cua-toi-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
   toast("Đã xuất " + Object.keys(MINE).length + " từ" + (Object.keys(imgs).length ? " + " + Object.keys(imgs).length + " ảnh" : "") + (Object.keys(AUTO).length ? " + phần AI của " + Object.keys(AUTO).length + " từ cũ" : ""));
 }
@@ -675,6 +681,7 @@ async function importMine(file) {
     for (const [k, m] of Object.entries(j.mine)) { if (!m || !m.w) continue; const o = MINE[k]; if (!o || (m.up || m.at || 0) >= (o.up || o.at || 0)) { MINE[k] = m; n++; } }
     for (const [k, d] of Object.entries(j.imgs || {})) { try { const b = await (await fetch(d)).blob(); await IDB.put(k, b); delete URLC[k]; ni++; markI(k); } catch (e) {} }
     let na = 0; for (const [k, v] of Object.entries(j.auto || {})) { if (!v || MINE[k] || (AUTO[k] && (AUTO[k].at || 0) >= (v.at || 0))) continue; try { await IDB.xput(k, v); AUTO[k] = v; markX(k); na++; } catch (e) {} }
+    for (const [k, v] of Object.entries(j.rel || {})) { if (!v || (REL[k] && (REL[k].at || 0) >= (v.at || 0))) continue; try { await IDB.rput(k, v); REL[k] = v; markSet(RD_K, k); } catch (e) {} }
     for (const [k, v] of Object.entries(j.en || {})) { if (!v || !v.d || (EN[k] && (EN[k].at || 0) >= (v.at || 0))) continue; try { await IDB.eput(k, v); EN[k] = v; markSet(ED_K, k); } catch (e) {} }
     if (saveMine()) { syncMine(); saveSRS(); toast(`Đã nhập ${n} từ${ni ? ", " + ni + " ảnh" : ""}${na ? ", phần AI của " + na + " từ" : ""}`); route(); }
   } catch (e) { toast("Lỗi nhập: " + e.message); }
@@ -762,23 +769,23 @@ Mỗi mục gồm:
 - senses: CHỈ với mục có đánh dấu [+nghĩa] (sổ chưa ghi loại từ / phiên âm): tối đa 3 nghĩa phổ biến, nghĩa ĐẦU khớp nghĩa đã ghi (và câu gặp nếu có), dạng {"pos","ipa","vi","cefr"} — pos theo mã n/v/adj/adv/phr/phrv/idiom/…, ipa giọng Mỹ trong /…/, vi tối đa 12 chữ. Mục không đánh dấu: senses = [].
 - word: viết y nguyên như danh sách; lemma: dạng gốc; cefr: A1…C2 hoặc "".
 - examples: 2 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), kèm bản dịch tiếng Việt.
-- collocations: tối đa 4 cụm hay đi kèm.
+- collocations: tối đa 4 collocation hay dùng, mỗi cụm {"c", "vi": nghĩa ngắn, "ex": câu ví dụ ≤ 12 từ}.
 - family: tối đa 4 dạng khác cùng họ từ (w, pos theo mã n/v/adj/adv/phr/phrv/idiom/prep/conj/pron/det/excl, vi ngắn); không có thì [].
 - parts: tách tiền tố / gốc / hậu tố kèm nghĩa tiếng Việt CHỈ khi chắc chắn đúng từ nguyên; không chắc thì []. Không bịa.
-- synonyms, antonyms: tối đa 3 mỗi loại. confusables: tối đa 1 từ dễ nhầm (w, diff tiếng Việt), không có thì [].
+- synonyms, antonyms: tối đa 4 / 3, mỗi mục {"w", "vi": nghĩa ngắn, "note": sắc thái khác (≤ 8 chữ hoặc "")}, đúng với nghĩa đã ghi. confusables: tối đa 1 từ dễ nhầm (w, diff tiếng Việt), không có thì [].
 - note: lưu ý cách dùng, tối đa 1 câu tiếng Việt, không có gì đặc biệt thì "".
 - mnemonic: mẹo nhớ tiếng Việt thật ngắn. emoji: đúng 1 emoji.
 - picturable: true nếu nghĩa là đồ vật / con vật / hành động / cảnh cụ thể chụp ảnh được; false nếu trừu tượng.
 - image_query: 1–3 từ tiếng Anh mô tả ảnh minh hoạ nghĩa đó.
 Trả về JSON dạng {"items": [ … ]} đúng thứ tự và đủ ${ws.length} mục, ví dụ một mục:
-{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[],"examples":[{"en":"","vi":""}],"collocations":[],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[],"antonyms":[],"confusables":[],"note":"","mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
+{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[],"examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[],"confusables":[],"note":"","mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
 }
 const EITEM = { type: "object", properties: Object.assign({}, ...["word", "lemma", "cefr", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" }, check: CHKP }),
   required: ["word", "lemma", "cefr", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "picturable", "image_query"] };
 const ESCHEMA = { type: "object", properties: { items: { type: "array", items: EITEM } }, required: ["items"] };
 async function enrBatch(ws, withImg) {
   const p = enrPrompt(ws);
-  const j = prov() === "deepseek" ? await dsJSON(p, (ws.some(thinW) ? 750 : 600) * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
+  const j = prov() === "deepseek" ? await dsJSON(p, (ws.some(thinW) ? 900 : 760) * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
   const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
   let n = 0;
   await Promise.all(ws.map(async (w, i) => {
@@ -1110,4 +1117,4 @@ document.addEventListener("input", e => { if (ED && e.target.closest && e.target
 document.addEventListener("click", e => { const t = e.target.closest("a[data-tag]"); if (t) { MF.tag = t.dataset.tag; } }, true);
 
 /* ================= khởi động ================= */
-AUTO_READY = loadAuto(); EN_READY = loadEn(); saveSRS(); route();
+AUTO_READY = loadAuto(); EN_READY = loadEn(); REL_READY = loadRel(); saveSRS(); route();

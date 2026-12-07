@@ -31,7 +31,7 @@ def handle_gem(route):
         return route.fulfill(status=200, headers=h, body=json.dumps({"models": [{"name": "models/gemini-3.5-flash", "supportedGenerationMethods": ["generateContent"]}, {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent"]}, {"name": "models/gemini-3.1-flash-image", "supportedGenerationMethods": ["generateContent"]}, {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]}]}))
     m = re.search(r"models/([^:]+):generateContent", url).group(1)
     body = json.loads(req.post_data); txt = body["contents"][0]["parts"][0]["text"]
-    if "Anh – Anh" in txt: return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{\"items\": []}"}]}}]}))   # định nghĩa Anh – Anh (stv_en.js) tự chạy khi mở trang từ — không thuộc phần test này
+    if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt: return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{\"items\": []}"}]}}]}))   # định nghĩa Anh – Anh (stv_en.js) tự chạy khi mở trang từ — không thuộc phần test này
     calls["gen"].append((m, "responseJsonSchema" in body.get("generationConfig", {})))
     if req.headers.get("x-goog-api-key") != "AIzaTESTKEY": return route.fulfill(status=400, headers=h, body=json.dumps({"error": {"message": "API key not valid. Please pass a valid API key."}}))
     if m == "gemini-flash-latest": return route.fulfill(status=429, headers=h, body=json.dumps({"error": {"message": "Resource exhausted"}}))
@@ -252,7 +252,7 @@ with sync_playwright() as p:
         if req.url.endswith("/models"): return route.fulfill(status=200, headers=h, body=json.dumps({"data": [{"id": "deepseek-v4-pro"}, {"id": "deepseek-flash"}]}))
         if MODE["ds"] == "poor": return route.fulfill(status=402, headers=h, body=json.dumps({"error": {"message": "Insufficient Balance"}}))
         body = json.loads(req.post_data); txt = body["messages"][-1]["content"]
-        if "Anh – Anh" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": "{\"items\": []}"}}]}))
+        if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": "{\"items\": []}"}}]}))
         dsc.append(body)
         if "Reply with exactly" in txt or '{"ok": true}' in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": '{"ok": true}'}}]}))
         w = re.search(r'Phân tích từ / cụm từ tiếng Anh: "([^"]+)"', txt).group(1)
@@ -287,7 +287,7 @@ with sync_playwright() as p:
         if req.method == "OPTIONS": return route.fulfill(status=204, headers=h)
         if req.url.endswith("/models"): return route.fulfill(status=200, headers=h, body=json.dumps({"data": [{"id": "deepseek-flash"}]}))
         body = json.loads(req.post_data); txt = body["messages"][-1]["content"]
-        if "Anh – Anh" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": "{\"items\": []}"}}]}))
+        if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": "{\"items\": []}"}}]}))
         if EM["mode"] == "poor": return route.fulfill(status=402, headers=h, body=json.dumps({"error": {"message": "Insufficient Balance"}}))
         words = re.findall(r"^\d+\. (.+?) — ", txt, re.M)
         ereq.append({"words": words, "thinking": body.get("thinking"), "max": body.get("max_tokens")})

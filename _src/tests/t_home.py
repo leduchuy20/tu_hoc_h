@@ -23,7 +23,7 @@ with sync_playwright() as p:
         ok(pg.locator(".mbars.past .mb").count() == 14 and pg.locator(".mbars.fut .mb").count() == 7, name + ": biểu đồ 14 ngày qua + 7 ngày tới")
         tot = pg.evaluate("Object.keys(SRS).length"); fsum = int(pg.inner_text(".pcharts > div:nth-child(2) .ct span").split()[0].replace(".", ""))
         ok(fsum <= tot and fsum > 0, name + ": dự báo đến hạn %d / %d thẻ đã học" % (fsum, tot))
-        ok(pg.locator(".tg").count() == 3 and pg.locator(".tile").count() == 11, name + ": công cụ 3 nhóm, 11 ô")
+        ok(pg.locator(".tg").count() == 3 and pg.locator(".tile").count() == 12, name + ": công cụ 3 nhóm, 12 ô")
         ok(pg.locator(".hatt .chip").count() >= 1, name + ": khối Hay quên có từ")
         ok(not pg.evaluate("document.querySelector('.setbox').open"), name + ": ⚙️ Cài đặt thu gọn")
         pg.click(".setbox summary"); pg.select_option("[data-pref=perSes]", "30"); pg.wait_for_timeout(300)

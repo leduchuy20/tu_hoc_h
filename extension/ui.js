@@ -55,7 +55,19 @@ var GTHUI = (function () {
     ".gth .diff{margin:0 0 10px;padding:7px 10px;border-radius:8px;font-size:13px;background:color-mix(in srgb,var(--acc2) 12%,var(--bg));color:var(--ink)}",
     ".gth .ld{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}",
     ".gth .sw{margin-top:10px;font-size:12.5px}.gth .sw a{color:var(--mut);text-decoration:underline;text-decoration-color:var(--line)}.gth .sw a:hover{color:var(--acc)}",
-    ".gth a{color:var(--acc)}"
+    ".gth a{color:var(--acc)}",
+    /* 🔗 từ liên quan: 4 tab (radio thuần CSS) */
+    ".gth .rel{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.gth .rel .rh{font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}",
+    ".gth .rti{position:absolute;opacity:0;pointer-events:none}",
+    ".gth .rtabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:10px;background:var(--soft);margin-bottom:6px}",
+    ".gth .rtl{flex:1 1 auto;text-align:center;padding:5px 8px;border-radius:8px;font-size:11.5px;font-weight:700;color:var(--mut);cursor:pointer;white-space:nowrap}.gth .rtl.off{opacity:.45;cursor:default}",
+    ".gth .rtl i{font-style:normal;font-size:11px;margin-left:3px;opacity:.8}",
+    ".gth .rp{display:none}",
+    ".gth .rti-syn:checked~.rtabs .rtl-syn,.gth .rti-ant:checked~.rtabs .rtl-ant,.gth .rti-col:checked~.rtabs .rtl-col,.gth .rti-idi:checked~.rtabs .rtl-idi,.gth .rti-fam:checked~.rtabs .rtl-fam{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}",
+    ".gth .rti-syn:checked~.rp-syn,.gth .rti-ant:checked~.rp-ant,.gth .rti-col:checked~.rp-col,.gth .rti-idi:checked~.rp-idi,.gth .rti-fam:checked~.rp-fam{display:block}",
+    ".gth .rr{padding:4px 0;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.4}.gth .rr:first-of-type{border-top:0}",
+    ".gth .rr a.rw{font-weight:700;color:var(--ink);text-decoration:none;cursor:pointer}.gth .rr a.rw:hover{color:var(--acc)}.gth .rr .rv{margin-left:6px}.gth .rr .rn{color:var(--mut);font-size:12px;font-style:italic;margin-left:6px}",
+    ".gth .rr .rx{color:var(--mut);font-size:12.5px;font-style:italic}"
   ].join("\n");
 
   function head(text, sub) { return '<div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div>'; }
@@ -70,6 +82,30 @@ var GTHUI = (function () {
       : err === "NOAUTH" ? "Chưa đăng nhập — bấm icon 📒 của extension trên thanh công cụ để đăng nhập." : err;
     return '<div class="in">' + head(text.slice(0, 40)) + '<p class="msg bad" style="margin-top:10px">' + esc(m) + '</p></div><div class="bar"><button class="b" data-act="retry">↻ Thử lại</button>' +
       (info && !info.email ? '<button class="b" data-act="nb">📒 Mở trang Thêm từ</button>' : "") + "</div>";
+  }
+  var RELN = 0;
+  function relN(a) {   // nhận cả dạng cũ (chuỗi) lẫn mới (đối tượng có nghĩa)
+    var arr = function (x) { return Array.isArray(x) ? x : []; }, s = function (x) { return typeof x === "string" ? x.trim() : ""; };
+    var wv = function (x) { return typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: s(x && x.w), vi: s(x && x.vi), note: s(x && x.note) }; };
+    return { syn: arr(a.synonyms).map(wv).filter(function (x) { return x.w; }), ant: arr(a.antonyms).map(wv).filter(function (x) { return x.w; }),
+      col: arr(a.collocations).map(function (c) { return typeof c === "string" ? { c: c.trim(), vi: "", ex: "" } : { c: s(c && (c.c || c.w)), vi: s(c && c.vi), ex: s(c && c.ex) }; }).filter(function (c) { return c.c; }),
+      fam: arr(a.family).map(function (f) { return { w: s(f && f.w), pos: s(f && f.pos), vi: s(f && f.vi) }; }).filter(function (f) { return f.w; }),
+      idi: arr(a.idioms).map(function (x) { return typeof x === "string" ? { i: x.trim(), vi: "", ex: "" } : { i: s(x && (x.i || x.w)), vi: s(x && x.vi), ex: s(x && x.ex) }; }).filter(function (x) { return x.i; }) };
+  }
+  function rel(a) {   // khối 🔗 Từ liên quan: Đồng nghĩa · Trái nghĩa · Collocation · Thành ngữ · Họ từ — bấm một từ để tra từ đó
+    var r = relN(a), n = ++RELN, T = [["syn", "Đồng nghĩa"], ["ant", "Trái nghĩa"], ["col", "Cụm"], ["idi", "Thành ngữ"], ["fam", "Họ từ"]];
+    if (!(r.syn.length + r.ant.length + r.col.length + r.fam.length + r.idi.length)) return "";
+    var first = (T.filter(function (t) { return r[t[0]].length; })[0] || T[0])[0];
+    var lk = function (w) { return '<a class="rw" href="#" data-act="look" data-w="' + esc(w) + '" title="Tra từ này">' + esc(w) + "</a>"; };
+    var rows = function (t) {
+      if (t === "col") return r.col.map(function (c) { return '<div class="rr"><b>' + esc(c.c) + "</b> " + say(c.c) + (c.vi ? '<span class="rv">— ' + esc(c.vi) + "</span>" : "") + (c.ex ? '<div class="rx">' + esc(c.ex) + "</div>" : "") + "</div>"; }).join("");
+      if (t === "idi") return r.idi.map(function (x) { return '<div class="rr"><b>' + esc(x.i) + "</b> " + say(x.i) + (x.vi ? '<span class="rv">— ' + esc(x.vi) + "</span>" : "") + (x.ex ? '<div class="rx">' + esc(x.ex) + "</div>" : "") + "</div>"; }).join("");
+      if (t === "fam") return r.fam.map(function (f) { return '<div class="rr">' + pos(f.pos) + " " + lk(f.w) + " " + say(f.w) + (f.vi ? '<span class="rv">' + esc(f.vi) + "</span>" : "") + "</div>"; }).join("");
+      return r[t].map(function (x) { return '<div class="rr">' + lk(x.w) + " " + say(x.w) + (x.vi ? '<span class="rv">' + esc(x.vi) + "</span>" : "") + (x.note ? '<span class="rn">· ' + esc(x.note) + "</span>" : "") + "</div>"; }).join("");
+    };
+    return '<div class="rel"><div class="rh">🔗 Từ liên quan</div>' + T.map(function (t) { return '<input type="radio" name="gr' + n + '" id="gr' + n + t[0] + '" class="rti rti-' + t[0] + '"' + (t[0] === first ? " checked" : "") + (r[t[0]].length ? "" : " disabled") + ">"; }).join("") +
+      '<div class="rtabs">' + T.map(function (t) { return '<label for="gr' + n + t[0] + '" class="rtl rtl-' + t[0] + (r[t[0]].length ? "" : " off") + '">' + t[1] + "<i>" + r[t[0]].length + "</i></label>"; }).join("") + "</div>" +
+      T.map(function (t) { return '<div class="rp rp-' + t[0] + '">' + (rows(t[0]) || '<div class="rr" style="color:var(--mut)">Không có.</div>') + "</div>"; }).join("") + "</div>";
   }
   function word(r, st) {   // st: { sent: "add"|"due"|"", busy, msg, info }
     var a = r.ai || {}, ss = a.senses || [], s0 = ss[0] || {}, h = r.have, info = st.info || {};
@@ -89,12 +125,11 @@ var GTHUI = (function () {
     var defs = ss.filter(function (s) { return s.en; });
     if (defs.length) more += '<div class="mr"><b>Định nghĩa tiếng Anh</b>' + defs.map(function (s) { return '<div><span class="pos">' + esc(s.pos || "") + "</span> " + esc(s.en) + (s.cefr ? ' <span class="en2">(' + esc(s.cefr) + ")</span>" : "") + "</div>"; }).join("") + "</div>";
     if ((a.examples || []).length > 1) more += '<div class="mr"><b>Thêm ví dụ</b>' + a.examples.slice(1, 3).map(function (e) { return "<div><i>" + esc(e.en) + "</i> " + say(e.en) + '<div class="en2">' + esc(e.vi) + "</div></div>"; }).join("") + "</div>";
-    if ((a.collocations || []).length) more += '<div class="mr"><b>Hay đi với</b>' + esc(a.collocations.slice(0, 5).join(" · ")) + "</div>";
-    if ((a.family || []).length) more += '<div class="mr"><b>Cùng họ từ</b>' + a.family.slice(0, 4).map(function (f) { return esc(f.w) + (f.pos ? " (" + esc(f.pos) + ")" : "") + (f.vi ? " — " + esc(f.vi) : ""); }).join("<br>") + "</div>";
     if (a.note) more += '<div class="mr"><b>Lưu ý</b>' + esc(a.note) + "</div>";
     if (a.mnemonic) more += '<div class="mr"><b>Mẹo nhớ</b>' + esc(a.mnemonic) + "</div>";
-    if (!r.full) body += '<p class="ld"><span class="spin"></span>Đang lấy thêm ví dụ, cụm từ, mẹo nhớ…</p>';
-    else if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, cụm từ, mẹo nhớ</summary>' + more + "</details>";
+    if (r.full) body += rel(a);
+    if (!r.full) body += '<p class="ld"><span class="spin"></span>Đang lấy thêm ví dụ, từ liên quan, mẹo nhớ…</p>';
+    else if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, ví dụ, mẹo nhớ</summary>' + more + "</details>";
     if (r.multi) body += '<p class="sw"><a href="#" data-act="asT">🌐 Không phải cụm từ? Dịch cả câu</a></p>';
     var bar;
     if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở sổ</button>';
