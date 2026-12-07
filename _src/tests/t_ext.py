@@ -78,6 +78,7 @@ with sync_playwright() as p:
     select("#p1", "serendipity")
     ok(pg.locator("gth-tra .fab").count() == 1, "bôi đen từ → hiện nút 📒")
     pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
+    ok(pg.evaluate("(()=>{const g=document.querySelector('gth-tra').shadowRoot.querySelector('.gth'),c=getComputedStyle(g);return c.scrollbarGutter.startsWith('stable') && c.scrollbarWidth==='thin'})()"), "khung tra chừa sẵn chỗ thanh cuộn → không hẹp lại khi thanh cuộn hiện")
     t = pg.inner_text("gth-tra .gth")
     ok("sự tình cờ may mắn" in t and "nghĩa trong câu" in t and "Chưa có trong sổ" in t and "Thêm “serendipity” vào sổ" in t, "khung tra: nghĩa, nghĩa trong câu, chưa có trong sổ, nút Thêm")
     ok(any("Finding that old book in the attic was pure serendipity." in x for x in prompts), "gửi kèm câu chứa từ cho AI")

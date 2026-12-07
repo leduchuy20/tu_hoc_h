@@ -11,8 +11,9 @@ var GTHUI = (function () {
   }
   var CSS = [
     ":host{all:initial}",
-    ".gth{--bg:#fffdf8;--ink:#1f1d1a;--mut:#776f65;--line:#ebe5d9;--soft:#f5f1e8;--acc:#0f766e;--acc2:#c2410c;--ok:#15803d;--bad:#b91c1c;font:14.5px/1.55 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.16);width:340px;max-width:calc(100vw - 24px);max-height:min(560px,75vh);overflow:auto;box-sizing:border-box;text-align:left;-webkit-font-smoothing:antialiased}",
+    ".gth{--bg:#fffdf8;--ink:#1f1d1a;--mut:#776f65;--line:#ebe5d9;--soft:#f5f1e8;--acc:#0f766e;--acc2:#c2410c;--ok:#15803d;--bad:#b91c1c;font:14.5px/1.55 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.16);width:350px;max-width:calc(100vw - 24px);max-height:min(560px,75vh);overflow:auto;box-sizing:border-box;text-align:left;-webkit-font-smoothing:antialiased}",
     "@media (prefers-color-scheme:dark){.gth{--bg:#1d1b18;--ink:#efe9de;--mut:#a39b8f;--line:#35312b;--soft:#27241f;--acc:#2dd4bf;--acc2:#fb923c;--ok:#4ade80;--bad:#f87171;box-shadow:0 10px 32px rgba(0,0,0,.5)}}",
+    ".gth:not(.page){scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line) transparent}",   // chừa sẵn chỗ thanh cuộn (mảnh) → khung không hẹp lại khi nội dung dài ra và thanh cuộn hiện
     ".gth.page{width:auto;max-width:none;max-height:none;border:0;box-shadow:none;border-radius:0}",
     ".gth *{box-sizing:border-box}.gth p{margin:0}.gth .in{padding:14px 18px 12px}",
     /* đầu thẻ: từ + nghe, dòng phụ: phiên âm · trạng thái */
@@ -67,7 +68,12 @@ var GTHUI = (function () {
     ".gth .rti-syn:checked~.rp-syn,.gth .rti-ant:checked~.rp-ant,.gth .rti-col:checked~.rp-col,.gth .rti-idi:checked~.rp-idi,.gth .rti-fam:checked~.rp-fam{display:block}",
     ".gth .rr{padding:4px 0;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.4}.gth .rr:first-of-type{border-top:0}",
     ".gth .rr a.rw{font-weight:700;color:var(--ink);text-decoration:none;cursor:pointer}.gth .rr a.rw:hover{color:var(--acc)}.gth .rr .rv{margin-left:6px}.gth .rr .rn{color:var(--mut);font-size:12px;font-style:italic;margin-left:6px}",
-    ".gth .rr .rx{color:var(--mut);font-size:12.5px;font-style:italic}"
+    ".gth .rr .rx{color:var(--mut);font-size:12.5px;font-style:italic}",
+    /* mỗi phần một khung viền riêng để dễ phân biệt (đặt cuối để đè các đường kẻ ngăn cũ) */
+    ".gth .cd,.gth .ex,.gth .nb,.gth .rel,.gth details.more,.gth .ld{margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}",
+    ".gth .cd .main{margin:0}.gth .cd .ss{margin:6px 0 0;padding-top:6px;border-top:1px dashed var(--line)}.gth .cd .wh{margin:0 0 2px}",
+    ".gth .nb{background:var(--soft);color:var(--ink)}.gth .ld{border-style:dashed}.gth .diff{margin:10px 0 0}",
+    ".gth details.more[open] summary{margin-bottom:2px}.gth details.more .mr:first-of-type{margin-top:6px}"
   ].join("\n");
 
   function head(text, sub) { return '<div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div>'; }
@@ -115,9 +121,11 @@ var GTHUI = (function () {
     // nghĩa chính: nghĩa trong câu đang đọc; không có câu thì nghĩa phổ biến nhất
     var main = a.context_vi || s0.vi, nm = function (t) { return String(t || "").toLowerCase().replace(/^((một|sự|cái|việc|những|các|nỗi|niềm)\s+)+/, "").trim(); };
     var rest = (a.context_vi ? ss : ss.slice(1)).filter(function (s) { return nm(s.vi) !== nm(main); });   // bỏ nghĩa trùng với nghĩa chính
-    if (main) body += '<div class="main"><div class="mv">' + esc(main) + '</div><div class="ml">' + (a.context_vi ? "nghĩa trong câu bạn đang đọc" : (s0.pos ? esc(POSN[s0.pos] || s0.pos) + " · " : "") + "nghĩa phổ biến nhất") + "</div></div>";
+    var mb = "";   // khối nghĩa: nghĩa chính + các nghĩa khác chung một khung
+    if (main) mb += '<div class="main"><div class="mv">' + esc(main) + '</div><div class="ml">' + (a.context_vi ? "nghĩa trong câu bạn đang đọc" : (s0.pos ? esc(POSN[s0.pos] || s0.pos) + " · " : "") + "nghĩa phổ biến nhất") + "</div></div>";
+    if (rest.length) mb += '<ul class="ss">' + rest.map(function (s) { return '<li><span class="pos">' + esc(s.pos || "") + "</span><span>" + esc(s.vi) + "</span></li>"; }).join("") + "</ul>";
+    if (mb) body += '<div class="cd">' + mb + "</div>";
     if (r.diff && st.sent !== "sense") body += '<div class="diff">⚠ Trong câu này, “' + esc(r.text) + '” mang nghĩa <b>khác</b> với nghĩa sổ của bạn đã ghi.</div>';
-    if (rest.length) body += '<ul class="ss">' + rest.map(function (s) { return '<li><span class="pos">' + esc(s.pos || "") + "</span><span>" + esc(s.vi) + "</span></li>"; }).join("") + "</ul>";
     var ex = (a.examples || [])[0];
     if (ex) body += '<div class="ex"><p class="en">' + esc(ex.en) + " " + say(ex.en) + '</p><p class="vi">' + esc(ex.vi) + "</p></div>";
     if (h && h.vi) body += '<p class="nb">📒 Sổ của bạn ghi: ' + esc(h.vi) + "</p>";
@@ -156,7 +164,7 @@ var GTHUI = (function () {
         '<button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">🔍</button>' + qadd(x, st) + "</div>";
     }).join("");
     return '<div class="in">' + head(r.text.split(" ").length <= 12 ? "Dịch câu" : "Dịch đoạn", "") + '<div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
-      (ws ? '<div class="wh">Từ đáng học</div>' + ws : "") +
+      (ws ? '<div class="cd"><div class="wh">Từ đáng học</div>' + ws + "</div>" : "") +
       (r.canPhrase ? '<p class="sw"><a href="#" data-act="asW">📖 Đây là thành ngữ / cụm từ? Tra như một mục từ</a></p>' : "") +
       '</div><div class="bar"><button class="b" data-act="say" data-t="' + esc(r.text.slice(0, 600)) + '">🔊 Nghe đoạn</button><button class="b" data-act="copy">📋 Chép bản dịch</button>' + (st.msg ? '<span class="msg ok">' + esc(st.msg) + "</span>" : "") + "</div>";
   }
