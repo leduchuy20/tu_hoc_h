@@ -163,12 +163,7 @@ async function cloudEN(C, mode) {
     if (res.mark) lput(pk, JSON.stringify(res.mark));
     if (full) Object.keys(EN).filter(k => !seen.has(k)).forEach(k => markSet(ED_K, k));
   }
-  let ks = []; try { ks = JSON.parse(lget(ED_K, "[]")); } catch (e) {}
-  if (ks.length) {
-    for (let i = 0; i < ks.length; i += 400) await C.commit(ks.slice(i, i + 400).map(k => C.write("stve", k, EN[k] ? { v: JSON.stringify(EN[k]) } : { del: true })));
-    let now = []; try { now = JSON.parse(lget(ED_K, "[]")); } catch (e) {}
-    lput(ED_K, JSON.stringify(now.filter(k => !ks.includes(k))));
-  }
+  await pushDirty(C, ED_K, "stve", k => EN[k] ? JSON.stringify(EN[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) enRedraw();
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudEN);

@@ -973,6 +973,23 @@ async function loadAuto() {
    users/{uid}/stvx/{từ} = phần AI tự bổ sung (v = JSON; del = true nếu đã xoá) · users/{uid}/stvi/{từ} = ảnh bạn tự chọn (v = data URL JPEG).
    stv:mine (từ tự thêm) và tiến độ đi theo đồng bộ localStorage chung. Khoá đánh dấu chờ đẩy: cloud:xdirty, cloud:idirty (không đồng bộ). */
 const XD = "cloud:xdirty", IDR = "cloud:idirty";
+// Đẩy hàng chờ dk (mảng khoá) lên bộ sưu tập coll theo GÓI NHỎ (≤ 100 mục, ≤ ~3 MB) và bỏ từng gói khỏi hàng chờ NGAY khi gói đó lên mây
+// (09/12/2026: trước đây gói 400 mục, chỉ dọn hàng chờ khi xong hết → lỗi giữa chừng thì lần thử sau ghi lại từ đầu, đốt hết hạn mức ghi của Firestore).
+// valOf(k) → chuỗi v để lưu, hoặc null = xoá trên mây.
+async function pushDirty(C, dk, coll, valOf) {
+  let ks = []; try { ks = JSON.parse(lget(dk, "[]")); } catch (e) {}
+  for (let i = 0; i < ks.length;) {
+    const part = [], writes = []; let bytes = 0;
+    while (i < ks.length && part.length < 100) {
+      const k = ks[i], v = await valOf(k), n = (v ? v.length : 0) + 300;
+      if (part.length && bytes + n > 3e6) break;
+      part.push(k); writes.push(C.write(coll, k, v != null ? { v } : { del: true })); bytes += n; i++;
+    }
+    await C.commit(writes);
+    const done = new Set(part); let now = []; try { now = JSON.parse(lget(dk, "[]")); } catch (e) {}
+    lput(dk, JSON.stringify(now.filter(k => !done.has(k))));
+  }
+}
 function markSet(key, k) { let a = []; try { a = JSON.parse(lget(key, "[]")); } catch (e) {} if (!a.includes(k)) { a.push(k); lput(key, JSON.stringify(a)); } }
 const markX = k => markSet(XD, k), markI = k => markSet(IDR, k);
 const ownImg = k => !!(MINE[k] && MINE[k].img && MINE[k].img.src === "own");
@@ -1001,18 +1018,8 @@ async function cloudIDB(C, mode) {
       }
     }
   }
-  for (const [key, coll] of [[XD, "stvx"], [IDR, "stvi"]]) {
-    let ks = []; try { ks = JSON.parse(lget(key, "[]")); } catch (e) {}
-    if (!ks.length) continue;
-    const writes = [];
-    for (const k of ks) {
-      if (coll === "stvx") writes.push(C.write(coll, k, AUTO[k] ? { v: JSON.stringify(AUTO[k]) } : { del: true }));
-      else { let b = null; try { if (ownImg(k)) b = await IDB.get(k); } catch (e) {} writes.push(C.write(coll, k, b ? { v: await b2d(b) } : { del: true })); }
-    }
-    await C.commit(writes);
-    let now = []; try { now = JSON.parse(lget(key, "[]")); } catch (e) {}
-    lput(key, JSON.stringify(now.filter(k => !ks.includes(k))));
-  }
+  await pushDirty(C, XD, "stvx", k => AUTO[k] ? JSON.stringify(AUTO[k]) : null);
+  await pushDirty(C, IDR, "stvi", async k => { let b = null; try { if (ownImg(k)) b = await IDB.get(k); } catch (e) {} return b ? await b2d(b) : null; });
   if (changed) { syncMine(); saveSRS(); const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "browse", "mine", "enrich"].includes(a)) route(); }
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudIDB);

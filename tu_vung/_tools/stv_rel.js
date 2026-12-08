@@ -213,12 +213,7 @@ async function cloudREL(C, mode) {
     if (res.mark) lput(pk, JSON.stringify(res.mark));
     if (full) Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
   }
-  let ks = []; try { ks = JSON.parse(lget(RD_K, "[]")); } catch (e) {}
-  if (ks.length) {
-    for (let i = 0; i < ks.length; i += 400) await C.commit(ks.slice(i, i + 400).map(k => C.write("stvr", k, REL[k] ? { v: JSON.stringify(REL[k]) } : { del: true })));
-    let now = []; try { now = JSON.parse(lget(RD_K, "[]")); } catch (e) {}
-    lput(RD_K, JSON.stringify(now.filter(k => !ks.includes(k))));
-  }
+  await pushDirty(C, RD_K, "stvr", k => REL[k] ? JSON.stringify(REL[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) relRedraw();
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudREL);

@@ -93,6 +93,29 @@ with sync_playwright() as p:
     p2.locator("#wfw").screenshot(path="/tmp/wf_m.png")
     p2.locator("#relw").screenshot(path="/tmp/rel_m.png")
     pg.goto(BASE + "#/w/" + k); pg.wait_for_timeout(400); pg.locator(".card.wp").screenshot(path="/tmp/rel_d.png"); pg.locator("#wfw").screenshot(path="/tmp/wf_d.png")
+    # 09/12/2026: đẩy hàng chờ theo gói nhỏ, lỗi giữa chừng không ghi lại các gói đã xong
+    r = pg.evaluate("""async () => { const keep = lget('t:dk', null), sizes = []; let calls = 0;
+      lput('t:dk', JSON.stringify(Array.from({length: 250}, (_, i) => 'k' + i)));
+      const C = { write: (c, k, f) => ({ k, f }), commit: async ws => { calls++; sizes.push(ws.length); if (calls === 2) { const e = new Error('boom'); e.status = 503; throw e; } } };
+      let err = ''; try { await pushDirty(C, 't:dk', 'x', k => 'v' + k); } catch (e) { err = e.message; }
+      const left = JSON.parse(lget('t:dk', '[]')); lput('t:dk', null); return { sizes, err, left: left.length, first: left[0] }; }""")
+    ok(r["sizes"] == [100, 100] and r["err"] == "boom" and r["left"] == 150 and r["first"] == "k100", "đẩy theo gói ≤ 100 mục; gói lỗi giữa chừng → chỉ còn phần chưa gửi trong hàng chờ (%s)" % r)
+    # Firestore hết hạn mức (429): nhãn đỏ nói rõ, giãn thời gian thử lại (không gửi dồn), Đồng bộ ngay gửi được khi hết lỗi
+    Q = [True, 0]
+    def quota(rt):
+        if not Q[0] or rt.request.method != "POST": return rt.fallback()
+        Q[1] += 1; rt.fulfill(status=429, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded."}}))
+    pg.context.route("**/documents:commit", quota)
+    pg.evaluate("Object.keys(REL).slice(0, 3).forEach(k => { REL[k].at = Date.now(); markSet(RD_K, k); })"); pg.wait_for_timeout(5000)
+    n1 = Q[1]; pg.wait_for_timeout(9000)
+    ok(pg.evaluate("document.getElementById('cloudBadge').className") == "bad" and Q[1] - n1 == 0 and n1 >= 1, "hết hạn mức → nhãn đỏ, không thử lại dồn dập (%d lần gửi trong 5 giây đầu, %d lần trong 9 giây sau)" % (n1, Q[1] - n1))
+    pg.click("#cloudBadge"); pg.wait_for_timeout(150); t = pg.inner_text("#cloudPop")
+    ok("hạn mức" in t and "14–15 giờ" in t and "Đồng bộ ngay" in t, "bảng nhỏ: lý do (hết hạn mức, giờ đặt lại) + nút Đồng bộ ngay")
+    pg.locator("#cloudPop").screenshot(path="/tmp/cloud_quota.png")
+    Q[0] = False; pg.click("#cloudPop [data-cp=save]")
+    try: pg.wait_for_function("() => !JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length && GTHCloud.state() === 'saved'", timeout=10000)
+    except Exception: pass
+    ok(pg.evaluate("JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length") == 0 and pg.evaluate("document.getElementById('cloudBadge').className") == "ok", "hết lỗi → Đồng bộ ngay gửi nốt hàng chờ, nhãn xanh")
     # tên model DeepSeek đã ngừng (deepseek-chat, 24/07/2026) còn lưu trong máy → bỏ qua, gọi deepseek-flash
     used = pg.evaluate("""async () => { const keep = [lget(DSK, ''), lget(DSM, ''), lget(DSMS, '')], f0 = window.fetch, seen = [];
       lput(DSK, 'sk-test'); lput(DSM, 'deepseek-chat'); lput(DSMS, JSON.stringify(['deepseek-chat', 'deepseek-reasoner', 'deepseek-flash']));

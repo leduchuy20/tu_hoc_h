@@ -1657,7 +1657,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED/.test(m)) return "Phiên đăng nhập hết hạn — đăng nhập lại.";
     if (/PERMISSION_DENIED/.test(c) || e.status === 403) return "Firestore từ chối (chưa dán Rules đúng, hoặc chưa tạo database).";
     if (e.status === 404 && /database|does not exist|NOT_FOUND/i.test(m + c)) return "Chưa tạo Firestore Database trong project (Build → Firestore Database → Create database).";
-    if (/RESOURCE_EXHAUSTED/.test(c) || e.status === 429) return "Hết hạn mức miễn phí hôm nay của Firestore — mai sẽ tự đồng bộ tiếp.";
+    if (/RESOURCE_EXHAUSTED/.test(c) || e.status === 429) return "Hết hạn mức miễn phí trong ngày của Firestore (đặt lại khoảng 14–15 giờ chiều giờ Việt Nam) — dữ liệu vẫn trên máy, tới lúc đó sẽ tự gửi tiếp.";
+    if (/payload size|too large|exceeds the (maximum|limit)/i.test(m)) return "Gói dữ liệu gửi lên quá lớn — sẽ thử lại theo gói nhỏ hơn.";
+    if (e.status >= 500) return "Máy chủ Firebase đang lỗi (HTTP " + e.status + ") — sẽ tự thử lại.";
     return m;
   }
 
@@ -1883,7 +1885,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     try { var n = await pushKeys(ch, meta, null); LS.s("cloud:meta", JSON.stringify(meta)); var l = J("cloud:last", {}); l.t = Date.now(); l.pushed = n; l.keys = Object.keys(meta).length; LS.s("cloud:last", JSON.stringify(l)); return n; }
     catch (e) { if (e.status === 400 || e.status === 409 || /FAILED_PRECONDITION|ABORTED/.test(String(e.code))) { var r = await fullSync("conflict"); afterPull(r); return 0; } throw e; }
   }
-  async function hooks(mode) { var hs = window.GTH_CLOUD_HOOKS || []; for (var i = 0; i < hs.length; i++) { try { await hs[i](API_OBJ, mode || "full"); } catch (e) { setErr(e); } } }
+  async function hooks(mode) {   // chạy hết các hook (Sổ: Anh–Anh, Từ liên quan, ảnh / phần AI, hộp thư); trả lỗi đầu tiên (09/12/2026) để nhãn ☁️ báo đỏ thay vì im lặng thử lại mãi
+    var hs = window.GTH_CLOUD_HOOKS || [], first = null;
+    for (var i = 0; i < hs.length; i++) { try { await hs[i](API_OBJ, mode || "full"); } catch (e) { setErr(e); if (!first && e && e.code !== "NOAUTH") first = e; } }
+    return first;
+  }
   function setErr(e) { if (e && e.code === "NOAUTH") return; LS.s("cloud:err", JSON.stringify({ t: Date.now(), m: vnErr(e) })); draw(); }
 
   /* ---------- tải lại trang khi có dữ liệu mới từ máy khác ---------- */
@@ -1906,11 +1912,20 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   async function syncNow(why) {
     if (!cfg() || !auth()) return null;
-    try { var r = await fullSync(why); if (afterPull(r)) return r; try { sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {} await hooks(); draw(); return r; }
+    try { var r = await fullSync(why); if (afterPull(r)) return r; try { sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {} var he = await hooks(); draw(); if (he) throw he; okSync(); return r; }
     catch (e) { setErr(e); throw e; }
   }
   /* ---------- trạng thái lưu (nhãn ☁️ góc dưới trái) ---------- */
   var ST = { s: "", t: 0, m: "" }, pTimer = null;
+  /* thử lại khi lỗi (09/12/2026): giãn dần 30 giây → 1 → 2 → 5 → 10 phút; hết hạn mức Firestore thì 30 phút — trước đây thử lại mỗi 5 giây,
+     cộng với việc đẩy lại cả hàng chờ, có thể đốt hết hạn mức ghi trong vài phút */
+  var FAILS = 0, HOLD = 0;
+  function okSync() { FAILS = 0; HOLD = 0; }
+  function failSync(e) {
+    FAILS++; var q = e && (/RESOURCE_EXHAUSTED/.test(String(e.code)) || e.status === 429);
+    var d = q ? 30 * 60000 : [30, 60, 120, 300, 600][Math.min(FAILS - 1, 4)] * 1000;
+    HOLD = Date.now() + d; clearTimeout(pTimer); pTimer = setTimeout(saveNow, d);
+  }
   function dirtyIDB() { var n = 0; ["cloud:xdirty", "cloud:idirty", "cloud:edirty", "cloud:rdirty"].forEach(function (k) { n += (J(k, []) || []).length; }); return n; }
   function pending() {   // số mục chưa lên mây
     if (!auth()) return 0;
@@ -1920,6 +1935,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function setST(s, m) { ST.s = s; ST.m = m || ""; if (s === "saved") ST.t = Date.now(); badge(); }
   function changed() {   // trang vừa ghi dữ liệu → hẹn lưu sau 2,5 giây (gộp nhiều lần ghi liền nhau)
     if (!auth() || !cfg()) return;
+    if (Date.now() < HOLD) return;   // đang chờ thử lại sau lỗi: giữ nhãn đỏ / cam, không gửi dồn
     if (ST.s !== "saving") setST("pending");
     clearTimeout(pTimer); pTimer = setTimeout(saveNow, 2500);
   }
@@ -1930,9 +1946,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     setST("saving");
     try {
       if (!Object.keys(J("cloud:meta", {})).length) await syncNow("first"); else await quickPush();
-      if (dirtyIDB()) await hooks("quick");
-      var n = pending(); setST(n ? "pending" : "saved"); if (n) pTimer = setTimeout(saveNow, 5000);
-    } catch (e) { setErr(e); setST(e.status === 0 || e.code === "NET" ? "offline" : "error", vnErr(e)); }
+      if (dirtyIDB()) { var he = await hooks("quick"); if (he) throw he; }
+      okSync(); var n = pending(); setST(n ? "pending" : "saved"); if (n) pTimer = setTimeout(saveNow, 5000);
+    } catch (e) { setErr(e); setST(e.status === 0 || e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }
   }
   (function hookStorage() {   // bắt mọi lần trang ghi localStorage của các khoá cần đồng bộ
     try {
@@ -1984,8 +2000,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (!a) return { cls: "off", ic: "–", tx: "Chưa đăng nhập · chỉ lưu trên máy", h: "Chỉ lưu trên máy này", sub: "Chưa đăng nhập ☁️ nên tiến độ chỉ nằm trong trình duyệt này. Đăng nhập để có bản trên mây và dùng chung giữa máy tính và điện thoại.", n: 0 };
     if (s === "saving") return { cls: "busy", ic: '<i class="sp"></i>', tx: "Đang lưu…", h: "Đang lưu lên mây…", sub: "Đang gửi các thay đổi lên Firebase.", n: n };
     if (s === "offline") return { cls: "warn", ic: "📴", tx: "Offline" + (n ? " · " + n + " chưa lưu" : ""), h: "Đang offline", sub: "Không có mạng. Mọi thứ vẫn lưu trên máy này — có mạng lại sẽ tự gửi lên mây.", n: n };
-    if (s === "error") return { cls: "bad", ic: "!", tx: "Lỗi lưu" + (n ? " · " + n + " chưa lưu" : ""), h: "Chưa lưu được lên mây", sub: "Firebase đang lỗi hoặc từ chối. Dữ liệu vẫn an toàn trên máy này và nằm trong hàng chờ — sẽ tự gửi lại khi bạn học tiếp hoặc bấm Lưu ngay.", n: n };
-    if (n && s !== "saved") return { cls: "warn", ic: String(n > 99 ? "99+" : n), tx: n + " thay đổi chưa lưu", h: n + " thay đổi chưa lên mây", sub: "Đã lưu trên máy này. Sẽ tự gửi lên mây sau vài giây (hoặc bấm Lưu ngay).", n: n };
+    if (s === "error") return { cls: "bad", ic: "!", tx: "Lỗi lưu" + (n ? " · " + n + " chưa lưu" : ""), h: "Chưa lưu được lên mây", sub: "Firebase đang lỗi hoặc từ chối. Dữ liệu vẫn an toàn trên máy này và nằm trong hàng chờ — trang tự thử lại sau ít phút" + (HOLD > Date.now() ? " (lần tới lúc " + hm(HOLD) + ")" : "") + ", hoặc bấm Đồng bộ ngay.", n: n };
+    if (n && s !== "saved") return { cls: "warn", ic: String(n > 99 ? "99+" : n), tx: n + " thay đổi chưa lưu", h: n + " thay đổi chưa lên mây", sub: "Đã lưu trên máy này. Sẽ tự gửi lên mây sau vài giây (hoặc bấm Đồng bộ ngay).", n: n };
     return { cls: "ok", ic: "✓", tx: "Đã lưu" + (t ? " " + hm(t) : ""), h: "Đã lưu lên mây", sub: "Mọi thay đổi đã có trên máy này và trên Firebase" + (t ? " (lúc " + hm(t) + ", " + ago(t) + ")" : "") + ".", n: 0 };
   }
   function popDraw() {
@@ -1997,7 +2013,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       '<div class="cp-f">' + node("ok", "✓", "Trên máy") + '<span class="cp-a">→</span>' + node(!a ? "" : b.n ? (b.cls === "bad" ? "bad" : "warn") : "ok", a ? String(b.n) : "–", "Chờ gửi") + '<span class="cp-a">→</span>' +
       node(!a ? "" : b.cls === "ok" ? "ok" : b.cls === "bad" ? "bad" : "warn", !a ? "–" : t ? hm(t) : "?", !a ? "Chưa có" : "Lên mây lúc") + "</div>" +
       (a && er && b.cls === "bad" ? '<div class="cp-e">' + esc(er.m) + "</div>" : "") +
-      '<div class="cp-b">' + (a ? '<button class="pr" data-cp="save">☁️ Lưu ngay</button>' : '<button class="pr" data-cp="login">🔐 Đăng nhập</button>') + '<a href="' + esc(hubHref()) + '" data-cp="hub">⚙️ Cài đặt ☁️</a></div>';
+      '<div class="cp-b">' + (a ? '<button class="pr" data-cp="save" title="Gửi thay đổi lên mây và lấy dữ liệu mới từ máy khác về">🔄 Đồng bộ ngay</button>' : '<button class="pr" data-cp="login">🔐 Đăng nhập</button>') + '<a href="' + esc(hubHref()) + '" data-cp="hub">⚙️ Cài đặt ☁️</a></div>';
     var r = BADGE && BADGE.getBoundingClientRect();
     if (r) { POP.style.left = Math.max(10, Math.min(r.left, innerWidth - POP.offsetWidth - 10)) + "px"; POP.style.bottom = (innerHeight - r.top + 8) + "px"; }
   }
@@ -2008,7 +2024,10 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     POP.addEventListener("click", function (e) {
       var c = e.target.closest("[data-cp]"); if (!c) return; var k = c.getAttribute("data-cp");
       if (k === "x") popToggle(false);
-      else if (k === "save") { e.preventDefault(); saveNow(); }
+      else if (k === "save") {   // đồng bộ đầy đủ: gửi lên + kéo về (kể cả Từ liên quan, Anh–Anh, ảnh… của máy khác), bỏ qua thời gian chờ sau lỗi
+        e.preventDefault(); if (busy) return; okSync(); clearTimeout(pTimer); setST("saving");
+        syncNow("manual").then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (er) { setST(er.code === "NET" ? "offline" : "error", vnErr(er)); failSync(er); });
+      }
       else if (k === "login") { e.preventDefault(); popToggle(false); openLogin("in"); }
       else if (k === "hub") popToggle(false);
     });
@@ -2056,12 +2075,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     draw(); badge();
     if (!cfg() || !auth()) return;
     loadBar(true);
-    setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); }); }, 600);
+    setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
     setInterval(function () { if (!document.hidden && pending()) saveNow(); }, 30000);
     document.addEventListener("visibilitychange", function () {
       if (!auth()) return;
       if (document.hidden) { hiddenAt = Date.now(); if (pending()) saveNow(); }
-      else if (hiddenAt && Date.now() - hiddenAt > 120000) syncNow("visible").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function () {});
+      else if (hiddenAt && Date.now() - hiddenAt > 120000 && Date.now() >= HOLD) syncNow("visible").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); });
     });
   }
   var hq = 0; function hooksQuick() { if (Date.now() - hq < 25000) return; hq = Date.now(); return hooks("quick"); }   // “quick”: trang chỉ đẩy phần đã đổi, không kéo về
