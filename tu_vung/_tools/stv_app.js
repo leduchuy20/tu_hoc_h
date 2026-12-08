@@ -209,6 +209,7 @@ function viewWord(k) {
     <div style="margin-top:10px">${w.s.map((x, i) => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${enLine(w, i)}${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}${enFoot(w)}</div>
     ${w.mine ? "" : chkBanner(w)}<div id="fixw"></div>
     ${relBlock(w)}
+    ${wfBlock(w)}
     ${ejInfo(w)}
     ${xInfo(w)}
     ${pz}

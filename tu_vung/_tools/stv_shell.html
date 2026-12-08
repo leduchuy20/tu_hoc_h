@@ -552,6 +552,21 @@ body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.
 .rr.rc{display:block}.rr.rc .rv::before{content:"— ";color:var(--muted)}
 .rr .rx{font-size:14px;color:var(--muted);margin-top:2px}.rr .rx .hl,.rr .rw .hl{background:none;padding:0;font-weight:800;color:inherit}
 .rfoot{margin-top:8px;font-size:12.5px;color:var(--muted)}.rfoot a{color:var(--acc);font-weight:700}
+/* 🔤 Word form (08/12/2026): 2 tab Dạng từ (kèm câu ví dụ) · Biến thể — dùng chung .rtabs / .rtl / .rp của khối Từ liên quan */
+.wti{position:absolute;opacity:0;pointer-events:none}
+.wti-tb:checked~.rtabs .rtl-tb,.wti-inf:checked~.rtabs .rtl-inf{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.wti-tb:checked~.rp-tb,.wti-inf:checked~.rp-inf{display:block}
+.wti:focus-visible~.rtabs{outline:2px solid var(--acc);outline-offset:2px}
+.wft{width:100%;border-collapse:collapse;font-size:15px}
+.wft th{width:1%;white-space:nowrap;text-align:left;font-size:12.5px;font-weight:700;color:var(--muted);padding:11px 18px 7px 2px;vertical-align:top;border-bottom:1px dashed var(--line)}
+.wft td{padding:5px 2px;border-bottom:1px dashed var(--line)}.wft tr:last-child th,.wft tr:last-child td{border-bottom:0}
+.wfw{padding:3px 0}.wfw+.wfw{border-top:1px dotted var(--line);margin-top:2px;padding-top:6px}
+.wfw .rw{font-weight:800;color:var(--ink);text-decoration:none}.wfw small{color:var(--muted);margin-left:6px;font-size:13px}.wfw .say{font-size:13px;padding:0 2px}
+.wfw.me .rw{color:var(--acc);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.wfx{font-size:14px;color:var(--muted);font-style:italic;margin-top:1px;line-height:1.45}.wfx .hl{background:none;padding:0;font-weight:800;color:var(--ink);font-style:normal}
+.wfsrc{margin-top:8px;font-size:12.5px;color:var(--muted)}.wfsrc a{color:var(--acc);font-weight:700}
+.wfk{display:inline-block;min-width:130px;font-size:12.5px;font-weight:700;color:var(--muted)}
+@media (max-width:640px){.wft th{padding-right:10px;font-size:12px;white-space:normal;width:76px}}
 </style>
 </head>
 <body>

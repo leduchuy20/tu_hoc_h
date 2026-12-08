@@ -21,21 +21,27 @@ chrome.commands.onCommand.addListener(async cmd => {
 });
 
 const H = {
-  lookup: m => lookup(m.text, m.ctx, m.mode),
+  lookup: m => { ST.get("outbox").then(q => { if (q && q.length) flushOutbox().catch(() => {}); }); return lookup(m.text, m.ctx, m.mode); },
   full: m => lookupFull(m.text, m.ctx),
   have: m => status(clean(m.text).replace(/[.!?]+$/, "")),   // tức thì (không gọi mạng): từ có trong sổ chưa, sổ ghi nghĩa gì
   cache: async m => m.clear ? { n: await cacheClear() } : { n: await cacheCount() },
   status: async m => { await refreshCloud(false).catch(() => {}); return { have: await status(m.text), info: await info() }; },
   add: m => sendInbox(m.item),
-  info: () => info(),
+  info: async () => { if (((await ST.get("outbox")) || []).length) await flushOutbox().catch(() => {}); return info(); },   // mở popup → thử gửi các mục đang chờ trước
+  flush: async () => { const r = await flushOutbox(); return Object.assign({ flush: r }, await info()); },
   signin: async m => { const r = await signIn(m.email, m.pw); return r.mfa ? { mfa: r.mfa } : info(); },
   mfa: m => mfaDone(m.p, m.code).then(info),
   signout: () => signOut().then(info),
   refresh: () => refreshCloud(true).then(info),
   setopt: async m => { await ST.set("opt", Object.assign(await opt(), m.opt)); return info(); },
   setkey: async m => { if (!m.key) await ST.del("keys"); else await ST.set("keys", { from: "manual", provider: m.provider, deepseek: m.provider === "deepseek" ? m.key : "", gemini: m.provider === "gemini" ? m.key : "" }); if (!m.key) await refreshCloud(true).catch(() => {}); return info(); },
+  openWf: async m => { const u = await pagesUrl(); if (!u) throw new Error("Chưa đặt địa chỉ Sổ từ vựng"); await chrome.tabs.create({ url: new URL("../word_form/word_form.html#/f/" + encodeURIComponent(m.k || ""), u).href }); return { ok: true }; },   // 🔤 họ từ trong khoá Word form
   openNb: async m => { const u = await pagesUrl(); if (!u) throw new Error("Chưa đặt địa chỉ Sổ từ vựng"); await chrome.tabs.create({ url: u + (m.hash || "") }); return { ok: true }; }
 };
+// 📤 hàng chờ: thử gửi lại mỗi phút khi còn mục (alarm), và mỗi lần service worker khởi động
+chrome.alarms.onAlarm.addListener(al => { if (al.name === "outbox") flushOutbox().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { flushOutbox().catch(() => {}); });
+qBadge().then(n => { if (n) flushOutbox().catch(() => {}); });
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   const f = H[m && m.type]; if (!f) return false;
   Promise.resolve().then(() => f(m, sender)).then(r => reply({ ok: true, r }), e => reply({ ok: false, err: e && e.code === "NOKEY" ? "NOKEY" : e && e.code === "NOAUTH" ? "NOAUTH" : vnErr(e) }));

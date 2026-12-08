@@ -27,9 +27,9 @@ def grab(src, start):
 def build():
     T = os.path.join(R, "tu_vung", "_tools")
     add = open(os.path.join(T, "stv_add.js"), encoding="utf8").read()
-    names = ("const POSMAP", "const POSC", "const AISCHEMA", "function aiPrompt(", "function normAI(", "function canonKey(", "function spellVars(")
+    names = ("const POSMAP", "const POSC", "const WFI", "function wfNorm(", "function wfFam(", "const AISCHEMA", "function aiPrompt(", "function normAI(", "function canonKey(", "function spellVars(")
     parts = [grab(add, s) for s in names]
-    for p, s in zip(parts, ("POSMAP", "POSC", "AISCHEMA", "aiPrompt", "normAI", "canonKey", "spellVars")):
+    for p, s in zip(parts, ("POSMAP", "POSC", "WFI", "wfNorm", "wfFam", "AISCHEMA", "aiPrompt", "normAI", "canonKey", "spellVars")):
         assert s in p.split("\n")[0], "không tìm thấy " + s + " trong stv_add.js"
     dp = os.path.join(R, "_src", "tu_vung_data", "stv_data.json")
     if os.path.exists(dp):
@@ -47,6 +47,7 @@ def build():
     out = ("/* TẠO TỰ ĐỘNG bởi _src/ext_build.py — đừng sửa tay (sửa stv_add.js / cloud_config.json rồi chạy python _src/build.py ext) */\n"
            "var GTH_CFG = " + json.dumps({"fb": cfg, "pages": PAGES}, ensure_ascii=False) + ";\n"
            "var GTH_WORDS = " + json.dumps(words, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + ";\n"
+           "var WFAM_RAW = " + json.dumps(open(os.path.join(R, "_src", "word_form", "families.txt"), encoding="utf8").read(), ensure_ascii=False) + ";   // 🔤 họ từ của khoá Word form\n"
            + "\n".join(parts) + "\n")
     E = os.path.join(R, "extension")
     open(os.path.join(E, "gen.js"), "w", encoding="utf8", newline="\n").write(out)

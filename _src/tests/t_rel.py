@@ -1,4 +1,4 @@
-"""Test Sổ từ vựng · 🔗 Từ liên quan (stv_rel.js, 07/12/2026): khối 4 tab ở trang từ, AI tự tìm khi thiếu, trang #/lienquan, đồng bộ mây.
+"""Test Sổ từ vựng · 🔗 Từ liên quan (stv_rel.js, 07/12/2026) + 🔤 Word form (08/12/2026): khối 5 tab + khối Word form 3 tab ở trang từ, AI tự tìm khi thiếu, trang #/lienquan, đồng bộ mây.
 DeepSeek + Firebase giả lập. Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, rồi  python _src/tests/t_rel.py"""
 import json, re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,7 +19,9 @@ def ds(route):
     reqs.append(txt); rows = re.findall(r"^\d+\. (.+?) — ", txt, re.M)
     items = [{"word": w, "syn": [{"w": "relax", "vi": "thư giãn", "note": "chung nhất"}, {"w": "de-stress", "vi": "xả stress", "note": ""}, {"w": w, "vi": "chính nó", "note": ""}],
               "ant": [{"w": "tense up", "vi": "căng thẳng", "note": ""}], "col": [{"c": w + " after work", "vi": "sau giờ làm", "ex": "I " + w + " after work."}],
-              "fam": [{"w": "wind", "pos": "verb", "vi": "quấn"}], "idi": [{"i": "let your hair down", "vi": "xả hơi, thả lỏng", "ex": "Let your hair down at the party."}]} for w in rows]
+              "fam": [{"w": "wind", "pos": "verb", "vi": "quấn"}], "idi": [{"i": "let your hair down", "vi": "xả hơi, thả lỏng", "ex": "Let your hair down at the party."}],
+              "wf": {"n": [{"w": w + "ing", "vi": "sự thư giãn", "ex": "A little " + w + "ing helps after work."}], "p": [], "v": [{"w": w, "vi": "thư giãn", "ex": "I like to " + w + " with music."}], "a": [], "r": [], "neg": [],
+                     "inf": [{"k": "v2", "f": "unwound"}, {"k": "V3", "f": "unwound"}, {"k": "ing", "f": w + "ing"}, {"k": "xx", "f": "bỏ"}]}} for w in rows]
     route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": json.dumps({"items": items})}}]}))
 fb = FB()
 with sync_playwright() as p:
@@ -37,6 +39,7 @@ with sync_playwright() as p:
     pg.click("#relw .rtl-col"); pg.wait_for_timeout(100)
     ok(pg.locator("#relw .rp-col").is_visible() and not pg.locator("#relw .rp-syn").is_visible(), "bấm tab Collocation → đổi nội dung")
     ok(pg.locator("#relw .rp-fam a.rw").count() == (1 if pg.evaluate("!!KEY.wind") else 0), "từ có trong sổ thì thành link 📒")
+    ok(pg.locator("#wfw").count() == 1 and "Cài key AI" in pg.inner_text("#wfw") and pg.locator("#wfw .rtl").count() == 0, "🔤 Word form: chưa có dữ liệu, chưa key → nhắc cài key")
     # có key → dữ liệu cũ chưa có nghĩa → AI tự tìm lại
     pg.evaluate("localStorage.setItem('aikey:provider','deepseek'); localStorage.setItem('aikey:deepseek','sk-T'); localStorage.setItem('aikey:dsmodels','[\"deepseek-flash\"]')")
     pg.goto(BASE + "#/"); pg.goto(BASE + "#/w/" + k); pg.wait_for_timeout(1500)
@@ -45,18 +48,30 @@ with sync_playwright() as p:
     pg.click("#relw .rtl-col"); ok("I " + k + " after work." in pg.inner_text("#relw .rp-col").replace("🔊", "").replace("  ", " ") and "sau giờ làm" in pg.inner_text("#relw .rp-col"), "collocation có nghĩa + câu ví dụ")
     pg.click("#relw .rtl-idi"); ok("let your hair down" in pg.inner_text("#relw .rp-idi") and "xả hơi" in pg.inner_text("#relw .rp-idi") and "at the party" in pg.inner_text("#relw .rp-idi"), "tab Thành ngữ: idiom + nghĩa + câu ví dụ")
     pg.click("#relw .rtl-fam"); ok("quấn" in pg.inner_text("#relw .rp-fam") and pg.locator("#relw .rp-fam .pos").first.inner_text() == "v", "họ từ có loại từ (verb → v) + nghĩa")
+    # 🔤 Word form
+    ok(pg.locator("#wfw .rtl").count() == 2 and pg.locator("#wfw .rp-tb").is_visible() and "sự thư giãn" in pg.inner_text("#wfw .rp-tb") and pg.locator("#wfw .wfw.me").count() == 1 and pg.locator("#wfw .wfq,#wfw input.wfin").count() == 0, "🔤 Word form: 2 tab (không có bài luyện), bảng dạng từ có nghĩa, đánh dấu chính từ này")
+    ok("helps after work" in pg.inner_text("#wfw .rp-tb") and "with music" in pg.inner_text("#wfw .rp-tb") and pg.locator("#wfw .wfx .hl").count() == 2, "mỗi dạng từ có câu ví dụ, dạng từ được tô đậm trong câu")
+    pg.click("#wfw .rtl-inf"); t = pg.inner_text("#wfw .rp-inf")
+    ok("V2 · quá khứ" in t and "unwound" in t and "V3" in t and "bỏ" not in t, "tab Biến thể: V2 / V3 / V-ing (bỏ mục sai khoá)")
+    ok(pg.evaluate("k => { const r = REL[k], s = r.wf; delete r.wf; const o = relOk(KEY[k]); r.wf = {n: [{w: 'x', vi: 'y'}], inf: []}; const o2 = relOk(KEY[k]); r.wf = s; return o === false && o2 === false && relOk(KEY[k]); }", k), "bản REL cũ chưa có word form / word form chưa có câu ví dụ → coi như thiếu (tìm lại)")
     pg.reload(); pg.wait_for_timeout(1000)
-    ok(len(reqs) == 1 and "thư giãn" in pg.inner_text("#relw"), "tải lại: lấy từ IndexedDB, không gọi AI nữa")
+    ok(len(reqs) == 1 and "thư giãn" in pg.inner_text("#relw") and "sự thư giãn" in pg.inner_text("#wfw"), "tải lại: lấy từ IndexedDB, không gọi AI nữa")
     pg.click("#relfoot [data-rel=one]"); pg.wait_for_timeout(1200)
     ok(len(reqs) == 2, "↻ tìm lại → gọi AI lại")
     # từ không có dữ liệu → tự tìm
     k2 = pg.evaluate("WORDS.find(w => !w.mine && !w.x && !REL[w.k]).k"); pg.goto(BASE + "#/w/" + k2); pg.wait_for_timeout(1500)
     ok(len(reqs) == 3 and pg.locator("#relw .rr").count() >= 2, "từ chưa có gì → mở trang là AI tìm")
+    # từ có trong khoá Word form → bảng theo khoá + link sang trang họ từ
+    k3 = pg.evaluate("(WORDS.find(w => !w.mine && !REL[w.k] && wfFam(w.k) && wfFam(w.k).k !== w.k) || WORDS.find(w => wfFam(w.k))).k")
+    pg.goto(BASE + "#/w/" + k3); pg.wait_for_timeout(1500)
+    fam = pg.evaluate("k => wfFam(k)", k3)
+    ok("{họ từ:" in reqs[-1] and fam["k"] in reqs[-1].split("{họ từ:")[1], "câu lệnh gửi kèm họ từ của khoá để AI viết ví dụ đúng các dạng đó")
+    ok(pg.locator("#wfw a[href^='../word_form/word_form.html#/f/']").count() == 1 and all(x in pg.inner_text("#wfw .rp-tb") for x in (fam["n"] + fam["v"] + fam["a"])[:3]), "từ trong khoá Word form (%s → họ %s): bảng theo khoá + link Mở trang họ từ" % (k3, fam["k"]))
     # trang cả sổ
     pg.goto(BASE + "#/lienquan/month/5"); pg.wait_for_timeout(400)
     ok("Từ liên quan" in pg.inner_text("#app") and pg.locator("[data-rla=start]").count() == 1, "trang #/lienquan")
     pg.fill("#rellim", "20"); pg.click("[data-rla=start]"); pg.wait_for_timeout(3500)
-    ok(pg.evaluate("MONW[5].filter(w => REL[w.k]).length") >= 20 and "xong" in pg.inner_text("#relprog") and all(len(re.findall(r"^\d+\. ", r, re.M)) <= 8 for r in reqs[3:]), "chạy theo lô (≤ 8 từ / lần gọi): " + pg.inner_text("#relprog").split("\n")[0])
+    ok(pg.evaluate("MONW[5].filter(w => REL[w.k]).length") >= 20 and "xong" in pg.inner_text("#relprog") and all(len(re.findall(r"^\d+\. ", r, re.M)) <= 5 for r in reqs[4:]), "chạy theo lô (≤ 5 từ / lần gọi): " + pg.inner_text("#relprog").split("\n")[0])
     ok("#/lienquan" in pg.evaluate("viewHome()") and pg.locator("#nav .dd[data-g=so] a[data-r=lienquan]").count() == 1, "ô 🔗 trên Tổng quan + menu Sổ của tôi")
     # đồng bộ mây
     pg.evaluate("localStorage.setItem('cloud:cfg', JSON.stringify({apiKey: 'test', projectId: 'gth-test'}))"); pg.goto(BASE + "#/"); pg.reload(); pg.wait_for_timeout(600)
@@ -74,9 +89,17 @@ with sync_playwright() as p:
     except Exception: pass
     ok(p2.evaluate("Object.keys(REL).length") == nloc, "máy thứ hai kéo về đủ")
     p2.goto(BASE + "#/w/" + k); p2.wait_for_timeout(500)
-    ok("thư giãn" in p2.inner_text("#relw") and p2.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "điện thoại: thấy từ liên quan, không tràn ngang")
+    ok("thư giãn" in p2.inner_text("#relw") and "sự thư giãn" in p2.inner_text("#wfw") and p2.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "điện thoại: thấy từ liên quan + word form, không tràn ngang")
+    p2.locator("#wfw").screenshot(path="/tmp/wf_m.png")
     p2.locator("#relw").screenshot(path="/tmp/rel_m.png")
-    pg.goto(BASE + "#/w/" + k); pg.wait_for_timeout(400); pg.locator(".card.wp").screenshot(path="/tmp/rel_d.png")
+    pg.goto(BASE + "#/w/" + k); pg.wait_for_timeout(400); pg.locator(".card.wp").screenshot(path="/tmp/rel_d.png"); pg.locator("#wfw").screenshot(path="/tmp/wf_d.png")
+    # tên model DeepSeek đã ngừng (deepseek-chat, 24/07/2026) còn lưu trong máy → bỏ qua, gọi deepseek-flash
+    used = pg.evaluate("""async () => { const keep = [lget(DSK, ''), lget(DSM, ''), lget(DSMS, '')], f0 = window.fetch, seen = [];
+      lput(DSK, 'sk-test'); lput(DSM, 'deepseek-chat'); lput(DSMS, JSON.stringify(['deepseek-chat', 'deepseek-reasoner', 'deepseek-flash']));
+      window.fetch = async (u, o) => { const m = JSON.parse(o.body).model; seen.push(m); return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok": true}' } }], usage: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+      try { await dsJSON('x', 10, 0); } finally { window.fetch = f0; lput(DSK, keep[0] || null); lput(DSM, keep[1] || null); lput(DSMS, keep[2] || null); }
+      return seen; }""")
+    ok(used and used[0] == "deepseek-flash" and "deepseek-chat" not in used, "model DeepSeek đã ngừng trong máy → bỏ qua, dùng deepseek-flash (" + ",".join(used) + ")")
     ok(not pe, "không lỗi JS " + "; ".join(pe[:3]))
     b.close()
 print("\n%d lỗi" % len(errs)); sys.exit(1 if errs else 0)

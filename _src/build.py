@@ -157,7 +157,7 @@ def tu_vung():
     import xlink
     xi = json.dumps(xlink.notebook_xi(), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     data = rd("tu_vung_data", "stv_data.json").strip()
-    s = r("stv_shell.html").replace("/*DATA*/", data).replace("/*XI*/", xi).replace("/*APP*/", r("stv_app.js") + "\n" + r("stv_luyen.js") + "\n" + r("stv_noi_data.js") + "\nconst SHADOW = " + stv_shadow() + ";\n" + r("stv_noi.js") + "\n" + r("stv_fix.js") + "\n" + r("stv_stat.js") + "\n" + r("stv_en.js") + "\n" + r("stv_rel.js") + "\n" + r("stv_add.js"))
+    s = r("stv_shell.html").replace("/*DATA*/", data).replace("/*XI*/", xi).replace("/*APP*/", "const WFAM_RAW = " + json.dumps(rd("word_form", "families.txt"), ensure_ascii=False) + ";   // 🔤 họ từ của khoá Word form (bảng dạng từ trên trang từ)\n" + r("stv_app.js") + "\n" + r("stv_luyen.js") + "\n" + r("stv_noi_data.js") + "\nconst SHADOW = " + stv_shadow() + ";\n" + r("stv_noi.js") + "\n" + r("stv_fix.js") + "\n" + r("stv_stat.js") + "\n" + r("stv_en.js") + "\n" + r("stv_rel.js") + "\n" + r("stv_add.js"))
     open(os.path.join(R, "tu_vung", "so_tu_vung.html"), "w", encoding="utf8", newline="\n").write(s); print("tu_vung/so_tu_vung.html", len(s))
 def ext():   # extension Chrome “Góc tự học — Tra từ”: sinh extension/gen.js + icon (xem _src/ext_build.py)
     sys.path.insert(0, os.path.join(R, "_src")); import ext_build; ext_build.build()

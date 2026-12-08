@@ -13,15 +13,18 @@ function GTHCtl(box, o) {
   }
   function draw() {
     var d = box.querySelector("details.more"), open = d && d.open, sc = box.scrollTop;   // vẽ lại không đóng “Xem thêm”, không nhảy cuộn
+    var tabs = [].map.call(box.querySelectorAll("input.rti:checked,input.wti:checked"), function (x) { return x.className.split(" ")[1]; });   // giữ tab đang xem
     box.innerHTML = S.r.mode === "w" ? GTHUI.word(S.r, S.st) : GTHUI.trans(S.r, S.st);
     if (open) { var d2 = box.querySelector("details.more"); if (d2) d2.open = true; } box.scrollTop = sc;
+    tabs.forEach(function (c) { var x = box.querySelector("input." + c); if (x && !x.disabled) x.checked = true; });
+
     if (o.onDraw) o.onDraw();
   }
   function loadFull() {   // bản nhanh đã hiện → lấy phần đầy đủ (ví dụ, cụm từ, mẹo nhớ… và dữ liệu để thêm vào sổ)
     var r0 = S.r; if (!r0 || r0.mode !== "w" || r0.full) return Promise.resolve();
     return S.fullP = S.fullP || send({ type: "full", text: r0.text, ctx: r0.ctx }).then(function (y) {
       if (S.r !== r0) return;
-      if (y.ok) { r0.ai = y.r.ai; r0.add = y.r.add; r0.have = y.r.have || r0.have; r0.full = true; } else r0.full = "err";
+      if (y.ok) { r0.ai = y.r.ai; r0.add = y.r.add; r0.have = y.r.have || r0.have; r0.wfam = y.r.wfam || r0.wfam; r0.full = true; } else r0.full = "err";
       draw();
     });
   }
@@ -55,15 +58,16 @@ function GTHCtl(box, o) {
       if (lk.ok && lk.r.have) res = { ok: true };   // hoá ra đã có (dạng gốc) → không thêm trùng
       else if (lk.ok) res = await send({ type: "add", item: { act: "add", w: lk.r.add, ctx: ctx, url: o.url || "", title: o.title || "", ai: lk.r.ai } });
       else res = lk;
-      if (S.r !== r0) return; S.st.q[key] = res.ok ? "ok" : (res.err === "NOKEY" ? "Chưa có API key" : res.err || "Lỗi"); draw();
+      if (S.r !== r0) return; S.st.q[key] = res.ok ? (res.r && res.r.queued ? "wait" : "ok") : (res.err === "NOKEY" ? "Chưa có API key" : res.err || "Lỗi"); draw();
     }
     else if (a === "copy") { try { await navigator.clipboard.writeText(S.r.vi); S.st.msg = "✓ Đã chép"; } catch (er) { S.st.msg = "Không chép được"; } draw(); }
+    else if (a === "wfopen") send({ type: "openWf", k: b.getAttribute("data-k") });
     else if (a === "nb") send({ type: "openNb", hash: "#/mine" });
     else if (a === "nbw") send({ type: "openNb", hash: "#/w/" + encodeURIComponent(b.getAttribute("data-w")) });
     else if (a === "sense") {   // nghĩa trong câu khác nghĩa sổ đã ghi → gắn nghĩa mới vào thẻ cũ
       S.st.busy = true; S.st.msg = ""; draw();
       var y = await send({ type: "add", item: { act: "sense", w: S.r.have.k, ctx: S.ctx, url: o.url || "", title: o.title || "", sense: S.r.csense } });
-      S.st.busy = false; if (y.ok) S.st.sent = "sense"; else S.st.msg = y.err === "NOAUTH" ? "Chưa đăng nhập" : y.err; draw();
+      S.st.busy = false; if (y.ok) { S.st.sent = "sense"; S.st.queued = !!(y.r && y.r.queued); } else S.st.msg = y.err === "NOAUTH" ? "Chưa đăng nhập" : y.err; draw();
     }
     else if (a === "add" || a === "due") {
       if (a === "add" && !(S.st.info && S.st.info.email)) { send({ type: "openNb", hash: nbHash(S.r ? S.r.add : S.text, S.ctx) }); return; }
@@ -71,7 +75,7 @@ function GTHCtl(box, o) {
       if (a === "add" && !S.r.full) await loadFull();   // chờ phần đầy đủ để từ vào sổ có đủ ví dụ, mẹo nhớ…
       var it = a === "add" ? { act: "add", w: S.r.add, ctx: S.ctx, url: o.url || "", title: o.title || "", ai: S.r.ai } : { act: "due", w: S.r.have.k, ctx: S.ctx, url: o.url || "", title: o.title || "" };
       var x = await send({ type: "add", item: it });
-      S.st.busy = false; if (x.ok) S.st.sent = a; else S.st.msg = x.err === "NOAUTH" ? "Chưa đăng nhập" : x.err; draw();
+      S.st.busy = false; if (x.ok) { S.st.sent = a; S.st.queued = !!(x.r && x.r.queued); } else S.st.msg = x.err === "NOAUTH" ? "Chưa đăng nhập" : x.err; draw();
     }
   });
   return { run: run, state: S };

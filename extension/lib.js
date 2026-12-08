@@ -151,7 +151,7 @@ async function status(w, lemma) {
 async function keys() { return (await ST.get("keys")) || {}; }
 async function dsJSON(prompt, maxTok, sys) {
   const K = await keys(); if (!K.deepseek) throw E("NOKEY", 0, "NOKEY");
-  let ms = [K.dsmodel, "deepseek-flash", "deepseek-chat"].filter((x, i, a) => x && a.indexOf(x) === i), last;
+  let ms = [K.dsmodel, "deepseek-flash"].filter((x, i, a) => x && a.indexOf(x) === i && !/^deepseek-(chat|reasoner)$/.test(x)), last;   // bỏ tên model DeepSeek đã ngừng (24/07/2026)
   for (const m of ms.slice(0, 2)) for (const think of [false, true]) {
     try {
       const body = { model: m, messages: [{ role: "system", content: sys || "Bạn là từ điển Anh – Việt. Luôn trả về một đối tượng JSON hợp lệ (json), không thêm chữ nào khác." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, max_tokens: maxTok, temperature: .3 };
@@ -242,12 +242,14 @@ function mergeFull(f, q, t) {   // phần đầy đủ + nghĩa trong câu (từ
   if (!a.lemma && q && q.lemma) a.lemma = q.lemma; return a;
 }
 function addForm(t, a) { return a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && nWords(a.lemma) <= 8 ? a.lemma : (a.found ? t : (a.suggestion || t)); }
+// phần đầy đủ đã lưu có word form dạng mới (mỗi dạng có câu ví dụ “ex”); AI không trả forms (null) cũng tính là xong
+function wfFresh(c) { return !!c && "forms" in c && (!c.forms || ["n", "p", "v", "a", "r", "neg"].every(function (k) { return (c.forms[k] || []).every(function (x) { return x && "ex" in x; }); })); }
 function fullOf(t) {   // phần đầy đủ của một từ: bộ nhớ → đang chạy → gọi AI (câu lệnh của trang Thêm từ, không kèm câu để dùng lại được)
   const fk = "f:" + t.toLowerCase();
   if (PEND.has(fk)) return PEND.get(fk);
   const p = (async () => {
-    const c = await cget(fk); if (c) return c;
-    const a = normAI(await ai(aiPrompt(t, "") + (nWords(t) >= 3 ? PHRASE_NOTE : ""), AISCHEMA, 1800)); a.context_vi = "";
+    const c = await cget(fk); if (wfFresh(c)) return c;   // bản lưu trước 08/12/2026 chưa có word form (hoặc word form chưa có câu ví dụ) → tra lại
+    const a = normAI(await ai(aiPrompt(t, "") + (nWords(t) >= 3 ? PHRASE_NOTE : ""), AISCHEMA, 2800)); a.context_vi = "";
     await cput(fk, a); return a;
   })().finally(() => PEND.delete(fk));
   PEND.set(fk, p); return p;
@@ -271,13 +273,13 @@ async function lookup(text, ctx, mode) {
     }
     await cput("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200), q);   // bản nhanh mới nhất của (từ, câu) — lookupFull ghép nghĩa trong câu từ đây
     if (!mode && multi && !q.found) return lookup(text, ctx, "t");   // không phải cụm cố định → dịch như câu
-    const f = await cget("f:" + t.toLowerCase());
+    let f = await cget("f:" + t.toLowerCase()); if (!wfFresh(f)) f = null;
     const a = f ? mergeFull(f, q, t) : fromQuick(t, q);
     if (!f) fullOf(t).catch(() => {});
     const have = await status(t, a.lemma);
     // nghĩa trong câu khác nghĩa sổ đã ghi → đề nghị “➕ Thêm nghĩa này vào sổ” (gắn vào thẻ cũ, không tạo thẻ mới)
     const diff = !!(have && q.same === false && q.context_vi);
-    return { mode: "w", text: t, ctx, add: addForm(t, a), ai: a, full: !!f, have, multi: nWords(t) >= 2, diff, csense: diff ? { p: q.cpos || (q.senses[0] || {}).pos || "", v: q.context_vi, i: q.ipa || "" } : null };
+    return { mode: "w", text: t, ctx, add: addForm(t, a), ai: a, full: !!f, have, wfam: wfFam(t, a.lemma, addForm(t, a)), multi: nWords(t) >= 2, diff, csense: diff ? { p: q.cpos || (q.senses[0] || {}).pos || "", v: q.context_vi, i: q.ipa || "" } : null };
   }
   const tk = "t:" + t.slice(0, 1500); let r = await cget(tk);
   if (!r) {
@@ -292,24 +294,78 @@ async function lookup(text, ctx, mode) {
 async function lookupFull(text, ctx) {
   const t = clean(text).replace(/[.!?]+$/, ""); ctx = ctx && ctx !== t ? ctx : "";
   const f = await fullOf(t), q = await cget("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200));
-  const a = mergeFull(f, q, t); return { ai: a, add: addForm(t, a), have: await status(t, a.lemma) };
+  const a = mergeFull(f, q, t); return { ai: a, add: addForm(t, a), have: await status(t, a.lemma), wfam: wfFam(t, a.lemma, addForm(t, a)) };
 }
 
 /* ---------- gửi vào Sổ từ vựng ---------- */
 // act: "add" thêm từ mới (kèm phần AI) · "due" đưa từ đã có vào ôn hôm nay
-async function sendInbox(it) {
-  const a = await token(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const f = { w: it.w, act: it.act || "add", ctx: (it.ctx || "").slice(0, 400), url: (it.url || "").slice(0, 500), title: (it.title || "").slice(0, 200), t: Date.now(), ai: it.ai ? JSON.stringify(it.ai) : "", sense: it.sense ? JSON.stringify(it.sense) : "" };
+async function postInbox(it) {   // ghi một mục vào users/{uid}/inbox/{id} (id cố định → gửi lại nhiều lần cũng chỉ là một mục)
+  const a = await token();
+  const f = { w: it.w, act: it.act || "add", ctx: (it.ctx || "").slice(0, 400), url: (it.url || "").slice(0, 500), title: (it.title || "").slice(0, 200), t: it.t || Date.now(), ai: it.ai ? JSON.stringify(it.ai) : "", sense: it.sense ? JSON.stringify(it.sense) : "" };
   const fields = {}; Object.keys(f).forEach(k => { fields[k] = typeof f[k] === "number" ? { integerValue: String(f[k]) } : { stringValue: String(f[k]) }; });
-  await fs(docs() + ":commit", { method: "POST", body: JSON.stringify({ writes: [{ update: { name: docs() + "/users/" + a.uid + "/inbox/" + id, fields } }] }) });
+  await fs(docs() + ":commit", { method: "POST", body: JSON.stringify({ writes: [{ update: { name: docs() + "/users/" + a.uid + "/inbox/" + it.id, fields } }] }) });
+}
+async function afterSend(it) {   // cập nhật trạng thái sổ trên máy (để khung tra biết từ đã thêm) + đếm
   const nb = await ST.get("nb");
   if (nb && it.act === "sense" && it.sense) { const k = it.w.toLowerCase(); nb.xs = nb.xs || {}; nb.xs[k] = [nb.xs[k], it.sense.v].filter(Boolean).join("; "); await ST.set("nb", nb); }
   else if (nb && it.act === "add") { nb.mine[it.w.toLowerCase()] = ((it.ai && it.ai.senses) || []).map(s => s.vi).join("; ").slice(0, 90) || "(vừa thêm)"; await ST.set("nb", nb); }
   const s = (await ST.get("stat")) || { n: 0 }; s.n++; s.last = Date.now(); await ST.set("stat", s);
-  return { ok: true, id };
 }
+async function sendInbox(it) {
+  it = Object.assign({}, it, { id: it.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), t: it.t || Date.now() });
+  try { await postInbox(it); }
+  catch (e) {
+    if (!RETRY(e)) throw e;
+    await qPut(it, e); await afterSend(it);   // Firebase / mạng lỗi → giữ lại, tự gửi sau
+    return { ok: true, id: it.id, queued: true, err: qErr(e), n: ((await ST.get("outbox")) || []).length };
+  }
+  await afterSend(it);
+  if (((await ST.get("outbox")) || []).length) flushOutbox().catch(() => {});   // vừa gửi được → gửi luôn các mục đang chờ
+  return { ok: true, id: it.id };
+}
+
+/* ---------- 📤 hàng chờ (08/12/2026): Firebase / mạng lỗi lúc “Thêm vào sổ” → giữ mục ở chrome.storage.local "outbox"
+   [{ it, at: lúc thêm, n: số lần thử, last: lần thử gần nhất, err }] (tối đa 300), tự gửi lại: chrome.alarms mỗi phút khi còn mục,
+   lúc service worker khởi động, lúc mở popup, lúc tra từ, nút “Gửi lại ngay”. Lỗi không thử lại được (Rules từ chối…) vẫn GIỮ mục, ghi err. */
+const RETRY = e => !!e && e.code !== "NOAUTH" && (e.code === "NET" || !e.status || e.status === 408 || e.status === 429 || e.status >= 500 || /UNAVAILABLE|RESOURCE_EXHAUSTED|DEADLINE_EXCEEDED|INTERNAL|ABORTED|QUOTA/i.test(String(e.code) + " " + e.message));
+function qErr(e) {   // lỗi khi ghi Firestore, nói bằng tiếng Việt cho người dùng biết vì sao chưa gửi được
+  if (!e) return "";
+  if (e.code === "NET" || !e.status) return "Không kết nối được mạng / Firebase.";
+  if (e.status === 429 || /RESOURCE_EXHAUSTED|QUOTA/i.test(String(e.code) + " " + e.message)) return "Firebase hết hạn mức miễn phí của ngày (đặt lại khoảng 14–15 giờ chiều giờ Việt Nam).";
+  if (e.status >= 500) return "Máy chủ Firebase đang lỗi (HTTP " + e.status + ").";
+  return vnErr(e);
+}
+async function qPut(it, e) {
+  const q = ((await ST.get("outbox")) || []).filter(x => !(x.it.id === it.id || (x.it.act === it.act && x.it.act !== "sense" && x.it.w.toLowerCase() === it.w.toLowerCase())));   // thêm lại cùng từ → thay mục cũ
+  q.push({ it, at: Date.now(), n: 1, last: Date.now(), err: qErr(e) });
+  await ST.set("outbox", q.slice(-300)); await qBadge();
+}
+async function qBadge() {
+  const n = ((await ST.get("outbox")) || []).length;
+  try { await chrome.action.setBadgeText({ text: n ? String(n) : "" }); if (n) { await chrome.action.setBadgeBackgroundColor({ color: "#d97706" }); if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: "#ffffff" }); } } catch (e) {}
+  try { if (n) chrome.alarms.create("outbox", { periodInMinutes: 1 }); else chrome.alarms.clear("outbox"); } catch (e) {}
+  return n;
+}
+let QBUSY = null;
+function flushOutbox() { if (!QBUSY) QBUSY = doFlush().finally(() => { QBUSY = null; }); return QBUSY; }
+async function doFlush() {
+  let q = (await ST.get("outbox")) || [], sent = 0, err = "";
+  if (!q.length) { await qBadge(); return { sent: 0, left: 0 }; }
+  if (!(await ST.get("auth"))) { await qBadge(); return { sent: 0, left: q.length, err: "Chưa đăng nhập" }; }
+  for (const x of q.slice()) {
+    try { await postInbox(x.it); q = q.filter(y => y.it.id !== x.it.id); sent++; await ST.set("outbox", q); }
+    catch (e) {
+      err = qErr(e); x.n = (x.n || 0) + 1; x.last = Date.now(); x.err = err; await ST.set("outbox", q);
+      if (RETRY(e) || e.code === "NOAUTH") break;   // Firebase vẫn lỗi / chưa đăng nhập → thôi, lần sau thử tiếp
+    }
+  }
+  await qBadge();
+  return { sent, left: q.length, err: q.length ? err : "" };
+}
+async function outbox() { const q = (await ST.get("outbox")) || []; return q.map(x => ({ w: x.it.w, act: x.it.act, at: x.at, n: x.n, last: x.last, err: x.err })); }
+
 async function pagesUrl() { const o = await opt(); return (o.pages || GTH_CFG.pages || "").trim(); }
 async function info() {
   const a = await ST.get("auth"), K = await keys(), nb = await ST.get("nb"), s = await ST.get("stat");
-  return { email: a ? a.email : "", fb: !!FB(), provider: K.provider || "", hasKey: !!(K.provider === "gemini" ? K.gemini : K.deepseek || K.gemini), keyFrom: K.from || "", mine: nb ? Object.keys(nb.mine).length : 0, nbAt: nb ? nb.at : 0, sent: s ? s.n : 0, opt: await opt(), pages: await pagesUrl() };
+  return { email: a ? a.email : "", fb: !!FB(), provider: K.provider || "", hasKey: !!(K.provider === "gemini" ? K.gemini : K.deepseek || K.gemini), keyFrom: K.from || "", mine: nb ? Object.keys(nb.mine).length : 0, nbAt: nb ? nb.at : 0, sent: s ? s.n : 0, last: s ? s.last || 0 : 0, opt: await opt(), pages: await pagesUrl(), q: await outbox() };
 }

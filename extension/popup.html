@@ -14,6 +14,17 @@ section{margin:0 14px 12px;padding:12px 14px;border:1px solid var(--line);border
 section h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
 label{display:block;margin:6px 0}input[type=email],input[type=password],input[type=url],input[type=text].k,select{width:100%;font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;margin-top:3px}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.mut{color:var(--mut);font-size:12.5px}.bad{color:var(--bad)}.ok{color:var(--ok)}
+/* ☁️ thẻ trạng thái (08/12/2026): xanh = đã kết nối, cam = có từ đang chờ gửi, đỏ = lỗi cần xử lý, xám = chưa đăng nhập */
+.st{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--line);margin:2px 0 8px}
+.st .ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:800;color:#fff}
+.st b{display:block;font-size:14.5px}.st .mut{display:block}
+.st.ok{background:color-mix(in srgb,var(--ok) 9%,var(--paper));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}.st.ok .ic{background:var(--ok)}
+.st.warn{background:color-mix(in srgb,#d97706 10%,var(--paper));border-color:color-mix(in srgb,#d97706 45%,var(--line))}.st.warn .ic{background:#d97706}
+.st.bad{background:color-mix(in srgb,var(--bad) 9%,var(--paper));border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}.st.bad .ic{background:var(--bad)}
+.st.off{background:var(--bg)}.st.off .ic{background:var(--mut)}
+.ql{margin:6px 0 0;padding:0;list-style:none;font-size:13px}.ql li{display:flex;gap:6px;align-items:baseline;padding:3px 0;border-top:1px dashed var(--line)}.ql li:first-child{border-top:0}.ql .w{font-weight:700}.ql .t{margin-left:auto;color:var(--mut);font-size:12px;white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px}.kv span:nth-child(odd){color:var(--mut)}
+@media (prefers-color-scheme:dark){.st .ic{color:#111}}
 details summary{cursor:pointer;font-weight:700}kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 4px}
 </style></head>
 <body>

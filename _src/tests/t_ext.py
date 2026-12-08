@@ -14,7 +14,9 @@ def ok(c, m):
     if not c: errs.append(m)
 WORD = {"word": "serendipity", "lemma": "serendipity", "found": True, "suggestion": "", "senses": [{"pos": "n", "ipa": "/ˌsɛrənˈdɪpɪti/", "vi": "sự tình cờ may mắn", "en": "finding good things by chance", "cefr": "C1"}],
   "context_vi": "một sự tình cờ may mắn", "examples": [{"en": "Meeting her was pure serendipity.", "vi": "Gặp cô ấy hoàn toàn là tình cờ may mắn."}], "collocations": ["pure serendipity"], "family": [{"w": "serendipitous", "pos": "adj", "vi": "tình cờ may mắn"}],
-  "parts": [], "synonyms": [{"w": "chance", "vi": "sự tình cờ", "note": "trung tính"}, "fluke"], "antonyms": [{"w": "misfortune", "vi": "điều không may", "note": ""}], "idioms": [{"i": "a happy accident", "vi": "một sự tình cờ may mắn", "ex": "The discovery was a happy accident."}], "confusables": [], "note": "Danh từ không đếm được.", "mnemonic": "Serendip = tên cũ của Sri Lanka", "emoji": "🍀", "image_query": "lucky find", "picturable": False}
+  "parts": [], "synonyms": [{"w": "chance", "vi": "sự tình cờ", "note": "trung tính"}, "fluke"], "antonyms": [{"w": "misfortune", "vi": "điều không may", "note": ""}], "idioms": [{"i": "a happy accident", "vi": "một sự tình cờ may mắn", "ex": "The discovery was a happy accident."}], "confusables": [], "note": "Danh từ không đếm được.", "mnemonic": "Serendip = tên cũ của Sri Lanka", "emoji": "🍀", "image_query": "lucky find", "picturable": False,
+  "forms": {"n": [{"w": "serendipity", "vi": "sự tình cờ may mắn", "ex": "Meeting her was pure serendipity."}], "p": [], "v": [], "a": [{"w": "serendipitous", "vi": "tình cờ may mắn", "ex": "It was a serendipitous discovery."}], "r": [{"w": "serendipitously", "vi": "một cách tình cờ", "ex": "We met serendipitously in Paris."}], "neg": [],
+            "inf": []}}
 STREAM = dict(WORD, word="stream", lemma="stream", senses=[{"pos": "n", "ipa": "/striːm/", "vi": "dòng suối", "en": "a small river", "cefr": "B1"}], context_vi="dòng suối")
 TR = {"vi": "Uỷ ban hoãn quyết định vì vài thành viên vắng mặt. Họ sẽ họp lại vào tuần sau.", "words": [{"w": "postpone", "pos": "v", "vi": "hoãn lại"}, {"w": "committee", "pos": "n", "vi": "uỷ ban"}, {"w": "stream", "pos": "n", "vi": "dòng"}, {"w": "quorum", "pos": "n", "vi": "số đại biểu tối thiểu"}]}
 prompts = []
@@ -50,7 +52,9 @@ inbox = lambda: {k: {f: list(v.values())[0] for f, v in d["fields"].items()} for
 prof = "/tmp/gth_ext_prof"; shutil.rmtree(prof, ignore_errors=True)
 with sync_playwright() as p:
     c = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, viewport={"width": 1200, "height": 900}, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
-    fb.setup(c); c.route("https://api.deepseek.com/**", ds); c.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
+    fb.setup(c); DOWN = [False]
+    c.route("https://firestore.googleapis.com/**", lambda rt: rt.fulfill(status=503, content_type="application/json", body=json.dumps({"error": {"code": 503, "status": "UNAVAILABLE", "message": "The service is currently unavailable."}})) if DOWN[0] else rt.fallback())   # giả Firestore sập
+    c.route("https://api.deepseek.com/**", ds); c.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     sw = c.service_workers[0] if c.service_workers else c.wait_for_event("serviceworker", timeout=10000)
     eid = sw.url.split("/")[2]; cons = []
     ok(sw.evaluate("GTH_CFG.fb && GTH_CFG.fb.projectId") == "gth-test" and sw.evaluate("Object.keys(GTH_WORDS).length") > 5000, "service worker: cấu hình + %d từ trong sổ" % sw.evaluate("Object.keys(GTH_WORDS).length"))
@@ -92,6 +96,13 @@ with sync_playwright() as p:
     pg.click("gth-tra .rel .rtl-fam"); pg.wait_for_timeout(100)
     ok("serendipitous" in pg.inner_text("gth-tra .rel .rp-fam") and "tình cờ may mắn" in pg.inner_text("gth-tra .rel .rp-fam"), "tab Họ từ có nghĩa")
     pg.locator("gth-tra .gth").screenshot(path="/tmp/ext_rel.png")
+    # 🔤 word form
+    ok(pg.locator("gth-tra .wfb .rtl").count() == 2 and "serendipitous" in pg.inner_text("gth-tra .wfb .rp-tb") and "một cách tình cờ" in pg.inner_text("gth-tra .wfb .rp-tb") and pg.locator("gth-tra .wfb .wfw.me").count() == 1, "🔤 Word form: bảng dạng từ + nghĩa, đánh dấu chính từ này")
+    ok("off" in pg.locator("gth-tra .wfb .rtl-inf").get_attribute("class") and pg.locator("gth-tra .wfb .rtl").count() == 2 and pg.locator("gth-tra .wfb input.wfin").count() == 0, "2 tab (không có bài luyện); không có biến thể → tab Biến thể mờ")
+    t = pg.inner_text("gth-tra .wfb .rp-tb")
+    ok("serendipitous discovery" in t and "met serendipitously" in t and pg.locator("gth-tra .wfb .wfx b").count() == 3, "mỗi dạng từ có câu ví dụ, dạng từ tô đậm trong câu")
+    pg.locator("gth-tra .wfb").screenshot(path="/tmp/ext_wf.png")
+    ok(sw.evaluate("lookup('happily', '')")["wfam"]["k"] == "happiness" and sw.evaluate("wfFam('UNHAPPY').k") == "happiness", "từ thuộc khoá Word form → gắn họ từ (wfam) để vẽ bảng theo khoá")
     n0 = len(prompts); sw.evaluate("MEM.clear()")
     r = sw.evaluate("lookup('serendipity', 'Finding that old book in the attic was pure serendipity.')")
     ok(len(prompts) == n0 and r["full"] and r["ai"]["mnemonic"], "tra lại (kể cả sau khi extension khởi động lại): lấy từ bộ nhớ, không gọi AI")
@@ -277,6 +288,31 @@ with sync_playwright() as p:
     pp.reload(); pp.wait_for_timeout(500)
     ok(pp.locator("#em").count() == 1, "popup hiện lại ô đăng nhập (không còn ‘đã đăng nhập’ giả)")
     fb.revoked.discard(uid)
+    # --- 📤 hàng chờ: Firestore sập lúc “Thêm vào sổ” → giữ lại, tự gửi lại
+    pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1000)
+    ok(pp.locator("#acc .st.ok").count() == 1 and "Đã kết nối" in pp.inner_text("#acc"), "popup: thẻ ☁️ xanh “Đã kết nối” khi không có gì chờ")
+    DOWN[0] = True; n0 = len(inbox())
+    r = sw.evaluate("sendInbox({act: 'add', w: 'ephemeral', ctx: '', ai: null})")
+    ok(r.get("queued") and r.get("n") == 1 and len(inbox()) == n0, "Firestore lỗi 503 → mục được giữ trong hàng chờ, không báo lỗi mất từ")
+    ok(sw.evaluate("chrome.action.getBadgeText({})") == "1" and sw.evaluate("chrome.alarms.get('outbox').then(a => !!a && a.periodInMinutes === 1)"), "icon extension hiện số 1 + hẹn tự gửi lại mỗi phút")
+    sw.evaluate("sendInbox({act: 'add', w: 'Ephemeral', ctx: 'lần 2', ai: null})")
+    ok(sw.evaluate("ST.get('outbox').then(q => q.length)") == 1, "thêm lại cùng từ khi còn chờ → thay mục cũ, không trùng")
+    pp.fill("#q", "quixotic"); pp.click("#go"); pp.wait_for_timeout(2500)
+    pp.click("#res [data-act=add]"); pp.wait_for_timeout(1500)
+    ok("Chưa gửi được" in pp.inner_text("#res") and "tự gửi" in pp.inner_text("#res"), "khung tra: bấm ➕ lúc Firebase lỗi → báo ⏳ đã giữ lại, sẽ tự gửi")
+    pp.reload(); pp.wait_for_timeout(1200); t = pp.inner_text("#acc")
+    ok(pp.locator("#acc .st.warn").count() == 1 and "2 từ đang chờ" in t and "ephemeral" in t.lower() and "quixotic" in t and pp.locator("#qgo").count() == 1, "popup: thẻ cam “2 từ đang chờ gửi” + danh sách từ + nút Gửi lại ngay")
+    pp.screenshot(path="/tmp/ext_queue.png", full_page=True)
+    pp.click("#qgo"); pp.wait_for_timeout(1200)
+    ok("Chưa gửi được" in pp.inner_text("#acc") and sw.evaluate("ST.get('outbox').then(q => q.length)") == 2, "Gửi lại ngay khi Firebase vẫn lỗi → báo, vẫn giữ")
+    DOWN[0] = False
+    pp.click("#qgo"); pp.wait_for_timeout(1500)
+    ib = inbox()
+    ok("Đã gửi hết 2" in pp.inner_text("#acc") and len(ib) == n0 + 2 and any(v["w"] == "quixotic" for v in ib.values()) and any(v["w"].lower() == "ephemeral" and v["ctx"] == "lần 2" for v in ib.values()), "Firebase hoạt động lại → Gửi lại ngay: cả 2 từ vào hộp thư của sổ")
+    ok(sw.evaluate("chrome.action.getBadgeText({})") == "" and not sw.evaluate("chrome.alarms.get('outbox').then(a => !!a)") and pp.locator("#acc .st.ok").count() == 1, "hết hàng chờ → bỏ số trên icon, bỏ hẹn giờ, thẻ xanh lại")
+    DOWN[0] = True; sw.evaluate("sendInbox({act: 'due', w: 'stream', ctx: '', ai: null})"); DOWN[0] = False
+    sw.evaluate("flushOutbox()"); pp.wait_for_timeout(300)
+    ok(sw.evaluate("ST.get('outbox').then(q => q.length)") == 0 and any(v["act"] == "due" and v["w"] == "stream" for v in inbox().values()), "tự gửi (như khi alarm chạy) → hàng chờ trống")
     ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))
     pg.bring_to_front(); select("#p1", "serendipity"); pg.wait_for_timeout(100); pg.screenshot(path="/tmp/ext_fab.png", clip={"x": 0, "y": 0, "width": 900, "height": 300})
     c.close()

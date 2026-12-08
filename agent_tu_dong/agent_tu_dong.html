@@ -2148,35 +2148,96 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       P.removeItem = function (k) { rm.apply(this, arguments); try { if (this === localStorage && own(k)) changed(); } catch (e) {} };
     } catch (e) {}
   })();
-  var BADGE = null;
+  var BADGE = null, POP = null;
+  /* Nhãn ☁️ góc dưới (08/12/2026, làm lại cho dễ nhận biết): vòng tròn màu + chữ theo trạng thái
+     ✓ xanh = đã lưu lên mây · số cam = số thay đổi chưa lên mây · 📴 cam = offline · ! đỏ = lỗi · – xám = chưa đăng nhập.
+     Bấm nhãn → bảng nhỏ (#cloudPop): “Trên máy → Chờ gửi → Trên mây”, lần lưu gần nhất, lỗi, nút Lưu ngay / Đăng nhập / Mở cài đặt ☁️. */
+  var BCSS = "#cloudBadge{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 6px;border-radius:999px;background:#fffdf8;color:#1f1b14!important;border:1.5px solid #e7dfd0;font:700 12.5px/1 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-decoration:none!important;box-shadow:0 6px 18px -10px rgba(0,0,0,.45);cursor:pointer;transition:transform .25s,opacity .25s,background .3s,border-color .3s}" +
+    "#cloudBadge .ci{flex:none;min-width:24px;height:24px;padding:0 5px;border-radius:999px;display:grid;place-items:center;font:800 12.5px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:#8a8273}" +
+    "#cloudBadge.ok{background:#f0fdf4;border-color:#86efac;color:#14532d!important}#cloudBadge.ok .ci{background:#16a34a}" +
+    "#cloudBadge.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f!important}#cloudBadge.warn .ci{background:#d97706;animation:cbp 1.6s ease-in-out infinite}" +
+    "#cloudBadge.bad{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d!important}#cloudBadge.bad .ci{background:#dc2626}" +
+    "#cloudBadge.off{color:#57514a!important}#cloudBadge.busy .ci{background:#0f766e}" +
+    "#cloudBadge .sp{width:11px;height:11px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:cbs .8s linear infinite}" +
+    "@keyframes cbs{to{transform:rotate(360deg)}}@keyframes cbp{50%{box-shadow:0 0 0 4px rgba(217,119,6,.22)}}" +
+    "#cloudBadge.hb-hide{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}" +
+    "body.dark #cloudBadge,:root[data-theme=dark] #cloudBadge{background:#1f1d17;border-color:#353026;color:#f1ebdf!important}" +
+    "body.dark #cloudBadge.ok,:root[data-theme=dark] #cloudBadge.ok{background:#0f2a1a;border-color:#166534;color:#bbf7d0!important}" +
+    "body.dark #cloudBadge.warn,:root[data-theme=dark] #cloudBadge.warn{background:#2b1d08;border-color:#92400e;color:#fde68a!important}" +
+    "body.dark #cloudBadge.bad,:root[data-theme=dark] #cloudBadge.bad{background:#2d1111;border-color:#991b1b;color:#fecaca!important}" +
+    "#cloudPop{position:fixed;z-index:10000;width:310px;max-width:calc(100vw - 20px);background:#fffdf8;color:#1f1b14;border:1px solid #e7dfd0;border-radius:16px;box-shadow:0 18px 40px -14px rgba(0,0,0,.45);font:14px/1.45 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:14px 16px 12px;animation:cpi .16s ease-out}" +
+    "@keyframes cpi{from{opacity:0;transform:translateY(6px)}}" +
+    "#cloudPop .cp-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;margin:0 0 4px}#cloudPop .cp-x{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:inherit;opacity:.6;padding:2px 4px}" +
+    "#cloudPop .cp-s{font-size:13px;color:#6f685b;margin:0 0 10px}" +
+    "#cloudPop .cp-f{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:4px;margin:0 0 10px;text-align:center}" +
+    "#cloudPop .cp-n{border-radius:12px;padding:8px 4px;background:#f3efe6;font-size:11.5px;line-height:1.25;color:#57514a}#cloudPop .cp-n b{display:block;font-size:17px;color:#1f1b14;margin-bottom:1px}" +
+    "#cloudPop .cp-n.ok{background:#dcfce7}#cloudPop .cp-n.ok b{color:#15803d}#cloudPop .cp-n.warn{background:#fef3c7}#cloudPop .cp-n.warn b{color:#b45309}#cloudPop .cp-n.bad{background:#fee2e2}#cloudPop .cp-n.bad b{color:#b91c1c}" +
+    "#cloudPop .cp-a{color:#a39a8a;font-size:14px}" +
+    "#cloudPop .cp-e{font-size:12.5px;background:#fef2f2;color:#991b1b;border-radius:10px;padding:7px 10px;margin:0 0 10px}" +
+    "#cloudPop .cp-b{display:flex;gap:6px;flex-wrap:wrap}#cloudPop .cp-b a,#cloudPop .cp-b button{font:700 13px/1 inherit;font-family:inherit;padding:9px 13px;border-radius:999px;border:1px solid #e7dfd0;background:#fffdf8;color:#1f1b14;cursor:pointer;text-decoration:none}" +
+    "#cloudPop .cp-b .pr{background:#0f766e;border-color:#0f766e;color:#fff}" +
+    "body.dark #cloudPop,:root[data-theme=dark] #cloudPop{background:#1f1d17;color:#f1ebdf;border-color:#353026}body.dark #cloudPop .cp-s,:root[data-theme=dark] #cloudPop .cp-s{color:#b3aa9b}" +
+    "body.dark #cloudPop .cp-n,:root[data-theme=dark] #cloudPop .cp-n{background:#2a2720;color:#c9c0b0}body.dark #cloudPop .cp-n b,:root[data-theme=dark] #cloudPop .cp-n b{color:#f1ebdf}" +
+    "body.dark #cloudPop .cp-n.ok,:root[data-theme=dark] #cloudPop .cp-n.ok{background:#12301e}body.dark #cloudPop .cp-n.warn,:root[data-theme=dark] #cloudPop .cp-n.warn{background:#33240b}body.dark #cloudPop .cp-n.bad,:root[data-theme=dark] #cloudPop .cp-n.bad{background:#3a1515}" +
+    "body.dark #cloudPop .cp-b a,body.dark #cloudPop .cp-b button,:root[data-theme=dark] #cloudPop .cp-b a,:root[data-theme=dark] #cloudPop .cp-b button{background:#2a2720;border-color:#3a3630;color:#f1ebdf}body.dark #cloudPop .cp-b .pr,:root[data-theme=dark] #cloudPop .cp-b .pr{background:#2dd4bf;border-color:#2dd4bf;color:#06201d}" +
+    "body.dark #cloudPop .cp-e,:root[data-theme=dark] #cloudPop .cp-e{background:#3a1515;color:#fecaca}" +
+    "@media (max-width:640px){#cloudBadge{height:40px;padding:0 12px 0 7px}#cloudBadge.ok .tx{display:none}#cloudBadge.ok{padding:0 7px}}" +
+    "@media print{#cloudBadge,#cloudPop{display:none}}";
   function hubHref() { var h = document.getElementById("hubBack"); return h ? h.getAttribute("href") + "#cloud" : "#cloud"; }
+  function hm(t) { var d = new Date(t); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function lastT() { var L = J("cloud:last", null); return ST.t || (L && L.t) || 0; }
+  function bState() {   // trạng thái hiện tại → { cls, ic, tx (nhãn), h (tiêu đề bảng), sub (giải thích), n (chờ gửi) }
+    var a = auth(), s = ST.s, n = a ? pending() : 0, t = lastT();
+    if (!a) return { cls: "off", ic: "–", tx: "Chưa đăng nhập · chỉ lưu trên máy", h: "Chỉ lưu trên máy này", sub: "Chưa đăng nhập ☁️ nên tiến độ chỉ nằm trong trình duyệt này. Đăng nhập để có bản trên mây và dùng chung giữa máy tính và điện thoại.", n: 0 };
+    if (s === "saving") return { cls: "busy", ic: '<i class="sp"></i>', tx: "Đang lưu…", h: "Đang lưu lên mây…", sub: "Đang gửi các thay đổi lên Firebase.", n: n };
+    if (s === "offline") return { cls: "warn", ic: "📴", tx: "Offline" + (n ? " · " + n + " chưa lưu" : ""), h: "Đang offline", sub: "Không có mạng. Mọi thứ vẫn lưu trên máy này — có mạng lại sẽ tự gửi lên mây.", n: n };
+    if (s === "error") return { cls: "bad", ic: "!", tx: "Lỗi lưu" + (n ? " · " + n + " chưa lưu" : ""), h: "Chưa lưu được lên mây", sub: "Firebase đang lỗi hoặc từ chối. Dữ liệu vẫn an toàn trên máy này và nằm trong hàng chờ — sẽ tự gửi lại khi bạn học tiếp hoặc bấm Lưu ngay.", n: n };
+    if (n && s !== "saved") return { cls: "warn", ic: String(n > 99 ? "99+" : n), tx: n + " thay đổi chưa lưu", h: n + " thay đổi chưa lên mây", sub: "Đã lưu trên máy này. Sẽ tự gửi lên mây sau vài giây (hoặc bấm Lưu ngay).", n: n };
+    return { cls: "ok", ic: "✓", tx: "Đã lưu" + (t ? " " + hm(t) : ""), h: "Đã lưu lên mây", sub: "Mọi thay đổi đã có trên máy này và trên Firebase" + (t ? " (lúc " + hm(t) + ", " + ago(t) + ")" : "") + ".", n: 0 };
+  }
+  function popDraw() {
+    if (!POP) return;
+    var b = bState(), a = auth(), er = J("cloud:err", null), t = lastT();
+    var node = function (cls, big, lab) { return '<div class="cp-n ' + cls + '"><b>' + big + "</b>" + lab + "</div>"; };
+    POP.innerHTML = '<div class="cp-h"><span>' + (b.cls === "ok" ? "✅" : b.cls === "bad" ? "⚠️" : b.cls === "off" ? "💻" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : "🟠") + "</span>" + esc(b.h) + '<button class="cp-x" data-cp="x" aria-label="Đóng">×</button></div>' +
+      '<p class="cp-s">' + esc(b.sub) + "</p>" +
+      '<div class="cp-f">' + node("ok", "✓", "Trên máy") + '<span class="cp-a">→</span>' + node(!a ? "" : b.n ? (b.cls === "bad" ? "bad" : "warn") : "ok", a ? String(b.n) : "–", "Chờ gửi") + '<span class="cp-a">→</span>' +
+      node(!a ? "" : b.cls === "ok" ? "ok" : b.cls === "bad" ? "bad" : "warn", !a ? "–" : t ? hm(t) : "?", !a ? "Chưa có" : "Lên mây lúc") + "</div>" +
+      (a && er && b.cls === "bad" ? '<div class="cp-e">' + esc(er.m) + "</div>" : "") +
+      '<div class="cp-b">' + (a ? '<button class="pr" data-cp="save">☁️ Lưu ngay</button>' : '<button class="pr" data-cp="login">🔐 Đăng nhập</button>') + '<a href="' + esc(hubHref()) + '" data-cp="hub">⚙️ Cài đặt ☁️</a></div>';
+    var r = BADGE && BADGE.getBoundingClientRect();
+    if (r) { POP.style.left = Math.max(10, Math.min(r.left, innerWidth - POP.offsetWidth - 10)) + "px"; POP.style.bottom = (innerHeight - r.top + 8) + "px"; }
+  }
+  function popToggle(on) {
+    if (on === undefined) on = !POP;
+    if (!on) { if (POP) POP.remove(); POP = null; return; }
+    POP = document.createElement("div"); POP.id = "cloudPop"; POP.setAttribute("role", "dialog"); POP.setAttribute("aria-label", "Trạng thái lưu"); document.body.appendChild(POP); popDraw();
+    POP.addEventListener("click", function (e) {
+      var c = e.target.closest("[data-cp]"); if (!c) return; var k = c.getAttribute("data-cp");
+      if (k === "x") popToggle(false);
+      else if (k === "save") { e.preventDefault(); saveNow(); }
+      else if (k === "login") { e.preventDefault(); popToggle(false); openLogin("in"); }
+      else if (k === "hub") popToggle(false);
+    });
+  }
+  document.addEventListener("click", function (e) { if (POP && !POP.contains(e.target) && !(BADGE && BADGE.contains(e.target))) popToggle(false); }, true);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && POP) popToggle(false); });
   function badge() {
     if (!document.body) return;
-    if (!cfg()) { if (BADGE) BADGE.remove(); BADGE = null; return; }
+    if (!cfg()) { if (BADGE) BADGE.remove(); BADGE = null; popToggle(false); return; }
     if (!BADGE) {
       BADGE = document.createElement("a"); BADGE.id = "cloudBadge"; document.body.appendChild(BADGE);
-      var st = document.createElement("style"); st.textContent = "#cloudBadge{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;background:#fffdf8;color:#1f1b14!important;border:1px solid #e7dfd0;font:700 12.5px/1 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-decoration:none!important;box-shadow:0 6px 18px -10px rgba(0,0,0,.45);cursor:pointer;transition:transform .25s,opacity .25s}#cloudBadge i{font-style:normal}#cloudBadge.ok{color:#15803d!important}#cloudBadge.warn{color:#b45309!important}#cloudBadge.bad{color:#b91c1c!important;border-color:#fca5a5}#cloudBadge.off{color:#6f685b!important}#cloudBadge .sp{width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:cbs .8s linear infinite}@keyframes cbs{to{transform:rotate(360deg)}}#cloudBadge.hb-hide{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}body.dark #cloudBadge,:root[data-theme=dark] #cloudBadge{background:#1f1d17;border-color:#353026;color:#f1ebdf!important}body.dark #cloudBadge.ok{color:#4ade80!important}@media (max-width:640px){#cloudBadge{height:40px;padding:0 12px}#cloudBadge.ok .tx{display:none}}@media print{#cloudBadge{display:none}}";
-      document.head.appendChild(st);
-      BADGE.addEventListener("click", function (e) { if (!auth() && cfg()) { e.preventDefault(); openLogin("in"); } else if (auth() && ST.s !== "error") { e.preventDefault(); saveNow(); } });
+      var st = document.createElement("style"); st.textContent = BCSS; document.head.appendChild(st);
+      BADGE.addEventListener("click", function (e) { e.preventDefault(); if (!auth()) { popToggle(false); openLogin("in"); } else popToggle(); });   // chưa đăng nhập → mở thẳng cửa sổ đăng nhập
       var hb = document.getElementById("hubBack");
       var place = function () { var r = hb && hb.getBoundingClientRect(); BADGE.style.left = (r && r.width ? r.right + 8 : 16) + "px"; };
-      place(); addEventListener("resize", place); setTimeout(place, 900);
+      place(); addEventListener("resize", function () { place(); popDraw(); }); setTimeout(place, 900);
       if (hb && window.MutationObserver) new MutationObserver(function () { BADGE.classList.toggle("hb-hide", hb.classList.contains("hb-hide")); place(); }).observe(hb, { attributes: true, attributeFilter: ["class"] });
     }
-    var a = auth(), s = ST.s, cls = "", ic = "☁️", tx = "", ti = "";
-    if (!a) { cls = "off"; tx = "Chưa đăng nhập"; ti = "Tiến độ chỉ lưu trên trình duyệt này — bấm để đăng nhập"; BADGE.href = hubHref(); }
-    else {
-      BADGE.href = hubHref();
-      var hm = function (t) { var d = new Date(t); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); };
-      if (s === "saving") { ic = '<i class="sp"></i>'; tx = "Đang lưu…"; ti = "Đang lưu lên mây"; }
-      else if (s === "pending") { cls = "warn"; ic = "☁️"; tx = "Chưa lưu"; ti = "Có thay đổi chưa lên mây — tự lưu sau vài giây (bấm để lưu ngay)"; }
-      else if (s === "offline") { cls = "warn"; ic = "📴"; tx = "Offline · chưa lưu"; ti = "Không có mạng — dữ liệu vẫn trên máy, có mạng lại sẽ tự lưu"; }
-      else if (s === "error") { cls = "bad"; ic = "⚠️"; tx = "Lỗi lưu"; ti = (ST.m || "Không lưu được") + " — bấm để xem"; }
-      else if (s === "saved" || (!s && !pending())) { cls = "ok"; ic = "✓"; var L = J("cloud:last", null), t = ST.t || (L && L.t); tx = "Đã lưu" + (t ? " " + hm(t) : ""); ti = "Mọi thay đổi đã lên mây" + (t ? " lúc " + new Date(t).toLocaleString("vi-VN") : ""); }
-      else { cls = "warn"; tx = "Chưa lưu"; ti = "Có thay đổi chưa lên mây"; }
-    }
-    BADGE.className = cls; BADGE.title = ti; BADGE.setAttribute("aria-label", "Trạng thái lưu: " + tx);
-    BADGE.innerHTML = (ic.charAt(0) === "<" ? ic : "<i>" + ic + "</i>") + '<span class="tx">' + tx + "</span>";
+    var b = bState();
+    BADGE.href = hubHref(); BADGE.className = b.cls; BADGE.title = b.h + " — bấm để xem chi tiết"; BADGE.setAttribute("aria-label", "Trạng thái lưu: " + b.tx); BADGE.setAttribute("aria-haspopup", "dialog");
+    BADGE.innerHTML = '<i class="ci">' + (b.ic.charAt(0) === "<" ? b.ic : esc(b.ic)) + '</i><span class="tx">' + esc(b.tx) + "</span>";
+    popDraw();
   }
   addEventListener("online", function () { if (auth() && pending()) saveNow(); });
   addEventListener("offline", function () { if (auth()) setST("offline"); });
@@ -2297,6 +2358,15 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       '<details class="cl-more"><summary>Mất app xác thực / quên mật khẩu thì sao?</summary><ul class="cl-steps"><li><b>Quên mật khẩu:</b> đăng xuất → ô đăng nhập có “Quên mật khẩu?” → Firebase gửi link đặt lại vào email (xem cả Spam). Đặt lại mật khẩu vẫn phải nhập mã 6 số nếu đã bật 2 bước.</li><li><b>Mất điện thoại:</b> thêm <b>khoá thiết lập</b> đã lưu vào app xác thực ở máy mới là có lại mã.</li><li><b>Mất cả khoá:</b> bạn là chủ project nên gỡ được 2 bước bằng lệnh trong Cloud Shell (ghi trong CLAUDE.md của thư mục goc_tu_hoc), rồi đăng nhập lại bằng mật khẩu.</li></ul></details>';
     return '<details class="cl-sec" id="clSec"' + (UI.secOpen || UI.step ? " open" : "") + '><summary>🔐 Bảo mật tài khoản' + (s ? (on ? ' · <span class="cl-ok">2 bước: đang bật</span>' : ' · 2 bước: chưa bật') : "") + '</summary><div class="cl-secb">' + b + '</div></details>';
   }
+  function clStatus(a, c, l) {   // thẻ trạng thái lớn trên trang tổng (08/12/2026): màu theo trạng thái + sơ đồ Trên máy → Chờ gửi → Trên mây
+    var b = bState(), t = lastT(), ic = b.cls === "ok" ? "✓" : b.cls === "bad" ? "!" : b.cls === "off" ? "–" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : String(b.n || "•");
+    var node = function (cls, top, big, sub) { return '<div class="cl-node ' + cls + '"><span>' + top + "</span><b>" + big + "</b><small>" + sub + "</small></div>"; };
+    return '<div class="cl-st ' + b.cls + '"><div class="cl-big"><span class="cl-ic">' + esc(ic) + '</span><div><b>' + esc(b.h) + "</b><span>" + esc(b.sub) + "</span></div></div>" +
+      '<div class="cl-flow">' + node("ok", "💻 Trên máy này", "✓", "luôn lưu ngay") + '<i class="cl-arr">→</i>' +
+      node(!a ? "" : b.n ? (b.cls === "bad" ? "bad" : "warn") : "ok", "📤 Chờ gửi", a ? String(b.n) : "–", a ? (b.n ? "thay đổi chưa lên mây" : "không có gì chờ") : "chưa đăng nhập") + '<i class="cl-arr">→</i>' +
+      node(!a ? "" : b.cls === "ok" ? "ok" : b.cls === "bad" ? "bad" : "warn", "☁️ Trên mây", !a ? "–" : t ? hm(t) : "?", !a ? "chưa có bản trên mây" : (t ? ago(t) : "chưa đồng bộ") + (l && l.keys ? " · " + l.keys + " mục" : "")) + "</div>" +
+      (a ? '<div class="cl-acct">Tài khoản <b>' + esc(a.email) + "</b> · project <b>" + esc(c.projectId) + "</b></div>" : "") + "</div>";
+  }
   function draw() {
     badge();
     var box = document.getElementById("cloudBox"); if (!box) return;
@@ -2315,14 +2385,13 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<div class="row"><button class="btn" data-cl="cfg">💾 Lưu cấu hình</button>' + (c ? '<button class="btn ghost" data-cl="cancel">Huỷ</button>' : "") + '</div>' +
         '<p class="cl-note">apiKey của Firebase dùng để trang biết gọi project nào, không phải mật khẩu; dữ liệu được bảo vệ bằng đăng nhập + Rules ở trên.</p>';
     } else if (!a) {
-      h = '<p>Project: <b>' + esc(c.projectId) + '</b> · <a href="#" data-cl="edit">đổi cấu hình</a></p>' +
+      h = clStatus(null, c, l) + '<p>Project: <b>' + esc(c.projectId) + '</b> · <a href="#" data-cl="edit">đổi cấu hình</a></p>' +
         '<p>Chưa đăng nhập — tiến độ hiện <b>chỉ lưu trên trình duyệt này</b>. Đăng nhập (máy đầu tiên thì tạo tài khoản) để máy tính và điện thoại dùng chung một tiến độ.</p>' +
         '<div class="row"><button class="btn" data-cl="login">🔐 Đăng nhập</button><button class="btn ghost" data-cl="signup">✨ Tạo tài khoản</button></div>';
     } else {
-      h = '<p>✅ Đang đồng bộ với <b>' + esc(a.email) + '</b> · project <b>' + esc(c.projectId) + '</b></p>' +
-        '<p>' + (busy ? "⏳ Đang đồng bộ…" : l ? "Lần đồng bộ gần nhất: <b>" + ago(l.t) + "</b> · " + (l.keys || 0) + " mục dữ liệu trên mây" : "Chưa đồng bộ lần nào.") + '</p>' +
+      h = clStatus(a, c, l) +
         '<div class="row"><button class="btn" data-cl="sync">🔄 Đồng bộ ngay</button><button class="btn ghost" data-cl="resync" title="Máy này thiếu dữ liệu so với máy khác? Bấm để so lại và kéo lại toàn bộ từ Firebase">⤵ Lấy lại toàn bộ từ Firebase</button><button class="btn ghost" data-cl="out">Đăng xuất khỏi máy này</button></div>' +
-        '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi (nhãn ☁️ ở góc dưới trái mọi trang: <b>✓ Đã lưu</b> / <b>Chưa lưu</b> / <b>Đang lưu…</b>). Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
+        '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi. Nhãn ☁️ ở góc dưới trái mọi trang cho biết trạng thái: <b style="color:#16a34a">✓ xanh</b> đã lưu · <b style="color:#d97706">số cam</b> số thay đổi chưa lên mây · <b style="color:#d97706">📴</b> offline · <b style="color:#dc2626">! đỏ</b> lỗi — bấm vào nhãn để xem chi tiết. Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
     }
     if (er && a) h += '<p class="msg err">⚠️ ' + esc(er.m) + '</p>';
     if (UI.msg) h += '<p class="msg ' + UI.cls + '">' + esc(UI.msg) + '</p>';

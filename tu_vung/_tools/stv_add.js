@@ -275,6 +275,8 @@ async function dsFetch(path, opt = {}, key = lget(DSK, "")) {
   return j;
 }
 function rankDS(ids) { const sc = n => (/flash/.test(n) ? 100 : 0) + (/chat/.test(n) ? 50 : 0) - (/vision|exp|reason/.test(n) ? 40 : 0) - (/pro/.test(n) ? 10 : 0); return ids.slice().sort((a, b) => sc(b) - sc(a)); }
+// DeepSeek bỏ hai tên model deepseek-chat / deepseek-reasoner từ 24/07/2026 (gọi sẽ lỗi) → lọc khỏi danh sách đã lưu, model đã chọn và phương án dự phòng (08/12/2026)
+const dsLive = ms => (ms || []).filter(x => x && !/^deepseek-(chat|reasoner)$/.test(x));
 async function dsModels(key) { const j = await dsFetch("models", {}, key); return rankDS((j.data || []).map(m => m.id)); }
 function addUsage(p, inT, outT, words) {
   let u = {}; try { u = JSON.parse(lget("aikey:usage", "{}")); } catch (e) {}
@@ -283,9 +285,9 @@ function addUsage(p, inT, outT, words) {
 }
 async function dsJSON(prompt, maxTok = 4000, words = 1) {
   const key = lget(DSK, ""); if (!key) throw new Error("Chưa có API key");
-  let ms = []; try { ms = JSON.parse(lget(DSMS, "[]")); } catch (e) {}
-  if (!ms.length) ms = ["deepseek-flash", "deepseek-chat"];
-  const pick = lget(DSM, ""); if (pick) ms = [pick, ...ms.filter(x => x !== pick)];
+  let ms = []; try { ms = dsLive(JSON.parse(lget(DSMS, "[]"))); } catch (e) {}
+  if (!ms.length) ms = ["deepseek-flash"];
+  const pick = dsLive([lget(DSM, "")])[0]; if (pick) ms = [pick, ...ms.filter(x => x !== pick)];
   let last;
   for (const m of ms.slice(0, 2)) {
     for (const think of [false, true]) {   // tắt “suy nghĩ” cho rẻ + nhanh; model không nhận tham số thì gửi lại không có nó
@@ -315,6 +317,34 @@ function parseAIText(t) {
   throw new Error("Kết quả không phải JSON hợp lệ");
 }
 const POSC = ["n", "v", "adj", "adv", "phr", "phrv", "idiom", "prep", "conj", "pron", "det", "excl"];
+// 🔤 Word form (08/12/2026): bảng dạng từ (n / p người / v / a / r trạng từ / neg phủ định), mỗi dạng có nghĩa + câu ví dụ, và biến thể ngữ pháp (inf).
+// _src/ext_build.py CHÉP NGUYÊN WFI, wfNorm, wfFam sang extension/gen.js (sửa ở đây rồi dựng lại cả tu_vung). WFAM_RAW = _src/word_form/families.txt (build.py nhúng).
+const WFI = {
+  n: "Danh từ", p: "Danh từ chỉ người", v: "Động từ", a: "Tính từ", r: "Trạng từ", neg: "Phủ định / trái nghĩa",
+  v2: "V2 · quá khứ", v3: "V3 · phân từ II", ing: "V-ing", s: "V-s / es", pl: "Số nhiều", cmp: "So sánh hơn", sup: "So sánh nhất"
+};
+function wfNorm(x) {   // phần word form do AI viết → {n, p, v, a, r, neg: [{w, vi, ex}], inf: [{k, f}]}; không có → null
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  const arr = y => Array.isArray(y) ? y : [], str = y => typeof y === "string" ? y.trim() : "", o = {};
+  ["n", "p", "v", "a", "r", "neg"].forEach(k => { o[k] = arr(x[k]).map(y => typeof y === "string" ? { w: y.trim(), vi: "", ex: "" } : { w: str(y && y.w), vi: str(y && y.vi), ex: str(y && y.ex) }).filter(y => y.w && y.w !== "-").slice(0, 4); });
+  o.inf = arr(x.inf).map(y => ({ k: str(y && y.k).toLowerCase().replace(/[^a-z0-9]/g, ""), f: str(y && y.f) })).filter(y => ["v2", "v3", "ing", "s", "pl", "cmp", "sup"].includes(y.k) && y.f && y.f !== "-").slice(0, 7);
+  return o;
+}
+function wfFam(...ws) {   // họ từ trong khoá Word form có chứa một trong các từ → {k, vi, n, p, v, a, r, neg: [từ]}; không có → null
+  if (typeof WFAM_RAW !== "string") return null;
+  if (!wfFam.ix) {
+    wfFam.ix = {};
+    WFAM_RAW.split("\n").filter(l => l.trim() && l[0] !== "#").forEach(l => {
+      const c = l.split("|"); if (c.length < 7) return;
+      const f = { vi: c[6].trim() };
+      ["n", "p", "v", "a", "r", "neg"].forEach((k, i) => { f[k] = c[i].trim() === "-" ? [] : c[i].split("/").map(x => x.trim()).filter(Boolean); });
+      f.k = f.n[0] || f.v[0] || f.a[0];
+      ["n", "p", "v", "a", "r", "neg"].forEach(k => f[k].forEach(w => { const lw = w.toLowerCase(); if (!wfFam.ix[lw]) wfFam.ix[lw] = f; }));
+    });
+  }
+  for (const w of ws) { const f = w && wfFam.ix[String(w).toLowerCase().trim()]; if (f) return f; }
+  return null;
+}
 const AISCHEMA = {
   type: "object",
   properties: {
@@ -328,9 +358,15 @@ const AISCHEMA = {
     idioms: { type: "array", items: { type: "object", properties: { i: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["i", "vi", "ex"] } },
     synonyms: { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, note: { type: "string" } }, required: ["w", "vi", "note"] } }, antonyms: { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, note: { type: "string" } }, required: ["w", "vi", "note"] } },
     confusables: { type: "array", items: { type: "object", properties: { w: { type: "string" }, diff: { type: "string" } }, required: ["w", "diff"] } },
-    note: { type: "string" }, mnemonic: { type: "string" }, emoji: { type: "string" }, image_query: { type: "string" }
+    note: { type: "string" }, mnemonic: { type: "string" }, emoji: { type: "string" }, image_query: { type: "string" },
+    forms: (() => {   // 🔤 word form
+      const L = { type: "array", items: { type: "object", properties: { w: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["w", "vi", "ex"] } };
+      return { type: "object", properties: { n: L, p: L, v: L, a: L, r: L, neg: L,
+        inf: { type: "array", items: { type: "object", properties: { k: { type: "string", enum: ["v2", "v3", "ing", "s", "pl", "cmp", "sup"] }, f: { type: "string" } }, required: ["k", "f"] } } },
+        required: ["n", "p", "v", "a", "r", "neg", "inf"] };
+    })()
   },
-  required: ["word", "lemma", "found", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "idioms", "confusables", "note", "mnemonic", "emoji", "image_query"]
+  required: ["word", "lemma", "found", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "idioms", "confusables", "note", "mnemonic", "emoji", "image_query", "forms"]
 };
 function aiPrompt(word, ctx, manual) {
   return `Bạn là từ điển Anh – Việt cho người Việt đang học tiếng Anh (khoảng B1–B2). Phân tích từ / cụm từ tiếng Anh: "${word}".
@@ -342,6 +378,7 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - parts: tách tiền tố / gốc / hậu tố (ví dụ "re-", "spect", "-able") kèm nghĩa tiếng Việt, CHỈ khi cấu tạo rõ ràng và đúng từ nguyên; không chắc thì để mảng rỗng. Không bịa từ nguyên.
 - synonyms: tối đa 5, antonyms: tối đa 4 từ / cụm thông dụng, ĐÚNG với nghĩa chính; mỗi mục {"w", "vi": nghĩa tiếng Việt ngắn, "note": sắc thái / cách dùng khác từ gốc thế nào (≤ 10 chữ, "" nếu như nhau)}; không có thì [].
 - idioms: tối đa 3 thành ngữ / cách nói cố định thông dụng CÓ CHỨA từ này hoặc gắn với nghĩa chính, mỗi mục {"i": thành ngữ, "vi": nghĩa tiếng Việt, "ex": câu ví dụ ≤ 14 từ}; chỉ đưa thành ngữ có thật; không có thì [].
+- forms (word form — để người học luyện dạng từ): n (danh từ chỉ vật / khái niệm), p (danh từ chỉ người), v (động từ), a (tính từ), r (trạng từ), neg (dạng phủ định / trái nghĩa có tiền tố như un-, in-, im-, dis-, ir-…) — mỗi ô là mảng {"w", "vi": nghĩa ngắn, "ex": một câu ví dụ tự nhiên, ngắn (≤ 12 từ) dùng ĐÚNG dạng này}, GỒM CẢ chính từ này ở đúng ô, chỉ ghi dạng có thật, thông dụng; ô không có thì []. inf = biến thể ngữ pháp của CHÍNH từ này, mỗi mục {"k", "f"} với k: v2, v3, ing, s (động từ), pl (danh từ đếm được), cmp, sup (tính từ / trạng từ so sánh được); không áp dụng thì bỏ mục đó. Cụm từ / thành ngữ: các mảng để [].
 - confusables: tối đa 2 từ dễ nhầm, diff = cách phân biệt bằng tiếng Việt.
 - note: lưu ý cách dùng (trang trọng / thân mật, đếm được hay không, giới từ đi kèm…), tiếng Việt, tối đa 2 câu.
 - mnemonic: một mẹo nhớ ngắn bằng tiếng Việt, dễ hình dung.
@@ -349,7 +386,7 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
 - lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
-{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":""}` : "Chỉ trả về JSON."}`;
+{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
 }
 function normAI(j) {
   const arr = x => Array.isArray(x) ? x : [], str = x => typeof x === "string" ? x.trim() : "";
@@ -366,7 +403,8 @@ function normAI(j) {
     antonyms: arr(j.antonyms).map(x => typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: str(x && x.w), vi: str(x && x.vi), note: str(x && x.note) }).filter(x => x.w).slice(0, 5),
     idioms: arr(j.idioms).map(x => typeof x === "string" ? { i: x.trim(), vi: "", ex: "" } : { i: str(x && (x.i || x.w)), vi: str(x && x.vi), ex: str(x && x.ex) }).filter(x => x.i).slice(0, 4),
     confusables: arr(j.confusables).slice(0, 3).map(c => ({ w: str(c.w), diff: str(c.diff) })).filter(c => c.w),
-    note: str(j.note), mnemonic: str(j.mnemonic), emoji: str(j.emoji).slice(0, 8), image_query: str(j.image_query)
+    note: str(j.note), mnemonic: str(j.mnemonic), emoji: str(j.emoji).slice(0, 8), image_query: str(j.image_query),
+    forms: wfNorm(j.forms)   // 08/12/2026: bảng dạng từ (kèm câu ví dụ) + biến thể (null nếu AI không trả)
   };
 }
 
@@ -690,7 +728,7 @@ async function importMine(file) {
 /* ================= CÀI ĐẶT AI ================= */
 function viewAI() {
   const p = prov(), ds = p === "deepseek", k = lget(ds ? DSK : AIK, ""), sel = lget(ds ? DSM : AIM, "");
-  let ms = []; try { ms = JSON.parse(lget(ds ? DSMS : AIMS, "[]")); } catch (e) {}
+  let ms = []; try { ms = JSON.parse(lget(ds ? DSMS : AIMS, "[]")); if (ds) ms = dsLive(ms); } catch (e) {}
   const other = lget(ds ? AIK : DSK, "");
   return `<div class="view" style="max-width:760px"><div class="kicker"><a href="#/add" style="text-decoration:none">← Thêm từ</a></div><h1 style="font-size:34px">⚙️ Cài đặt AI</h1>
   <div class="tabs" style="margin-bottom:12px"><button class="${ds ? "" : "on"}" data-aa="prov" data-v="gemini">Gemini · miễn phí</button><button class="${ds ? "on" : ""}" data-aa="prov" data-v="deepseek">DeepSeek · trả phí, rất rẻ</button></div>
@@ -734,8 +772,8 @@ async function testKey() {
   let used = "", note = "";
   try {
     if (ds) {
-      let ms = []; try { ms = await dsModels(k); } catch (e) { if (e.status === 401 || e.name === "TypeError") throw e; }
-      if (!ms.length) ms = ["deepseek-flash", "deepseek-chat"];
+      let ms = []; try { ms = dsLive(await dsModels(k)); } catch (e) { if (e.status === 401 || e.name === "TypeError") throw e; }
+      if (!ms.length) ms = ["deepseek-flash"];
       lput(DSK, k); lput(DSMS, JSON.stringify(ms.slice(0, 8)));
       try { await dsJSON('Trả về đúng JSON sau: {"ok": true}', 50, 0); used = GEMLAST; }
       catch (e) { note = aiErr(e); if (e.status === 401 || e.status === 402 || e.name === "TypeError") throw e; }

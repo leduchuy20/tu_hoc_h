@@ -43,7 +43,7 @@ var GTHUI = (function () {
     ".gth button.b{font:inherit;font-weight:600;font-size:13.5px;border-radius:10px;padding:7px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.gth button.b:hover{background:var(--soft)}",
     ".gth button.b.p{flex:1;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;padding:9px 14px}.gth button.b.p:hover{filter:brightness(1.08)}.gth button.b:disabled{opacity:.6;cursor:default}",
     "@media (prefers-color-scheme:dark){.gth button.b.p{color:#06201d}}",
-    ".gth .msg{font-size:13px;color:var(--mut)}.gth .msg.ok{color:var(--ok);font-weight:600;flex:1}.gth .msg.bad{color:var(--bad)}.gth .hint{flex-basis:100%;font-size:12px;color:var(--mut)}",
+    ".gth .msg{font-size:13px;color:var(--mut)}.gth .msg.ok{color:var(--ok);font-weight:600;flex:1}.gth .msg.bad{color:var(--bad)}.gth .msg.wait{color:#b45309;font-weight:600;flex:1}.gth .hint{flex-basis:100%;font-size:12px;color:var(--mut)}",
     ".gth .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:gthsp .8s linear infinite;vertical-align:-2px;margin-right:6px}",
     "@keyframes gthsp{to{transform:rotate(360deg)}}",
     /* dịch đoạn */
@@ -58,7 +58,7 @@ var GTHUI = (function () {
     ".gth .sw{margin-top:10px;font-size:12.5px}.gth .sw a{color:var(--mut);text-decoration:underline;text-decoration-color:var(--line)}.gth .sw a:hover{color:var(--acc)}",
     ".gth a{color:var(--acc)}",
     /* 🔗 từ liên quan: 4 tab (radio thuần CSS) */
-    ".gth .rel{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.gth .rel .rh{font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}",
+    ".gth .rel{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.gth .rel .rh,.gth .wfb .rh{font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}",
     ".gth .rti{position:absolute;opacity:0;pointer-events:none}",
     ".gth .rtabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:10px;background:var(--soft);margin-bottom:6px}",
     ".gth .rtl{flex:1 1 auto;text-align:center;padding:5px 8px;border-radius:8px;font-size:11.5px;font-weight:700;color:var(--mut);cursor:pointer;white-space:nowrap}.gth .rtl.off{opacity:.45;cursor:default}",
@@ -69,8 +69,17 @@ var GTHUI = (function () {
     ".gth .rr{padding:4px 0;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.4}.gth .rr:first-of-type{border-top:0}",
     ".gth .rr a.rw{font-weight:700;color:var(--ink);text-decoration:none;cursor:pointer}.gth .rr a.rw:hover{color:var(--acc)}.gth .rr .rv{margin-left:6px}.gth .rr .rn{color:var(--mut);font-size:12px;font-style:italic;margin-left:6px}",
     ".gth .rr .rx{color:var(--mut);font-size:12.5px;font-style:italic}",
+    /* 🔤 word form: 2 tab Dạng từ (kèm câu ví dụ) · Biến thể (dùng chung .rtabs / .rtl / .rp) */
+    ".gth .wfb{margin-top:10px}.gth .wti{position:absolute;opacity:0;pointer-events:none}",
+    ".gth .wti-tb:checked~.rtabs .rtl-tb,.gth .wti-inf:checked~.rtabs .rtl-inf{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}",
+    ".gth .wti-tb:checked~.rp-tb,.gth .wti-inf:checked~.rp-inf{display:block}",
+    ".gth .wft{width:100%;border-collapse:collapse;font-size:13.5px}.gth .wft th{width:64px;text-align:left;font-size:11.5px;font-weight:700;color:var(--mut);padding:8px 6px 5px 0;vertical-align:top;border-top:1px dashed var(--line)}.gth .wft td{padding:4px 0;border-top:1px dashed var(--line)}.gth .wft tr:first-child th,.gth .wft tr:first-child td{border-top:0}",
+    ".gth .wfw{padding:2px 0}.gth .wfw+.wfw{border-top:1px dotted var(--line);margin-top:2px;padding-top:4px}.gth .wfw a.rw{font-weight:700;color:var(--ink);text-decoration:none}.gth .wfw a.rw:hover{color:var(--acc)}.gth .wfw small{color:var(--mut);margin-left:3px;font-size:12px}.gth .wfw.me>div:first-child>b{color:var(--acc);text-decoration:underline;text-underline-offset:3px}",
+    ".gth .wfx{font-size:12.5px;color:var(--mut);font-style:italic;line-height:1.4}.gth .wfx b{color:var(--ink);font-style:normal}",
+    ".gth .wfsrc{margin-top:6px;font-size:12px;color:var(--mut)}.gth .wfsrc a{font-weight:700}",
+    ".gth .wfk{display:inline-block;min-width:112px;font-size:12px;font-weight:700;color:var(--mut)}",
     /* mỗi phần một khung viền riêng để dễ phân biệt (đặt cuối để đè các đường kẻ ngăn cũ) */
-    ".gth .cd,.gth .ex,.gth .nb,.gth .rel,.gth details.more,.gth .ld{margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}",
+    ".gth .cd,.gth .ex,.gth .nb,.gth .rel,.gth .wfb,.gth details.more,.gth .ld{margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}",
     ".gth .cd .main{margin:0}.gth .cd .ss{margin:6px 0 0;padding-top:6px;border-top:1px dashed var(--line)}.gth .cd .wh{margin:0 0 2px}",
     ".gth .nb{background:var(--soft);color:var(--ink)}.gth .ld{border-style:dashed}.gth .diff{margin:10px 0 0}",
     ".gth details.more[open] summary{margin-bottom:2px}.gth details.more .mr:first-of-type{margin-top:6px}"
@@ -90,6 +99,31 @@ var GTHUI = (function () {
       (info && !info.email ? '<button class="b" data-act="nb">📒 Mở trang Thêm từ</button>' : "") + "</div>";
   }
   var RELN = 0;
+  /* 🔤 word form (08/12/2026): bảng dạng từ (họ từ của khoá Word form nếu có — r.wfam do lib.js gắn — không thì AI), mỗi dạng có nghĩa + câu ví dụ · biến thể */
+  var WFL = { n: "Danh từ", p: "Chỉ người", v: "Động từ", a: "Tính từ", r: "Trạng từ", neg: "Phủ định", v2: "V2 · quá khứ", v3: "V3 · phân từ II", ing: "V-ing", s: "V-s / es", pl: "Số nhiều", cmp: "So sánh hơn", sup: "So sánh nhất" };
+  function hlF(t, w) {   // tô đậm dạng từ trong câu ví dụ (kể cả đuôi chia: happy → happier)
+    var e = esc(t), stem = w.length > 4 ? w.replace(/(e|y)$/i, "") : w;
+    try { var rx = new RegExp("\\b(" + stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[a-z']*)", "i"); return e.replace(rx, "<b>$1</b>"); } catch (er) { return e; }
+  }
+  function wf(r) {
+    var a = r.ai || {}, f = a.forms, cur = r.wfam, n = ++RELN, me = [String(r.text || "").toLowerCase(), String(r.add || "").toLowerCase(), String(a.lemma || "").toLowerCase()];
+    if (!f && !cur) return "";
+    var lk = function (w) { return '<a class="rw" href="#" data-act="look" data-w="' + esc(w) + '" title="Tra từ này">' + esc(w) + "</a>"; };
+    var cnt = 0, rows = ["n", "p", "v", "a", "r", "neg"].map(function (c) {
+      var ai = f ? f[c] || [] : [], L = cur ? (cur[c] || []).map(function (x) { var m = ai.filter(function (y) { return y.w.toLowerCase() === x.toLowerCase(); })[0] || {}; return { w: x, vi: m.vi || "", ex: m.ex || "" }; }) : ai;
+      cnt += L.length;
+      return L.length ? "<tr><th>" + WFL[c] + "</th><td>" + L.map(function (x) { var s = me.indexOf(x.w.toLowerCase()) >= 0; return '<div class="wfw' + (s ? " me" : "") + '"><div>' + (s ? "<b>" + esc(x.w) + "</b>" : lk(x.w)) + " " + say(x.w) + (x.vi ? "<small>" + esc(x.vi) + "</small>" : "") + "</div>" + (x.ex ? '<div class="wfx">' + hlF(x.ex, x.w) + " " + say(x.ex) + "</div>" : "") + "</div>"; }).join("") + "</td></tr>" : "";
+    }).join("");
+    var inf = f ? f.inf || [] : [], T = [["tb", "Dạng từ", cnt], ["inf", "Biến thể", inf.length]];
+    var first = (T.filter(function (t) { return t[2]; })[0] || T[0])[0];
+    var pane = {
+      tb: rows ? '<table class="wft">' + rows + "</table>" + (cur ? '<div class="wfsrc">Theo khoá Word form · <a href="#" data-act="wfopen" data-k="' + esc(cur.k) + '">Mở họ từ “' + esc(cur.k) + "” →</a></div>" : "") : "",
+      inf: inf.map(function (x) { return '<div class="rr"><span class="wfk">' + (WFL[x.k] || esc(x.k)) + "</span><b>" + esc(x.f) + "</b> " + say(x.f) + "</div>"; }).join("") || (f ? '<div class="rr" style="color:var(--mut)">Không có biến thể (không chia, không số nhiều / so sánh).</div>' : "")
+    };
+    return '<div class="wfb"><div class="rh">🔤 Word form</div>' + T.map(function (t) { return '<input type="radio" name="gw' + n + '" id="gw' + n + t[0] + '" class="wti wti-' + t[0] + '"' + (t[0] === first ? " checked" : "") + (t[2] ? "" : " disabled") + ">"; }).join("") +
+      '<div class="rtabs">' + T.map(function (t) { return '<label for="gw' + n + t[0] + '" class="rtl rtl-' + t[0] + (t[2] ? "" : " off") + '">' + t[1] + "<i>" + t[2] + "</i></label>"; }).join("") + "</div>" +
+      T.map(function (t) { return '<div class="rp rp-' + t[0] + '">' + (pane[t[0]] || '<div class="rr" style="color:var(--mut)">Không có.</div>') + "</div>"; }).join("") + "</div>";
+  }
   function relN(a) {   // nhận cả dạng cũ (chuỗi) lẫn mới (đối tượng có nghĩa)
     var arr = function (x) { return Array.isArray(x) ? x : []; }, s = function (x) { return typeof x === "string" ? x.trim() : ""; };
     var wv = function (x) { return typeof x === "string" ? { w: x.trim(), vi: "", note: "" } : { w: s(x && x.w), vi: s(x && x.vi), note: s(x && x.note) }; };
@@ -135,12 +169,13 @@ var GTHUI = (function () {
     if ((a.examples || []).length > 1) more += '<div class="mr"><b>Thêm ví dụ</b>' + a.examples.slice(1, 3).map(function (e) { return "<div><i>" + esc(e.en) + "</i> " + say(e.en) + '<div class="en2">' + esc(e.vi) + "</div></div>"; }).join("") + "</div>";
     if (a.note) more += '<div class="mr"><b>Lưu ý</b>' + esc(a.note) + "</div>";
     if (a.mnemonic) more += '<div class="mr"><b>Mẹo nhớ</b>' + esc(a.mnemonic) + "</div>";
-    if (r.full) body += rel(a);
-    if (!r.full) body += '<p class="ld"><span class="spin"></span>Đang lấy thêm ví dụ, từ liên quan, mẹo nhớ…</p>';
+    if (r.full) body += rel(a) + wf(r);
+    if (!r.full) body += '<p class="ld"><span class="spin"></span>Đang lấy thêm ví dụ, từ liên quan, word form, mẹo nhớ…</p>';
     else if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, ví dụ, mẹo nhớ</summary>' + more + "</details>";
     if (r.multi) body += '<p class="sw"><a href="#" data-act="asT">🌐 Không phải cụm từ? Dịch cả câu</a></p>';
     var bar;
-    if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở sổ</button>';
+    if (st.sent && st.queued) bar = '<span class="msg wait" title="Firebase hoặc mạng đang lỗi — extension đã giữ lại và tự gửi lại mỗi phút. Xem ở icon 📒 trên thanh công cụ.">⏳ Chưa gửi được — đã giữ lại, sẽ tự gửi khi Firebase hoạt động lại</span>';
+    else if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở sổ</button>';
     else if (st.sent === "sense") bar = '<span class="msg ok">✓ Đã thêm nghĩa vào thẻ “' + esc(h.k) + '”</span><button class="b" data-act="nbw" data-w="' + esc(h.k) + '">Xem trong sổ</button>';
     else if (h && r.diff && info.email) bar = '<button class="b p" data-act="sense"' + (st.busy ? " disabled" : "") + '>' + (st.busy ? '<span class="spin"></span>Đang gửi…' : "➕ Thêm nghĩa này vào sổ") + '</button><button class="b" data-act="due" title="Đưa từ này vào ôn hôm nay">🔁 Ôn</button>';
     else if (st.sent === "due") bar = '<span class="msg ok">✓ Đã đưa vào ôn hôm nay</span><button class="b" data-act="nb">Mở sổ</button>';
@@ -154,6 +189,7 @@ var GTHUI = (function () {
     var q = (st.q || {})[x.w.toLowerCase()];
     if (x.have && !q) return "";   // dòng đã ghi “📒 có trong sổ”
     if (q === "ok") return '<span class="msg ok" title="Đã gửi vào sổ">✓</span>';
+    if (q === "wait") return '<span class="msg wait" title="Firebase lỗi — đã giữ lại, sẽ tự gửi">⏳</span>';
     if (q === "busy") return '<button class="b" disabled><span class="spin" style="margin:0"></span></button>';
     return '<button class="b" data-act="qadd" data-w="' + esc(x.w) + '" title="' + (st.info && st.info.email ? "Thêm vào sổ" : "Mở trang Thêm từ") + '">➕</button>' + (q && q !== "busy" ? '<span class="msg bad" title="' + esc(q) + '">!</span>' : "");
   }
