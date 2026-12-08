@@ -107,8 +107,8 @@ with sync_playwright() as p:
         Q[1] += 1; rt.fulfill(status=429, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded."}}))
     pg.context.route("**/documents:commit", quota)
     pg.evaluate("Object.keys(REL).slice(0, 3).forEach(k => { REL[k].at = Date.now(); markSet(RD_K, k); })"); pg.wait_for_timeout(5000)
-    n1 = Q[1]; pg.wait_for_timeout(9000)
-    ok(pg.evaluate("document.getElementById('cloudBadge').className") == "bad" and Q[1] - n1 == 0 and n1 >= 1, "hết hạn mức → nhãn đỏ, không thử lại dồn dập (%d lần gửi trong 5 giây đầu, %d lần trong 9 giây sau)" % (n1, Q[1] - n1))
+    n1 = Q[1]; pg.wait_for_timeout(4000); pg.evaluate("window.dispatchEvent(new Event('online')); markSet(RD_K, Object.keys(REL)[3])"); pg.wait_for_timeout(5000)
+    ok(pg.evaluate("document.getElementById('cloudBadge').className") == "bad" and Q[1] - n1 == 0 and n1 >= 1, "hết hạn mức → nhãn đỏ, không thử lại dồn dập kể cả khi có sự kiện online / ghi thêm (%d lần gửi trong 5 giây đầu, %d lần trong 9 giây sau)" % (n1, Q[1] - n1))
     pg.click("#cloudBadge"); pg.wait_for_timeout(150); t = pg.inner_text("#cloudPop")
     ok("hạn mức" in t and "14–15 giờ" in t and "Đồng bộ ngay" in t, "bảng nhỏ: lý do (hết hạn mức, giờ đặt lại) + nút Đồng bộ ngay")
     pg.locator("#cloudPop").screenshot(path="/tmp/cloud_quota.png")
@@ -116,6 +116,8 @@ with sync_playwright() as p:
     try: pg.wait_for_function("() => !JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length && GTHCloud.state() === 'saved'", timeout=10000)
     except Exception: pass
     ok(pg.evaluate("JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length") == 0 and pg.evaluate("document.getElementById('cloudBadge').className") == "ok", "hết lỗi → Đồng bộ ngay gửi nốt hàng chờ, nhãn xanh")
+    # AI không trả word form → lưu bảng rỗng, không hỏi lại mỗi lần mở trang
+    ok(pg.evaluate("(() => { const w = WORDS.find(x => !REL[x.k]); const ok1 = relSave(w, { word: w.w, syn: [{ w: 'calm', vi: 'bình tĩnh' }], ant: [], col: [], fam: [], idi: [] }); return ok1 && relOk(w); })()"), "AI không trả word form → vẫn tính là đủ (không gọi lại AI mỗi lần mở trang từ)")
     # tên model DeepSeek đã ngừng (deepseek-chat, 24/07/2026) còn lưu trong máy → bỏ qua, gọi deepseek-flash
     used = pg.evaluate("""async () => { const keep = [lget(DSK, ''), lget(DSM, ''), lget(DSMS, '')], f0 = window.fetch, seen = [];
       lput(DSK, 'sk-test'); lput(DSM, 'deepseek-chat'); lput(DSMS, JSON.stringify(['deepseek-chat', 'deepseek-reasoner', 'deepseek-flash']));

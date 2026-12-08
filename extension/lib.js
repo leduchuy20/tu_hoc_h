@@ -101,6 +101,10 @@ async function kv(uid, k) {   // một khoá localStorage đã đồng bộ (g�
 async function refreshCloud(force) {
   const a = await ST.get("auth"); if (!a) return null;
   const nb = await ST.get("nb"); if (!force && nb && Date.now() - nb.at < 15 * 60000) return nb;
+  if (!force && Date.now() - ((await ST.get("nbfail")) || 0) < 5 * 60000) return nb;   // vừa lỗi (Firebase hết hạn mức / sập) → 5 phút sau mới đọc lại, không đọc mỗi lần tra từ
+  try { return await refreshCloud2(a, nb); } catch (e) { await ST.set("nbfail", Date.now()); throw e; }
+}
+async function refreshCloud2(a, nb) {
   const keys = (await ST.get("keys")) || {};
   if (keys.from !== "manual") {
     const [p, ds, dm, g, gm] = await Promise.all(["aikey:provider", "aikey:deepseek", "aikey:dsmodel", "aikey:gemini", "aikey:model"].map(k => kv(a.uid, k)));

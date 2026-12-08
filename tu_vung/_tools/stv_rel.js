@@ -80,6 +80,7 @@ function relSave(w, it) {
   ["syn", "ant", "fam"].forEach(t => { r[t] = r[t].filter(x => x.w.toLowerCase() !== lw); });
   r.fam = r.fam.map(f => ({ w: f.w, pos: (typeof POSC !== "undefined" && POSC.includes(f.pos.toLowerCase())) ? f.pos.toLowerCase() : (typeof POSMAP !== "undefined" && POSMAP[f.pos.toLowerCase()]) || "", vi: f.vi }));
   if (!relCount(r) && !(it && Array.isArray(it.idi)) && !r.wf) return false;
+  if (!r.wf) r.wf = { n: [], p: [], v: [], a: [], r: [], neg: [], inf: [] };   // AI không trả word form → lưu bảng rỗng, để không hỏi lại AI (tốn tiền) mỗi lần mở trang từ / chạy lô
   const rec = Object.assign(r, { at: Date.now(), m: typeof GEMLAST === "string" ? GEMLAST : "" });
   REL[w.k] = rec; IDB.rput(w.k, rec).catch(() => {}); markSet(RD_K, w.k);
   return true;

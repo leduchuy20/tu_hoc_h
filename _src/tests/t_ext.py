@@ -53,7 +53,8 @@ prof = "/tmp/gth_ext_prof"; shutil.rmtree(prof, ignore_errors=True)
 with sync_playwright() as p:
     c = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, viewport={"width": 1200, "height": 900}, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
     fb.setup(c); DOWN = [False]
-    c.route("https://firestore.googleapis.com/**", lambda rt: rt.fulfill(status=503, content_type="application/json", body=json.dumps({"error": {"code": 503, "status": "UNAVAILABLE", "message": "The service is currently unavailable."}})) if DOWN[0] else rt.fallback())   # giả Firestore sập
+    DHITS = [0]
+    c.route("https://firestore.googleapis.com/**", lambda rt: (DHITS.__setitem__(0, DHITS[0] + 1), rt.fulfill(status=503, content_type="application/json", body=json.dumps({"error": {"code": 503, "status": "UNAVAILABLE", "message": "The service is currently unavailable."}})))[1] if DOWN[0] else rt.fallback())   # giả Firestore sập
     c.route("https://api.deepseek.com/**", ds); c.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     sw = c.service_workers[0] if c.service_workers else c.wait_for_event("serviceworker", timeout=10000)
     eid = sw.url.split("/")[2]; cons = []
@@ -295,6 +296,9 @@ with sync_playwright() as p:
     r = sw.evaluate("sendInbox({act: 'add', w: 'ephemeral', ctx: '', ai: null})")
     ok(r.get("queued") and r.get("n") == 1 and len(inbox()) == n0, "Firestore lỗi 503 → mục được giữ trong hàng chờ, không báo lỗi mất từ")
     ok(sw.evaluate("chrome.action.getBadgeText({})") == "1" and sw.evaluate("chrome.alarms.get('outbox').then(a => !!a && a.periodInMinutes === 1)"), "icon extension hiện số 1 + hẹn tự gửi lại mỗi phút")
+    sw.evaluate("ST.set('nbfail', 0).then(() => ST.get('nb')).then(n => ST.set('nb', Object.assign(n || {mine: {}, srs: {}, xs: {}}, {at: 0})))")
+    h0 = DHITS[0]; sw.evaluate("refreshCloud(false).catch(() => 0)"); h1 = DHITS[0]; sw.evaluate("refreshCloud(false).catch(() => 0).then(() => refreshCloud(false)).catch(() => 0)")
+    ok(h1 > h0 and DHITS[0] == h1, "Firebase lỗi → đọc lại sổ trên mây chỉ một lần rồi nghỉ 5 phút (không đọc mỗi lần tra từ): %d rồi %d" % (h1 - h0, DHITS[0] - h1))
     sw.evaluate("sendInbox({act: 'add', w: 'Ephemeral', ctx: 'lần 2', ai: null})")
     ok(sw.evaluate("ST.get('outbox').then(q => q.length)") == 1, "thêm lại cùng từ khi còn chờ → thay mục cũ, không trùng")
     pp.fill("#q", "quixotic"); pp.click("#go"); pp.wait_for_timeout(2500)

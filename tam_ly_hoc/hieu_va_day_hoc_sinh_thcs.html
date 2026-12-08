@@ -2552,10 +2552,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var ST = { s: "", t: 0, m: "" }, pTimer = null;
   /* thử lại khi lỗi (09/12/2026): giãn dần 30 giây → 1 → 2 → 5 → 10 phút; hết hạn mức Firestore thì 30 phút — trước đây thử lại mỗi 5 giây,
      cộng với việc đẩy lại cả hàng chờ, có thể đốt hết hạn mức ghi trong vài phút */
-  var FAILS = 0, HOLD = 0;
-  function okSync() { FAILS = 0; HOLD = 0; }
+  var FAILS = 0, HOLD = 0, STUCK = 0, LASTN = -1, LASTE = null;
+  function okSync() { FAILS = 0; HOLD = 0; LASTE = null; }
+  function kick() { if (Date.now() >= HOLD) saveNow(); }   // các lần tự lưu “nền” (mỗi 30 giây, rời tab, có mạng lại) tôn trọng thời gian chờ sau lỗi
   function failSync(e) {
-    FAILS++; var q = e && (/RESOURCE_EXHAUSTED/.test(String(e.code)) || e.status === 429);
+    FAILS++; LASTE = e; var q = e && (/RESOURCE_EXHAUSTED/.test(String(e.code)) || e.status === 429);
     var d = q ? 30 * 60000 : [30, 60, 120, 300, 600][Math.min(FAILS - 1, 4)] * 1000;
     HOLD = Date.now() + d; clearTimeout(pTimer); pTimer = setTimeout(saveNow, d);
   }
@@ -2580,7 +2581,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     try {
       if (!Object.keys(J("cloud:meta", {})).length) await syncNow("first"); else await quickPush();
       if (dirtyIDB()) { var he = await hooks("quick"); if (he) throw he; }
-      okSync(); var n = pending(); setST(n ? "pending" : "saved"); if (n) pTimer = setTimeout(saveNow, 5000);
+      okSync(); var n = pending(); setST(n ? "pending" : "saved");
+      // còn mục chưa lên dù không lỗi: thử lại sau 5 giây, nhưng nếu số mục không giảm thì giãn dần (tối đa 10 phút) — không lặp mãi mỗi 5 giây
+      if (n) { STUCK = n >= LASTN && LASTN >= 0 ? STUCK + 1 : 0; LASTN = n; pTimer = setTimeout(saveNow, Math.min(600000, 5000 * Math.pow(2, STUCK))); } else { STUCK = 0; LASTN = -1; }
     } catch (e) { setErr(e); setST(e.status === 0 || e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }
   }
   (function hookStorage() {   // bắt mọi lần trang ghi localStorage của các khoá cần đồng bộ
@@ -2684,7 +2687,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     BADGE.innerHTML = '<i class="ci">' + (b.ic.charAt(0) === "<" ? b.ic : esc(b.ic)) + '</i><span class="tx">' + esc(b.tx) + "</span>";
     popDraw();
   }
-  addEventListener("online", function () { if (auth() && pending()) saveNow(); });
+  addEventListener("online", function () { if (!auth() || !pending()) return; if (LASTE && (LASTE.code === "NET" || LASTE.status === 0)) HOLD = 0; kick(); });   // lỗi do mất mạng → có mạng lại thì gửi ngay
   addEventListener("offline", function () { if (auth()) setST("offline"); });
   var navAt = 0;   // bấm link sang trang khác trong Góc tự học: không hỏi (trang sau sẽ tự lưu nốt), chỉ hỏi khi đóng tab / trình duyệt
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (!a) return; var h = a.getAttribute("href") || ""; if (h.charAt(0) === "#" || a.target === "_blank" || /^(mailto|javascript):/i.test(h)) return; try { var u = new URL(h, location.href); if (u.origin === location.origin || u.protocol === "file:") navAt = Date.now(); } catch (er) {} }, true);
@@ -2709,10 +2712,10 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (!cfg() || !auth()) return;
     loadBar(true);
     setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
-    setInterval(function () { if (!document.hidden && pending()) saveNow(); }, 30000);
+    setInterval(function () { if (!document.hidden && pending()) kick(); }, 30000);
     document.addEventListener("visibilitychange", function () {
       if (!auth()) return;
-      if (document.hidden) { hiddenAt = Date.now(); if (pending()) saveNow(); }
+      if (document.hidden) { hiddenAt = Date.now(); if (pending()) kick(); }
       else if (hiddenAt && Date.now() - hiddenAt > 120000 && Date.now() >= HOLD) syncNow("visible").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); });
     });
   }
