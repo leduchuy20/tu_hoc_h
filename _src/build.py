@@ -13,7 +13,7 @@
 - iot: _src/iot/{shell.html,style.css,data.js,app.js,widgets.js,lessons/*.txt,out/} -> iot/iot.html + tram_moi_truong.zip
 - ic3    : _src/ic3/{shell.html,style.css,data.js,app.js} -> ic3/ic3.html (ngân hàng 45 câu IC3 Level 2)
 - tap_trung: _src/tap_trung/{shell.html,style.css,data.js,l1-l4.js,app1-app3.js} -> tap_trung/tap_trung.html
-- ext: _src/ext_build.py -> extension/gen.js (cấu hình Firebase, từ trong sổ, câu lệnh AI chép từ stv_add.js) + extension/icons/ (cũng chạy kèm tu_vung)
+- ext: _src/ext_build.py -> extension/gen.js (cấu hình Supabase, từ trong sổ, câu lệnh AI chép từ stv_add.js) + extension/icons/ (cũng chạy kèm tu_vung)
 - tu_vung: _src/tu_vung_data/stv_data.json + tu_vung/_tools/{stv_shell.html,stv_app.js,stv_luyen.js,stv_noi_data.js,stv_noi.js,stv_fix.js,stv_stat.js,stv_en.js,stv_rel.js,stv_add.js} + câu Oxford 5000 A1–A2 (SHADOW) + chỉ mục liên khoá (xlink.notebook_xi) -> tu_vung/so_tu_vung.html
 - hub    : _src/hub/hub_shell.html + ch.json                  -> index.html
 Cuối cùng build.py tự chạy _src/finalize.py (PWA, nút Trang chủ, CSS điện thoại, sw.js) cho MỌI trang.

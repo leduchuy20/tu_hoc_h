@@ -4,8 +4,8 @@ Việc nó làm cho từng trang trong PAGES:
   1. Khối <!-- PWA START … END --> trong <head>: manifest, icon, theme-color, đăng ký service worker (chỉ khi chạy qua http/https).
   2. Khối <!-- HUB-BACK START … END --> trước </body>: nút "← 🏠 Trang chủ" (trừ index.html); trên điện thoại tự ẩn khi cuộn xuống.
   3. Khối <!-- MOBILE-FIX START … END --> trước </body>: CSS chung cho điện thoại + CSS riêng từng trang (PER_PAGE).
-  3b. Khối <!-- CLOUD START … END --> trước </body>: đồng bộ đám mây Firebase (_src/cloud.js; prefix lấy từ PREFIXES trong _src/hub/hub_shell.html,
-      cấu hình mặc định từ _src/cloud_config.json nếu có).
+  3b. Khối <!-- CLOUD START … END --> trước </body>: đồng bộ đám mây Supabase (_src/cloud.js; prefix lấy từ PREFIXES trong _src/hub/hub_shell.html,
+      cấu hình từ _src/supabase_config.json). 10/12/2026: đã gỡ Firebase (cloud_config.json không còn dùng).
   4. Ghi lại sw.js: danh sách file cache offline + VERSION = băm nội dung các trang (đổi nội dung → app tự cập nhật cache).
 build.py tự gọi file này. Sau khi dựng so_tu_vung.html bằng tu_vung/_tools hoặc sửa tay một trang, chạy lại file này.
 Thêm khoá mới: thêm đường dẫn vào PAGES (và CORE_EXTRA nếu có file phụ cần chạy offline).
@@ -118,14 +118,12 @@ def cloud_block():
     hub = open(os.path.join(R, "_src", "hub", "hub_shell.html"), encoding="utf8").read()
     m = re.search(r"const PREFIXES = (\[[^\]]*\]);", hub)
     if not m: raise SystemExit("Không thấy PREFIXES trong hub_shell.html")
-    cf = os.path.join(R, "_src", "cloud_config.json")
-    cfg = json.dumps(json.load(open(cf, encoding="utf8"))) if os.path.isfile(cf) else "null"
     sf = os.path.join(R, "_src", "supabase_config.json")   # 09/12/2026: cấu hình Supabase (URL + publishable key, công khai) — chỉ lấy url, key
     sb = json.load(open(sf, encoding="utf8")) if os.path.isfile(sf) else None
     sbcfg = json.dumps({"url": sb["url"], "key": sb["key"]}) if sb else "null"
-    src = src.replace("__PREFIXES__", m.group(1)).replace("__CFG__", cfg).replace("__SBCFG__", sbcfg)
+    src = src.replace("__PREFIXES__", m.group(1)).replace("__SBCFG__", sbcfg)
     if "</script" in src.lower(): raise SystemExit("cloud.js không được chứa </script>")
-    return "<!-- CLOUD START · đồng bộ đám mây Firebase / Supabase (tạo bởi _src/finalize.py từ _src/cloud.js) -->\n<script>\n" + src + "\n</script>\n<!-- CLOUD END -->\n"
+    return "<!-- CLOUD START · đồng bộ đám mây Supabase (tạo bởi _src/finalize.py từ _src/cloud.js) -->\n<script>\n" + src + "\n</script>\n<!-- CLOUD END -->\n"
 
 def strip(s, tag):
     return re.sub(r"<!-- " + tag + r" START.*?<!-- " + tag + r" END -->\n?", "", s, flags=re.S)

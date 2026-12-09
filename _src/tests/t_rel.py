@@ -1,9 +1,10 @@
 """Test Sổ từ vựng · 🔗 Từ liên quan (stv_rel.js, 07/12/2026) + 🔤 Word form (08/12/2026): khối 5 tab + khối Word form 3 tab ở trang từ, AI tự tìm khi thiếu, trang #/lienquan, đồng bộ mây.
-DeepSeek + Firebase giả lập. Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, rồi  python _src/tests/t_rel.py"""
+DeepSeek + Supabase giả lập (sbmock.py). Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, rồi  python _src/tests/t_rel.py"""
 import json, re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from fsmock import FB
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "tests"))
+from sbmock import SB
 BASE = "http://localhost:8765/goc_tu_hoc/tu_vung/so_tu_vung.html"
 errs = []
 def ok(c, m):
@@ -23,10 +24,10 @@ def ds(route):
               "wf": {"n": [{"w": w + "ing", "vi": "sự thư giãn", "ex": "A little " + w + "ing helps after work."}], "p": [], "v": [{"w": w, "vi": "thư giãn", "ex": "I like to " + w + " with music."}], "a": [], "r": [], "neg": [],
                      "inf": [{"k": "v2", "f": "unwound"}, {"k": "V3", "f": "unwound"}, {"k": "ing", "f": w + "ing"}, {"k": "xx", "f": "bỏ"}]}} for w in rows]
     route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": json.dumps({"items": items})}}]}))
-fb = FB()
+sb = SB()
 with sync_playwright() as p:
     b = p.chromium.launch()
-    ctx = b.new_context(viewport={"width": 1200, "height": 900}); fb.setup(ctx)
+    ctx = b.new_context(viewport={"width": 1200, "height": 900}); sb.setup(ctx)
     ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body="")); ctx.route("https://api.deepseek.com/**", ds)
     pg = ctx.new_page(); pe = []; pg.on("pageerror", lambda e: pe.append(str(e)))
     pg.goto(BASE); pg.wait_for_timeout(500)
@@ -74,16 +75,16 @@ with sync_playwright() as p:
     ok(pg.evaluate("MONW[5].filter(w => REL[w.k]).length") >= 20 and "xong" in pg.inner_text("#relprog") and all(len(re.findall(r"^\d+\. ", r, re.M)) <= 5 for r in reqs[4:]), "chạy theo lô (≤ 5 từ / lần gọi): " + pg.inner_text("#relprog").split("\n")[0])
     ok("#/lienquan" in pg.evaluate("viewHome()") and pg.locator("#nav .dd[data-g=so] a[data-r=lienquan]").count() == 1, "ô 🔗 trên Tổng quan + menu Sổ của tôi")
     # đồng bộ mây
-    pg.evaluate("localStorage.setItem('cloud:cfg', JSON.stringify({apiKey: 'test', projectId: 'gth-test'}))"); pg.goto(BASE + "#/"); pg.reload(); pg.wait_for_timeout(600)
+    pg.evaluate("localStorage.setItem('cloud:sbcfg', JSON.stringify({url: 'https://gthtest.supabase.co', key: 'sb_publishable_TESTKEY'}))"); pg.goto(BASE + "#/"); pg.reload(); pg.wait_for_timeout(600)
     pg.click("#cloudBadge"); pg.click("#gthLogin .gl-tabs [data-gl=up]"); pg.fill("#glEmail", "rel@test.vn"); pg.fill("#glPw", "matkhau1"); pg.fill("#glPw2", "matkhau1"); pg.click("#gthLogin .gl-go")
     try: pg.wait_for_function("() => GTHCloud.auth() && !JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length && Object.keys(REL).length > 0", timeout=15000)
     except Exception: pass
     pg.wait_for_timeout(1500)
-    uid = fb.users["rel@test.vn"][1]; nloc = pg.evaluate("Object.keys(REL).length")
-    ok(len(fb.coll(uid, "stvr")) == nloc and nloc >= 22, "đẩy lên mây: %d / %d" % (len(fb.coll(uid, "stvr")), nloc))
-    c2 = b.new_context(viewport={"width": 390, "height": 844}); fb.setup(c2); c2.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
+    uid = sb.uid("rel@test.vn"); nloc = pg.evaluate("Object.keys(REL).length")
+    ok(len(sb.docs(uid, "stvr")) == nloc and nloc >= 22, "đẩy lên mây: %d / %d" % (len(sb.docs(uid, "stvr")), nloc))
+    c2 = b.new_context(viewport={"width": 390, "height": 844}); sb.setup(c2); c2.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     p2 = c2.new_page(); p2.on("pageerror", lambda e: pe.append("m: " + str(e)))
-    p2.goto(BASE); p2.evaluate("localStorage.setItem('cloud:cfg', JSON.stringify({apiKey: 'test', projectId: 'gth-test'}))"); p2.reload(); p2.wait_for_timeout(500)
+    p2.goto(BASE); p2.evaluate("localStorage.setItem('cloud:sbcfg', JSON.stringify({url: 'https://gthtest.supabase.co', key: 'sb_publishable_TESTKEY'}))"); p2.reload(); p2.wait_for_timeout(500)
     p2.click("#cloudBadge"); p2.fill("#glEmail", "rel@test.vn"); p2.fill("#glPw", "matkhau1"); p2.click("#gthLogin .gl-go")
     try: p2.wait_for_function("n => Object.keys(REL).length >= n", arg=nloc, timeout=15000)
     except Exception: pass
@@ -100,17 +101,17 @@ with sync_playwright() as p:
       let err = ''; try { await pushDirty(C, 't:dk', 'x', k => 'v' + k); } catch (e) { err = e.message; }
       const left = JSON.parse(lget('t:dk', '[]')); lput('t:dk', null); return { sizes, err, left: left.length, first: left[0] }; }""")
     ok(r["sizes"] == [100, 100] and r["err"] == "boom" and r["left"] == 150 and r["first"] == "k100", "đẩy theo gói ≤ 100 mục; gói lỗi giữa chừng → chỉ còn phần chưa gửi trong hàng chờ (%s)" % r)
-    # Firestore hết hạn mức (429): nhãn đỏ nói rõ, giãn thời gian thử lại (không gửi dồn), Đồng bộ ngay gửi được khi hết lỗi
+    # máy chủ báo gửi quá nhiều (429): nhãn đỏ nói rõ, giãn thời gian thử lại (không gửi dồn), Đồng bộ ngay gửi được khi hết lỗi
     Q = [True, 0]
     def quota(rt):
         if not Q[0] or rt.request.method != "POST": return rt.fallback()
-        Q[1] += 1; rt.fulfill(status=429, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded."}}))
-    pg.context.route("**/documents:commit", quota)
+        Q[1] += 1; rt.fulfill(status=429, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"code": "429", "message": "Too many requests"}))
+    pg.context.route("https://gthtest.supabase.co/rest/v1/docs*", quota)
     pg.evaluate("Object.keys(REL).slice(0, 3).forEach(k => { REL[k].at = Date.now(); markSet(RD_K, k); })"); pg.wait_for_timeout(5000)
     n1 = Q[1]; pg.wait_for_timeout(4000); pg.evaluate("window.dispatchEvent(new Event('online')); markSet(RD_K, Object.keys(REL)[3])"); pg.wait_for_timeout(5000)
-    ok(pg.evaluate("document.getElementById('cloudBadge').className") == "bad" and Q[1] - n1 == 0 and n1 >= 1, "hết hạn mức → nhãn đỏ, không thử lại dồn dập kể cả khi có sự kiện online / ghi thêm (%d lần gửi trong 5 giây đầu, %d lần trong 9 giây sau)" % (n1, Q[1] - n1))
+    ok(pg.evaluate("document.getElementById('cloudBadge').className") == "bad" and Q[1] - n1 == 0 and n1 >= 1, "429 → nhãn đỏ, không thử lại dồn dập kể cả khi có sự kiện online / ghi thêm (%d lần gửi trong 5 giây đầu, %d lần trong 9 giây sau)" % (n1, Q[1] - n1))
     pg.click("#cloudBadge"); pg.wait_for_timeout(150); t = pg.inner_text("#cloudPop")
-    ok("hạn mức" in t and "14–15 giờ" in t and "Đồng bộ ngay" in t, "bảng nhỏ: lý do (hết hạn mức, giờ đặt lại) + nút Đồng bộ ngay")
+    ok("quá nhiều" in t and "Đồng bộ ngay" in t, "bảng nhỏ: lý do (gửi quá nhiều) + nút Đồng bộ ngay")
     pg.locator("#cloudPop").screenshot(path="/tmp/cloud_quota.png")
     Q[0] = False; pg.click("#cloudPop [data-cp=save]")
     try: pg.wait_for_function("() => !JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length && GTHCloud.state() === 'saved'", timeout=10000)

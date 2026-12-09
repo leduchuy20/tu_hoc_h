@@ -3,7 +3,8 @@ Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, r�
 import json, re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from fsmock import FB
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "tests"))
+from sbmock import SB
 BASE = "http://localhost:8765/goc_tu_hoc/tu_vung/so_tu_vung.html"
 errs = []
 def ok(c, m):
@@ -23,12 +24,12 @@ def handle_ds(route):
     rows = re.findall(r"^\d+\. (.+?) — (.*)$", txt, re.M)
     items = [{"word": w, "d": [{"gw": "SENSE%d" % (j + 1), "def": "to do something with %s number %d." % (w, j + 1), "lv": "b2"} for j in range(len(re.findall(r"(?:^|\s)\d+\) ", " " + rest)))]} for w, rest in rows]
     return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": json.dumps({"items": items})}}], "usage": {"prompt_tokens": 90 * len(rows), "completion_tokens": 60 * len(rows)}}))
-fb = FB()
+sb = SB()
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 1200, "height": 900})
     ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body="")); ctx.route("https://fonts.gstatic.com/**", lambda r: r.abort())
-    ctx.route("https://api.deepseek.com/**", handle_ds); fb.setup(ctx)
+    ctx.route("https://api.deepseek.com/**", handle_ds); sb.setup(ctx)
     pg = ctx.new_page(); cons = []; pg.on("pageerror", lambda e: cons.append(str(e)))
     pg.goto(BASE); pg.wait_for_timeout(600)
     # chưa có key
@@ -74,15 +75,15 @@ with sync_playwright() as p:
     ok(pg.locator(".sense .en").count() >= 1 and pg.locator("#fixw input, #fixe input").first.input_value() == "đang gõ dở", "AI viết xong khi đang sửa nghĩa → ô đang gõ giữ nguyên")
     MODE["slow"] = 0
     # đồng bộ đám mây
-    pg.evaluate("localStorage.setItem('cloud:cfg', JSON.stringify({apiKey: 'test', projectId: 'gth-test'}))")
+    pg.evaluate("localStorage.setItem('cloud:sbcfg', JSON.stringify({url: 'https://gthtest.supabase.co', key: 'sb_publishable_TESTKEY'}))")
     pg.goto(BASE + "#/"); pg.reload(); pg.wait_for_timeout(700)
     pg.click("#cloudBadge"); pg.fill("#glEmail", "en@test.vn"); pg.fill("#glPw", "matkhau1"); pg.click("#gthLogin .gl-tabs [data-gl=up]"); pg.fill("#glEmail", "en@test.vn"); pg.fill("#glPw", "matkhau1"); pg.fill("#glPw2", "matkhau1"); pg.click("#gthLogin .gl-go"); pg.wait_for_timeout(5000)
-    uid = fb.users["en@test.vn"][1]; nloc = pg.evaluate("Object.keys(EN).length")
-    ok(len(fb.coll(uid, "stve")) == nloc and nloc >= 62, "đẩy định nghĩa lên mây: %d / %d" % (len(fb.coll(uid, "stve")), nloc))
+    uid = sb.uid("en@test.vn"); nloc = pg.evaluate("Object.keys(EN).length")
+    ok(len(sb.docs(uid, "stve")) == nloc and nloc >= 62, "đẩy định nghĩa lên mây: %d / %d" % (len(sb.docs(uid, "stve")), nloc))
     ok(pg.evaluate("JSON.parse(localStorage.getItem('cloud:edirty') || '[]').length") == 0, "hết hàng chờ cloud:edirty")
-    c2 = b.new_context(viewport={"width": 390, "height": 844}, color_scheme="dark"); fb.setup(c2); c2.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
+    c2 = b.new_context(viewport={"width": 390, "height": 844}, color_scheme="dark"); sb.setup(c2); c2.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     p2 = c2.new_page(); p2.on("pageerror", lambda e: cons.append("m: " + str(e)))
-    p2.goto(BASE); p2.evaluate("localStorage.setItem('cloud:cfg', JSON.stringify({apiKey: 'test', projectId: 'gth-test'})); localStorage.setItem('stv:dark','1')"); p2.reload(); p2.wait_for_timeout(500)
+    p2.goto(BASE); p2.evaluate("localStorage.setItem('cloud:sbcfg', JSON.stringify({url: 'https://gthtest.supabase.co', key: 'sb_publishable_TESTKEY'})); localStorage.setItem('stv:dark','1')"); p2.reload(); p2.wait_for_timeout(500)
     p2.click("#cloudBadge"); p2.fill("#glEmail", "en@test.vn"); p2.fill("#glPw", "matkhau1"); p2.click("#gthLogin .gl-go"); p2.wait_for_timeout(5000)
     try: p2.wait_for_function("n => Object.keys(EN).length >= n", arg=nloc, timeout=15000)
     except Exception: pass

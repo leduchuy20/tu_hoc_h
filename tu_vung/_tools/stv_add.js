@@ -3,7 +3,7 @@
    - stv:mine  {từ viết thường: {w, at, s:[[loại, IPA, nghĩa]], ai, dict, img, emoji, ctx, ref, tags, ok, t, lemma}}
                từ CHƯA có trong sổ → thẻ mới (w.mine); từ ĐÃ có → s = [] và thông tin gắn vào thẻ cũ (w.x)
    - aikey:provider (gemini | deepseek), aikey:gemini / aikey:model / aikey:models, aikey:deepseek / aikey:dsmodel / aikey:dsmodels
-     — API key + model, KHÔNG mang prefix stv: nên không nằm trong Xuất tiến độ; cloud.js đồng bộ lên Firebase (EXTRA) từ 03/12/2026
+     — API key + model, KHÔNG mang prefix stv: nên không nằm trong Xuất tiến độ; cloud.js đồng bộ lên mây (EXTRA, nay là Supabase) từ 03/12/2026
    - IndexedDB "stv-img" / store "img": ảnh (Blob JPEG đã thu nhỏ), khoá = từ viết thường
 */
 const XI = (() => { try { return JSON.parse(document.getElementById("xi").textContent); } catch (e) { return { f: {}, g: {}, o: {} }; } })();
@@ -753,7 +753,7 @@ function viewAI() {
   </div>
   <div class="card addbox" style="margin-top:14px"><b>🔒 Lưu ý</b>
     <ul class="steps" style="font-size:14.5px">
-      <li>Key lưu trong trình duyệt (<code>${ds ? DSK : AIK}</code>) và — nếu bạn đã đăng nhập ☁️ ở trang tổng — trong Firebase của bạn (chỉ tài khoản của bạn đọc được), nên <b>máy mới chỉ cần đăng nhập là có key</b>. Key không nằm trong file Xuất tiến độ và không lên GitHub.</li>
+      <li>Key lưu trong trình duyệt (<code>${ds ? DSK : AIK}</code>) và — nếu bạn đã đăng nhập ☁️ ở trang tổng — trên Supabase của bạn (chỉ tài khoản của bạn đọc được), nên <b>máy mới chỉ cần đăng nhập là có key</b>. Key không nằm trong file Xuất tiến độ và không lên GitHub.</li>
       <li>Đừng chia sẻ key. Lỡ lộ thì vào ${ds ? "platform.deepseek.com" : "AI Studio"} xoá key cũ và tạo key mới.</li>
       ${ds ? `<li>Chi phí ước tính (giá Flash 11/2026): mỗi lần tra khoảng 1.000 token vào + 1.000–3.000 token ra (gồm phần “suy nghĩ” mặc định bật) ≈ 0,002–0,004 USD, tức khoảng 250–500 lần tra mỗi 1 USD; giờ thấp điểm rẻ bằng nửa. Theo dõi chi tiêu trong trang Usage của DeepSeek.</li>
       <li>Nội dung bạn gửi được xử lý và lưu trên máy chủ của DeepSeek theo chính sách của họ — đừng dán thông tin cá nhân vào ô “câu gặp”.</li>`
@@ -934,14 +934,14 @@ function bindEnrich() {
   const sc = $("#escope"); if (sc) sc.onchange = () => { location.hash = "#/enrich/" + sc.value; };
   drawJob(); cloudCompare();
 }
-async function cloudCompare() {   // so số từ có phần AI: máy này ↔ Firebase
+async function cloudCompare() {   // so số từ có phần AI: máy này ↔ mây
   const el = $("#ecloud"), C = window.GTHCloud; if (!el || !C || !C.auth || !C.auth()) return;
-  el.innerHTML = `<div class="muted" style="font-size:13px"><span class="spin"></span> Đang so với Firebase…</div>`;
+  el.innerHTML = `<div class="muted" style="font-size:13px"><span class="spin"></span> Đang so với Supabase…</div>`;
   try {
     if (AUTO_READY) await AUTO_READY;
     const tot = await C.docs.count("stvx"), del = await C.docs.count("stvx", true), cloud = tot - del, local = Object.keys(AUTO).length, dirty = (JSON.parse(lget("cloud:xdirty", "[]")) || []).length;
     const okk = cloud === local && !dirty;
-    el.innerHTML = `<div class="note ${okk ? "ok" : "warn"}" style="font-size:14px">☁️ Phần AI trên <b>Firebase: ${fmt(cloud)}</b> từ · trên <b>máy này: ${fmt(local)}</b> từ${dirty ? ` · ${dirty} từ đang chờ đẩy lên` : ""}. ${okk ? "Khớp ✓" : `Chưa khớp — <a href="#" data-aa="ecsync">⤵ đồng bộ lại toàn bộ phần AI</a> (đẩy phần máy này có mà mây thiếu, kéo phần mây có mà máy thiếu).`}</div>`;
+    el.innerHTML = `<div class="note ${okk ? "ok" : "warn"}" style="font-size:14px">☁️ Phần AI trên <b>Supabase: ${fmt(cloud)}</b> từ · trên <b>máy này: ${fmt(local)}</b> từ${dirty ? ` · ${dirty} từ đang chờ đẩy lên` : ""}. ${okk ? "Khớp ✓" : `Chưa khớp — <a href="#" data-aa="ecsync">⤵ đồng bộ lại toàn bộ phần AI</a> (đẩy phần máy này có mà mây thiếu, kéo phần mây có mà máy thiếu).`}</div>`;
   } catch (e) { el.innerHTML = `<div class="muted" style="font-size:13px">Không so được với dữ liệu trên mây: ${esc(C.vnErr(e))}</div>`; }
 }
 document.addEventListener("click", async e => {
@@ -985,7 +985,7 @@ async function pushDirty(C, dk, coll, valOf) {
       if (part.length && bytes + n > 3e6) break;
       part.push(k); items.push({ id: k, v: v != null ? v : null }); bytes += n; i++;
     }
-    await C.docs.push(coll, items);   // lớp STORE của cloud.js (Firebase / Supabase…)
+    await C.docs.push(coll, items);   // lớp STORE của cloud.js (Supabase)
     const done = new Set(part); let now = []; try { now = JSON.parse(lget(dk, "[]")); } catch (e) {}
     lput(dk, JSON.stringify(now.filter(k => !done.has(k))));
   }
@@ -1008,7 +1008,7 @@ async function cloudIDB(C, mode) {
           if (d.del) { if (AUTO[k]) { delete AUTO[k]; await IDB.xdel(k).catch(() => {}); changed++; } }
           else { let rec = null; try { rec = JSON.parse(d.v); } catch (e) {} if (rec && (!AUTO[k] || (AUTO[k].at || 0) < (rec.at || 0))) { AUTO[k] = rec; await IDB.xput(k, rec).catch(() => {}); changed++; } }
         } else if (d.del) { if (!ownImg(k)) { await IDB.del(k).catch(() => {}); delete URLC[k]; changed++; } }
-        else { try { await IDB.put(k, await (await fetch(d.v)).blob()); delete URLC[k]; changed++; } catch (e) {} }
+        else { try { const nb = await (await fetch(d.v)).blob(), ob = await IDB.get(k).catch(() => null); if (!ob || ob.size !== nb.size || ob.type !== nb.type) { await IDB.put(k, nb); delete URLC[k]; changed++; } } catch (e) {} }   // ảnh giống bản đang có (kéo lại do mốc lùi 60 giây) → bỏ qua
       } };
       if (!full) { await C.docs.pull(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); continue; }   // lưu mốc sau mỗi trang
       const res = await C.docs.pull(coll, null); await apply(res.docs);

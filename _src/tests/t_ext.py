@@ -1,12 +1,16 @@
 """Test extension Chrome “Góc tự học — Tra từ” (thư mục extension/) + Sổ từ vựng nhận từ hộp thư đến.
-Firebase giả (fsmock.py) + DeepSeek giả; trang thử ext_test.html và so_tu_vung.html phục vụ ở http://localhost:8765 (thư mục cha của goc_tu_hoc).
-Firebase giả dùng projectId "gth-test": test chép extension ra thư mục tạm và thay cấu hình trong gen.js, không đụng bản thật."""
+Supabase giả (_src/supabase/tests/sbmock.py + Postgres / PostgREST cục bộ, xem _src/supabase/README.md) + DeepSeek giả; trang thử ext_test.html và so_tu_vung.html
+phục vụ ở http://localhost:8765 (thư mục cha của goc_tu_hoc). Test chép extension ra thư mục tạm và thay cấu hình trong gen.js, không đụng bản thật.
+10/12/2026: chuyển từ Firebase giả sang Supabase khi gỡ Firebase (giai đoạn 6b)."""
 import sys, json, re, os, shutil
 from playwright.sync_api import sync_playwright
-from fsmock import FB
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "tests"))
+from sbmock import SB, KEY, totp
+import uuid
+sb = SB()
 SRC = os.environ.get("GTH_EXT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extension")
 EXT = "/tmp/gth_ext_test"; shutil.rmtree(EXT, ignore_errors=True); shutil.copytree(SRC, EXT)
-g = open(EXT + "/gen.js", encoding="utf8").read(); g = re.sub(r'var GTH_CFG = \{.*?\};', 'var GTH_CFG = {"fb": {"apiKey": "test", "projectId": "gth-test"}, "pages": ""};', g, count=1, flags=re.S); open(EXT + "/gen.js", "w", encoding="utf8").write(g)
+g = open(EXT + "/gen.js", encoding="utf8").read(); g = re.sub(r'var GTH_CFG = \{.*?\};', 'var GTH_CFG = ' + json.dumps({"sb": {"url": sb.url, "key": KEY}, "pages": ""}) + ';', g, count=1, flags=re.S); open(EXT + "/gen.js", "w", encoding="utf8").write(g)
 SITE = "http://localhost:8765/"; NB = SITE + "goc_tu_hoc/tu_vung/so_tu_vung.html"
 errs = []
 def ok(c, m):
@@ -40,25 +44,24 @@ def ds(route):
         if same is not None: res["same"] = same
         if same is False: res["context_pos"] = "v"
     route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"choices": [{"message": {"content": json.dumps(res, ensure_ascii=False)}}], "usage": {"prompt_tokens": 500, "completion_tokens": 300}}))
-fb = FB()
-fb.users["me@test.vn"] = ("matkhau1", "uid1")
-def kvput(uid, k, v):
-    did = re.sub(r"[^A-Za-z0-9_.-]", lambda m: "~%04x" % ord(m.group(0)), k); n = f"{fb.base}/users/{uid}/kv/{did}"
-    fb.docs[n] = {"name": n, "fields": {"v": {"stringValue": v}, "h": {"stringValue": "x"}, "n": {"integerValue": "1"}, "t": {"integerValue": "1"}}, "updateTime": fb.ts()}
-kvput("uid1", "aikey:provider", "deepseek"); kvput("uid1", "aikey:deepseek", "sk-test-123")
-kvput("uid1", "stv:srs", json.dumps({"stream": {"r": 2, "i": 6, "e": 2.5, "l": 0, "d": 99999}}))
-kvput("uid1", "stv:mine", json.dumps({"brainstorm": {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}}))
-inbox = lambda: {k: {f: list(v.values())[0] for f, v in d["fields"].items()} for k, d in fb.coll("uid1", "inbox").items()}
+UID = str(uuid.uuid4())
+sb.users["me@test.vn"] = {"id": UID, "email": "me@test.vn", "pw": "matkhau1", "confirmed": True}
+cur = sb.db.cursor(); cur.execute("insert into auth.users (id, email) values (%s, %s)", (UID, "me@test.vn"))
+def kvput(uid, k, v): cur.execute("insert into public.kv (user_id, k, v, h) values (%s, %s, %s, 'x')", (uid, k, v))
+kvput(UID, "aikey:provider", "deepseek"); kvput(UID, "aikey:deepseek", "sk-test-123")
+kvput(UID, "stv:srs", json.dumps({"stream": {"r": 2, "i": 6, "e": 2.5, "l": 0, "d": 99999}}))
+kvput(UID, "stv:mine", json.dumps({"brainstorm": {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}}))
+def inbox():
+    c = sb.db.cursor(); c.execute("select id, data from public.inbox where user_id = %s", (UID,)); return {r[0]: r[1] for r in c.fetchall()}
+kvreads = lambda: len([x for x in sb.calls if x[1] == "/rest/v1/kv"])
 prof = "/tmp/gth_ext_prof"; shutil.rmtree(prof, ignore_errors=True)
 with sync_playwright() as p:
     c = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, viewport={"width": 1200, "height": 900}, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
-    fb.setup(c); DOWN = [False]
-    DHITS = [0]
-    c.route("https://firestore.googleapis.com/**", lambda rt: (DHITS.__setitem__(0, DHITS[0] + 1), rt.fulfill(status=503, content_type="application/json", body=json.dumps({"error": {"code": 503, "status": "UNAVAILABLE", "message": "The service is currently unavailable."}})))[1] if DOWN[0] else rt.fallback())   # giả Firestore sập
+    sb.setup(c)
     c.route("https://api.deepseek.com/**", ds); c.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     sw = c.service_workers[0] if c.service_workers else c.wait_for_event("serviceworker", timeout=10000)
     eid = sw.url.split("/")[2]; cons = []
-    ok(sw.evaluate("GTH_CFG.fb && GTH_CFG.fb.projectId") == "gth-test" and sw.evaluate("Object.keys(GTH_WORDS).length") > 5000, "service worker: cấu hình + %d từ trong sổ" % sw.evaluate("Object.keys(GTH_WORDS).length"))
+    ok(sw.evaluate("GTH_CFG.sb && GTH_CFG.sb.url") == sb.url and sw.evaluate("Object.keys(GTH_WORDS).length") > 5000, "service worker: cấu hình + %d từ trong sổ" % sw.evaluate("Object.keys(GTH_WORDS).length"))
     ok(sw.evaluate("aiPrompt('x', 'ctx').includes('Bạn là từ điển Anh – Việt')"), "câu lệnh AI chép từ stv_add.js")
     sw.evaluate("ST.set('opt', { pages: %s })" % json.dumps(NB))
     sw.evaluate("ST.set('dev', { test: 1 })")   # test: shadow DOM “open” để Playwright đọc được khung tra
@@ -70,7 +73,7 @@ with sync_playwright() as p:
     ok("Sai email hoặc mật khẩu" in pp.inner_text("#acc"), "đăng nhập sai → báo lỗi tiếng Việt")
     pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1200)
     t = pp.inner_text("#acc")
-    ok("me@test.vn" in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "1 từ của tôi" in t, "đăng nhập → lấy key DeepSeek + từ của tôi từ Firebase")
+    ok("me@test.vn" in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "1 từ của tôi" in t, "đăng nhập → lấy key DeepSeek + từ của tôi từ Supabase")
     ok(sw.evaluate("ST.get('keys').then(k => k.deepseek)") == "sk-test-123", "key lưu trong chrome.storage (không cần nhập lại)")
     # --- trang web: bôi đen → nút 📒 → khung tra
     pg = c.new_page(); pg.on("pageerror", lambda e: cons.append(str(e)))
@@ -111,7 +114,7 @@ with sync_playwright() as p:
     ok(len(prompts) == n0 + 1 and prompts[-1].startswith("Tra nhanh") and r["full"], "cùng từ, câu khác: chỉ gọi câu lệnh ngắn, phần đầy đủ lấy từ bộ nhớ")
     pg.click("gth-tra [data-act=add]"); pg.wait_for_timeout(700)
     ib = inbox()
-    ok("Đã gửi “serendipity” vào sổ" in pg.inner_text("gth-tra .gth") and len(ib) == 1, "Thêm → ghi vào hộp thư đến trên Firebase")
+    ok("Đã gửi “serendipity” vào sổ" in pg.inner_text("gth-tra .gth") and len(ib) == 1, "Thêm → ghi vào hộp thư đến trên Supabase")
     it = list(ib.values())[0]
     ok(it["w"] == "serendipity" and it["act"] == "add" and it["ctx"].startswith("Finding that old book") and it["url"].endswith("_src/tests/ext_test.html") and json.loads(it["ai"])["senses"][0]["vi"] == "sự tình cờ may mắn", "hộp thư: từ, câu gặp, nguồn, phần AI")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
@@ -230,8 +233,9 @@ with sync_playwright() as p:
     pw.close()
     # --- Sổ từ vựng nhận từ hộp thư
     nb = c.new_page(); nb.on("pageerror", lambda e: cons.append("nb: " + str(e)))
-    nb.goto(NB); nb.evaluate("""() => { localStorage.setItem('cloud:cfg', JSON.stringify({ apiKey: 'test', projectId: 'gth-test' }));
-      localStorage.setItem('cloud:auth', JSON.stringify({ uid: 'uid1', email: 'me@test.vn', tok: 'tok:uid1:1', ref: 'ref:uid1', exp: Date.now() + 3e6 })); }""")
+    ss = sb.session(sb.users["me@test.vn"])
+    nb.goto(NB); nb.evaluate("""([cfg, s]) => { localStorage.setItem('cloud:sbcfg', cfg);
+      localStorage.setItem('cloud:auth', JSON.stringify({ uid: s.user.id, email: s.user.email, tok: s.access_token, ref: s.refresh_token, exp: Date.now() + 3e6, p: 'supabase' })); }""", [json.dumps({"url": sb.url, "key": KEY}), ss])
     nb.reload(); nb.wait_for_timeout(3500)
     m = nb.evaluate("JSON.parse(localStorage.getItem('stv:mine') || '{}')")
     s = m.get("serendipity") or {}
@@ -266,8 +270,8 @@ with sync_playwright() as p:
     n2 = np.value; n2.wait_for_timeout(1500)
     ok("#/add/serendipity/ctx=" in n2.url and n2.evaluate("ED && ED.ctx || ''").startswith("Finding that old book"), "trang Thêm từ mở sẵn từ + câu gặp")
     # --- đăng nhập khi tài khoản đã bật xác thực 2 bước (app xác thực)
-    from fsmock import totp
-    uid = fb.users["me@test.vn"][1]; key = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"; fb.mfa[uid] = {"id": "mfaX", "name": "app", "key": key}
+    uid = UID; key = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"; fid = str(uuid.uuid4())
+    sb.factors[fid] = {"uid": uid, "secret": key, "status": "verified", "name": "App xác thực"}; cur.execute("insert into auth.mfa_factors (id, user_id, status) values (%s, %s, 'verified')", (fid, uid))
     pp.bring_to_front(); pp.reload(); pp.wait_for_timeout(300)
     if pp.locator("#out").count(): pp.click("#out"); pp.wait_for_timeout(300)
     pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(700)
@@ -280,41 +284,40 @@ with sync_playwright() as p:
     ok("Đã đăng nhập" in t and "me@test.vn" in t and sw.evaluate("ST.get('auth').then(a => a && a.uid)") == uid, "gõ đủ 6 số đúng → tự xác nhận, đăng nhập xong")
     pp.click("#out"); pp.wait_for_timeout(300); pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(600); pp.click("#mx"); pp.wait_for_timeout(200)
     ok(pp.locator("#em").count() == 1, "Huỷ ở bước nhập mã → về form đăng nhập")
-    del fb.mfa[uid]
-    # --- phiên bị Firebase thu hồi (đổi mật khẩu / bật 2 bước ở máy khác): làm mới token lỗi → tự đăng xuất, popup hiện lại ô đăng nhập
+    del sb.factors[fid]; cur.execute("delete from auth.mfa_factors where id = %s", (fid,))
+    # --- phiên bị Supabase thu hồi (đổi mật khẩu / bật 2 bước ở máy khác): làm mới token lỗi → tự đăng xuất, popup hiện lại ô đăng nhập
     pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1000)
     ok(sw.evaluate("ST.get('auth').then(a => !!a)"), "đăng nhập lại (không 2 bước)")
-    fb.revoked.add(uid); sw.evaluate("ST.get('auth').then(a => { a.exp = 0; return ST.set('auth', a); })")
+    sb.revoke(uid); sw.evaluate("ST.get('auth').then(a => { a.exp = 0; return ST.set('auth', a); })")
     ok(sw.evaluate("token().then(() => 'ok', e => e.code)") == "NOAUTH" and not sw.evaluate("ST.get('auth').then(a => !!a)"), "refresh token bị thu hồi → báo NOAUTH và tự đăng xuất")
     pp.reload(); pp.wait_for_timeout(500)
     ok(pp.locator("#em").count() == 1, "popup hiện lại ô đăng nhập (không còn ‘đã đăng nhập’ giả)")
-    fb.revoked.discard(uid)
-    # --- 📤 hàng chờ: Firestore sập lúc “Thêm vào sổ” → giữ lại, tự gửi lại
+    # --- 📤 hàng chờ: Supabase sập lúc “Thêm vào sổ” → giữ lại, tự gửi lại
     pp.fill("#em", "me@test.vn"); pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1000)
     ok(pp.locator("#acc .st.ok").count() == 1 and "Đã kết nối" in pp.inner_text("#acc"), "popup: thẻ ☁️ xanh “Đã kết nối” khi không có gì chờ")
-    DOWN[0] = True; n0 = len(inbox())
+    sb.down = True; n0 = len(inbox())
     r = sw.evaluate("sendInbox({act: 'add', w: 'ephemeral', ctx: '', ai: null})")
-    ok(r.get("queued") and r.get("n") == 1 and len(inbox()) == n0, "Firestore lỗi 503 → mục được giữ trong hàng chờ, không báo lỗi mất từ")
+    ok(r.get("queued") and r.get("n") == 1 and len(inbox()) == n0, "Supabase lỗi 503 → mục được giữ trong hàng chờ, không báo lỗi mất từ")
     ok(sw.evaluate("chrome.action.getBadgeText({})") == "1" and sw.evaluate("chrome.alarms.get('outbox').then(a => !!a && a.periodInMinutes === 1)"), "icon extension hiện số 1 + hẹn tự gửi lại mỗi phút")
     sw.evaluate("ST.set('nbfail', 0).then(() => ST.get('nb')).then(n => ST.set('nb', Object.assign(n || {mine: {}, srs: {}, xs: {}}, {at: 0})))")
-    h0 = DHITS[0]; sw.evaluate("refreshCloud(false).catch(() => 0)"); h1 = DHITS[0]; sw.evaluate("refreshCloud(false).catch(() => 0).then(() => refreshCloud(false)).catch(() => 0)")
-    ok(h1 > h0 and DHITS[0] == h1, "Firebase lỗi → đọc lại sổ trên mây chỉ một lần rồi nghỉ 5 phút (không đọc mỗi lần tra từ): %d rồi %d" % (h1 - h0, DHITS[0] - h1))
+    h0 = kvreads(); sw.evaluate("refreshCloud(false).catch(() => 0)"); h1 = kvreads(); sw.evaluate("refreshCloud(false).catch(() => 0).then(() => refreshCloud(false)).catch(() => 0)")
+    ok(h1 > h0 and kvreads() == h1, "Supabase lỗi → đọc lại sổ trên mây chỉ một lần rồi nghỉ 5 phút (không đọc mỗi lần tra từ): %d rồi %d" % (h1 - h0, kvreads() - h1))
     sw.evaluate("sendInbox({act: 'add', w: 'Ephemeral', ctx: 'lần 2', ai: null})")
     ok(sw.evaluate("ST.get('outbox').then(q => q.length)") == 1, "thêm lại cùng từ khi còn chờ → thay mục cũ, không trùng")
     pp.fill("#q", "quixotic"); pp.click("#go"); pp.wait_for_timeout(2500)
     pp.click("#res [data-act=add]"); pp.wait_for_timeout(1500)
-    ok("Chưa gửi được" in pp.inner_text("#res") and "tự gửi" in pp.inner_text("#res"), "khung tra: bấm ➕ lúc Firebase lỗi → báo ⏳ đã giữ lại, sẽ tự gửi")
+    ok("Chưa gửi được" in pp.inner_text("#res") and "tự gửi" in pp.inner_text("#res"), "khung tra: bấm ➕ lúc Supabase lỗi → báo ⏳ đã giữ lại, sẽ tự gửi")
     pp.reload(); pp.wait_for_timeout(1200); t = pp.inner_text("#acc")
     ok(pp.locator("#acc .st.warn").count() == 1 and "2 từ đang chờ" in t and "ephemeral" in t.lower() and "quixotic" in t and pp.locator("#qgo").count() == 1, "popup: thẻ cam “2 từ đang chờ gửi” + danh sách từ + nút Gửi lại ngay")
     pp.screenshot(path="/tmp/ext_queue.png", full_page=True)
     pp.click("#qgo"); pp.wait_for_timeout(1200)
-    ok("Chưa gửi được" in pp.inner_text("#acc") and sw.evaluate("ST.get('outbox').then(q => q.length)") == 2, "Gửi lại ngay khi Firebase vẫn lỗi → báo, vẫn giữ")
-    DOWN[0] = False
+    ok("Chưa gửi được" in pp.inner_text("#acc") and sw.evaluate("ST.get('outbox').then(q => q.length)") == 2, "Gửi lại ngay khi Supabase vẫn lỗi → báo, vẫn giữ")
+    sb.down = False
     pp.click("#qgo"); pp.wait_for_timeout(1500)
     ib = inbox()
-    ok("Đã gửi hết 2" in pp.inner_text("#acc") and len(ib) == n0 + 2 and any(v["w"] == "quixotic" for v in ib.values()) and any(v["w"].lower() == "ephemeral" and v["ctx"] == "lần 2" for v in ib.values()), "Firebase hoạt động lại → Gửi lại ngay: cả 2 từ vào hộp thư của sổ")
+    ok("Đã gửi hết 2" in pp.inner_text("#acc") and len(ib) == n0 + 2 and any(v["w"] == "quixotic" for v in ib.values()) and any(v["w"].lower() == "ephemeral" and v["ctx"] == "lần 2" for v in ib.values()), "Supabase hoạt động lại → Gửi lại ngay: cả 2 từ vào hộp thư của sổ")
     ok(sw.evaluate("chrome.action.getBadgeText({})") == "" and not sw.evaluate("chrome.alarms.get('outbox').then(a => !!a)") and pp.locator("#acc .st.ok").count() == 1, "hết hàng chờ → bỏ số trên icon, bỏ hẹn giờ, thẻ xanh lại")
-    DOWN[0] = True; sw.evaluate("sendInbox({act: 'due', w: 'stream', ctx: '', ai: null})"); DOWN[0] = False
+    sb.down = True; sw.evaluate("sendInbox({act: 'due', w: 'stream', ctx: '', ai: null})"); sb.down = False
     sw.evaluate("flushOutbox()"); pp.wait_for_timeout(300)
     ok(sw.evaluate("ST.get('outbox').then(q => q.length)") == 0 and any(v["act"] == "due" and v["w"] == "stream" for v in inbox().values()), "tự gửi (như khi alarm chạy) → hàng chờ trống")
     ok(not cons, "không lỗi JS " + "; ".join(cons[:3]))

@@ -18,7 +18,7 @@ def ok(c, m):
 
 
 sb = SB()
-INIT = "localStorage.setItem('cloud:provider', 'supabase'); localStorage.setItem('cloud:sbcfg', JSON.stringify({url: '%s', key: '%s'}));" % (sb.url, KEY)
+INIT = "localStorage.setItem('cloud:sbcfg', JSON.stringify({url: '%s', key: '%s'}));" % (sb.url, KEY)
 
 
 def device(b, vp=(1200, 900)):
@@ -26,7 +26,7 @@ def device(b, vp=(1200, 900)):
     sb.setup(ctx)
     ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     ctx.route("https://*.googleapis.com/**", lambda r: r.abort())   # không được gọi Firebase khi đang dùng Supabase
-    ctx.add_init_script("if (!localStorage.getItem('cloud:provider') && !sessionStorage.getItem('fb')) { %s }" % INIT)
+    ctx.add_init_script("if (location.protocol.indexOf('http') === 0) { %s }" % INIT)
     pg = ctx.new_page(); pg.errs = []
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     return ctx, pg
@@ -75,7 +75,7 @@ with sync_playwright() as p:
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg')); await IDB.put('gizmo', b); }""")
     pa.goto(HUB); pa.wait_for_selector("#cloudBox [data-cl=login]")
     t = pa.inner_text("#cloudBox")
-    ok(pa.evaluate("GTHCloud.store()") == "supabase" and "Nơi lưu: Supabase" in t and "quay về Firebase" in t and "gthtest" in t, "trang tổng: đang dùng Supabase, có link quay về Firebase, hiện mã project")
+    ok(pa.evaluate("GTHCloud.store()") == "supabase" and "gthtest" in t and "Firebase" not in t, "trang tổng: Supabase, hiện mã project, không còn chữ Firebase")
     login(pa, "huy@test.vn", "123", True); pa.wait_for_timeout(700)
     ok("ít nhất 6" in pa.inner_text("#gthLogin"), "mật khẩu ngắn → báo lỗi tiếng Việt (%s)" % pa.inner_text("#gthLogin .gl-msg")[:60])
     pa.fill("#glPw", "matkhau123"); pa.fill("#glPw2", "matkhau123"); pa.click("#gthLogin .gl-go"); settle(pa)
@@ -192,11 +192,19 @@ with sync_playwright() as p:
     pb.click("[data-cl=sync]"); pb.wait_for_timeout(2500)
     ok(json.loads(sb.kv(uid)["wf:quiz"]["v"]).get("0") == 90, "hết lỗi → Đồng bộ ngay gửi được")
 
-    # ---------- quay về Firebase ----------
-    pb.evaluate("sessionStorage.setItem('fb', '1')")
-    pb.click("[data-cl=store][data-s=firebase]"); pb.wait_for_timeout(1500)
-    ok(pb.evaluate("GTHCloud.store()") == "firebase" and ls(pb, "cloud:provider") == "firebase" and ls(pb, "cloud:auth") is None and ls(pb, "stv:srs"), "quay về Firebase: đăng xuất máy này, giữ dữ liệu")
-    ok("dùng thử Supabase" in pb.inner_text("#cloudBox"), "trang tổng (Firebase) có link “dùng thử Supabase”")
+    pb.goto(HUB); pb.wait_for_function("() => /Dung lượng database/.test(document.getElementById('cloudBox').innerText)", timeout=8000)
+    ok("Nơi lưu: Supabase" in pb.inner_text("#cloudBox") and "Dung lượng database" in pb.inner_text("#cloudBox"), "đã đăng nhập: dòng 🗄️ Nơi lưu Supabase + dung lượng (%s)" % pb.inner_text("#cloudBox")[-160:].replace("\n", " "))
+    # ---------- máy còn phiên Firebase cũ (trước khi gỡ Firebase, 10/12/2026) ----------
+    sa = ls(pb, "cloud:auth")
+    pb.evaluate("""a => { localStorage.setItem('cloud:@supabase', JSON.stringify({'cloud:auth': a, dirty: {'cloud:xdirty': ['zz9']}}));
+      localStorage.setItem('cloud:auth', JSON.stringify({uid: 'fbuid', email: 'huy@test.vn', tok: 'tok:fbuid:1', ref: 'r', exp: Date.now() + 3e6, p: 'firebase'}));
+      localStorage.setItem('cloud:provider', 'firebase'); localStorage.setItem('cloud:cfg', '{}'); localStorage.setItem('cloud:seen:/x', '{}'); localStorage.setItem('cloud:dev', 'd'); }""", sa)
+    pb.reload(); pb.wait_for_timeout(1500)
+    ok(pb.evaluate("GTHCloud.auth() && GTHCloud.auth().uid") == uid and all(ls(pb, k) is None for k in ("cloud:provider", "cloud:@supabase", "cloud:cfg", "cloud:seen:/x", "cloud:dev")) and "zz9" in (ls(pb, "cloud:xdirty") or ""),
+       "máy còn phiên Firebase + ngăn Supabase: bỏ phiên Firebase, lấy lại phiên Supabase (kèm hàng chờ), dọn khoá cũ")
+    pb.evaluate("() => { localStorage.setItem('cloud:auth', JSON.stringify({uid: 'fbuid', email: 'huy@test.vn', tok: 'tok:fbuid:1', ref: 'r', exp: Date.now() + 3e6})); localStorage.setItem('cloud:provider', 'firebase'); localStorage.removeItem('cloud:xdirty'); }")
+    pb.reload(); pb.wait_for_timeout(1200)
+    ok(not pb.evaluate("GTHCloud.auth()") and ls(pb, "stv:srs") and pb.locator("#cloudBox [data-cl=login]").count() == 1, "chỉ có phiên Firebase cũ → đăng xuất, giữ dữ liệu, hiện nút đăng nhập Supabase")
 
     # ---------- trang khác cũng chạy ----------
     pa.goto(HUB)

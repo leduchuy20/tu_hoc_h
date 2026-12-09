@@ -14,6 +14,6 @@ Lệnh: `python _src/build.py all` → dựng `goc_tu.html` + `index.html`, rồ
 |---|---|
 | `xlink.py` | nối từ vựng liên khoá: khối OXX cho Passage, `word_form/ox.json`, `hub/ch.json["ox"]` (finalize & build tự gọi) |
 | `finalize.py` | chèn khối PWA / HUB-BACK / MOBILE-FIX vào mọi trang trong `PAGES`, tạo `sw.js` từ `sw_template.js`. Chạy lại sau mọi lần sửa tay một trang. |
-| `cloud.js` | đồng bộ đám mây Firebase (Auth + Firestore REST); finalize chèn vào mọi trang (khối CLOUD), prefix lấy từ `PREFIXES` của `hub/hub_shell.html`, cấu hình mặc định `cloud_config.json` nếu có. Xem mục “Đồng bộ đám mây” trong CLAUDE.md |
+| `cloud.js` | đồng bộ đám mây Supabase (GoTrue + PostgREST, từ 10/12/2026 đã gỡ Firebase); finalize chèn vào mọi trang (khối CLOUD), prefix lấy từ `PREFIXES` của `hub/hub_shell.html`, cấu hình `supabase_config.json`. Xem thêm `supabase/README.md`. Xem mục “Đồng bộ đám mây” trong CLAUDE.md |
 | `sw_template.js` | khuôn service worker (`__VERSION__`, `__CORE__` được điền tự động) |
 Sửa nội dung khoá Gốc từ = sửa `_src/goc_tu/data.js` rồi dựng lại (không sửa trực tiếp goc_tu.html).

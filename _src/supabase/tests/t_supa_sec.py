@@ -1,6 +1,6 @@
 """Test bảo mật tài khoản với Supabase (giai đoạn 3, 09/12/2026): xác thực 2 bước TOTP (bật, đăng nhập cần mã, RLS chặn phiên aal1,
 đổi mật khẩu, tắt), link trong thư (xác nhận email → tự đăng nhập; đặt lại mật khẩu ngay trên trang, có / không 2 bước; link hết hạn),
-máy đang dùng Firebase bấm link Supabase. Môi trường giống t_supa.py (README mục “Chạy test giai đoạn 2”)."""
+máy còn phiên Firebase cũ bấm link Supabase. Môi trường giống t_supa.py (README mục “Chạy test giai đoạn 2”)."""
 import json, os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sbmock import SB, KEY, totp
@@ -27,7 +27,6 @@ def device(b, vp=(1200, 900), supa=True):
     ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     ctx.route("https://*.googleapis.com/**", lambda r: r.abort())
     init = "if (location.protocol.indexOf('http') === 0) { localStorage.setItem('cloud:sbcfg', %s);" % json.dumps(SBCFG)
-    init += "if (!sessionStorage.getItem('init')) { localStorage.setItem('cloud:provider', '%s'); sessionStorage.setItem('init', '1'); }" % ("supabase" if supa else "firebase")
     ctx.add_init_script(init + "}")
     pg = ctx.new_page(); pg.errs = []
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))
@@ -169,12 +168,11 @@ with sync_playwright() as p:
     pd.fill("#glPw", "lan4-12345"); pd.fill("#glPw2", "lan4-12345"); pd.click("#gthLogin .gl-go"); pd.wait_for_timeout(1500)
     ok(sb.users["huy@test.vn"]["pw"] == "lan4-12345" and pd.locator("#gthLogin").is_hidden(), "đặt mật khẩu mới (không 2 bước)")
 
-    # ---------- máy đang dùng Firebase bấm link Supabase → chuyển sang Supabase rồi xử lý ----------
-    E, pe = device(b, supa=False)
-    pe.goto(HUB); pe.wait_for_timeout(500)
-    ok(pe.evaluate("GTHCloud.store()") == "firebase", "máy E đang dùng Firebase")
+    # ---------- máy còn phiên Firebase cũ (trước 10/12/2026) bấm link Supabase → bỏ phiên Firebase, xử lý link ----------
+    E, pe = device(b)
+    pe.goto(HUB); pe.evaluate("() => { localStorage.setItem('cloud:provider', 'firebase'); localStorage.setItem('cloud:auth', JSON.stringify({uid: 'fbuid', email: 'huy@test.vn', tok: 'tok:fbuid:1', ref: 'r', exp: Date.now() + 3e6})); }")
     link(pe, sb.link_for("huy@test.vn", "recovery")); pe.wait_for_timeout(2500)
-    ok(pe.evaluate("GTHCloud.store()") == "supabase" and pe.locator("#gthLogin").is_visible() and "Đặt mật khẩu mới" in lm(pe), "link Supabase trên máy Firebase → tự chuyển sang Supabase, mở hộp đặt mật khẩu")
+    ok(pe.evaluate("GTHCloud.store()") == "supabase" and pe.locator("#gthLogin").is_visible() and "Đặt mật khẩu mới" in lm(pe) and pe.evaluate("localStorage.getItem('cloud:provider')") is None, "máy còn phiên Firebase cũ bấm link Supabase → mở hộp đặt mật khẩu")
 
     for pg, n in ((pa, "A"), (pb, "B"), (pc, "C"), (pd, "D"), (pe, "E")):
         ok(not pg.errs, "máy %s không lỗi JS (%s)" % (n, pg.errs[:2]))

@@ -1,5 +1,5 @@
 """Test extension “Góc tự học — Tra từ” với Supabase (giai đoạn 5, 09/12/2026): chọn nơi lưu trong popup, đăng nhập (sai mật khẩu, mã 2 bước),
-lấy key AI + sổ từ bảng kv, gửi từ vào bảng inbox, hàng chờ khi Supabase lỗi, làm mới token, Sổ từ vựng nhận từ hộp thư, quay về Firebase.
+lấy key AI + sổ từ bảng kv, gửi từ vào bảng inbox, hàng chờ khi Supabase lỗi, làm mới token, Sổ từ vựng nhận từ hộp thư; 10/12/2026 (gỡ Firebase): bản cũ còn phiên Firebase → bỏ, lấy lại phiên Supabase đã cất.
 Môi trường giống t_supa.py (Postgres + PostgREST cục bộ, server tĩnh 8765). Extension được chép ra thư mục tạm, gen.js trỏ tới Supabase giả."""
 import json, os, re, shutil, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -11,7 +11,7 @@ SRC = os.environ.get("GTH_EXT") or os.path.join(HERE, "..", "..", "..", "extensi
 EXT = "/tmp/gth_ext_supa"; shutil.rmtree(EXT, ignore_errors=True); shutil.copytree(SRC, EXT)
 sb = SB()
 g = open(EXT + "/gen.js", encoding="utf8").read()
-g = re.sub(r'var GTH_CFG = \{.*?\};', 'var GTH_CFG = ' + json.dumps({"fb": {"apiKey": "test", "projectId": "gth-test"}, "sb": {"url": sb.url, "key": KEY}, "pages": ""}) + ';', g, count=1, flags=re.S)
+g = re.sub(r'var GTH_CFG = \{.*?\};', 'var GTH_CFG = ' + json.dumps({"sb": {"url": sb.url, "key": KEY}, "pages": ""}) + ';', g, count=1, flags=re.S)
 open(EXT + "/gen.js", "w", encoding="utf8").write(g)
 NB = "http://localhost:8765/goc_tu_hoc/tu_vung/so_tu_vung.html"
 errs = []
@@ -40,26 +40,38 @@ def inbox():
 AI = {"word": "serendipity", "lemma": "serendipity", "found": True, "senses": [{"pos": "n", "ipa": "/ˌsɛrənˈdɪpɪti/", "vi": "sự tình cờ may mắn", "en": "", "cefr": "C1"}], "examples": [], "context_vi": ""}
 prof = "/tmp/gth_ext_supa_prof"; shutil.rmtree(prof, ignore_errors=True)
 with sync_playwright() as p:
+    # ---------- bản cũ (≤ 1.3.1) còn phiên Firebase + phiên Supabase cất trong auth@supabase → khởi động lại: bỏ phiên Firebase, lấy phiên Supabase ra
+    c0 = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
+    sw0 = c0.service_workers[0] if c0.service_workers else c0.wait_for_event("serviceworker", timeout=10000)
+    sw0.evaluate("""FBGONE.then(() => new Promise(r => chrome.storage.local.set({ store: 'firebase', auth: { uid: 'fbuid', email: 'cu@test.vn', tok: 'tok:fbuid:1', ref: 'r', exp: Date.now() + 3e6 },
+      'auth@supabase': { uid: 'u-sb', email: 'moi@test.vn', tok: 'x.y.z', ref: 'r2', exp: Date.now() + 3e6, sb: 1 } }, r)))""")
+    time.sleep(2); c0.close()
+    c0 = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
+    sw0 = c0.service_workers[0] if c0.service_workers else c0.wait_for_event("serviceworker", timeout=10000)
+    st0 = sw0.evaluate("FBGONE.then(() => new Promise(r => chrome.storage.local.get(null, r)))")
+    ok((st0.get("auth") or {}).get("email") == "moi@test.vn" and "store" not in st0 and "auth@supabase" not in st0, "bản cũ còn phiên Firebase → bỏ, dùng lại phiên Supabase đã cất (%s)" % (st0.get("auth") or {}).get("email"))
+    sw0.evaluate("FBGONE.then(() => new Promise(r => chrome.storage.local.set({ auth: { uid: 'fbuid', email: 'cu@test.vn', tok: 'tok:fbuid:1', ref: 'r', exp: Date.now() + 3e6 } }, r)))")
+    time.sleep(2); c0.close()
+    c0 = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
+    sw0 = c0.service_workers[0] if c0.service_workers else c0.wait_for_event("serviceworker", timeout=10000)
+    ok(sw0.evaluate("FBGONE.then(() => ST.get('auth')).then(a => a === undefined)") and sw0.evaluate("ST.get('nb').then(x => x === undefined)"), "chỉ có phiên Firebase → đăng xuất (popup hiện ô đăng nhập Supabase)")
+    c0.close(); shutil.rmtree(prof, ignore_errors=True)
     c = p.chromium.launch_persistent_context(prof, channel="chromium", headless=True, viewport={"width": 1200, "height": 900}, args=["--disable-extensions-except=" + EXT, "--load-extension=" + EXT])
     sb.setup(c); c.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     FBHITS = []; c.route("https://*.googleapis.com/**", lambda r: (FBHITS.append(r.request.url), r.abort())[1])
     sw = c.service_workers[0] if c.service_workers else c.wait_for_event("serviceworker", timeout=10000)
     eid = sw.url.split("/")[2]; cons = []
-    ok(sw.evaluate("GTH_CFG.sb && GTH_CFG.sb.url") == sb.url and sw.evaluate("store()") == "supabase", "gen.js có cấu hình Supabase; chưa đăng nhập → mặc định Supabase (giai đoạn 6)")
+    ok(sw.evaluate("GTH_CFG.sb && GTH_CFG.sb.url") == sb.url and not sw.evaluate("'fb' in GTH_CFG"), "gen.js chỉ có cấu hình Supabase (đã gỡ Firebase)")
     pp = c.new_page(); pp.on("pageerror", lambda e: cons.append("popup: " + str(e)))
     pp.goto(f"chrome-extension://{eid}/popup.html"); pp.wait_for_timeout(400)
-    ok(pp.locator("#storeSw").count() == 1 and "Nơi lưu: Supabase" in pp.inner_text("#acc"), "popup chưa đăng nhập: có dòng 🗄️ Nơi lưu (Supabase) + link đổi")
-    pp.click("#storeSw"); pp.wait_for_timeout(400)
-    ok(sw.evaluate("store()") == "firebase" and "Nơi lưu: Firebase" in pp.inner_text("#acc"), "bấm “dùng Firebase” → Firebase")
-    pp.click("#storeSw"); pp.wait_for_timeout(400)
-    ok(sw.evaluate("store()") == "supabase" and "Nơi lưu: Supabase" in pp.inner_text("#acc") and "tài khoản ☁️ Supabase" in pp.inner_text("#acc"), "bấm “dùng Supabase” → nơi lưu Supabase")
+    ok(pp.locator("#storeSw").count() == 0 and "tài khoản ☁️ Supabase" in pp.inner_text("#acc"), "popup chưa đăng nhập: ô đăng nhập Supabase, không còn chọn nơi lưu")
     pp.fill("#em", EM); pp.fill("#pw", "sai"); pp.click("#in"); pp.wait_for_timeout(700)
     ok("Sai email hoặc mật khẩu" in pp.inner_text("#acc"), "sai mật khẩu → báo lỗi tiếng Việt")
     pp.fill("#pw", PW); pp.click("#in"); pp.wait_for_timeout(1500)
     t = pp.inner_text("#acc")
     ok(EM in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "2 từ của tôi" in t and "Supabase" in t, "đăng nhập → lấy key DeepSeek + 2 từ của tôi từ bảng kv (khoá có dấu phẩy / nháy) (%s)" % t[:120].replace("\n", " "))
     ok(sw.evaluate("ST.get('keys').then(k => k.deepseek)") == "sk-supa-123" and not FBHITS, "key lưu trong chrome.storage; không gọi Firebase (%s)" % FBHITS[:1])
-    ok(pp.locator("#storeSw").count() == 1, "đang đăng nhập vẫn có link đổi nơi lưu (1.3.1: mỗi nơi lưu giữ phiên riêng)")
+    ok("Supabase" in pp.inner_text("#acc"), "popup đã đăng nhập: ghi nơi lưu Supabase")
     reads = [x for x in sb.calls if x[1] == "/rest/v1/kv"]
     ok(len(reads) == 1 and "k=in." in reads[0][2], "đọc 8 khoá bằng MỘT request (k=in.(…))")
     st = sw.evaluate("status('stream')")
@@ -117,24 +129,18 @@ with sync_playwright() as p:
     # ---------- Sổ từ vựng (Supabase) nhận hộp thư ----------
     pg = c.new_page(); pg.on("pageerror", lambda e: cons.append("sổ: " + str(e)))
     pg.goto(NB); pg.wait_for_timeout(300)
-    pg.evaluate("cfg => { localStorage.setItem('cloud:provider', 'supabase'); localStorage.setItem('cloud:sbcfg', cfg); }", json.dumps({"url": sb.url, "key": KEY}))
+    pg.evaluate("cfg => { localStorage.setItem('cloud:sbcfg', cfg); }", json.dumps({"url": sb.url, "key": KEY}))
     s = sb.session(sb.users[EM], "aal2")
     pg.evaluate("s => localStorage.setItem('cloud:auth', JSON.stringify({uid: s.user.id, email: s.user.email, tok: s.access_token, ref: s.refresh_token, exp: Date.now() + 3e6}))", s)
     pg.reload(); pg.wait_for_timeout(4500)
     ok(not inbox() and pg.evaluate("!!(MINE.serendipity && MINE.quorum && MINE.kerfuffle)"), "Sổ từ vựng (Supabase) nhận 3 từ từ extension rồi xoá hộp thư (còn %d)" % len(inbox()))
 
-    # ---------- đổi nơi lưu khi đang đăng nhập: phiên Supabase được cất, quay lại dùng tiếp ----------
-    pp.reload(); pp.wait_for_timeout(600); pp.click("#storeSw"); pp.wait_for_timeout(500)
-    ok(sw.evaluate("store()") == "firebase" and pp.locator("#em").count() == 1 and sw.evaluate("ST.get('auth@supabase').then(a => !!(a && a.email))"), "đang đăng nhập Supabase → đổi sang Firebase: phiên Supabase cất vào auth@supabase, Firebase chưa đăng nhập")
-    pp.click("#storeSw"); pp.wait_for_timeout(500)
-    ok(sw.evaluate("store()") == "supabase" and EM in pp.inner_text("#acc") and sw.evaluate("ST.get('auth@supabase').then(a => !a)"), "đổi lại Supabase → vẫn đăng nhập, không phải nhập lại mật khẩu")
-    # ---------- quay về Firebase (đã đăng xuất, còn từ đang chờ) ----------
+    # ---------- đăng xuất khi còn từ đang chờ ----------
     pp.reload(); pp.wait_for_timeout(600); pp.click("#out"); pp.wait_for_timeout(500)
     sw.evaluate("ST.set('outbox', [{it: {id: 'x1', w: 'pending', act: 'add'}, at: Date.now(), n: 1}])")
     pp.reload(); pp.wait_for_timeout(600)
     ok("1 từ đang chờ" in pp.inner_text("#acc"), "chưa đăng nhập mà còn từ chờ → popup nhắc đăng nhập lại")
-    pp.click("#storeSw"); pp.wait_for_timeout(400)
-    ok(sw.evaluate("store()") == "firebase" and "Nơi lưu: Firebase" in pp.inner_text("#acc") and len(sw.evaluate("ST.get('outbox')")) == 1, "đổi về Firebase, từ đang chờ vẫn giữ")
+    ok(len(sw.evaluate("ST.get('outbox')")) == 1, "đăng xuất: từ đang chờ vẫn giữ")
     ok(not cons, "không lỗi JS (%s)" % cons[:2])
     c.close()
 

@@ -17,7 +17,7 @@ def b64(b):
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
-def totp(key, t=None, step=0):   # mã TOTP 6 số (RFC 6238) — giống fsmock.totp
+def totp(key, t=None, step=0):   # mã TOTP 6 số (RFC 6238)
     k = base64.b32decode(key.upper() + "=" * (-len(key) % 8)); c = int((t or time.time()) // 30) + step
     h = hmac.new(k, struct.pack(">Q", c), hashlib.sha1).digest(); o = h[-1] & 15
     return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000)
@@ -41,6 +41,7 @@ class SB:
         self.calls = []          # (method, path, query) mọi request
         self.mails = []
         self.down = False        # True → mọi request trả 503 (giả máy chủ lỗi)
+        self.deny = False        # True → mọi /rest/v1 trả 403 42501 (giả RLS từ chối)
         self.n = itertools.count(1)
         self.db = psycopg2.connect(dsn); self.db.autocommit = True
         cur = self.db.cursor()   # mỗi lần tạo SB = database sạch
@@ -99,6 +100,14 @@ class SB:
         except Exception:
             return None
 
+    def revoke(self, uid):   # thu hồi mọi phiên của người dùng (đổi mật khẩu / bật 2 bước ở máy khác): refresh token không dùng được nữa
+        for rt, x in self.refresh.items():
+            if x[0] == uid:
+                x[1] = True
+
+    def uid(self, email):
+        return self.users[email]["id"]
+
     def kv(self, uid):   # đọc thẳng bảng kv của một người dùng (cho test)
         c = self.db.cursor(); c.execute("select k, v, h, rev from public.kv where user_id = %s", (uid,))
         return {r[0]: {"v": r[1], "h": r[2], "rev": r[3]} for r in c.fetchall()}
@@ -124,6 +133,8 @@ class SB:
             return self.ok(route, {"message": "Invalid API key"}, 401)
         if p.startswith("/auth/v1/"):
             return self.auth(route, req, p[9:], q)
+        if self.deny and p.startswith("/rest/v1/"):
+            return self.ok(route, {"code": "42501", "message": "permission denied for table kv", "details": None, "hint": None}, 403)
         if p.startswith("/rest/v1/"):
             return self.forward(route, req, p[8:], q)
         self.ok(route, {"message": "not found"}, 404)

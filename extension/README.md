@@ -8,7 +8,7 @@ Bôi đen cả câu / đoạn → bản dịch + các từ đáng học. Từ đ
 2. Bật **Chế độ dành cho nhà phát triển** (Developer mode, góc trên bên phải).
 3. Bấm **Tải tiện ích đã giải nén** (Load unpacked) → chọn thư mục `extension` này (`D:\experiences\goc_tu_hoc\extension`).
 4. Bấm icon mảnh ghép trên thanh công cụ → ghim 📒 **Góc tự học — Tra từ**.
-5. Bấm icon 📒 → **đăng nhập** bằng email / mật khẩu ☁️ đã tạo ở trang tổng Góc tự học. Từ bản 1.3.0 (09/12/2026) chọn được **nơi lưu** Firebase hoặc Supabase (dòng “🗄️ Nơi lưu” dưới ô đăng nhập) — chọn **giống** nơi lưu đang dùng ở trang tổng; tài khoản có xác thực 2 bước thì hỏi thêm mã 6 số.
+5. Bấm icon 📒 → **đăng nhập** bằng email / mật khẩu ☁️ đã tạo ở trang tổng Góc tự học. Tài khoản lưu trên Supabase (từ bản 1.4.0, 10/12/2026, đã gỡ Firebase — bản cũ đang đăng nhập Firebase sẽ hiện lại ô đăng nhập); tài khoản có xác thực 2 bước thì hỏi thêm mã 6 số.
    Extension tự lấy API key DeepSeek / Gemini bạn đã lưu trong Sổ từ vựng (không phải dán lại).
    Tài khoản đã bật **🔐 xác thực 2 bước** (thẻ ☁️ trên trang tổng → Bảo mật tài khoản): sau mật khẩu, nhập mã 6 số đang hiện trong app xác thực (gõ đủ 6 số là tự xác nhận). Phiên đăng nhập được giữ, không phải nhập mã mỗi lần mở.
 
@@ -22,7 +22,7 @@ Sau khi sửa code trong thư mục này: vào `chrome://extensions` bấm ↻ (
 - Cài đặt (trong popup): tắt nút 📒 khi bôi đen, bật “nhấp đúp là tra ngay”, địa chỉ Sổ từ vựng, API key nhập tay (khi không đăng nhập).
 
 ## Từ thêm vào sổ đi đâu?
-Extension ghi vào “hộp thư đến” (Firebase: `users/{uid}/inbox`; Supabase: bảng `inbox`). **Sổ từ vựng** (máy tính hay điện thoại, bản GitHub Pages hay file trên máy — miễn đã đăng nhập ☁️) nhận khi mở trang hoặc quay lại tab: từ mới vào 📚 Từ của tôi kèm câu gặp, đường dẫn trang nguồn và đủ phần AI như từ thêm tay; “Ôn hôm nay” đưa từ vào lượt ôn hôm nay. Nhận xong thì xoá khỏi hộp thư.
+Extension ghi vào “hộp thư đến” (bảng `inbox` trên Supabase). **Sổ từ vựng** (máy tính hay điện thoại, bản GitHub Pages hay file trên máy — miễn đã đăng nhập ☁️) nhận khi mở trang hoặc quay lại tab: từ mới vào 📚 Từ của tôi kèm câu gặp, đường dẫn trang nguồn và đủ phần AI như từ thêm tay; “Ôn hôm nay” đưa từ vào lượt ôn hôm nay. Nhận xong thì xoá khỏi hộp thư.
 Chưa đăng nhập: nút Thêm mở trang ➕ Thêm từ của Sổ từ vựng với từ và câu gặp điền sẵn.
 
 ## Riêng tư
@@ -34,10 +34,10 @@ Chưa đăng nhập: nút Thêm mở trang ➕ Thêm từ của Sổ từ vựng
 | File | Việc |
 |---|---|
 | `manifest.json` | khai báo (Manifest V3), quyền, phím tắt |
-| `bg.js` + `lib.js` | service worker: đăng nhập Firebase / Supabase (`store()`, các hàm `sb*` cuối lib.js), lấy key AI + trạng thái sổ, gọi AI, ghi hộp thư |
+| `bg.js` + `lib.js` | service worker: đăng nhập Supabase (các hàm `sb*` cuối lib.js), lấy key AI + trạng thái sổ, gọi AI, ghi hộp thư |
 | `content.js` | chạy trong trang: nút 📒, khung tra (shadow DOM), lấy câu chứa từ |
 | `ui.js` + `ctl.js` | vẽ thẻ tra + xử lý nút (dùng chung cho trang và popup) |
 | `popup.html` / `popup.js` | đăng nhập, ô tra, cài đặt; cũng là cửa sổ tra cho trang PDF |
-| `gen.js`, `icons/` | **tạo tự động** bởi `python _src/build.py ext`: cấu hình Firebase + Supabase, danh sách 5.516 từ trong sổ, câu lệnh AI chép từ `tu_vung/_tools/stv_add.js` |
+| `gen.js`, `icons/` | **tạo tự động** bởi `python _src/build.py ext`: cấu hình Supabase, danh sách 5.516 từ trong sổ, câu lệnh AI chép từ `tu_vung/_tools/stv_add.js` |
 
-Test: `python _src/tests/t_ext.py` (Firebase + DeepSeek giả) và `python _src/supabase/tests/t_ext_supa.py` (Supabase cục bộ, xem _src/supabase/README.md) — cần server tĩnh cổng 8765 ở thư mục cha của `goc_tu_hoc`, gen.js dựng với `projectId` “gth-test”).
+Test: `python _src/tests/t_ext.py` (tra từ, khung tra, hàng chờ — Supabase cục bộ + DeepSeek giả) và `python _src/supabase/tests/t_ext_supa.py` (đăng nhập, 2 bước, hộp thư) — cần server tĩnh cổng 8765 ở thư mục cha của `goc_tu_hoc` và Supabase cục bộ (xem _src/supabase/README.md).
