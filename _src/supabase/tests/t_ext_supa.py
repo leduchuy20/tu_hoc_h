@@ -59,7 +59,7 @@ with sync_playwright() as p:
     t = pp.inner_text("#acc")
     ok(EM in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "2 từ của tôi" in t and "Supabase" in t, "đăng nhập → lấy key DeepSeek + 2 từ của tôi từ bảng kv (khoá có dấu phẩy / nháy) (%s)" % t[:120].replace("\n", " "))
     ok(sw.evaluate("ST.get('keys').then(k => k.deepseek)") == "sk-supa-123" and not FBHITS, "key lưu trong chrome.storage; không gọi Firebase (%s)" % FBHITS[:1])
-    ok(pp.locator("#storeSw").count() == 0, "đang đăng nhập thì không đổi nơi lưu được")
+    ok(pp.locator("#storeSw").count() == 1, "đang đăng nhập vẫn có link đổi nơi lưu (1.3.1: mỗi nơi lưu giữ phiên riêng)")
     reads = [x for x in sb.calls if x[1] == "/rest/v1/kv"]
     ok(len(reads) == 1 and "k=in." in reads[0][2], "đọc 8 khoá bằng MỘT request (k=in.(…))")
     st = sw.evaluate("status('stream')")
@@ -123,6 +123,11 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(4500)
     ok(not inbox() and pg.evaluate("!!(MINE.serendipity && MINE.quorum && MINE.kerfuffle)"), "Sổ từ vựng (Supabase) nhận 3 từ từ extension rồi xoá hộp thư (còn %d)" % len(inbox()))
 
+    # ---------- đổi nơi lưu khi đang đăng nhập: phiên Supabase được cất, quay lại dùng tiếp ----------
+    pp.reload(); pp.wait_for_timeout(600); pp.click("#storeSw"); pp.wait_for_timeout(500)
+    ok(sw.evaluate("store()") == "firebase" and pp.locator("#em").count() == 1 and sw.evaluate("ST.get('auth@supabase').then(a => !!(a && a.email))"), "đang đăng nhập Supabase → đổi sang Firebase: phiên Supabase cất vào auth@supabase, Firebase chưa đăng nhập")
+    pp.click("#storeSw"); pp.wait_for_timeout(500)
+    ok(sw.evaluate("store()") == "supabase" and EM in pp.inner_text("#acc") and sw.evaluate("ST.get('auth@supabase').then(a => !a)"), "đổi lại Supabase → vẫn đăng nhập, không phải nhập lại mật khẩu")
     # ---------- quay về Firebase (đã đăng xuất, còn từ đang chờ) ----------
     pp.reload(); pp.wait_for_timeout(600); pp.click("#out"); pp.wait_for_timeout(500)
     sw.evaluate("ST.set('outbox', [{it: {id: 'x1', w: 'pending', act: 'add'}, at: Date.now(), n: 1}])")

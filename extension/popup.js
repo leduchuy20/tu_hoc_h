@@ -20,7 +20,8 @@ function drawAcc(i, msg, cls) {
       "<span>Sổ</span><span>" + i.mine + " từ của tôi" + (ago >= 0 ? " · cập nhật " + (ago < 1 ? "vừa xong" : ago + " phút trước") : "") + "</span>" +
       "<span>Đã gửi</span><span>" + i.sent + " từ từ extension" + (i.last ? " · gần nhất " + when(i.last) : "") + "</span>" +
       '<span>Nơi lưu</span><span>' + SNm + "</span></div>" +
-      '<div class="row">' + (i.q.length ? '<button class="p" id="qgo">📤 Gửi lại ngay</button>' : "") + '<button id="rf">↻ Làm mới</button><button id="out">Đăng xuất</button></div>' + (msg ? '<p class="' + (cls || "mut") + '">' + esc(msg) + "</p>" : "");
+      '<div class="row">' + (i.q.length ? '<button class="p" id="qgo">📤 Gửi lại ngay</button>' : "") + '<button id="rf">↻ Làm mới</button><button id="out">Đăng xuất</button></div>' + (msg ? '<p class="' + (cls || "mut") + '">' + esc(msg) + "</p>" : "") + storeRow(i);
+    bindStore(i);
     $("#rf").onclick = async function () { this.disabled = true; var x = await send({ type: "refresh" }); drawAcc(x.ok ? x.r : i, x.ok ? "✓ Đã cập nhật" : x.err, x.ok ? "ok" : "bad"); };
     $("#out").onclick = async function () { if (i.q.length && !confirm("Còn " + i.q.length + " từ chưa gửi vào sổ. Đăng xuất vẫn giữ chúng trên máy này — đăng nhập lại là gửi tiếp. Đăng xuất?")) return; var x = await send({ type: "signout" }); drawAcc(x.r); };
     if ($("#qgo")) $("#qgo").onclick = async function () { this.disabled = true; this.textContent = "Đang gửi…"; var x = await send({ type: "flush" }); var f = x.ok && x.r.flush; drawAcc(x.ok ? x.r : i, !x.ok ? x.err : f.left ? (f.sent ? "Đã gửi " + f.sent + " từ, còn " + f.left + " từ — " : "Chưa gửi được — ") + (f.err || SNm + " vẫn lỗi") : "✓ Đã gửi hết " + f.sent + " từ vào sổ", x.ok && !f.left ? "ok" : "bad"); };
@@ -34,9 +35,9 @@ function drawAcc(i, msg, cls) {
     bindStore(i);
   }
 }
-// 🗄️ Nơi lưu (09/12/2026, đợt chuyển sang Supabase): chọn GIỐNG nơi lưu của Sổ từ vựng (dòng “Nơi lưu” cuối thẻ ☁️ trang tổng). Chỉ đổi được khi chưa đăng nhập.
+// 🗄️ Nơi lưu (09/12/2026, đợt chuyển sang Supabase): chọn GIỐNG nơi lưu của Sổ từ vựng (dòng “Nơi lưu” cuối thẻ ☁️ trang tổng). Từ 1.3.1 đổi được cả khi đang đăng nhập: mỗi nơi lưu giữ phiên riêng (lib.js setStore), quay lại không phải đăng nhập lại.
 function storeRow(i) {
-  if (!i.sbAvail || i.email) return "";
+  if (!i.sbAvail) return "";
   var sb = i.store === "supabase";
   return '<p class="mut" id="storeRow" style="margin:10px 0 0">🗄️ Nơi lưu: <b>' + (sb ? "Supabase" : "Firebase") + '</b> · <a href="#" id="storeSw">' + (sb ? "dùng Firebase" : "dùng Supabase") + "</a> — chọn giống nơi lưu đang dùng ở trang tổng Góc tự học.</p>";
 }

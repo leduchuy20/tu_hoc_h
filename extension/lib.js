@@ -53,10 +53,12 @@ async function store() {   // 09/12/2026 (giai đoạn 6): bản mới mặc đ�
   return "supabase";
 }
 async function SN() { return (await store()) === "supabase" ? "Supabase" : "Firebase"; }
-async function setStore(s) {   // đổi nơi lưu → đăng xuất (từ đang chờ gửi vẫn giữ, đăng nhập nơi mới là gửi tiếp)
+async function setStore(s) {   // đổi nơi lưu: KHÔNG đăng xuất (09/12/2026 khuya) — phiên nơi cũ cất vào "auth@<tên>", phiên nơi mới (nếu đã từng đăng nhập) lấy ra
   s = s === "supabase" && SB() ? "supabase" : "firebase";
-  if (s === await store()) return;
-  await signOut(); await ST.set("store", s);
+  const cur = await store(); if (s === cur) return;
+  const a = await ST.get("auth"); if (a) await ST.set("auth@" + cur, a); else await ST.del("auth@" + cur);
+  const b = await ST.get("auth@" + s); if (b) { await ST.set("auth", b); await ST.del("auth@" + s); } else await ST.del("auth");
+  await ST.del("nb"); await ST.set("store", s);   // từ đang chờ gửi (outbox) vẫn giữ, gửi tiếp lên nơi mới
 }
 function jwtUid(t) { try { const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return p.user_id || p.sub; } catch (e) { return null; } }
 async function idt(path, body, v2) {

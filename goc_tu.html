@@ -1641,7 +1641,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     }
     return fbcfg();
   }
-  function auth() { return J("cloud:auth", null); }
+  function auth() {   // phiên của nơi lưu ĐANG DÙNG; phiên ghi p = nơi lưu khác (tab khác vừa đổi nơi lưu, tab này chưa tải lại) → coi như chưa đăng nhập
+    var a = J("cloud:auth", null); if (a && a.p && typeof STORE !== "undefined" && STORE && a.p !== STORE.name) return null; return a;
+  }
   function isObj(x) { return x && typeof x === "object" && !Array.isArray(x); }
 
   /* ---------- HTTP + lỗi dễ hiểu ---------- */
@@ -1718,7 +1720,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
      ====================================================================== */
   function conflict() { return E("CONFLICT", 409, "CONFLICT"); }
   function setAuth(uid, email, j) {   // lưu phiên đăng nhập (j: idToken, refreshToken, expiresIn?) — dùng chung cho mọi nơi lưu
-    var a = { uid: uid, email: email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000 };
+    var a = { uid: uid, email: email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000, p: STORE ? STORE.name : provider() };
     var old = auth(); if (!old || old.uid !== a.uid) { LS.s("cloud:meta", null); clearPull(); }
     LS.s("cloud:auth", JSON.stringify(a)); LS.s("cloud:err", null);
     return a;
@@ -2158,19 +2160,47 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       usage: usage
     };
   })();
-  /* Chọn nơi lưu: cloud:provider = "supabase" (thử nghiệm, giai đoạn 2) hoặc không có = Firebase. Đổi bằng useStore() — đăng xuất máy này,
-     dữ liệu trên máy giữ nguyên; đăng nhập nơi lưu mới thì lần đồng bộ đầu gửi toàn bộ lên (gộp nếu bên đó đã có). */
+  /* Chọn nơi lưu: cloud:provider = "supabase" | "firebase" (riêng máy này). Đổi bằng useStore().
+     🔀 Mỗi nơi lưu một NGĂN riêng trên máy (09/12/2026 khuya — trước đây đổi nơi lưu là đăng xuất + quên mốc kéo → quay lại Firebase phải kéo lại
+     TOÀN BỘ, đốt hết lượt đọc trong ngày): phiên đăng nhập, băm đã đồng bộ (cloud:meta), mốc kéo (cloud:pull2:*), trạng thái 2 bước, lỗi…
+     của nơi đang dùng cất vào cloud:@<tên>; của nơi chuyển tới lấy ra → quay lại là dùng tiếp, không đăng nhập lại, chỉ gửi / kéo phần chênh.
+     Hàng chờ ảnh / phần AI / Anh–Anh / Từ liên quan (cloud:*dirty) dùng chung; mục mới vào hàng chờ khi đang ở nơi này cũng được ghi vào
+     hàng chờ trong ngăn của nơi kia (stashDirty) → nơi kia không thiếu gì. Đăng xuất chỉ đăng xuất nơi đang dùng. */
   var STORE = provider() === "supabase" ? SUPABASE : FIREBASE;
   function SN() { return STORE.name === "supabase" ? "Supabase" : "Firebase"; }
+  var DIRTYK = ["cloud:xdirty", "cloud:idirty", "cloud:edirty", "cloud:rdirty"], SWAPPING = false;
+  (function tagAuth() { var a = J("cloud:auth", null); if (a && !a.p) { a.p = STORE.name; LS.s("cloud:auth", JSON.stringify(a)); } })();   // phiên lưu trước bản này: thuộc nơi lưu đang dùng
+  function slotKeys() { var r = ["cloud:auth", "cloud:meta", "cloud:sec", "cloud:last", "cloud:err"]; try { Object.keys(localStorage).forEach(function (k) { if (/^cloud:(pull|xinit)/.test(k)) r.push(k); }); } catch (e) {} return r; }
+  function otherStore() { return STORE.name === "supabase" ? "firebase" : "supabase"; }
+  function stashDirty(k, raw) {   // trang thêm mục vào hàng chờ → thêm luôn vào hàng chờ trong ngăn của nơi lưu kia (nếu máy này đã đăng nhập nơi đó)
+    if (SWAPPING) return; var sk = "cloud:@" + otherStore(), s = J(sk, null); if (!s) return;
+    var add; try { add = JSON.parse(raw); } catch (e) { return; } if (!Array.isArray(add) || !add.length) return;
+    var d = s.dirty || (s.dirty = {}), cur = d[k] || [], had = new Set(cur), n = 0;
+    add.forEach(function (x) { if (typeof x === "string" && !had.has(x)) { had.add(x); cur.push(x); n++; } });
+    if (n) { d[k] = cur; LS.s(sk, JSON.stringify(s)); }
+  }
   function useStore(name) {
     name = name === "supabase" ? "supabase" : "firebase";
     if (name === STORE.name) return false;
-    signOut();
+    SWAPPING = true;
+    var box = {}; slotKeys().forEach(function (k) { var v = LS.g(k); if (v !== null) box[k] = v; LS.s(k, null); });
+    if (box["cloud:auth"]) { var a = J("cloud:auth", null) || {}; try { a = JSON.parse(box["cloud:auth"]); } catch (e) {} a.p = STORE.name; box["cloud:auth"] = JSON.stringify(a); LS.s("cloud:@" + STORE.name, JSON.stringify(box)); }
+    else LS.s("cloud:@" + STORE.name, null);   // chưa đăng nhập nơi này → không cần ngăn (lần sau đăng nhập sẽ đồng bộ đầy đủ)
+    var t = J("cloud:@" + name, null);
+    if (t) {
+      var dd = t.dirty || {}; delete t.dirty;
+      Object.keys(t).forEach(function (k) { LS.s(k, t[k]); });
+      DIRTYK.forEach(function (k) { var add = dd[k]; if (!add || !add.length) return; var cur = J(k, []) || [], had = new Set(cur); add.forEach(function (x) { if (!had.has(x)) { had.add(x); cur.push(x); } }); LS.s(k, JSON.stringify(cur)); });
+      LS.s("cloud:@" + name, null);
+    }
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("cloud:seen:") === 0) localStorage.removeItem(k); }); sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {}
     LS.s("cloud:provider", name);
-    setTimeout(function () { location.reload(); }, 50);
+    setTimeout(function () { navAt = Date.now(); location.reload(); }, 50);
     return true;
   }
+  addEventListener("storage", function (e) {   // tab khác vừa đổi nơi lưu → tab này tải lại theo nơi lưu mới (dữ liệu trên máy không mất)
+    if (e.key === "cloud:provider" && e.newValue && e.newValue !== STORE.name) { navAt = Date.now(); location.reload(); }
+  });
 
   /* ---------- 🔖 dấu thay đổi (09/12/2026, tiết kiệm lượt đọc) — chỉ khi nơi lưu có STORE.stamp ----------
      users/{uid}/meta/stamp: mỗi lần một máy GHI gì lên mây (mục tiến độ, Từ liên quan, Anh–Anh, ảnh…) thì ghi đè dấu này → updateTime đổi.
@@ -2441,7 +2471,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   (function hookStorage() {   // bắt mọi lần trang ghi localStorage của các khoá cần đồng bộ
     try {
       var P = Storage.prototype, set = P.setItem, rm = P.removeItem;
-      P.setItem = function (k) { set.apply(this, arguments); try { if (this === localStorage && (own(k) || k === "cloud:xdirty" || k === "cloud:idirty" || k === "cloud:edirty" || k === "cloud:rdirty")) changed(); } catch (e) {} };
+      P.setItem = function (k, v) { set.apply(this, arguments); try { if (this !== localStorage) return; var dk = DIRTYK.indexOf(k) >= 0; if (dk) stashDirty(k, v); if (own(k) || dk) changed(); } catch (e) {} };
       P.removeItem = function (k) { rm.apply(this, arguments); try { if (this === localStorage && own(k)) changed(); } catch (e) {} };
     } catch (e) {}
   })();
@@ -2728,7 +2758,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       '<div class="row">' + codeIn("clMgCode", "Mã 6 số (nếu Firebase đã bật 2 bước)") + '<button class="btn" data-cl="mig">⤵ Bắt đầu chép</button><button class="btn ghost" data-cl="secx">Huỷ</button></div></div>';
     return '<div class="cl-store" style="margin-top:14px;padding-top:10px;border-top:1px dashed rgba(128,128,128,.35);font-size:13.5px">🗄️ Nơi lưu: <b>' + (sb ? "Supabase" : "Firebase") + '</b>' + ' · ' +
       (sb ? '<a href="#" data-cl="store" data-s="firebase">quay về Firebase</a>' : '<a href="#" data-cl="store" data-s="supabase">dùng thử Supabase</a>') +
-      more + '<br><small>Đổi nơi lưu sẽ đăng xuất trên máy này. Dữ liệu trên máy giữ nguyên; đăng nhập nơi lưu mới thì lần đồng bộ đầu tự gửi lên (gộp nếu bên đó đã có).</small></div>';
+      more + '<br><small>Đổi nơi lưu không đăng xuất: mỗi nơi lưu giữ phiên đăng nhập và mốc đồng bộ riêng trên máy này — quay lại là dùng tiếp, chỉ gửi / kéo phần thay đổi. Lần đầu đăng nhập một nơi lưu thì lần đồng bộ đầu tự gửi dữ liệu trên máy lên (gộp nếu bên đó đã có).</small></div>';
   }
   document.addEventListener("click", async function (e) {
     var b = e.target.closest && e.target.closest("[data-cl]"); if (!b) return;
