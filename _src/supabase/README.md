@@ -78,3 +78,12 @@ python _src/supabase/tests/t_schema.py
 4. `python _src/supabase/tests/t_supa.py` (cần `pip install psycopg2-binary playwright`). Mỗi lần chạy, `SB()` xoá sạch dữ liệu trong `sbtest`.
 
 Đã kiểm tra trên project thật (09/12/2026, qua trình duyệt, chưa đăng nhập): mọi URL truy vấn mà `cloud.js` dùng đều được PostgREST nhận đúng cú pháp (trả 401 quyền, không phải 400), lỗi đăng nhập có dạng `{"code": 400, "error_code": "invalid_credentials", "msg": …}` giống `sbmock.py`.
+
+## Giai đoạn 3 — bảo mật tài khoản (09/12/2026)
+
+- **Xác thực 2 bước TOTP** (miễn phí, bật sẵn trên mọi project): `POST /auth/v1/factors` (tạo, `friendly_name` “App xác thực”, `issuer` “Góc tự học”) → `POST /auth/v1/factors/{id}/challenge` → `POST /auth/v1/factors/{id}/verify {challenge_id, code}` trả phiên **aal2**. Đăng nhập bằng mật khẩu chỉ được aal1; tài khoản có factor đã xác minh thì `cloud.js` KHÔNG lưu phiên aal1 mà hỏi mã, và RLS (`mfa_ok()` trong schema.sql) chặn mọi dữ liệu với phiên aal1. Đổi mật khẩu, tắt 2 bước cần aal2.
+- **Link trong thư** (xác nhận email, đặt lại mật khẩu): `redirect_to` = trang tổng; Supabase quay về với `#access_token=…&refresh_token=…&type=signup|recovery` → trang tổng tự đăng nhập (signup) hoặc mở hộp “Đặt mật khẩu mới” (recovery, kèm ô mã nếu đã bật 2 bước). `#error_code=otp_expired` → báo link hết hạn.
+- **Cấu hình cần làm trong Dashboard** (một lần): Authentication → URL Configuration → **Site URL** = địa chỉ trang tổng trên GitHub Pages, và thêm vào **Redirect URLs** cùng địa chỉ đó với `**` ở cuối. Không có thì link trong thư quay về `localhost:3000` (lỗi), nhưng việc xác nhận vẫn được ghi nhận.
+- **Mất cả app lẫn khoá thiết lập**: Dashboard → SQL Editor:
+  `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'EMAIL_CUA_BAN');` rồi đăng nhập lại bằng mật khẩu.
+- Test: `tests/t_supa_sec.py` (37 kiểm tra; `sbmock.py` giả factors / aal2 / link trong thư).

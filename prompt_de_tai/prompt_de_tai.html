@@ -1350,8 +1350,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (m === "NET") return "Không kết nối được tới máy chủ lưu trữ (mất mạng, hoặc trình duyệt chặn khi mở trang bằng file — thử mở bản GitHub Pages).";
     /* Supabase (09/12/2026): GoTrue trả error_code (invalid_credentials…), PostgREST trả code (42501, PGRST…) */
     if (/^CONFIRM_EMAIL/.test(m)) return "Đã tạo tài khoản — Supabase vừa gửi thư xác nhận tới email của bạn. Bấm link trong thư (xem cả mục Spam), rồi quay lại đăng nhập.";
-    if (/^MFA_LATER/.test(m)) return "Xác thực 2 bước với Supabase chưa làm (giai đoạn 3 của đợt chuyển) — hiện chỉ dùng được với Firebase.";
     if (/invalid_credentials/i.test(c + m)) return "Sai email hoặc mật khẩu.";
+    if (/mfa_verification_failed|mfa_challenge_expired/.test(c + m)) return "Mã 6 số không đúng (hoặc đã hết 30 giây) — nhập mã đang hiện trong app xác thực.";
+    if (/insufficient_aal|aal2/i.test(c + m)) return "Cần nhập mã 6 số từ app xác thực để làm việc này.";
+    if (/otp_expired|access_denied|flow_state/i.test(c + m)) return "Link trong thư đã hết hạn hoặc đã được dùng — gửi lại link mới.";
+    if (/same_password/i.test(c + m)) return "Mật khẩu mới phải khác mật khẩu cũ.";
+    if (/mfa_factor_name_conflict|too_many_enrolled_mfa_factors/i.test(c + m)) return "Đã có factor xác thực 2 bước đang dở — bấm Huỷ rồi bật lại.";
     if (/email_not_confirmed/i.test(c + m)) return "Email chưa được xác nhận — mở thư Supabase gửi khi tạo tài khoản (xem cả Spam) và bấm link, rồi đăng nhập lại.";
     if (/user_already_exists|email_exists/i.test(c + m)) return "Email này đã có tài khoản — bấm Đăng nhập.";
     if (/weak_password/i.test(c + m)) return "Mật khẩu quá yếu (ít nhất 6 ký tự).";
@@ -1392,6 +1396,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
        STORE.auth  signIn(email, pw, create)        → phiên đã lưu (setAuth) | { mfa: {...} } khi tài khoản bật 2 bước
                    mfaDone(p, code) · lookup() → {ev, mfa: [...]} · sendVerify() · sendReset(email) · changePw(old, code, new)
                    enrollStart(pw) → {key, uri, sess, len} · enrollDone(sess, code) · unenroll(pw, code) · token() → chuỗi token
+                   (tuỳ chọn) fromLink(q) → {ok} | {mfa} | {recovery} — link trong thư quay về trang · recoverDone(rec, mật khẩu mới, mã)
        STORE.kv    list() → {khoá: {h, u, n}}       (u = “phiên bản” trên mây do nơi lưu tự định nghĩa — engine coi là chuỗi mờ)
                    head(keys) → như list, chỉ các khoá đó (khoá không có trên mây thì vắng)
                    get(k, r) → giá trị (chuỗi) · del(items [{k, u, n}])
@@ -1623,7 +1628,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   })();
 
   /* ---------------------------------------------------------------- Supabase (GoTrue Auth + PostgREST, schema: _src/supabase/schema.sql)
-     Giai đoạn 2 (09/12/2026): đăng nhập email / mật khẩu, kv, docs, hộp thư. Xác thực 2 bước (TOTP) → giai đoạn 3.
+     Giai đoạn 2 (09/12/2026): đăng nhập email / mật khẩu, kv, docs, hộp thư. Giai đoạn 3: xác thực 2 bước TOTP (factors), link trong thư (fromLink, recoverDone).
      Không có STORE.stamp: Supabase không tính tiền theo lượt đọc → mở trang luôn đồng bộ đầy đủ (liệt kê kv = 1 request).
      kv: u = rev (số, dạng chuỗi), ghi có điều kiện qua RPC kv_put. docs: kéo theo con trỏ (updated_at, id), mốc lùi 60 giây (README). */
   var SUPABASE = (function () {
@@ -1643,7 +1648,23 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       return raw ? { j: j, r: r } : j;
     }
     function lockRefresh(fn) { try { if (navigator.locks && navigator.locks.request) return navigator.locks.request("gth-sb-refresh", fn); } catch (e) {} return fn(); }
-    function save(j) { return setAuth(j.user.id, j.user.email, { idToken: j.access_token, refreshToken: j.refresh_token, expiresIn: j.expires_in }); }
+    function save(j, p) { var u = j.user || {}; return setAuth(u.id || (p && p.uid), u.email || (p && p.email), { idToken: j.access_token, refreshToken: j.refresh_token, expiresIn: j.expires_in }); }
+    function bearer(tok) { return { Authorization: "Bearer " + tok }; }
+    function jwtBody(t) { try { return JSON.parse(decodeURIComponent(escape(atob(String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return {}; } }
+    function userOf(tok) { return sreq("/auth/v1/user", { headers: bearer(tok) }); }
+    function totpOf(u) { return ((u && u.factors) || []).filter(function (f) { return f.status === "verified" && f.factor_type === "totp"; })[0] || null; }
+    /* 🔐 Xác thực 2 bước (giai đoạn 3): đăng nhập bằng mật khẩu chỉ được phiên aal1; tài khoản có factor TOTP đã xác minh thì RLS (mfa_ok) chặn
+       mọi dữ liệu tới khi challenge + verify mã 6 số → phiên aal2. Phiên aal1 KHÔNG lưu vào cloud:auth (giữ trong p, chờ mã). */
+    async function stepUp(p, code) {   // p: {tok, factor} → phiên aal2 (JSON giống token endpoint)
+      var ch = await sreq("/auth/v1/factors/" + enc(p.factor) + "/challenge", { method: "POST", headers: bearer(p.tok), body: "{}" });
+      return sreq("/auth/v1/factors/" + enc(p.factor) + "/verify", { method: "POST", headers: bearer(p.tok), body: JSON.stringify({ challenge_id: ch.id, code: String(code || "").replace(/\D/g, "") }) });
+    }
+    async function fresh(pw, code) {   // xác thực lại (đổi mật khẩu, bật / tắt 2 bước): mật khẩu (+ mã nếu đã bật) → lưu phiên mới (aal2 nếu có 2 bước)
+      var a = auth(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
+      var j = await sreq("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email: a.email, password: pw }) }), f = totpOf(j.user);
+      if (f) { if (!/\d{6}/.test(String(code || ""))) throw E("MISSING_CODE"); j = await stepUp({ tok: j.access_token, factor: f.id }, code); }
+      return save(j, a);
+    }
     /* ----- đăng nhập ----- */
     async function signIn(email, pw, create) {
       var j;
@@ -1651,8 +1672,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         j = await sreq("/auth/v1/signup?redirect_to=" + enc(hubAbs()), { method: "POST", body: JSON.stringify({ email: email, password: pw }) });
         if (!j || !j.access_token) throw E("CONFIRM_EMAIL", 200, "CONFIRM_EMAIL");   // project bật “Confirm email”: chưa có phiên, chờ người dùng bấm link trong thư
       } else j = await sreq("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email: email, password: pw }) });
+      var f = totpOf(j.user);   // GoTrue chỉ trả “factors” khi tài khoản có factor
+      if (f) return { mfa: { tok: j.access_token, factor: f.id, uid: j.user.id, email: j.user.email || email } };
       return save(j);
     }
+    async function mfaDone(p, code) { return save(await stepUp(p, code), p); }
     async function token() {
       var a = auth(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
       if (Date.now() < a.exp) return a.tok;
@@ -1674,17 +1698,52 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     function sendVerify() { return sreq("/auth/v1/resend?redirect_to=" + enc(hubAbs()), { method: "POST", body: JSON.stringify({ type: "signup", email: auth().email }) }); }
     function sendReset(email) { return sreq("/auth/v1/recover?redirect_to=" + enc(hubAbs()), { method: "POST", body: JSON.stringify({ email: email }) }); }
     async function changePw(oldPw, code, newPw) {
-      var a = auth(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
-      await signIn(a.email, oldPw, false);   // kiểm tra mật khẩu cũ (+ phiên mới)
+      await fresh(oldPw, code);   // kiểm tra mật khẩu cũ (+ mã) → phiên aal2 nếu đã bật 2 bước (Supabase đòi aal2 để đổi mật khẩu)
       await rest("/auth/v1/user", { method: "PUT", body: JSON.stringify({ password: newPw }) });
       return auth();
     }
-    function later() { return Promise.reject(E("MFA_LATER")); }
+    async function enrollStart(pw) {   // → { key, uri, sess = id factor, len }
+      await fresh(pw);
+      var u = await rest("/auth/v1/user");   // factor chưa xác minh của lần bật dở trước → xoá (trùng tên thì Supabase từ chối tạo mới)
+      for (var i = 0, fs = (u && u.factors) || []; i < fs.length; i++) if (fs[i].status !== "verified") await rest("/auth/v1/factors/" + enc(fs[i].id), { method: "DELETE" });
+      var j = await rest("/auth/v1/factors", { method: "POST", body: JSON.stringify({ factor_type: "totp", friendly_name: "App xác thực", issuer: "Góc tự học" }) }), t = (j && j.totp) || {};
+      if (!t.secret) throw E("TOTP_NOT_ENABLED");
+      return { key: t.secret, sess: j.id, len: 6, uri: t.uri || ("otpauth://totp/" + encodeURIComponent("Góc tự học") + ":" + encodeURIComponent(auth().email) + "?secret=" + t.secret + "&issuer=" + encodeURIComponent("Góc tự học")) };
+    }
+    async function enrollDone(sess, code) { save(await stepUp({ tok: await token(), factor: sess }, code), auth()); return lookup(); }
+    async function unenroll(pw, code) {
+      await fresh(pw, code);   // phiên aal2 mới gỡ được factor đã xác minh
+      var u = await rest("/auth/v1/user");
+      for (var i = 0, fs = (u && u.factors) || []; i < fs.length; i++) await rest("/auth/v1/factors/" + enc(fs[i].id), { method: "DELETE" });
+      return lookup();
+    }
+    /* Link trong thư Supabase quay về trang với #access_token=…&refresh_token=…&type=signup|recovery|magiclink (xử lý ở linkFlow).
+       → { ok: email } đã đăng nhập · { mfa: p } cần mã 6 số · { recovery: rec } chờ đặt mật khẩu mới (chưa lưu phiên). */
+    async function fromLink(q) {
+      var tok = q.access_token, b = jwtBody(tok), u = await userOf(tok), f = totpOf(u);
+      var base = { tok: tok, ref: q.refresh_token, exp: +q.expires_in || 3600, uid: u.id || b.sub, email: u.email || b.email, factor: f ? f.id : null };
+      if (q.type === "recovery") return { recovery: base };
+      if (f && b.aal !== "aal2") return { mfa: base };
+      save({ access_token: tok, refresh_token: q.refresh_token, expires_in: base.exp, user: { id: base.uid, email: base.email } }); return { ok: base.email };
+    }
+    async function recoverDone(rec, newPw, code) {   // đặt mật khẩu mới bằng phiên “recovery” (đã bật 2 bước → cần mã để lên aal2)
+      var tok = rec.tok, j = null;
+      if (rec.factor) { if (!/\d{6}/.test(String(code || ""))) throw E("MISSING_CODE"); j = await stepUp({ tok: tok, factor: rec.factor }, code); tok = j.access_token; }
+      await sreq("/auth/v1/user", { method: "PUT", headers: bearer(tok), body: JSON.stringify({ password: newPw }) });
+      return save(j || { access_token: rec.tok, refresh_token: rec.ref, expires_in: rec.exp }, rec);
+    }
     /* ----- REST có token; 401 vì token hết hạn → làm mới một lần rồi gọi lại ----- */
     async function rest(path, opt, again, raw) {
       var t = await token(), o = Object.assign({}, opt || {}); o.headers = Object.assign({ Authorization: "Bearer " + t }, o.headers || {});
       try { return await sreq(path, o, raw); }
-      catch (e) { var a = auth(); if (e.status === 401 && !again && a && /PGRST30|JWT|bad_jwt/i.test(e.message)) { a.exp = 0; LS.s("cloud:auth", JSON.stringify(a)); return rest(path, opt, true, raw); } throw e; }
+      catch (e) {
+        var a = auth(); if (e.status === 401 && !again && a && /PGRST30|JWT|bad_jwt/i.test(e.message)) { a.exp = 0; LS.s("cloud:auth", JSON.stringify(a)); return rest(path, opt, true, raw); }
+        if (a && /42501/.test(e.message) && path.indexOf("/rest/") === 0 && jwtBody(t).aal !== "aal2") {   // RLS chặn: tài khoản vừa bật 2 bước ở máy khác mà phiên máy này mới aal1 → đăng nhập lại kèm mã
+          var u = null; try { u = await userOf(t); } catch (e2) {}
+          if (totpOf(u)) throw sessionExpired(a);
+        }
+        throw e;
+      }
     }
     /* ----- kv ----- */
     async function kvList() {
@@ -1760,7 +1819,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     }
     return {
       name: "supabase",
-      auth: { signIn: signIn, mfaDone: later, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: later, enrollDone: later, unenroll: later, token: token },
+      auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel },
       docs: { pull: docsPull, push: docsPush, count: docsCount },
       inbox: { list: inboxList, del: inboxDel }
@@ -2206,26 +2265,22 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function keyFmt(k) { return String(k).replace(/(.{4})/g, "$1 ").trim(); }
   function secHTML(a, c) {   // 🔐 Bảo mật tài khoản: xác minh email, xác thực 2 bước, đổi mật khẩu
     var s = J("cloud:sec", null), on = !!(s && s.mfa.length), b = "";
-    if (UI.step === "on1") b = !s || !s.ev ? '<p>⚠️ Firebase yêu cầu <b>xác minh email</b> trước khi bật xác thực 2 bước (để không ai dùng email của người khác rồi khoá chủ thật ra ngoài).</p><div class="row"><button class="btn" data-cl="verify">📧 Gửi thư xác minh</button><button class="btn ghost" data-cl="seccheck">Tôi đã bấm link trong thư — kiểm tra lại</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>'
+    if (UI.step === "on1") b = !s || !s.ev ? '<p>⚠️ ' + SN() + ' yêu cầu <b>xác minh email</b> trước khi bật xác thực 2 bước (để không ai dùng email của người khác rồi khoá chủ thật ra ngoài).</p><div class="row"><button class="btn" data-cl="verify">📧 Gửi thư xác minh</button><button class="btn ghost" data-cl="seccheck">Tôi đã bấm link trong thư — kiểm tra lại</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>'
       : '<p><b>Bật xác thực 2 bước — bước 1/2:</b> nhập lại mật khẩu.</p><div class="row"><input type="password" id="clRePw" placeholder="Mật khẩu hiện tại" autocomplete="current-password"></div><div class="row"><button class="btn" data-cl="en1">Tiếp tục →</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>';
     else if (UI.step === "on2" && UI.en) b = '<p><b>Bước 2/2:</b> mở app xác thực (Google Authenticator, Microsoft Authenticator…) → <b>Thêm</b> → <b>Quét mã QR</b>:</p><div class="cl-qr">' + QR.svg(UI.en.uri, 210) + '</div>' +
       '<p class="cl-note">Không quét được? Chọn “Nhập khoá thiết lập” trong app và gõ khoá dưới đây (loại: theo thời gian).</p><div class="cl-key"><code id="clKey">' + esc(keyFmt(UI.en.key)) + '</code><button class="btn ghost" data-cl="copykey">📋 Chép khoá</button></div>' +
-      '<p class="msg warn">🔑 <b>Lưu khoá thiết lập này ở nơi an toàn</b> (trình quản lý mật khẩu, hoặc chép ra giấy cất kỹ). Mất điện thoại thì thêm lại khoá này vào app mới là có mã — Firebase không có mã dự phòng nào khác.</p>' +
+      '<p class="msg warn">🔑 <b>Lưu khoá thiết lập này ở nơi an toàn</b> (trình quản lý mật khẩu, hoặc chép ra giấy cất kỹ). Mất điện thoại thì thêm lại khoá này vào app mới là có mã — ' + SN() + ' không có mã dự phòng nào khác.</p>' +
       '<label class="cl-chk"><input type="checkbox" id="clSaved"> Tôi đã lưu khoá thiết lập ở nơi an toàn</label><div class="row">' + codeIn("clCode2") + '<button class="btn" data-cl="en2">✓ Xác nhận bật</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>';
     else if (UI.step === "off") b = '<p><b>Tắt xác thực 2 bước:</b> nhập mật khẩu và mã 6 số đang hiện trong app.</p><div class="row"><input type="password" id="clOffPw" placeholder="Mật khẩu" autocomplete="current-password">' + codeIn("clOffCode") + '</div><div class="row"><button class="btn" data-cl="off">Tắt xác thực 2 bước</button><button class="btn ghost" data-cl="secx">Huỷ</button></div>';
     else if (UI.step === "pw") b = '<p><b>Đổi mật khẩu</b></p><div class="row"><input type="password" id="clOldPw" placeholder="Mật khẩu hiện tại" autocomplete="current-password">' + (on ? codeIn("clPwCode") : "") + '</div><div class="row"><input type="password" id="clNewPw" placeholder="Mật khẩu mới (≥ 6 ký tự)" autocomplete="new-password"><input type="password" id="clNewPw2" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password"></div><div class="row"><button class="btn" data-cl="chpw">🔑 Đổi mật khẩu</button><button class="btn ghost" data-cl="secx">Huỷ</button></div><p class="cl-note">Đổi xong, các máy khác có thể phải đăng nhập lại bằng mật khẩu mới.</p>';
     else b = !s ? '<p class="cl-note">⏳ Đang lấy thông tin tài khoản…</p>' :
       '<p>Email: <b>' + esc(a.email) + '</b> · ' + (s.ev ? "✓ đã xác minh" : '<span class="cl-warn">chưa xác minh</span> · <a href="#" data-cl="verify">gửi thư xác minh</a>') + '</p>' +
       '<p>Xác thực 2 bước: ' + (on ? '<b class="cl-ok">✓ Đang bật</b> — đăng nhập trên máy mới cần thêm mã 6 số từ app xác thực.' : '<b>chưa bật</b> — lộ mật khẩu là người khác vào được tài khoản (và API key AI lưu trong đó).') + '</p>' +
-      '<div class="row">' + (on ? '<button class="btn ghost" data-cl="step" data-s="off">Tắt xác thực 2 bước</button>' : '<button class="btn" data-cl="step" data-s="on1">🔐 Bật xác thực 2 bước</button>') + '<button class="btn ghost" data-cl="step" data-s="pw">🔑 Đổi mật khẩu</button><button class="btn ghost" data-cl="seccheck" title="Lấy lại trạng thái từ Firebase">↻</button></div>' +
-      '<details class="cl-more"><summary>Cách bật trên Firebase (làm một lần, trước khi bấm “Bật xác thực 2 bước”)</summary><ol class="cl-steps">' +
+      '<div class="row">' + (on ? '<button class="btn ghost" data-cl="step" data-s="off">Tắt xác thực 2 bước</button>' : '<button class="btn" data-cl="step" data-s="on1">🔐 Bật xác thực 2 bước</button>') + '<button class="btn ghost" data-cl="step" data-s="pw">🔑 Đổi mật khẩu</button><button class="btn ghost" data-cl="seccheck" title="Lấy lại trạng thái từ ' + SN() + '">↻</button></div>' +
+      (STORE.name !== "firebase" ? "" : '<details class="cl-more"><summary>Cách bật trên Firebase (làm một lần, trước khi bấm “Bật xác thực 2 bước”)</summary><ol class="cl-steps">' +
       '<li><a href="https://console.firebase.google.com/project/' + encodeURIComponent(c.projectId) + '/authentication/settings" target="_blank" rel="noopener">Firebase Console → Authentication → Settings</a> → nâng cấp lên <b>Firebase Authentication with Identity Platform</b> (miễn phí tới 50.000 người dùng hoạt động / tháng — đọc kỹ màn hình trước khi bấm).</li>' +
-      '<li>Mở <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Shell</a> bằng tài khoản Google chủ project, dán lệnh dưới đây → Enter (hỏi <i>Authorize</i> thì bấm Authorize). Kết quả có chữ <code>totpProviderConfig</code> là xong:<pre class="cl-pre">' + esc(cmdOn(c.projectId)) + '</pre><button class="btn ghost" data-cl="copycmd">📋 Chép lệnh</button></li></ol></details>' +
-      '<details class="cl-more"><summary>Mất app xác thực / quên mật khẩu thì sao?</summary><ul class="cl-steps"><li><b>Quên mật khẩu:</b> đăng xuất → ô đăng nhập có “Quên mật khẩu?” → Firebase gửi link đặt lại vào email (xem cả Spam). Đặt lại mật khẩu vẫn phải nhập mã 6 số nếu đã bật 2 bước.</li><li><b>Mất điện thoại:</b> thêm <b>khoá thiết lập</b> đã lưu vào app xác thực ở máy mới là có lại mã.</li><li><b>Mất cả khoá:</b> bạn là chủ project nên gỡ được 2 bước bằng lệnh trong Cloud Shell (ghi trong CLAUDE.md của thư mục goc_tu_hoc), rồi đăng nhập lại bằng mật khẩu.</li></ul></details>';
-    if (STORE.name === "supabase" && UI.step !== "pw") b = !s ? '<p class="cl-note">⏳ Đang lấy thông tin tài khoản…</p>' :   // giai đoạn 2: chưa có 2 bước với Supabase
-      '<p>Email: <b>' + esc(a.email) + '</b> · ' + (s.ev ? "✓ đã xác minh" : '<span class="cl-warn">chưa xác minh</span> · <a href="#" data-cl="verify">gửi lại thư xác nhận</a>') + '</p>' +
-      '<p>Xác thực 2 bước: <b>chưa có với Supabase</b> — sẽ làm ở giai đoạn 3 của đợt chuyển sang Supabase.</p>' +
-      '<div class="row"><button class="btn ghost" data-cl="step" data-s="pw">🔑 Đổi mật khẩu</button><button class="btn ghost" data-cl="seccheck">↻ Kiểm tra lại</button></div>';
+      '<li>Mở <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Shell</a> bằng tài khoản Google chủ project, dán lệnh dưới đây → Enter (hỏi <i>Authorize</i> thì bấm Authorize). Kết quả có chữ <code>totpProviderConfig</code> là xong:<pre class="cl-pre">' + esc(cmdOn(c.projectId)) + '</pre><button class="btn ghost" data-cl="copycmd">📋 Chép lệnh</button></li></ol></details>') +
+      '<details class="cl-more"><summary>Mất app xác thực / quên mật khẩu thì sao?</summary><ul class="cl-steps"><li><b>Quên mật khẩu:</b> đăng xuất → ô đăng nhập có “Quên mật khẩu?” → ' + SN() + ' gửi link đặt lại vào email (xem cả Spam)' + (STORE.name === "supabase" ? ' — bấm link là mở trang tổng để đặt mật khẩu mới' : '') + '. Đặt lại mật khẩu vẫn phải nhập mã 6 số nếu đã bật 2 bước.</li><li><b>Mất điện thoại:</b> thêm <b>khoá thiết lập</b> đã lưu vào app xác thực ở máy mới là có lại mã.</li><li><b>Mất cả khoá:</b> bạn là chủ project nên gỡ được 2 bước ' + (STORE.name === "supabase" ? 'trong Supabase Dashboard → SQL Editor (lệnh ghi trong CLAUDE.md của thư mục goc_tu_hoc)' : 'bằng lệnh trong Cloud Shell (ghi trong CLAUDE.md của thư mục goc_tu_hoc)') + ', rồi đăng nhập lại bằng mật khẩu.</li></ul></details>';
     return '<details class="cl-sec" id="clSec"' + (UI.secOpen || UI.step ? " open" : "") + '><summary>🔐 Bảo mật tài khoản' + (s ? (on ? ' · <span class="cl-ok">2 bước: đang bật</span>' : ' · 2 bước: chưa bật') : "") + '</summary><div class="cl-secb">' + b + '</div></details>';
   }
   function clStatus(a, c, l) {   // thẻ trạng thái lớn trên trang tổng (08/12/2026): màu theo trạng thái + sơ đồ Trên máy → Chờ gửi → Trên mây
@@ -2345,7 +2400,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   /* ---------- 🔐 Hộp đăng nhập nổi (mọi trang): Đăng nhập · Tạo tài khoản · Mã 6 số · Quên mật khẩu ----------
      Mở bằng nhãn ☁️ “Chưa đăng nhập” ở góc dưới trái, nút trên thẻ ☁️ trang tổng, hoặc GTHCloud.login(). DOM thường (không shadow)
      để phím tắt của trang tự bỏ qua ô nhập; CSS gói trong #gthLogin; phím gõ trong hộp không lan ra trang. */
-  var LG = { el: null, mode: "in", pend: null, busy: false, back: null, em: "" };
+  var LG = { el: null, mode: "in", pend: null, busy: false, back: null, em: "", rec: null };   // rec = phiên “recovery” từ link đặt lại mật khẩu (Supabase)
   var EYE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
   var EYE2 = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.5 4.5-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var LGCSS = "html.gl-lock,html.gl-lock body{overflow:hidden!important}" +
@@ -2415,6 +2470,10 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<form data-f="code" novalidate><div class="gl-otp">' + o + '</div><button class="gl-go" type="submit">Xác nhận</button></form>' +
         '<div class="gl-msg" role="status" aria-live="polite"></div><p class="gl-foot"><a href="#" data-gl="in">← Đăng nhập tài khoản khác</a></p>' +
         '<p class="gl-note">Mã đổi mỗi 30 giây. Mất điện thoại? Thêm lại <b>khoá thiết lập</b> đã lưu vào app trên máy mới.</p>'; }
+    else if (m === "reset") h += '<div class="gl-ico">🔑</div><h2 id="glT">Đặt mật khẩu mới</h2><p class="gl-sub">Tài khoản <b>' + esc(LG.rec ? LG.rec.email : "") + '</b></p>' +
+      '<form data-f="reset" novalidate>' + pw("glPw", "Mật khẩu mới", "new-password", "Ít nhất 6 ký tự") + pw("glPw2", "Nhập lại mật khẩu mới", "new-password", "Nhập lại để chắc chắn") +
+      (LG.rec && LG.rec.factor ? '<div class="gl-f"><label for="glRcode">Mã 6 số trong app xác thực</label><input id="glRcode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></div>' : "") +
+      '<button class="gl-go" type="submit">Lưu mật khẩu mới</button></form><div class="gl-msg" role="status" aria-live="polite"></div>';
     else h += '<div class="gl-ico">🔑</div><h2 id="glT">Quên mật khẩu</h2><p class="gl-sub">Nhập email tài khoản — ' + SN() + ' sẽ gửi link để bạn đặt mật khẩu mới.</p>' +
       '<form data-f="forgot" novalidate>' + em + '<button class="gl-go" type="submit">Gửi link đặt lại</button></form>' +
       '<div class="gl-msg" role="status" aria-live="polite"></div><p class="gl-foot"><a href="#" data-gl="in">← Quay lại đăng nhập</a></p>';
@@ -2434,7 +2493,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   function openLogin(mode) {
     if (!cfg()) { location.href = hubHref(); return; }   // chưa có cấu hình Firebase → thẻ ☁️ trang tổng
-    if (auth() || !document.body) return;
+    if ((auth() && mode !== "reset") || !document.body) return;   // đặt mật khẩu mới từ link: mở được cả khi máy đang đăng nhập
     if (!LG.el) {
       var st = document.createElement("style"); st.id = "gthLoginCss"; st.textContent = LGCSS; document.head.appendChild(st);
       LG.el = document.createElement("div"); LG.el.id = "gthLogin"; LG.el.hidden = true; document.body.appendChild(LG.el);
@@ -2448,7 +2507,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   function closeLogin(force) {
     if (!LG.el || LG.el.hidden || (LG.busy && !force)) return;
-    LG.el.hidden = true; LG.el.classList.remove("on"); LG.el.innerHTML = ""; LG.pend = null; LG.busy = false;
+    LG.el.hidden = true; LG.el.classList.remove("on"); LG.el.innerHTML = ""; LG.pend = null; LG.rec = null; LG.busy = false;
     document.documentElement.classList.remove("gl-lock");
     try { if (LG.back && LG.back.focus) LG.back.focus(); } catch (e) {}
   }
@@ -2511,6 +2570,16 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       catch (er) { lgBusy(false); lgMsg("❌ " + vnErr(er), "err"); var pe = lgQ("#glPw"); if (pe && /mật khẩu/i.test(vnErr(er))) { pe.select(); pe.focus(); } }
       return;
     }
+    if (m === "reset") {
+      var np = (lgQ("#glPw") || {}).value || "", rc = ((lgQ("#glRcode") || {}).value || "").replace(/\D/g, "");
+      if (np.length < 6) return bad("#glPw", "Mật khẩu cần ít nhất 6 ký tự.");
+      if (np !== lgQ("#glPw2").value) return bad("#glPw2", "Hai lần nhập mật khẩu không giống nhau.");
+      if (LG.rec && LG.rec.factor && rc.length < 6) return bad("#glRcode", "Nhập mã 6 số trong app xác thực.");
+      lgBusy(true, "Đang lưu…"); lgMsg("");
+      try { var re = LG.rec.email; await STORE.auth.recoverDone(LG.rec, np, rc); LG.rec = null; toast("✓ Đã đặt mật khẩu mới"); await lgDone(re); }
+      catch (er) { lgBusy(false); lgMsg("❌ " + vnErr(er), "err"); if (/hết hạn|đã được dùng|Phiên/.test(vnErr(er))) { LG.rec = null; } }
+      return;
+    }
     if (m === "code") {
       var cd = lgCode(); if (!/^\d{6}$/.test(cd)) return bad("#glC" + Math.min(5, cd.length), "Nhập đủ 6 số.");
       lgBusy(true, "Đang kiểm tra…"); lgMsg("");
@@ -2524,7 +2593,39 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     }
   }
   async function firstSync() { say("⏳ Đã đăng nhập — đang đồng bộ lần đầu (đẩy / gộp toàn bộ tiến độ)…"); var r = await syncNow("login"); if (r && !r.pulled.length) { say("✓ Đồng bộ xong: đã lưu " + r.pushed + " mục lên mây.", "ok"); setST(pending() ? "pending" : "saved"); } start2(); }
-  var started2 = false; function start2() { if (started2) return; started2 = true; start(); }
+  var started2 = false; function start2() { if (started2) return; started2 = true; linkFlow().then(start, start); }
+  /* 📧 Link trong thư Supabase (giai đoạn 3): xác nhận email / đặt lại mật khẩu quay về trang tổng với
+     #access_token=…&refresh_token=…&expires_in=…&type=signup|recovery|magiclink, hoặc #error=…&error_code=otp_expired…
+     → xoá đoạn # khỏi thanh địa chỉ, rồi: signup → đăng nhập luôn + đồng bộ; recovery → hộp “Đặt mật khẩu mới”; tài khoản có 2 bước → hỏi mã.
+     Máy đang dùng Firebase mà bấm link Supabase → chuyển sang Supabase (giữ link trong sessionStorage qua lần tải lại). */
+  function authHash() {
+    var h = location.hash || ""; if (!/(^#|&)(access_token|error_code|error)=/.test(h)) return null;
+    var q = {}; h.slice(1).split("&").forEach(function (x) { var i = x.indexOf("="); if (i > 0) try { q[decodeURIComponent(x.slice(0, i))] = decodeURIComponent(x.slice(i + 1).replace(/\+/g, " ")); } catch (e) {} });
+    if (!q.access_token && !q.error && !q.error_code) return null;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    return q;
+  }
+  async function linkFlow() {
+    var q = authHash();
+    if (!q) { try { q = JSON.parse(sessionStorage.getItem("cloud:authlink") || "null"); sessionStorage.removeItem("cloud:authlink"); } catch (e) { q = null; } }
+    if (!q) return;
+    if (q.error || q.error_code) {
+      toast("📧 " + vnErr(E(String(q.error_code || q.error) + ": " + (q.error_description || ""), 400, String(q.error_code || q.error))));
+      if (cfg() && !auth()) setTimeout(function () { openLogin("in"); }, 500);
+      return;
+    }
+    if (!STORE.auth.fromLink) {   // link của Supabase nhưng máy này đang dùng nơi lưu khác → chuyển sang Supabase rồi xử lý sau khi tải lại
+      if (!(J("cloud:sbcfg", null) || SBDEF)) return;
+      try { sessionStorage.setItem("cloud:authlink", JSON.stringify(q)); } catch (e) {}
+      useStore("supabase"); return;
+    }
+    try {
+      var r = await STORE.auth.fromLink(q);
+      if (r.recovery) { LG.em = r.recovery.email; openLogin("reset"); LG.rec = r.recovery; lgDraw("reset"); return; }
+      if (r.mfa) { LG.em = r.mfa.email; openLogin("code"); LG.pend = r.mfa; lgDraw("code"); return; }
+      toast("✓ Đã xác nhận email · đã đăng nhập " + r.ok + " — đang đồng bộ…"); await firstSync();
+    } catch (er) { toast("❌ " + vnErr(er)); }
+  }
 
   var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, useStore: useStore, docs: DOCS, inbox: INBOX, resync: resync, did: did, undid: undid, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
