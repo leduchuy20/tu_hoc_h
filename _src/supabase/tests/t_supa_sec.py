@@ -27,8 +27,7 @@ def device(b, vp=(1200, 900), supa=True):
     ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     ctx.route("https://*.googleapis.com/**", lambda r: r.abort())
     init = "if (location.protocol.indexOf('http') === 0) { localStorage.setItem('cloud:sbcfg', %s);" % json.dumps(SBCFG)
-    if supa:
-        init += "if (!sessionStorage.getItem('init')) { localStorage.setItem('cloud:provider', 'supabase'); sessionStorage.setItem('init', '1'); }"
+    init += "if (!sessionStorage.getItem('init')) { localStorage.setItem('cloud:provider', '%s'); sessionStorage.setItem('init', '1'); }" % ("supabase" if supa else "firebase")
     ctx.add_init_script(init + "}")
     pg = ctx.new_page(); pg.errs = []
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))

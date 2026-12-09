@@ -91,3 +91,11 @@ python _src/supabase/tests/t_schema.py
 ## Giai đoạn 5 — extension (09/12/2026)
 
 Extension 1.3.0 (`extension/`): popup có dòng **🗄️ Nơi lưu** (chỉ đổi được khi chưa đăng nhập; `chrome.storage.local "store"` = `supabase` hoặc không có = Firebase) — chọn giống nơi lưu của trang tổng. `gen.js` có `GTH_CFG.sb` (từ `_src/supabase_config.json`, `ext_build.py`). Bản Supabase trong `lib.js` (`sbSignIn` / `sbMfaDone` / `sbRefresh` — làm mới một lần cho mọi lời gọi cùng lúc / `sbKv` đọc 8 khoá bằng một request `k=in.(…)` / `sbInbox` upsert bảng `inbox`). `manifest.json` thêm quyền `https://*.supabase.co/*`. Test: `tests/t_ext_supa.py` (26 kiểm tra, chạy extension thật trong Chromium).
+
+## Giai đoạn 6a — mặc định Supabase + chép dữ liệu từ Firebase (09/12/2026)
+
+- **Nơi lưu mặc định**: máy / extension **mới** (chưa chọn, chưa đăng nhập) dùng Supabase; máy đang đăng nhập Firebase từ trước được ghi rõ `cloud:provider = "firebase"` (extension: `store = "firebase"`) và giữ nguyên tới khi người dùng tự đổi. `useStore` / `setStore` luôn ghi rõ tên nơi lưu.
+- **⤵ Chép dữ liệu từ Firebase sang Supabase** (thẻ ☁️ trang tổng, khi đang dùng Supabase và đã đăng nhập; `GTHCloud.migrate`): đăng nhập Firebase **tạm** (`FIREBASE.temp.signIn` + `FIREBASE.temp.run` — phiên chỉ trong bộ nhớ, không đè phiên Supabase; `FIREBASE` dùng `fbcfg()` nên chạy được khi nơi lưu là Supabase), rồi: kv → gộp vào localStorage bằng `merge()` (giữ bản trên máy khi xung đột) → đồng bộ đầy đủ lên Supabase; docs `stvx` / `stvi` / `stvr` / `stve` → chép mục Supabase chưa có, hoặc có “at” mới hơn (không chép dấu xoá, ảnh chỉ chép khi chưa có); hộp thư → `STORE.inbox.put`. Không xoá gì trên Firebase; ghi `cloud:migrated`. Khoảng 15–20 nghìn lượt đọc Firestore.
+- **Dung lượng**: thẻ ☁️ gọi `STORE.usage()` (RPC `gth_usage`, 5 phút / lần) → “📦 Dung lượng database: X MB / 500 MB”.
+- Test: `tests/t_migrate.py` (20 kiểm tra, Firebase giả `../../tests/fsmock.py` + Supabase cục bộ cùng lúc).
+- **Còn lại (giai đoạn 6b, khi người dùng xác nhận Supabase chạy ổn vài ngày)**: gỡ object `FIREBASE`, `STORE.stamp` + dấu thay đổi, giao diện / hướng dẫn Firebase trong `cloud.js`; phần Firebase trong extension; `cloud_config.json`; test Firebase (`t_cloud`, `t_sync`, `t_2fa`, `t_ext` → chuyển sang Supabase); cập nhật CLAUDE.md.

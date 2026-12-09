@@ -195,7 +195,7 @@ with sync_playwright() as p:
     # ---------- quay về Firebase ----------
     pb.evaluate("sessionStorage.setItem('fb', '1')")
     pb.click("[data-cl=store][data-s=firebase]"); pb.wait_for_timeout(1500)
-    ok(pb.evaluate("GTHCloud.store()") == "firebase" and ls(pb, "cloud:provider") is None and ls(pb, "cloud:auth") is None and ls(pb, "stv:srs"), "quay về Firebase: đăng xuất máy này, giữ dữ liệu")
+    ok(pb.evaluate("GTHCloud.store()") == "firebase" and ls(pb, "cloud:provider") == "firebase" and ls(pb, "cloud:auth") is None and ls(pb, "stv:srs"), "quay về Firebase: đăng xuất máy này, giữ dữ liệu")
     ok("dùng thử Supabase" in pb.inner_text("#cloudBox"), "trang tổng (Firebase) có link “dùng thử Supabase”")
 
     # ---------- trang khác cũng chạy ----------

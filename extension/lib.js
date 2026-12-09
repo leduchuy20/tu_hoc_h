@@ -45,12 +45,18 @@ function vnErr(e) {
 
 /* ---------- nơi lưu: Firebase (mặc định) hoặc Supabase ---------- */
 const FB = () => GTH_CFG.fb, SB = () => GTH_CFG.sb;
-async function store() { return (await ST.get("store")) === "supabase" && SB() ? "supabase" : "firebase"; }
+async function store() {   // 09/12/2026 (giai đoạn 6): bản mới mặc định Supabase; đang đăng nhập Firebase từ trước thì giữ Firebase tới khi tự đổi
+  const s = await ST.get("store");
+  if (s === "supabase" && SB()) return "supabase";
+  if (s === "firebase" || !SB()) return "firebase";
+  if (await ST.get("auth")) { await ST.set("store", "firebase"); return "firebase"; }
+  return "supabase";
+}
 async function SN() { return (await store()) === "supabase" ? "Supabase" : "Firebase"; }
 async function setStore(s) {   // đổi nơi lưu → đăng xuất (từ đang chờ gửi vẫn giữ, đăng nhập nơi mới là gửi tiếp)
   s = s === "supabase" && SB() ? "supabase" : "firebase";
   if (s === await store()) return;
-  await signOut(); if (s === "supabase") await ST.set("store", "supabase"); else await ST.del("store");
+  await signOut(); await ST.set("store", s);
 }
 function jwtUid(t) { try { const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return p.user_id || p.sub; } catch (e) { return null; } }
 async function idt(path, body, v2) {

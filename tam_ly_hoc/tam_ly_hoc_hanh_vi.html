@@ -3675,13 +3675,19 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function hash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + "." + s.length; }
   function did(k) { return String(k).replace(/[^A-Za-z0-9_.-]/g, function (c) { return "~" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
   function undid(s) { return String(s).replace(/~([0-9a-f]{4})/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); }); }
-  function provider() { return LS.g("cloud:provider") === "supabase" ? "supabase" : "firebase"; }   // nơi lưu của máy này (không đồng bộ)
+  function fbcfg() { var c = J("cloud:cfg", null) || DEFCFG; return c && c.apiKey && c.projectId ? c : null; }   // cấu hình Firebase (dùng cả khi đang ở Supabase — công cụ chép dữ liệu)
+  function provider() {   // nơi lưu của máy này (cloud:provider, không đồng bộ). 09/12/2026 (giai đoạn 6): máy MỚI mặc định Supabase; máy đang đăng nhập Firebase từ trước giữ Firebase tới khi tự đổi
+    var v = LS.g("cloud:provider"); if (v === "supabase" || v === "firebase") return v;
+    if (!(J("cloud:sbcfg", null) || SBDEF)) return "firebase";
+    if (LS.g("cloud:auth")) { LS.s("cloud:provider", "firebase"); return "firebase"; }
+    return "supabase";
+  }
   function cfg() {   // cấu hình của nơi lưu đang dùng; Supabase: {url, key} (+ projectId = mã project để hiện trên giao diện)
     if (provider() === "supabase") {
       var s = J("cloud:sbcfg", null) || SBDEF; if (!s || !s.url || !s.key) return null;
       var u = String(s.url).replace(/\/+$/, ""); return { url: u, key: s.key, projectId: (/^https?:\/\/([^.\/]+)\./.exec(u) || [])[1] || u, apiKey: s.key };
     }
-    var c = J("cloud:cfg", null) || DEFCFG; return c && c.apiKey && c.projectId ? c : null;
+    return fbcfg();
   }
   function auth() { return J("cloud:auth", null); }
   function isObj(x) { return x && typeof x === "object" && !Array.isArray(x); }
@@ -3777,7 +3783,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var API = "https://firestore.googleapis.com/v1/", CH = 300000, BATCH = 400;
     /* ----- đăng nhập ----- */
     function idt(path, body, v2) {   // Identity Toolkit REST (v1 / v2)
-      var c = cfg(); if (!c) throw E("Chưa có cấu hình Firebase");
+      var c = fbcfg(); if (!c) throw E("Chưa có cấu hình Firebase");
       return req("https://identitytoolkit.googleapis.com/" + (v2 ? "v2/" : "v1/") + path + "?key=" + encodeURIComponent(c.apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     }
     /* Đăng nhập. Tài khoản đã bật xác thực 2 bước: Firebase KHÔNG trả token mà trả mfaPendingCredential → trả { mfa } để hỏi mã 6 số (mfaDone). */
@@ -3830,28 +3836,40 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       for (var i = 0; i < s.mfa.length; i++) { var j = await idt("accounts/mfaEnrollment:withdraw", { idToken: out.tok, mfaEnrollmentId: s.mfa[i].id }, true); out = setAuth(a.uid, a.email, j); }
       return lookup();
     }
+    var SESS = null;   // phiên Firebase TẠM (công cụ “Chép dữ liệu từ Firebase” khi máy đang dùng Supabase) — chỉ trong bộ nhớ, không đè cloud:auth
+    function fa() { return SESS || auth(); }
+    async function withSession(s, fn) { var old = SESS; SESS = s; try { return await fn(); } finally { SESS = old; } }
+    async function tempSignIn(email, pw, code) {   // đăng nhập Firebase chỉ để đọc dữ liệu cũ: KHÔNG lưu phiên (setAuth)
+      var j = await idt("accounts:signInWithPassword", { email: email, password: pw, returnSecureToken: true });
+      if (j.mfaPendingCredential) {
+        var f = (j.mfaInfo || []).filter(function (x) { return x.totpInfo; })[0]; if (!f) throw E("Tài khoản Firebase dùng loại 2 bước chưa hỗ trợ.");
+        if (!/\d{6}/.test(String(code || ""))) throw E("MISSING_CODE");
+        j = await idt("accounts/mfaSignIn:finalize", { mfaPendingCredential: j.mfaPendingCredential, mfaEnrollmentId: f.mfaEnrollmentId, totpVerificationInfo: { verificationCode: String(code).replace(/\D/g, "") } }, true);
+      }
+      return { uid: j.localId, email: j.email || email, tok: j.idToken, ref: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000 };
+    }
     async function token() {
-      var a = auth(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
+      var a = fa(); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
       if (Date.now() < a.exp) return a.tok;
       var j;
       try {
-        j = await req("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(cfg().apiKey),
+        j = await req("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(fbcfg().apiKey),
           { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.ref) });
       } catch (e) {   // phiên bị Firebase thu hồi → đăng xuất máy này (sessionExpired)
-        if (e.code !== "NET" && (/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|INVALID_GRANT|PROJECT_NUMBER_MISMATCH/.test(String(e.code) + " " + e.message) || e.status === 400 || e.status === 401 || e.status === 403)) throw sessionExpired(a);
+        if (!SESS && e.code !== "NET" && (/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|INVALID_GRANT|PROJECT_NUMBER_MISMATCH/.test(String(e.code) + " " + e.message) || e.status === 400 || e.status === 401 || e.status === 403)) throw sessionExpired(a);
         throw e;
       }
       a.tok = j.id_token; a.ref = j.refresh_token || a.ref; a.exp = Date.now() + (+j.expires_in || 3600) * 1000 - 120000;
-      LS.s("cloud:auth", JSON.stringify(a)); return a.tok;
+      if (!SESS) LS.s("cloud:auth", JSON.stringify(a)); return a.tok;
     }
 
     /* ----- Firestore REST ----- */
-    function base() { return "projects/" + cfg().projectId + "/databases/(default)/documents"; }
-    function uroot() { return base() + "/users/" + auth().uid; }
+    function base() { return "projects/" + fbcfg().projectId + "/databases/(default)/documents"; }
+    function uroot() { return base() + "/users/" + fa().uid; }
     async function fs(path, opt, again) {   // token bị từ chối (401) → làm mới token một lần rồi gọi lại
       var t = await token(); opt = opt || {};
       try { return await req(API + path, Object.assign({}, opt, { headers: { "Authorization": "Bearer " + t, "Content-Type": "application/json" } })); }
-      catch (e) { var a = auth(); if (e.status === 401 && !again && a) { a.exp = 0; LS.s("cloud:auth", JSON.stringify(a)); return fs(path, opt, true); } throw e; }
+      catch (e) { var a = fa(); if (e.status === 401 && !again && a) { a.exp = 0; if (!SESS) LS.s("cloud:auth", JSON.stringify(a)); return fs(path, opt, true); } throw e; }
     }
     function F(o) {   // object JS → fields Firestore (chuỗi, số nguyên, boolean)
       var f = {}; Object.keys(o).forEach(function (k) { var v = o[k]; if (v === undefined) return; f[k] = typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? { integerValue: String(Math.round(v)) } : { stringValue: String(v) }; }); return f;
@@ -3974,7 +3992,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel },
       docs: { pull: docsPull, push: docsPush, count: docsCount },
       inbox: { list: inboxList, del: inboxDel },
-      stamp: { read: stampRead, write: stampWrite }
+      stamp: { read: stampRead, write: stampWrite },
+      temp: { signIn: tempSignIn, run: withSession }   // công cụ chép dữ liệu sang Supabase (giai đoạn 6)
     };
   })();
 
@@ -4168,12 +4187,23 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       for (var i = 0; i < ids.length; i += 50) await rest("/rest/v1/inbox?id=in." + enc("(" + ids.slice(i, i + 50).map(ql).join(",") + ")"), { method: "DELETE", headers: { Prefer: "return=minimal" } });
       return ids.length;
     }
+    async function inboxPut(items) {   // chép hộp thư (công cụ chép từ Firebase)
+      if (!items.length) return 0;
+      var uid = auth().uid, rows = items.map(function (x) { return { user_id: uid, id: x.id, data: { w: x.w, act: x.act || "add", ctx: x.ctx || "", url: x.url || "", t: x.t || Date.now(), ai: x.ai || "", sense: x.sense || "" } }; });
+      await rest("/rest/v1/inbox?on_conflict=user_id,id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+      return rows.length;
+    }
+    async function usage() {   // dung lượng: của người dùng này + cả database (gói Free tối đa 500 MB)
+      var rows = await rest("/rest/v1/rpc/gth_usage", { method: "POST", body: "{}" }) || [], o = { mine: 0, db: 0, rows: 0 };
+      rows.forEach(function (r) { o.mine += +r.my_bytes || 0; o.rows += +r.my_rows || 0; o.db = Math.max(o.db, +r.db_bytes || 0); }); return o;
+    }
     return {
       name: "supabase",
       auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel },
       docs: { pull: docsPull, push: docsPush, count: docsCount },
-      inbox: { list: inboxList, del: inboxDel }
+      inbox: { list: inboxList, del: inboxDel, put: inboxPut },
+      usage: usage
     };
   })();
   /* Chọn nơi lưu: cloud:provider = "supabase" (thử nghiệm, giai đoạn 2) hoặc không có = Firebase. Đổi bằng useStore() — đăng xuất máy này,
@@ -4185,7 +4215,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (name === STORE.name) return false;
     signOut();
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("cloud:seen:") === 0) localStorage.removeItem(k); }); sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {}
-    LS.s("cloud:provider", name === "supabase" ? "supabase" : null);
+    LS.s("cloud:provider", name);
     setTimeout(function () { location.reload(); }, 50);
     return true;
   }
@@ -4347,6 +4377,49 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   function toast(t) { var d = document.createElement("div"); d.textContent = t; d.style.cssText = "position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:10000;background:#1f1b14;color:#fff;padding:9px 16px;border-radius:999px;font:600 13.5px/1.3 system-ui,sans-serif;box-shadow:0 8px 22px -8px rgba(0,0,0,.5);max-width:92vw;text-align:center"; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
 
+  /* ⤵ Chép dữ liệu từ Firebase sang Supabase (giai đoạn 6, 09/12/2026). Chạy trên trang tổng khi máy đang dùng Supabase và đã đăng nhập.
+     Đăng nhập Firebase TẠM (FIREBASE.temp — không đè phiên Supabase), rồi:
+       1. tiến độ (kv): gộp từng khoá Firebase vào localStorage bằng merge() (giữ bản trên máy khi xung đột, thẻ SRS lấy thẻ ôn nhiều hơn…) → đồng bộ đầy đủ đẩy lên Supabase;
+       2. dữ liệu Sổ (stvx / stvi / stvr / stve): mục Supabase CHƯA có thì chép sang; cả hai đều có thì lấy bản có “at” mới hơn; dấu xoá (del) không chép;
+       3. hộp thư: chép các từ extension gửi vào Firebase mà Sổ chưa nhận.
+     Không xoá gì trên Firebase. Tốn khoảng (số khoá × 2 + số mục Sổ) lượt đọc Firestore — một lần (hạn mức 50.000 / ngày). */
+  async function migrateFromFirebase(email, pw, code, step) {
+    if (STORE.name !== "supabase" || !auth()) throw E("Hãy đăng nhập Supabase trước.");
+    if (!fbcfg()) throw E("Không có cấu hình Firebase để đọc.");
+    step = step || function () {};
+    var s = await FIREBASE.temp.signIn(email, pw, code), rep = { kv: 0, keys: 0, docs: {}, inbox: 0 };
+    await FIREBASE.temp.run(s, async function () {
+      step("Đang đọc tiến độ trên Firebase…");
+      var remote = await FIREBASE.kv.list(), ks = Object.keys(remote).filter(own);
+      for (var i = 0; i < ks.length; i++) {
+        var k = ks[i], fv = await FIREBASE.kv.get(k, remote[k]), lv = LS.g(k), mv = lv === null ? fv : merge(lv, fv, false);
+        rep.keys++; if (mv !== lv) { LS.s(k, mv); rep.kv++; }
+        if (i % 20 === 19) step("Tiến độ: " + (i + 1) + " / " + ks.length + " khoá…");
+      }
+      var NAMES = { stvx: "phần AI", stvi: "ảnh của bạn", stvr: "Từ liên quan", stve: "định nghĩa Anh – Anh" };
+      for (var c in NAMES) {
+        step("Đang đọc " + NAMES[c] + " trên Firebase…");
+        var fd = (await FIREBASE.docs.pull(c, null)).docs.filter(function (d) { return !d.del && d.v != null; });
+        if (!fd.length) { rep.docs[c] = 0; continue; }
+        step("So với Supabase: " + NAMES[c] + " (" + fd.length + " mục)…");
+        var have = {}; (await STORE.docs.pull(c, null)).docs.forEach(function (d) { have[d.id] = d; });
+        var at = function (v) { try { var o = JSON.parse(v); return o && typeof o.at === "number" ? o.at : 0; } catch (e) { return 0; } };
+        var put = fd.filter(function (d) { var h = have[d.id]; return !h || h.del || (c !== "stvi" && at(d.v) > at(h.v)); });
+        for (var a = 0; a < put.length;) {   // gói ≤ 100 mục / ~3 MB
+          var part = [], bytes = 0;
+          while (a < put.length && part.length < 100 && (!part.length || bytes + put[a].v.length < 3e6)) { bytes += put[a].v.length; part.push({ id: put[a].id, v: put[a].v }); a++; }
+          await DOCS.push(c, part); step("Chép " + NAMES[c] + ": " + a + " / " + put.length + "…");
+        }
+        rep.docs[c] = put.length;
+      }
+      step("Đang đọc hộp thư trên Firebase…");
+      var ib = await FIREBASE.inbox.list(); rep.inbox = await STORE.inbox.put(ib);
+    });
+    step("Đang đồng bộ tiến độ lên Supabase…");
+    await syncNow("migrate");
+    LS.s("cloud:migrated", JSON.stringify({ t: Date.now(), from: s.email, kv: rep.kv, keys: rep.keys, docs: rep.docs, inbox: rep.inbox }));
+    return rep;
+  }
   async function resync() {   // lấy lại toàn bộ từ Firebase: quên mốc đã đồng bộ → so lại mọi khoá (gộp, ưu tiên bản trên mây) + kéo lại toàn bộ dữ liệu của trang
     if (pending()) { try { await quickPush(); } catch (e) {} }
     LS.s("cloud:meta", null); clearPull();
@@ -4609,7 +4682,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function ago(t) { var s = Math.round((Date.now() - t) / 1000); return s < 60 ? "vừa xong" : s < 3600 ? Math.round(s / 60) + " phút trước" : s < 86400 ? Math.round(s / 3600) + " giờ trước" : new Date(t).toLocaleString("vi-VN"); }
   var UI = { msg: "", cls: "", edit: false, pend: null, step: "", en: null, secOpen: false };   // pend = đăng nhập chờ mã 6 số; step = màn hình trong 🔐 Bảo mật; en = khoá đang bật (chỉ trong bộ nhớ)
-  var KEEP = ["clCfg", "clRePw", "clCode2", "clOldPw", "clNewPw", "clNewPw2", "clPwCode", "clOffPw", "clOffCode"];
+  var KEEP = ["clMgEm", "clMgPw", "clMgCode", "clCfg", "clRePw", "clCode2", "clOldPw", "clNewPw", "clNewPw2", "clPwCode", "clOffPw", "clOffCode"];
   function v(id) { var el = document.getElementById(id); return el ? (el.value || "") : ""; }
   function codeIn(id, ph) { return '<input id="' + id + '" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="' + (ph || "Mã 6 số") + '" class="cl-code">'; }
   function cmdOn(pid) { return 'curl -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/' + pid + '/config?updateMask=mfa" \\\n  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -H "X-Goog-User-Project: ' + pid + '" \\\n  -d \'{"mfa":{"providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":5}}]}}\''; }
@@ -4632,7 +4705,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       '<li><a href="https://console.firebase.google.com/project/' + encodeURIComponent(c.projectId) + '/authentication/settings" target="_blank" rel="noopener">Firebase Console → Authentication → Settings</a> → nâng cấp lên <b>Firebase Authentication with Identity Platform</b> (miễn phí tới 50.000 người dùng hoạt động / tháng — đọc kỹ màn hình trước khi bấm).</li>' +
       '<li>Mở <a href="https://shell.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Shell</a> bằng tài khoản Google chủ project, dán lệnh dưới đây → Enter (hỏi <i>Authorize</i> thì bấm Authorize). Kết quả có chữ <code>totpProviderConfig</code> là xong:<pre class="cl-pre">' + esc(cmdOn(c.projectId)) + '</pre><button class="btn ghost" data-cl="copycmd">📋 Chép lệnh</button></li></ol></details>') +
       '<details class="cl-more"><summary>Mất app xác thực / quên mật khẩu thì sao?</summary><ul class="cl-steps"><li><b>Quên mật khẩu:</b> đăng xuất → ô đăng nhập có “Quên mật khẩu?” → ' + SN() + ' gửi link đặt lại vào email (xem cả Spam)' + (STORE.name === "supabase" ? ' — bấm link là mở trang tổng để đặt mật khẩu mới' : '') + '. Đặt lại mật khẩu vẫn phải nhập mã 6 số nếu đã bật 2 bước.</li><li><b>Mất điện thoại:</b> thêm <b>khoá thiết lập</b> đã lưu vào app xác thực ở máy mới là có lại mã.</li><li><b>Mất cả khoá:</b> bạn là chủ project nên gỡ được 2 bước ' + (STORE.name === "supabase" ? 'trong Supabase Dashboard → SQL Editor (lệnh ghi trong CLAUDE.md của thư mục goc_tu_hoc)' : 'bằng lệnh trong Cloud Shell (ghi trong CLAUDE.md của thư mục goc_tu_hoc)') + ', rồi đăng nhập lại bằng mật khẩu.</li></ul></details>';
-    return '<details class="cl-sec" id="clSec"' + (UI.secOpen || UI.step ? " open" : "") + '><summary>🔐 Bảo mật tài khoản' + (s ? (on ? ' · <span class="cl-ok">2 bước: đang bật</span>' : ' · 2 bước: chưa bật') : "") + '</summary><div class="cl-secb">' + b + '</div></details>';
+    return '<details class="cl-sec" id="clSec"' + (UI.secOpen || (UI.step && UI.step !== "mig") ? " open" : "") + '><summary>🔐 Bảo mật tài khoản' + (s ? (on ? ' · <span class="cl-ok">2 bước: đang bật</span>' : ' · 2 bước: chưa bật') : "") + '</summary><div class="cl-secb">' + b + '</div></details>';
   }
   function clStatus(a, c, l) {   // thẻ trạng thái lớn trên trang tổng (08/12/2026): màu theo trạng thái + sơ đồ Trên máy → Chờ gửi → Trên mây
     var b = bState(), t = lastT(), ic = b.cls === "ok" ? "✓" : b.cls === "bad" ? "!" : b.cls === "off" ? "–" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : String(b.n || "•");
@@ -4691,9 +4764,19 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function say(m, cls) { UI.msg = m; UI.cls = cls || ""; draw(); }
   function storeRow() {   // 🗄️ chọn nơi lưu (giai đoạn 2 đợt chuyển sang Supabase): chỉ hiện khi trang có cấu hình Supabase
     var sb = STORE.name === "supabase"; if (!sb && !(J("cloud:sbcfg", null) || SBDEF)) return "";
-    return '<div class="cl-store" style="margin-top:14px;padding-top:10px;border-top:1px dashed rgba(128,128,128,.35);font-size:13.5px">🗄️ Nơi lưu: <b>' + (sb ? "Supabase" : "Firebase") + '</b>' + (sb ? " (đang thử)" : "") + ' · ' +
+    var a = auth(), more = "";
+    if (sb && a) {
+      if (!UI.use || Date.now() - UI.use.t > 300000) { UI.use = { t: Date.now() }; STORE.usage().then(function (u) { UI.use = { t: Date.now(), u: u }; draw(); }, function () {}); }
+      var mb = function (b) { return (b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace(".", ",") + " MB"; }, u = UI.use.u, mg = J("cloud:migrated", null);
+      more = (u ? '<br>📦 Dung lượng database: <b>' + mb(u.db) + "</b> / 500 MB (dữ liệu của bạn " + mb(u.mine) + ", " + u.rows.toLocaleString("vi-VN") + " dòng)" : "") +
+        (fbcfg() ? '<br>⤵ ' + (mg ? "Đã chép dữ liệu từ Firebase lúc " + new Date(mg.t).toLocaleString("vi-VN") + " · " : "") + '<a href="#" data-cl="step" data-s="mig">' + (mg ? "chép lại" : "Chép dữ liệu từ Firebase sang Supabase") + "</a>" : "");
+    }
+    if (UI.step === "mig" && sb && a) more += '<div class="cl-mig" style="margin-top:10px"><p><b>⤵ Chép dữ liệu từ Firebase</b> — đọc toàn bộ tiến độ, dữ liệu Sổ và hộp thư trên Firebase <b>một lần</b> rồi gộp vào Supabase (không xoá gì trên Firebase). Tốn khoảng 15–20 nghìn lượt đọc Firestore (hạn mức 50.000 / ngày — nếu hôm nay Firebase đã báo hết hạn mức thì đợi tới sau 14–15 giờ chiều).</p>' +
+      '<div class="row"><input id="clMgEm" type="email" placeholder="Email tài khoản Firebase" autocomplete="username" value="' + esc(UI.mgEm || a.email) + '"><input id="clMgPw" type="password" placeholder="Mật khẩu Firebase" autocomplete="current-password"></div>' +
+      '<div class="row">' + codeIn("clMgCode", "Mã 6 số (nếu Firebase đã bật 2 bước)") + '<button class="btn" data-cl="mig">⤵ Bắt đầu chép</button><button class="btn ghost" data-cl="secx">Huỷ</button></div></div>';
+    return '<div class="cl-store" style="margin-top:14px;padding-top:10px;border-top:1px dashed rgba(128,128,128,.35);font-size:13.5px">🗄️ Nơi lưu: <b>' + (sb ? "Supabase" : "Firebase") + '</b>' + ' · ' +
       (sb ? '<a href="#" data-cl="store" data-s="firebase">quay về Firebase</a>' : '<a href="#" data-cl="store" data-s="supabase">dùng thử Supabase</a>') +
-      '<br><small>Đổi nơi lưu sẽ đăng xuất trên máy này. Dữ liệu trên máy giữ nguyên; đăng nhập nơi lưu mới thì lần đồng bộ đầu tự gửi lên (gộp nếu bên đó đã có).</small></div>';
+      more + '<br><small>Đổi nơi lưu sẽ đăng xuất trên máy này. Dữ liệu trên máy giữ nguyên; đăng nhập nơi lưu mới thì lần đồng bộ đầu tự gửi lên (gộp nếu bên đó đã có).</small></div>';
   }
   document.addEventListener("click", async function (e) {
     var b = e.target.closest && e.target.closest("[data-cl]"); if (!b) return;
@@ -4701,6 +4784,16 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (act === "rules") { try { await navigator.clipboard.writeText(RULES); say("✓ Đã chép Rules", "ok"); } catch (er) { say("Không chép được — bôi đen đoạn Rules rồi Ctrl+C", "err"); } }
     if (act === "edit") { UI.edit = true; UI.msg = ""; draw(); }
     if (act === "store") { UI.msg = ""; useStore(b.getAttribute("data-s")); }
+    if (act === "mig") {
+      var me = v("clMgEm").trim(), mp = v("clMgPw"), mc = v("clMgCode").replace(/\D/g, ""); UI.mgEm = me;
+      if (!me || !mp) { say("Nhập email và mật khẩu tài khoản Firebase.", "err"); return; }
+      b.disabled = true;
+      try {
+        var rr = await migrateFromFirebase(me, mp, mc, function (m) { say("⏳ " + m); });
+        UI.step = ""; UI.use = null;
+        say("✅ Đã chép xong: gộp " + rr.kv + " / " + rr.keys + " khoá tiến độ · phần AI " + (rr.docs.stvx || 0) + " · ảnh " + (rr.docs.stvi || 0) + " · Từ liên quan " + (rr.docs.stvr || 0) + " · Anh – Anh " + (rr.docs.stve || 0) + " · hộp thư " + rr.inbox + " từ. Mở Sổ từ vựng để kéo phần mới về.", "ok");
+      } catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
+    }
     if (act === "cancel") { UI.edit = false; draw(); }
     if (act === "cfg") {
       var t = (document.getElementById("clCfg") || {}).value || "", k = t.match(/apiKey["']?\s*[:=]\s*["']([^"']+)["']/), p = t.match(/projectId["']?\s*[:=]\s*["']([^"']+)["']/);
@@ -4978,7 +5071,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     } catch (er) { toast("❌ " + vnErr(er)); }
   }
 
-  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, useStore: useStore, docs: DOCS, inbox: INBOX, resync: resync, did: did, undid: undid, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
+  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, useStore: useStore, docs: DOCS, inbox: INBOX, resync: resync, migrate: migrateFromFirebase, did: did, undid: undid, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
 })();
 
