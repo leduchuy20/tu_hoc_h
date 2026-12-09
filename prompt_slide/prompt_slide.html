@@ -2066,6 +2066,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (s === "saving") return { cls: "busy", ic: '<i class="sp"></i>', tx: "Đang lưu…", h: "Đang lưu lên mây…", sub: "Đang gửi các thay đổi lên " + SN() + ".", n: n };
     if (s === "offline") return { cls: "warn", ic: "📴", tx: "Offline" + (n ? " · " + n + " chưa lưu" : ""), h: "Đang offline", sub: "Không có mạng. Mọi thứ vẫn lưu trên máy này — có mạng lại sẽ tự gửi lên mây.", n: n };
     if (s === "error") return { cls: "bad", ic: "!", tx: "Lỗi lưu" + (n ? " · " + n + " chưa lưu" : ""), h: "Chưa lưu được lên mây", sub: SN() + " đang lỗi hoặc từ chối. Dữ liệu vẫn an toàn trên máy này và nằm trong hàng chờ — trang tự thử lại sau ít phút" + (HOLD > Date.now() ? " (lần tới lúc " + hm(HOLD) + ")" : "") + ", hoặc bấm Đồng bộ ngay.", n: n };
+    var idb = n ? dirtyIDB() : 0;
+    if (n && n === idb && !(window.GTH_CLOUD_HOOKS || []).length) return { cls: "warn", ic: String(n > 99 ? "99+" : n), tx: n + " mục Sổ từ vựng chờ gửi", h: n + " mục của Sổ từ vựng chờ gửi", sub: "Từ liên quan, Anh – Anh, phần AI, ảnh của Sổ từ vựng chỉ được gửi khi mở Sổ từ vựng — mở Sổ trên máy này và để trang mở tới khi số này về 0 (gửi dần mỗi lần 100 mục).", n: n };
     if (n && s !== "saved") return { cls: "warn", ic: String(n > 99 ? "99+" : n), tx: n + " thay đổi chưa lưu", h: n + " thay đổi chưa lên mây", sub: "Đã lưu trên máy này. Sẽ tự gửi lên mây sau vài giây (hoặc bấm Đồng bộ ngay).", n: n };
     return { cls: "ok", ic: "✓", tx: "Đã lưu" + (t ? " " + hm(t) : ""), h: "Đã lưu lên mây", sub: "Mọi thay đổi đã có trên máy này và trên " + SN() + (t ? " (lúc " + hm(t) + ", " + ago(t) + ")" : "") + ".", n: 0 };
   }
@@ -2236,7 +2238,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     return '<details class="cl-sec" id="clSec"' + (UI.secOpen || (UI.step && UI.step !== "mig") ? " open" : "") + '><summary>🔐 Bảo mật tài khoản' + (s ? (on ? ' · <span class="cl-ok">2 bước: đang bật</span>' : ' · 2 bước: chưa bật') : "") + '</summary><div class="cl-secb">' + b + '</div></details>';
   }
   function clStatus(a, c, l) {   // thẻ trạng thái lớn trên trang tổng (08/12/2026): màu theo trạng thái + sơ đồ Trên máy → Chờ gửi → Trên mây
-    var b = bState(), t = lastT(), ic = b.cls === "ok" ? "✓" : b.cls === "bad" ? "!" : b.cls === "off" ? "–" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : String(b.n || "•");
+    var b = bState(), t = lastT(), ic = b.cls === "ok" ? "✓" : b.cls === "bad" ? "!" : b.cls === "off" ? "–" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : String(b.ic || b.n || "•");
     var node = function (cls, top, big, sub) { return '<div class="cl-node ' + cls + '"><span>' + top + "</span><b>" + big + "</b><small>" + sub + "</small></div>"; };
     return '<div class="cl-st ' + b.cls + '"><div class="cl-big"><span class="cl-ic">' + esc(ic) + '</span><div><b>' + esc(b.h) + "</b><span>" + esc(b.sub) + "</span></div></div>" +
       '<div class="cl-flow">' + node("ok", "💻 Trên máy này", "✓", "luôn lưu ngay") + '<i class="cl-arr">→</i>' +
