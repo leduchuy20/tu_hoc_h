@@ -1690,15 +1690,15 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   /* Kéo doc mới của coll theo thứ tự (s = giờ máy chủ, tên doc). Mốc = {s, n} của doc cuối đã kéo (lưu lại để lần sau kéo tiếp).
      LƯU Ý: mọi doc trong CÙNG một commit có CÙNG s → phải phân trang bằng con trỏ (s, tên doc), không được dùng “s > mốc”
      (lỗi cũ 02/12/2026: commit 400 từ, trang 300 → bỏ sót 100 từ / commit). */
-  async function query(coll, mark) {
+  async function query(coll, mark, onPage) {   // onPage(docs, mốc) (09/12/2026): xử lý + lưu mốc SAU MỖI TRANG → bị ngắt giữa chừng (tải lại trang, lỗi, hết hạn mức) thì lần sau kéo tiếp, không đọc lại từ đầu
     var all = [], cur = mark && mark.s ? mark : null;
     for (var page = 0; page < 100; page++) {
       var q = { from: [{ collectionId: coll }], orderBy: [{ field: { fieldPath: "s" }, direction: "ASCENDING" }, { field: { fieldPath: "__name__" }, direction: "ASCENDING" }], limit: 300 };
       if (cur) q.startAt = { values: [{ timestampValue: cur.s }, { referenceValue: cur.n }], before: false };
       var j = await fs(uroot() + ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: q }) });
       var docs = (j || []).filter(function (x) { return x.document; }).map(function (x) { var d = unF(x.document.fields); d.id = undid(x.document.name.split("/").pop()); d._n = x.document.name; return d; });
-      all = all.concat(docs);
       if (docs.length) cur = { s: docs[docs.length - 1].s, n: docs[docs.length - 1]._n };
+      if (onPage) { if (docs.length) await onPage(docs, cur); } else all = all.concat(docs);
       if (docs.length < 300) break;
     }
     return { docs: all, mark: cur };
@@ -1831,7 +1831,15 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       afterPull(r); return 0;
     }
   }
+  var HOOKRUN = null;
   async function hooks(mode) {   // chạy hết các hook (Sổ: Anh–Anh, Từ liên quan, ảnh / phần AI, hộp thư); trả lỗi đầu tiên (09/12/2026) để nhãn ☁️ báo đỏ thay vì im lặng thử lại mãi
+    if ((mode || "full") === "full") {   // đang kéo đầy đủ (vd. quay lại tab lúc lần kéo trước chưa xong) → đợi lần đó, không kéo song song lần thứ hai (đọc trùng)
+      if (HOOKRUN) return HOOKRUN;
+      HOOKRUN = hooksRun("full"); try { return await HOOKRUN; } finally { HOOKRUN = null; }
+    }
+    return hooksRun(mode);
+  }
+  async function hooksRun(mode) {
     var hs = window.GTH_CLOUD_HOOKS || [], first = null;
     for (var i = 0; i < hs.length; i++) { try { await hs[i](API_OBJ, mode || "full"); } catch (e) { setErr(e); if (!first && e && e.code !== "NOAUTH") first = e; } }
     return first;

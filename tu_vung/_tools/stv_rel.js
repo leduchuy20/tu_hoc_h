@@ -204,15 +204,18 @@ async function cloudREL(C, mode) {
   let changed = 0;
   if (mode !== "quick") {
     const pk = "cloud:pull2:stvr"; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
-    const full = !mark, seen = new Set(), res = await C.query("stvr", mark);
-    for (const d of res.docs) {
+    const full = !mark, seen = new Set();
+    const apply = async docs => { for (const d of docs) {
       const k = d.id; seen.add(k);
       if (d.del) { if (REL[k]) { delete REL[k]; await IDB.rdel(k).catch(() => {}); changed++; } continue; }
       let rec = null; try { rec = JSON.parse(d.v); } catch (e) {}
       if (rec && (!REL[k] || (REL[k].at || 0) < (rec.at || 0))) { REL[k] = rec; await IDB.rput(k, rec).catch(() => {}); changed++; }
-    }
-    if (res.mark) lput(pk, JSON.stringify(res.mark));
-    if (full) Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
+    } };
+    if (full) {   // lần đầu: kéo hết rồi mới biết mục nào máy này có mà mây chưa có
+      const res = await C.query("stvr", null); await apply(res.docs);
+      if (res.mark) lput(pk, JSON.stringify(res.mark));
+      Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
+    } else await C.query("stvr", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
   }
   await pushDirty(C, RD_K, "stvr", k => REL[k] ? JSON.stringify(REL[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) relRedraw();

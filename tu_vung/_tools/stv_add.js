@@ -1002,15 +1002,16 @@ async function cloudIDB(C, mode) {
       // mốc kéo {s, n}; khoá đổi tên “pull2” (02/12/2026) để mọi máy kéo lại TOÀN BỘ một lần sau lỗi phân trang cũ
       const pk = "cloud:pull2:" + coll; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
       const full = !mark, seen = new Set();
-      const res = await C.query(coll, mark);
-      for (const d of res.docs) {
+      const apply = async docs => { for (const d of docs) {
         const k = d.id; seen.add(k);
         if (coll === "stvx") {
           if (d.del) { if (AUTO[k]) { delete AUTO[k]; await IDB.xdel(k).catch(() => {}); changed++; } }
           else { let rec = null; try { rec = JSON.parse(d.v); } catch (e) {} if (rec && (!AUTO[k] || (AUTO[k].at || 0) < (rec.at || 0))) { AUTO[k] = rec; await IDB.xput(k, rec).catch(() => {}); changed++; } }
         } else if (d.del) { if (!ownImg(k)) { await IDB.del(k).catch(() => {}); delete URLC[k]; changed++; } }
         else { try { await IDB.put(k, await (await fetch(d.v)).blob()); delete URLC[k]; changed++; } catch (e) {} }
-      }
+      } };
+      if (!full) { await C.query(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); continue; }   // lưu mốc sau mỗi trang
+      const res = await C.query(coll, null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
       if (full) {   // vừa kéo toàn bộ → thứ gì máy này có mà mây chưa có thì đẩy lên (không bao giờ xoá dữ liệu trên máy vì mây thiếu)
         if (coll === "stvx") Object.keys(AUTO).filter(k => !seen.has(k)).forEach(markX);

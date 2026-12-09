@@ -98,6 +98,38 @@ with sync_playwright() as p:
     ok(k["list"] >= 1, "dấu đã quá 24 giờ → tự đồng bộ đầy đủ (%s)" % k)
     n0 = len(fb.calls); pa.click("#cloudBadge"); pa.wait_for_timeout(200); pa.click("#cloudPop [data-cp=save]"); settle(pa, 5000); k = kinds(calls_since(n0))
     ok(k["list"] >= 1, "bấm 🔄 Đồng bộ ngay → luôn đồng bộ đầy đủ (%s)" % k)
+    # 8) kéo nhiều Từ liên quan bị ngắt giữa chừng → lần sau kéo tiếp từ trang đã xong, không đọc lại từ đầu; hai lần đồng bộ chồng nhau không kéo trùng
+    pa.goto(STV); settle(pa, 5000)
+    keys = pa.evaluate("WORDS.filter(w => !REL[w.k]).slice(0, 700).map(w => w.k)")
+    for i, k in enumerate(keys):
+        t = fb.ts(); nm = fb.base + "/users/" + uid + "/stvr/" + k
+        fb.docs[nm] = {"name": nm, "updateTime": t, "fields": {"v": {"stringValue": json.dumps({"syn": [{"w": "x%d" % i, "vi": "y"}], "ant": [], "col": [], "fam": [], "idi": [], "at": 10 + i})}, "s": {"timestampValue": t}}}
+    sd = fb.base + "/users/" + uid + "/meta/stamp"; fb.docs[sd] = dict(fb.docs.get(sd) or {"name": sd, "fields": {}}, updateTime=fb.ts())   # như máy khác vừa ghi
+    QN = [0]
+    def qfail(rt):
+        if ":runQuery" in rt.request.url and "stvr" in (rt.request.post_data or ""):
+            QN[0] += 1
+            if QN[0] == 2: return rt.fulfill(status=503, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps({"error": {"code": 503, "status": "UNAVAILABLE", "message": "x"}}))
+        rt.fallback()
+    RQ = lambda u: ":runQuery" in u
+    A.route(RQ, qfail)
+    pa.reload(); settle(pa, 6000)
+    got1 = pa.evaluate("ks => ks.filter(k => REL[k]).length", keys)
+    ok(got1 == 300 and QN[0] >= 2, "kéo 700 mục, lỗi ở trang thứ 2 → đã giữ 300 mục của trang đầu (%d)" % got1)
+    QN[0] = 10; pa.reload(); settle(pa, 6000)
+    got2 = pa.evaluate("ks => ks.filter(k => REL[k]).length", keys)
+    ok(got2 == 700 and QN[0] - 10 == 2, "lần sau kéo tiếp từ trang thứ 2: chỉ 2 lượt truy vấn (%d), đủ 700 mục" % (QN[0] - 10))
+    A.unroute(RQ, qfail)
+    n0 = len(fb.calls); pa.evaluate("Promise.all([GTHCloud.sync('manual'), GTHCloud.sync('manual')])"); settle(pa, 5000)
+    qs = sum(1 for m, l in calls_since(n0) if l.endswith(":runQuery"))
+    ok(qs <= 4, "hai lần đồng bộ chồng nhau → phần kéo dữ liệu Sổ chỉ chạy một lần (%d truy vấn cho 4 bộ sưu tập)" % qs)
+    # 9) ôn tập: mỗi lần chấm thẻ ghi stv:srs → chỉ ghi, gần như không đọc
+    pa.goto(STV + "#/srs"); settle(pa, 5000); n0 = len(fb.calls)
+    for i in range(12):
+        pa.evaluate("i => { const s = JSON.parse(localStorage.getItem('stv:srs') || '{}'); s['rv' + i] = {r: 1, i: 1, e: 2.5, l: 0, d: today() + 1}; localStorage.setItem('stv:srs', JSON.stringify(s)); }", i)
+        pa.wait_for_timeout(3000)
+    settle(pa, 4000); cs = calls_since(n0); k = kinds(cs); reads = k["list"] + k["query"] + k["get"] + k["stamp"]
+    ok(reads <= 3 and k["commit"] >= 12, "ôn 12 thẻ trong ~40 giây: %d lượt đọc, %d lần ghi (%s)" % (reads, k["commit"], k))
     # thẻ ☁️ trang tổng đổi theo trạng thái (trước đây kẹt ở “Đang lưu…” màu vàng sau khi bấm Đồng bộ ngay trong bảng nhỏ)
     pa.goto(HUB); settle(pa, 4000); pa.click("#cloudBadge"); pa.wait_for_timeout(200); pa.click("#cloudPop [data-cp=save]"); settle(pa, 5000)
     ok(pa.evaluate("document.querySelector('#cloudBox .cl-st').className") == "cl-st ok" and "Đã lưu lên mây" in pa.inner_text("#cloudBox"), "trang tổng: bấm Đồng bộ ngay trong bảng nhỏ → thẻ ☁️ cũng chuyển xanh ‘Đã lưu lên mây’")

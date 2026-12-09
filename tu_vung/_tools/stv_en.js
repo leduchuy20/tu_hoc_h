@@ -153,15 +153,18 @@ async function cloudEN(C, mode) {
   let changed = 0;
   if (mode !== "quick") {
     const pk = "cloud:pull2:stve"; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
-    const full = !mark, seen = new Set(), res = await C.query("stve", mark);
-    for (const d of res.docs) {
+    const full = !mark, seen = new Set();
+    const apply = async docs => { for (const d of docs) {
       const k = d.id; seen.add(k);
       if (d.del) { if (EN[k]) { delete EN[k]; await IDB.edel(k).catch(() => {}); changed++; } continue; }
       let rec = null; try { rec = JSON.parse(d.v); } catch (e) {}
       if (rec && (!EN[k] || (EN[k].at || 0) < (rec.at || 0))) { EN[k] = rec; await IDB.eput(k, rec).catch(() => {}); changed++; }
-    }
-    if (res.mark) lput(pk, JSON.stringify(res.mark));
-    if (full) Object.keys(EN).filter(k => !seen.has(k)).forEach(k => markSet(ED_K, k));
+    } };
+    if (full) {
+      const res = await C.query("stve", null); await apply(res.docs);
+      if (res.mark) lput(pk, JSON.stringify(res.mark));
+      Object.keys(EN).filter(k => !seen.has(k)).forEach(k => markSet(ED_K, k));
+    } else await C.query("stve", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
   }
   await pushDirty(C, ED_K, "stve", k => EN[k] ? JSON.stringify(EN[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) enRedraw();

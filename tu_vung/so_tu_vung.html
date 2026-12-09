@@ -2605,15 +2605,18 @@ async function cloudEN(C, mode) {
   let changed = 0;
   if (mode !== "quick") {
     const pk = "cloud:pull2:stve"; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
-    const full = !mark, seen = new Set(), res = await C.query("stve", mark);
-    for (const d of res.docs) {
+    const full = !mark, seen = new Set();
+    const apply = async docs => { for (const d of docs) {
       const k = d.id; seen.add(k);
       if (d.del) { if (EN[k]) { delete EN[k]; await IDB.edel(k).catch(() => {}); changed++; } continue; }
       let rec = null; try { rec = JSON.parse(d.v); } catch (e) {}
       if (rec && (!EN[k] || (EN[k].at || 0) < (rec.at || 0))) { EN[k] = rec; await IDB.eput(k, rec).catch(() => {}); changed++; }
-    }
-    if (res.mark) lput(pk, JSON.stringify(res.mark));
-    if (full) Object.keys(EN).filter(k => !seen.has(k)).forEach(k => markSet(ED_K, k));
+    } };
+    if (full) {
+      const res = await C.query("stve", null); await apply(res.docs);
+      if (res.mark) lput(pk, JSON.stringify(res.mark));
+      Object.keys(EN).filter(k => !seen.has(k)).forEach(k => markSet(ED_K, k));
+    } else await C.query("stve", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
   }
   await pushDirty(C, ED_K, "stve", k => EN[k] ? JSON.stringify(EN[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) enRedraw();
@@ -2826,15 +2829,18 @@ async function cloudREL(C, mode) {
   let changed = 0;
   if (mode !== "quick") {
     const pk = "cloud:pull2:stvr"; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
-    const full = !mark, seen = new Set(), res = await C.query("stvr", mark);
-    for (const d of res.docs) {
+    const full = !mark, seen = new Set();
+    const apply = async docs => { for (const d of docs) {
       const k = d.id; seen.add(k);
       if (d.del) { if (REL[k]) { delete REL[k]; await IDB.rdel(k).catch(() => {}); changed++; } continue; }
       let rec = null; try { rec = JSON.parse(d.v); } catch (e) {}
       if (rec && (!REL[k] || (REL[k].at || 0) < (rec.at || 0))) { REL[k] = rec; await IDB.rput(k, rec).catch(() => {}); changed++; }
-    }
-    if (res.mark) lput(pk, JSON.stringify(res.mark));
-    if (full) Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
+    } };
+    if (full) {   // lần đầu: kéo hết rồi mới biết mục nào máy này có mà mây chưa có
+      const res = await C.query("stvr", null); await apply(res.docs);
+      if (res.mark) lput(pk, JSON.stringify(res.mark));
+      Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
+    } else await C.query("stvr", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
   }
   await pushDirty(C, RD_K, "stvr", k => REL[k] ? JSON.stringify(REL[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) relRedraw();
@@ -3845,15 +3851,16 @@ async function cloudIDB(C, mode) {
       // mốc kéo {s, n}; khoá đổi tên “pull2” (02/12/2026) để mọi máy kéo lại TOÀN BỘ một lần sau lỗi phân trang cũ
       const pk = "cloud:pull2:" + coll; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
       const full = !mark, seen = new Set();
-      const res = await C.query(coll, mark);
-      for (const d of res.docs) {
+      const apply = async docs => { for (const d of docs) {
         const k = d.id; seen.add(k);
         if (coll === "stvx") {
           if (d.del) { if (AUTO[k]) { delete AUTO[k]; await IDB.xdel(k).catch(() => {}); changed++; } }
           else { let rec = null; try { rec = JSON.parse(d.v); } catch (e) {} if (rec && (!AUTO[k] || (AUTO[k].at || 0) < (rec.at || 0))) { AUTO[k] = rec; await IDB.xput(k, rec).catch(() => {}); changed++; } }
         } else if (d.del) { if (!ownImg(k)) { await IDB.del(k).catch(() => {}); delete URLC[k]; changed++; } }
         else { try { await IDB.put(k, await (await fetch(d.v)).blob()); delete URLC[k]; changed++; } catch (e) {} }
-      }
+      } };
+      if (!full) { await C.query(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); continue; }   // lưu mốc sau mỗi trang
+      const res = await C.query(coll, null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
       if (full) {   // vừa kéo toàn bộ → thứ gì máy này có mà mây chưa có thì đẩy lên (không bao giờ xoá dữ liệu trên máy vì mây thiếu)
         if (coll === "stvx") Object.keys(AUTO).filter(k => !seen.has(k)).forEach(markX);
@@ -4233,15 +4240,15 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   /* Kéo doc mới của coll theo thứ tự (s = giờ máy chủ, tên doc). Mốc = {s, n} của doc cuối đã kéo (lưu lại để lần sau kéo tiếp).
      LƯU Ý: mọi doc trong CÙNG một commit có CÙNG s → phải phân trang bằng con trỏ (s, tên doc), không được dùng “s > mốc”
      (lỗi cũ 02/12/2026: commit 400 từ, trang 300 → bỏ sót 100 từ / commit). */
-  async function query(coll, mark) {
+  async function query(coll, mark, onPage) {   // onPage(docs, mốc) (09/12/2026): xử lý + lưu mốc SAU MỖI TRANG → bị ngắt giữa chừng (tải lại trang, lỗi, hết hạn mức) thì lần sau kéo tiếp, không đọc lại từ đầu
     var all = [], cur = mark && mark.s ? mark : null;
     for (var page = 0; page < 100; page++) {
       var q = { from: [{ collectionId: coll }], orderBy: [{ field: { fieldPath: "s" }, direction: "ASCENDING" }, { field: { fieldPath: "__name__" }, direction: "ASCENDING" }], limit: 300 };
       if (cur) q.startAt = { values: [{ timestampValue: cur.s }, { referenceValue: cur.n }], before: false };
       var j = await fs(uroot() + ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: q }) });
       var docs = (j || []).filter(function (x) { return x.document; }).map(function (x) { var d = unF(x.document.fields); d.id = undid(x.document.name.split("/").pop()); d._n = x.document.name; return d; });
-      all = all.concat(docs);
       if (docs.length) cur = { s: docs[docs.length - 1].s, n: docs[docs.length - 1]._n };
+      if (onPage) { if (docs.length) await onPage(docs, cur); } else all = all.concat(docs);
       if (docs.length < 300) break;
     }
     return { docs: all, mark: cur };
@@ -4374,7 +4381,15 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       afterPull(r); return 0;
     }
   }
+  var HOOKRUN = null;
   async function hooks(mode) {   // chạy hết các hook (Sổ: Anh–Anh, Từ liên quan, ảnh / phần AI, hộp thư); trả lỗi đầu tiên (09/12/2026) để nhãn ☁️ báo đỏ thay vì im lặng thử lại mãi
+    if ((mode || "full") === "full") {   // đang kéo đầy đủ (vd. quay lại tab lúc lần kéo trước chưa xong) → đợi lần đó, không kéo song song lần thứ hai (đọc trùng)
+      if (HOOKRUN) return HOOKRUN;
+      HOOKRUN = hooksRun("full"); try { return await HOOKRUN; } finally { HOOKRUN = null; }
+    }
+    return hooksRun(mode);
+  }
+  async function hooksRun(mode) {
     var hs = window.GTH_CLOUD_HOOKS || [], first = null;
     for (var i = 0; i < hs.length; i++) { try { await hs[i](API_OBJ, mode || "full"); } catch (e) { setErr(e); if (!first && e && e.code !== "NOAUTH") first = e; } }
     return first;
