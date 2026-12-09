@@ -81,6 +81,10 @@ const IDB = {
   db: null,
   open() {
     if (this.db) return Promise.resolve(this.db);
+    if (this.opening) return this.opening;   // nhiều hook gọi cùng lúc (chạy song song) → mở một lần
+    return (this.opening = this.open1().finally(() => { this.opening = null; }));
+  },
+  open1() {
     // v2: thêm store "x" = phần AI tự bổ sung cho từ cũ (quá lớn cho localStorage: ~2 KB × 5.516 từ)
     // v3 (05/12/2026): thêm store "en" = định nghĩa Anh – Anh (stv_en.js)
     // v4 (07/12/2026): thêm store "rel" = từ liên quan: đồng / trái nghĩa, collocation, họ từ (stv_rel.js)
@@ -88,6 +92,8 @@ const IDB = {
   },
   async op(mode, fn, store = "img") { const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction(store, mode), st = tx.objectStore(store), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); },
   get(k) { return this.op("readonly", s => s.get(k)); },
+  // ghi nhiều mục trong MỘT transaction (10/12/2026 — kéo từ mây trước đây ghi từng mục một): ops = [[khoá, giá trị | undefined = xoá]]
+  async batch(store, ops) { if (!ops.length) return; const db = await this.open(); return new Promise((ok, no) => { const tx = db.transaction(store, "readwrite"), st = tx.objectStore(store); ops.forEach(([k, v]) => v === undefined ? st.delete(k) : st.put(v, k)); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); }); },
   put(k, b) { return this.op("readwrite", s => s.put(b, k)); },
   del(k) { return this.op("readwrite", s => s.delete(k)); },
   all() { return this.op("readonly", s => s.getAllKeys()); },
@@ -990,7 +996,8 @@ async function pushDirty(C, dk, coll, valOf) {
     lput(dk, JSON.stringify(now.filter(k => !done.has(k))));
   }
 }
-function markSet(key, k) { let a = []; try { a = JSON.parse(lget(key, "[]")); } catch (e) {} if (!a.includes(k)) { a.push(k); lput(key, JSON.stringify(a)); } }
+function markSet(key, k) { markMany(key, [k]); }
+function markMany(key, ks) { if (!ks.length) return; let a = []; try { a = JSON.parse(lget(key, "[]")); } catch (e) {} const h = new Set(a); let n = 0; ks.forEach(k => { if (!h.has(k)) { h.add(k); a.push(k); n++; } }); if (n) lput(key, JSON.stringify(a)); }   // thêm nhiều khoá vào hàng chờ, ghi localStorage một lần
 const markX = k => markSet(XD, k), markI = k => markSet(IDR, k);
 const ownImg = k => !!(MINE[k] && MINE[k].img && MINE[k].img.src === "own");
 async function cloudIDB(C, mode) {
@@ -1002,20 +1009,23 @@ async function cloudIDB(C, mode) {
       // mốc kéo {s, n}; khoá đổi tên “pull2” (02/12/2026) để mọi máy kéo lại TOÀN BỘ một lần sau lỗi phân trang cũ
       const pk = "cloud:pull2:" + coll; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
       const full = !mark, seen = new Set();
-      const apply = async docs => { for (const d of docs) {
-        const k = d.id; seen.add(k);
-        if (coll === "stvx") {
-          if (d.del) { if (AUTO[k]) { delete AUTO[k]; await IDB.xdel(k).catch(() => {}); changed++; } }
-          else { let rec = null; try { rec = JSON.parse(d.v); } catch (e) {} if (rec && (!AUTO[k] || (AUTO[k].at || 0) < (rec.at || 0))) { AUTO[k] = rec; await IDB.xput(k, rec).catch(() => {}); changed++; } }
-        } else if (d.del) { if (!ownImg(k)) { await IDB.del(k).catch(() => {}); delete URLC[k]; changed++; } }
-        else { try { const nb = await (await fetch(d.v)).blob(), ob = await IDB.get(k).catch(() => null); if (!ob || ob.size !== nb.size || ob.type !== nb.type) { await IDB.put(k, nb); delete URLC[k]; changed++; } } catch (e) {} }   // ảnh giống bản đang có (kéo lại do mốc lùi 60 giây) → bỏ qua
-      } };
-      if (!full) { await C.docs.pull(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); continue; }   // lưu mốc sau mỗi trang
+      const apply = async docs => { const ops = [];   // ghi cả trang vào IndexedDB trong một transaction
+        for (const d of docs) {
+          const k = d.id; seen.add(k);
+          if (coll === "stvx") {
+            if (d.del) { if (AUTO[k]) { delete AUTO[k]; ops.push([k, undefined]); changed++; } }
+            else { let rec = null; try { rec = JSON.parse(d.v); } catch (e) {} if (rec && (!AUTO[k] || (AUTO[k].at || 0) < (rec.at || 0))) { AUTO[k] = rec; ops.push([k, rec]); changed++; } }
+          } else if (d.del) { if (!ownImg(k)) { ops.push([k, undefined]); delete URLC[k]; changed++; } }
+          else { try { const nb = await (await fetch(d.v)).blob(), ob = await IDB.get(k).catch(() => null); if (!ob || ob.size !== nb.size || ob.type !== nb.type) { ops.push([k, nb]); delete URLC[k]; changed++; } } catch (e) {} }   // ảnh giống bản đang có (kéo lại do mốc lùi 60 giây) → bỏ qua
+        }
+        await IDB.batch(coll === "stvx" ? "x" : "img", ops).catch(() => {});
+      };
+      if (!full) { const r = await C.docs.pull(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); if (r.mark) lput(pk, JSON.stringify(r.mark)); continue; }   // lưu mốc sau mỗi trang (+ giờ máy chủ lúc kéo)
       const res = await C.docs.pull(coll, null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
       if (full) {   // vừa kéo toàn bộ → thứ gì máy này có mà mây chưa có thì đẩy lên (không bao giờ xoá dữ liệu trên máy vì mây thiếu)
-        if (coll === "stvx") Object.keys(AUTO).filter(k => !seen.has(k)).forEach(markX);
-        else Object.keys(MINE).filter(k => ownImg(k) && !seen.has(k)).forEach(markI);
+        if (coll === "stvx") markMany(XD, Object.keys(AUTO).filter(k => !seen.has(k)));
+        else markMany(IDR, Object.keys(MINE).filter(k => ownImg(k) && !seen.has(k)));
       }
     }
   }

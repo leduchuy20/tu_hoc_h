@@ -76,10 +76,11 @@ with sync_playwright() as p:
     ok("#/lienquan" in pg.evaluate("viewHome()") and pg.locator("#nav .dd[data-g=so] a[data-r=lienquan]").count() == 1, "ô 🔗 trên Tổng quan + menu Sổ của tôi")
     # đồng bộ mây
     pg.evaluate("localStorage.setItem('cloud:sbcfg', JSON.stringify({url: 'https://gthtest.supabase.co', key: 'sb_publishable_TESTKEY'}))"); pg.goto(BASE + "#/"); pg.reload(); pg.wait_for_timeout(600)
-    pg.click("#cloudBadge"); pg.click("#gthLogin .gl-tabs [data-gl=up]"); pg.fill("#glEmail", "rel@test.vn"); pg.fill("#glPw", "matkhau1"); pg.fill("#glPw2", "matkhau1"); pg.click("#gthLogin .gl-go")
+    pg.wait_for_function("() => typeof GTHCloud !== 'undefined' && !GTHCloud.auth()", timeout=10000); pg.click("#cloudBadge"); pg.wait_for_selector("#gthLogin .gl-tabs [data-gl=up]", state="visible"); pg.click("#gthLogin .gl-tabs [data-gl=up]"); pg.wait_for_selector("#glPw2", state="visible"); pg.fill("#glEmail", "rel@test.vn"); pg.fill("#glPw", "matkhau1"); pg.fill("#glPw2", "matkhau1"); pg.click("#gthLogin .gl-go")
     try: pg.wait_for_function("() => GTHCloud.auth() && !JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length && Object.keys(REL).length > 0", timeout=15000)
     except Exception: pass
     pg.wait_for_timeout(1500)
+    pg.wait_for_function("() => !!GTHCloud.auth()", timeout=10000)
     uid = sb.uid("rel@test.vn"); nloc = pg.evaluate("Object.keys(REL).length")
     ok(len(sb.docs(uid, "stvr")) == nloc and nloc >= 22, "đẩy lên mây: %d / %d" % (len(sb.docs(uid, "stvr")), nloc))
     c2 = b.new_context(viewport={"width": 390, "height": 844}); sb.setup(c2); c2.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))

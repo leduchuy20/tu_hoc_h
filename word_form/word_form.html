@@ -1370,6 +1370,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
                    push(coll, [{id, v | null = xoá}]) → số mục đã ghi (lỗi giữa chừng: e.wrote) · count(coll, onlyDel)
        STORE.inbox list() → [{id, w, act, ctx, url, t, ai, sense}] · del(ids)
        STORE.usage() → {mine, db, rows} (byte) — dung lượng (tuỳ chọn)
+       STORE.dump(step) → {kv: {k: v}, docs: {coll: {id: v | null = đã xoá}}, inbox: [{id, data}]} · STORE.inbox.put(rows) — 💾 sao lưu / khôi phục
      ====================================================================== */
   function conflict() { return E("CONFLICT", 409, "CONFLICT"); }
   function setAuth(uid, email, j) {   // lưu phiên đăng nhập (j: idToken, refreshToken, expiresIn?) — dùng chung cho mọi nơi lưu
@@ -1390,7 +1391,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
      Supabase không tính tiền theo lượt đọc → mở trang luôn đồng bộ đầy đủ (liệt kê kv = 1 request).
      kv: u = rev (số, dạng chuỗi), ghi có điều kiện qua RPC kv_put. docs: kéo theo con trỏ (updated_at, id), mốc lùi 60 giây (README). */
   var SUPABASE = (function () {
-    var PAGE = 300;
+    function pageOf(coll) { return coll === "stvi" ? 100 : 1000; }   // 10/12/2026: 300 → 1000 mục / lần đọc (ảnh là data URL lớn → 100)
     function C() { var c = cfg(); if (!c) throw E("Chưa có cấu hình Supabase (_src/supabase_config.json)"); return c; }
     function ql(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }   // giá trị trong in.(…) / or=(…) của PostgREST
     function enc(s) { return encodeURIComponent(s); }
@@ -1543,17 +1544,33 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     }
     async function kvDel(items) { await kvRpc(items.map(function (it) { return { k: it.k, del: true, rev: +it.u }; })); return items.length; }
     /* ----- docs ----- */
+    /* Kéo theo con trỏ (updated_at, id). Một ghi đang chạy dở lúc ta đọc có thể hiện ra muộn với updated_at SỚM hơn mốc → lần sau quét lại từ
+       “giờ máy chủ lúc đọc lần trước − 60 giây” (mark.r, lấy từ header Date của PostgREST), nếu mốc ấy sớm hơn mục mới nhất đã thấy (mark.t).
+       10/12/2026: trước đây lùi 60 giây tính từ mark.t → các mục ghi dồn trong một phút (lô AI, đợt chép từ Firebase) bị kéo lại MỖI lần mở Sổ.
+       Mark cũ (không có r) → lùi từ mark.t như trước, một lần. Trang sau được tải trước trong lúc trang này đang ghi vào máy (onPage). */
     async function docsPull(coll, mark, onPage) {
-      var all = [], last = mark && mark.t ? mark : null, cur = last ? { t: new Date(Date.parse(last.t) - 60000).toISOString(), id: "" } : null;   // mốc lùi 60 giây (ghi đang chạy dở có thể hiện ra muộn)
-      for (var page = 0; page < 1000; page++) {
-        var q = "/rest/v1/docs?select=id,v,del,updated_at&coll=eq." + enc(coll) + "&order=updated_at.asc,id.asc&limit=" + PAGE;
-        if (cur) q += "&or=" + enc("(updated_at.gt." + ql(cur.t) + ",and(updated_at.eq." + ql(cur.t) + ",id.gt." + ql(cur.id) + "))");
-        var rows = await rest(q) || [], docs = rows.map(function (r) { return { id: r.id, v: r.v, del: !!r.del }; });
-        if (rows.length) { cur = { t: rows[rows.length - 1].updated_at, id: rows[rows.length - 1].id }; last = cur; }
-        if (onPage) { if (docs.length) await onPage(docs, last); } else all = all.concat(docs);
-        if (rows.length < PAGE) break;
+      var all = [], n = pageOf(coll), last = mark && mark.t ? { t: mark.t, id: mark.id || "" } : null, srv = "", cur = null;
+      if (last) {
+        var mt = Date.parse(last.t), rt = mark.r ? Date.parse(mark.r) - 60000 : mt - 60000;
+        cur = rt >= mt ? { t: last.t, id: last.id } : { t: new Date(rt).toISOString(), id: "" };
       }
-      return { docs: all, mark: last };
+      var get = function (c) {
+        var q = "/rest/v1/docs?select=id,v,del,updated_at&coll=eq." + enc(coll) + "&order=updated_at.asc,id.asc&limit=" + n;
+        if (c) q += "&or=" + enc("(updated_at.gt." + ql(c.t) + ",and(updated_at.eq." + ql(c.t) + ",id.gt." + ql(c.id) + "))");
+        return rest(q, null, false, true);
+      };
+      var out = function () { return last ? { t: last.t, id: last.id, r: srv || (mark && mark.r) || "" } : null; };
+      var pend = get(cur);
+      for (var page = 0; page < 10000; page++) {
+        var x = await pend, rows = (x && x.j) || [];
+        if (!page) { var d = x && x.r && x.r.headers.get("date"); if (d && !isNaN(Date.parse(d))) srv = new Date(Date.parse(d)).toISOString(); }   // giờ máy chủ lúc đọc trang đầu
+        if (rows.length) { cur = { t: rows[rows.length - 1].updated_at, id: rows[rows.length - 1].id }; last = cur; }
+        var more = rows.length >= n; if (more) pend = get(cur);
+        var docs = rows.map(function (r) { return { id: r.id, v: r.v, del: !!r.del }; });
+        if (onPage) { if (docs.length) await onPage(docs, out()); } else all = all.concat(docs);
+        if (!more) break;
+      }
+      return { docs: all, mark: out() };
     }
     async function docsPush(coll, items) {
       var uid = auth().uid, rows = items.map(function (it) { return { user_id: uid, coll: coll, id: it.id, v: it.v != null ? it.v : null, del: it.v == null }; });
@@ -1575,6 +1592,30 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       for (var i = 0; i < ids.length; i += 50) await rest("/rest/v1/inbox?id=in." + enc("(" + ids.slice(i, i + 50).map(ql).join(",") + ")"), { method: "DELETE", headers: { Prefer: "return=minimal" } });
       return ids.length;
     }
+    /* 💾 sao lưu (10/12/2026): đọc TOÀN BỘ dữ liệu của tài khoản — kv (k, v), docs (mọi coll, kể cả dấu xoá), hộp thư */
+    async function dump(step) {
+      var out = { kv: {}, docs: {}, inbox: [] }, n = 0;
+      for (var off = 0; off < 1e6; off += 1000) {
+        var rows = await rest("/rest/v1/kv?select=k,v&order=k.asc&limit=1000&offset=" + off) || [];
+        rows.forEach(function (r) { out.kv[r.k] = r.v; }); if (rows.length < 1000) break;
+      }
+      var cur = null;
+      for (var page = 0; page < 10000; page++) {   // theo con trỏ (coll, id); trang 200 mục vì ảnh là data URL lớn
+        var q = "/rest/v1/docs?select=coll,id,v,del&order=coll.asc,id.asc&limit=200";
+        if (cur) q += "&or=" + enc("(coll.gt." + ql(cur.c) + ",and(coll.eq." + ql(cur.c) + ",id.gt." + ql(cur.id) + "))");
+        var dr = await rest(q) || [];
+        dr.forEach(function (r) { (out.docs[r.coll] = out.docs[r.coll] || {})[r.id] = r.del ? null : r.v; }); n += dr.length;
+        if (step) step("Đang đọc dữ liệu Sổ từ vựng… " + n.toLocaleString("vi-VN") + " mục");
+        if (dr.length < 200) break; cur = { c: dr[dr.length - 1].coll, id: dr[dr.length - 1].id };
+      }
+      out.inbox = (await rest("/rest/v1/inbox?select=id,data&order=created_at.asc&limit=1000")) || [];
+      return out;
+    }
+    async function inboxPut(rows) {   // khôi phục hộp thư (id cố định → gửi lại không trùng)
+      if (!rows.length) return 0;
+      var uid = auth().uid; await rest("/rest/v1/inbox?on_conflict=user_id,id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows.map(function (r) { return { user_id: uid, id: r.id, data: r.data }; })) });
+      return rows.length;
+    }
     async function usage() {   // dung lượng: của người dùng này + cả database (gói Free tối đa 500 MB)
       var rows = await rest("/rest/v1/rpc/gth_usage", { method: "POST", body: "{}" }) || [], o = { mine: 0, db: 0, rows: 0 };
       rows.forEach(function (r) { o.mine += +r.my_bytes || 0; o.rows += +r.my_rows || 0; o.db = Math.max(o.db, +r.db_bytes || 0); }); return o;
@@ -1584,7 +1625,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel },
       docs: { pull: docsPull, push: docsPush, count: docsCount },
-      inbox: { list: inboxList, del: inboxDel },
+      inbox: { list: inboxList, del: inboxDel, put: inboxPut },
+      dump: dump,
       usage: usage
     };
   })();
@@ -1718,10 +1760,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     }
     return hooksRun(mode);
   }
-  async function hooksRun(mode) {
-    var hs = window.GTH_CLOUD_HOOKS || [], first = null;
-    for (var i = 0; i < hs.length; i++) { try { await hs[i](API_OBJ, mode || "full"); } catch (e) { setErr(e); if (!first && e && e.code !== "NOAUTH") first = e; } }
-    return first;
+  async function hooksRun(mode) {   // 10/12/2026: các hook chạy SONG SONG (Anh–Anh, Từ liên quan, phần AI + ảnh, hộp thư độc lập nhau); trả lỗi đầu tiên theo thứ tự hook
+    var hs = window.GTH_CLOUD_HOOKS || [];
+    var res = await Promise.all(hs.map(function (h) { return Promise.resolve().then(function () { return h(API_OBJ, mode || "full"); }).then(function () { return null; }, function (e) { setErr(e); return e && e.code !== "NOAUTH" ? e : null; }); }));
+    for (var i = 0; i < res.length; i++) if (res[i]) return res[i];
+    return null;
   }
   function setErr(e) { if (e && e.code === "NOAUTH") return; LS.s("cloud:err", JSON.stringify({ t: Date.now(), m: vnErr(e) })); draw(); }
 
@@ -1737,6 +1780,70 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   function toast(t) { var d = document.createElement("div"); d.textContent = t; d.style.cssText = "position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:10000;background:#1f1b14;color:#fff;padding:9px 16px;border-radius:999px;font:600 13.5px/1.3 system-ui,sans-serif;box-shadow:0 8px 22px -8px rgba(0,0,0,.5);max-width:92vw;text-align:center"; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
 
+  /* 💾 Sao lưu / khôi phục toàn bộ (10/12/2026). Gói Free của Supabase KHÔNG tự sao lưu → người dùng tải file về máy.
+     File: {app: "goc-tu-hoc-backup", v: 1, at, email, kv: {khoá: chuỗi}, docs: {coll: {id: chuỗi | null}}, inbox: [{id, data}]}, nén gzip nếu trình duyệt hỗ trợ.
+     Khôi phục = GỘP, không xoá gì: tiến độ gộp vào máy này bằng merge() rồi đồng bộ lên; dữ liệu Sổ: mục trên mây chưa có hoặc cũ hơn (“at”)
+     thì ghi lại, mục đã xoá trên mây thì giữ xoá; hộp thư: ghi lại (id cố định, không trùng). Chứa cả API key AI (aikey:*) → giữ file kín. */
+  async function backup(step) {
+    if (!auth()) throw E("Đăng nhập trước khi sao lưu.");
+    step = step || function () {};
+    if (pending()) { step("Đang gửi nốt thay đổi trên máy này lên mây…"); try { await quickPush(); } catch (e) {} }
+    step("Đang đọc tiến độ trên " + SN() + "…");
+    var d = await STORE.dump(step), nd = 0;
+    Object.keys(d.docs).forEach(function (c) { nd += Object.keys(d.docs[c]).length; });
+    var o = { app: "goc-tu-hoc-backup", v: 1, at: Date.now(), email: auth().email, kv: d.kv, docs: d.docs, inbox: d.inbox };
+    var txt = JSON.stringify(o), blob = new Blob([txt], { type: "application/json" }), gz = false;
+    if (window.CompressionStream) { try { blob = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob(); gz = true; } catch (e) {} }
+    var dt = new Date(), p2 = function (x) { return ("0" + x).slice(-2); };
+    var name = "goc-tu-hoc-sao-luu-" + dt.getFullYear() + "-" + p2(dt.getMonth() + 1) + "-" + p2(dt.getDate()) + (gz ? ".json.gz" : ".json");
+    var url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    var r = { name: name, size: blob.size, kv: Object.keys(d.kv).length, docs: nd, inbox: d.inbox.length };
+    LS.s("cloud:bk", JSON.stringify({ t: Date.now(), size: blob.size, name: name }));
+    return r;
+  }
+  async function readBackup(file) {
+    var buf = new Uint8Array(await file.arrayBuffer()), txt;
+    if (buf[0] === 0x1f && buf[1] === 0x8b) {
+      if (!window.DecompressionStream) throw E("Trình duyệt này không giải nén được file .gz — thử Chrome / Edge bản mới.");
+      txt = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    } else txt = new TextDecoder().decode(buf);
+    var o; try { o = JSON.parse(txt); } catch (e) { throw E("File không đọc được (không phải file sao lưu của Góc tự học)."); }
+    if (!o || o.app !== "goc-tu-hoc-backup" || !o.kv || !o.docs) throw E("Đây không phải file sao lưu toàn bộ của Góc tự học (file Xuất tiến độ thì dùng nút Nhập ở đầu trang tổng).");
+    return o;
+  }
+  async function restoreBackup(file, step) {
+    if (!auth()) throw E("Đăng nhập trước khi khôi phục.");
+    step = step || function () {};
+    var o = await readBackup(file), rep = { kv: 0, keys: 0, docs: 0, kept: 0, inbox: 0 };
+    step("Đang gộp tiến độ vào máy này…");
+    Object.keys(o.kv).forEach(function (k) {
+      if (!own(k) || typeof o.kv[k] !== "string") return;
+      var lv = LS.g(k), mv = lv === null ? o.kv[k] : merge(lv, o.kv[k], false); rep.keys++;
+      if (mv !== lv) { LS.s(k, mv); rep.kv++; }
+    });
+    var at = function (v) { try { var x = JSON.parse(v); return x && typeof x.at === "number" ? x.at : 0; } catch (e) { return 0; } };
+    for (var c in o.docs) {
+      step("So dữ liệu Sổ (" + c + ") với " + SN() + "…");
+      var have = {}; (await STORE.docs.pull(c, null)).docs.forEach(function (d) { have[d.id] = d; });
+      var put = [];
+      Object.keys(o.docs[c]).forEach(function (id) {
+        var v = o.docs[c][id], h = have[id]; if (v == null) return;
+        if (h && h.del) { rep.kept++; return; }   // đã xoá trên mây sau lúc sao lưu → giữ xoá
+        if (!h || (c !== "stvi" && at(v) > at(h.v))) put.push({ id: id, v: v });
+      });
+      for (var i = 0; i < put.length;) {   // gói ≤ 100 mục / ~3 MB
+        var part = [], bytes = 0;
+        while (i < put.length && part.length < 100 && (!part.length || bytes + put[i].v.length < 3e6)) { bytes += put[i].v.length; part.push(put[i]); i++; }
+        await STORE.docs.push(c, part); step("Khôi phục dữ liệu Sổ (" + c + "): " + i + " / " + put.length + "…");
+      }
+      rep.docs += put.length;
+    }
+    if (o.inbox && o.inbox.length && STORE.inbox.put) rep.inbox = await STORE.inbox.put(o.inbox);
+    step("Đang đồng bộ tiến độ lên " + SN() + "…");
+    await syncNow("restore");
+    rep.at = o.at; return rep;
+  }
   async function resync() {   // lấy lại toàn bộ từ mây: quên mốc đã đồng bộ → so lại mọi khoá (gộp, ưu tiên bản trên mây) + kéo lại toàn bộ dữ liệu của trang
     if (pending()) { try { await quickPush(); } catch (e) {} }
     LS.s("cloud:meta", null); clearPull();
@@ -2031,7 +2138,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<div class="row"><button class="btn" data-cl="login">🔐 Đăng nhập</button><button class="btn ghost" data-cl="signup">✨ Tạo tài khoản</button></div>';
     } else {
       h = clStatus(a, c, l) +
-        '<div class="row"><button class="btn" data-cl="sync">🔄 Đồng bộ ngay</button><button class="btn ghost" data-cl="resync" title="Máy này thiếu dữ liệu so với máy khác? Bấm để so lại và kéo lại toàn bộ từ ' + SN() + '">⤵ Lấy lại toàn bộ từ ' + SN() + '</button><button class="btn ghost" data-cl="out">Đăng xuất khỏi máy này</button></div>' +
+        '<div class="row"><button class="btn" data-cl="sync">🔄 Đồng bộ ngay</button><button class="btn ghost" data-cl="resync" title="Máy này thiếu dữ liệu so với máy khác? Bấm để so lại và kéo lại toàn bộ từ ' + SN() + '">⤵ Lấy lại toàn bộ từ ' + SN() + '</button><button class="btn ghost" data-cl="out">Đăng xuất khỏi máy này</button></div>' + bkHTML() +
         '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi. Nhãn ☁️ ở góc dưới trái mọi trang cho biết trạng thái: <b style="color:#16a34a">✓ xanh</b> đã lưu · <b style="color:#d97706">số cam</b> số thay đổi chưa lên mây · <b style="color:#d97706">📴</b> offline · <b style="color:#dc2626">! đỏ</b> lỗi — bấm vào nhãn để xem chi tiết. Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
     }
     if (er && a) h += '<p class="msg err">⚠️ ' + esc(er.m) + '</p>';
@@ -2052,6 +2159,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (e.target.open && auth()) { var s = J("cloud:sec", null); if (!s || Date.now() - s.t > 60000) STORE.auth.lookup().then(draw, function (er) { say("❌ " + vnErr(er), "err"); }); }
   }, true);
   function say(m, cls) { UI.msg = m; UI.cls = cls || ""; draw(); }
+  function bkHTML() {   // 💾 Sao lưu toàn bộ / Khôi phục
+    var bk = J("cloud:bk", null), mb = function (b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1).replace(".", ",") + " MB"; };
+    return '<div class="cl-bk" style="margin-top:10px"><div class="row"><button class="btn ghost" data-cl="backup">💾 Tải bản sao lưu toàn bộ</button><button class="btn ghost" data-cl="restore">⬆ Khôi phục từ file</button></div>' +
+      '<p class="cl-note">Gói miễn phí của Supabase không tự sao lưu — thỉnh thoảng tải một bản về máy (tiến độ mọi khoá, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, API key AI — <b>giữ file kín</b>). Khôi phục chỉ gộp thêm, không xoá dữ liệu đang có.' +
+      (bk ? ' Lần sao lưu gần nhất: <b>' + new Date(bk.t).toLocaleString("vi-VN") + "</b> (" + mb(bk.size) + ")." : " Chưa sao lưu lần nào trên máy này.") + "</p></div>";
+  }
   function usageRow() {   // 📦 dung lượng database (gói Free tối đa 500 MB)
     var a = auth(); if (!a || !STORE.usage) return "";
     if (!UI.use || Date.now() - UI.use.t > 300000) { UI.use = { t: Date.now() }; STORE.usage().then(function (u) { UI.use = { t: Date.now(), u: u }; draw(); }, function () { UI.use = { t: Date.now() - 240000 }; }); }   // lỗi → thử lại sau 1 phút
@@ -2099,6 +2212,22 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     }
     if (act === "sync") { b.disabled = true; say("⏳ Đang đồng bộ…"); try { var r2 = await syncNow("manual"); if (r2 && !r2.pulled.length) { say("✓ Đã đồng bộ · đẩy lên " + r2.pushed + " mục", "ok"); setST(pending() ? "pending" : "saved"); } } catch (er) { say("❌ " + vnErr(er), "err"); } }
     if (act === "resync") { b.disabled = true; say("⏳ Đang so lại và kéo toàn bộ dữ liệu từ " + SN() + "…"); try { var r3 = await resync(); if (r3 && !r3.pulled.length) { say("✓ Máy này đã khớp với " + SN() + ".", "ok"); setST(pending() ? "pending" : "saved"); } } catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); } }
+    if (act === "backup") {
+      b.disabled = true;
+      try { var bk = await backup(function (m) { say("⏳ " + m); }); say("✅ Đã tải " + bk.name + " (" + (bk.size / 1048576).toFixed(1).replace(".", ",") + " MB): " + bk.kv + " khoá tiến độ · " + bk.docs.toLocaleString("vi-VN") + " mục dữ liệu Sổ · " + bk.inbox + " từ trong hộp thư. Cất file ở nơi an toàn (Google Drive, USB…).", "ok"); }
+      catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
+    }
+    if (act === "restore") {
+      var fi = document.createElement("input"); fi.type = "file"; fi.accept = ".gz,.json,application/json,application/gzip"; fi.style.display = "none"; document.body.appendChild(fi);
+      fi.onchange = async function () {
+        var f = fi.files && fi.files[0]; fi.remove(); if (!f) return;
+        try {
+          var rr = await restoreBackup(f, function (m) { say("⏳ " + m); });
+          say("✅ Đã khôi phục từ bản sao lưu lúc " + new Date(rr.at).toLocaleString("vi-VN") + ": gộp " + rr.kv + " / " + rr.keys + " khoá tiến độ · ghi lại " + rr.docs.toLocaleString("vi-VN") + " mục dữ liệu Sổ" + (rr.kept ? " (giữ xoá " + rr.kept + " mục đã xoá sau lúc sao lưu)" : "") + " · hộp thư " + rr.inbox + " từ. Mở Sổ từ vựng để kéo phần mới về.", "ok");
+        } catch (er) { say("❌ " + vnErr(er), "err"); }
+      };
+      fi.click();
+    }
     if (act === "out") { signOut(); UI.step = ""; UI.en = null; setST(""); say("Đã đăng xuất. Dữ liệu trên máy này vẫn còn nguyên.", "ok"); }
   });
   /* ---------- 🔐 Hộp đăng nhập nổi (mọi trang): Đăng nhập · Tạo tài khoản · Mã 6 số · Quên mật khẩu ----------
@@ -2324,7 +2453,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     } catch (er) { toast("❌ " + vnErr(er)); }
   }
 
-  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, docs: DOCS, inbox: INBOX, resync: resync, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
+  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
 })();
 

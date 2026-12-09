@@ -153,7 +153,9 @@ class SB:
             resp = opener.open(r, timeout=30); st, body, rh = resp.status, resp.read(), dict(resp.headers)
         except urllib.error.HTTPError as e:
             st, body, rh = e.code, e.read(), dict(e.headers)
-        hh = dict(self.H)
+        hh = dict(self.H); hh["access-control-expose-headers"] = "content-range, date"
+        if rh.get("Date"):
+            hh["date"] = rh["Date"]
         if rh.get("Content-Range"):
             hh["content-range"] = rh["Content-Range"]
         route.fulfill(status=st, headers=hh, body=body)

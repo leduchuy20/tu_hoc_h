@@ -8,6 +8,10 @@ B = "22222222-2222-2222-2222-222222222222"
 con = psycopg2.connect(host="/tmp", port=5544, user="postgres", dbname="postgres")
 con.autocommit = True
 ok_n = fail_n = 0
+for t in ("auth.mfa_factors", "public.kv", "public.docs", "public.inbox"):   # dọn phần còn sót của lần chạy trước (chạy lại nhiều lần được)
+    con.cursor().execute("delete from %s where user_id in (%%s, %%s)" % t, (A, B))
+for u, em in ((A, "a@test.vn"), (B, "b@test.vn")):   # lần chạy trước xoá B (kiểm tra xoá tài khoản) → tạo lại
+    con.cursor().execute("insert into auth.users (id, email) values (%s, %s) on conflict do nothing", (u, em))
 
 
 def run(sql, args=(), uid=None, role="authenticated", aal="aal1"):

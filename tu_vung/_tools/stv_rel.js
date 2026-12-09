@@ -205,17 +205,20 @@ async function cloudREL(C, mode) {
   if (mode !== "quick") {
     const pk = "cloud:pull2:stvr"; let mark = null; try { mark = JSON.parse(lget(pk, "null")); } catch (e) {}
     const full = !mark, seen = new Set();
-    const apply = async docs => { for (const d of docs) {
-      const k = d.id; seen.add(k);
-      if (d.del) { if (REL[k]) { delete REL[k]; await IDB.rdel(k).catch(() => {}); changed++; } continue; }
-      let rec = null; try { rec = JSON.parse(d.v); } catch (e) {}
-      if (rec && (!REL[k] || (REL[k].at || 0) < (rec.at || 0))) { REL[k] = rec; await IDB.rput(k, rec).catch(() => {}); changed++; }
-    } };
+    const apply = async docs => { const ops = [];   // ghi cả trang vào IndexedDB trong một transaction (10/12/2026)
+      for (const d of docs) {
+        const k = d.id; seen.add(k);
+        if (d.del) { if (REL[k]) { delete REL[k]; ops.push([k, undefined]); changed++; } continue; }
+        let rec = null; try { rec = JSON.parse(d.v); } catch (e) {}
+        if (rec && (!REL[k] || (REL[k].at || 0) < (rec.at || 0))) { REL[k] = rec; ops.push([k, rec]); changed++; }
+      }
+      await IDB.batch("rel", ops).catch(() => {});
+    };
     if (full) {   // lần đầu: kéo hết rồi mới biết mục nào máy này có mà mây chưa có
       const res = await C.docs.pull("stvr", null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
-      Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
-    } else await C.docs.pull("stvr", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
+      markMany(RD_K, Object.keys(REL).filter(k => !seen.has(k)));
+    } else { const r = await C.docs.pull("stvr", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); if (r.mark) lput(pk, JSON.stringify(r.mark)); }   // lưu mốc sau mỗi trang (+ giờ máy chủ lúc kéo)
   }
   await pushDirty(C, RD_K, "stvr", k => REL[k] ? JSON.stringify(REL[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) relRedraw();
