@@ -1,9 +1,10 @@
 /* Logic nền của extension (chạy trong service worker bg.js qua importScripts, cần gen.js nạp trước).
-   - Đăng nhập Firebase (cùng tài khoản ☁️ của Góc tự học), tự làm mới token.
+   - Đăng nhập Firebase HOẶC Supabase (cùng tài khoản ☁️ của Góc tự học — chọn trong popup, chrome.storage.local "store"), tự làm mới token.
+     09/12/2026 (giai đoạn 5 đợt chuyển sang Supabase): 5 việc chạm tới nơi lưu — signIn / mfaDone / token / kvMany / postInbox — mỗi việc có bản Firebase và bản Supabase.
    - Lấy API key AI đã đồng bộ (users/{uid}/kv/aikey:*), trạng thái từ trong sổ (stv:mine, stv:srs).
    - Tra từ bằng ĐÚNG câu lệnh của trang ➕ Thêm từ (aiPrompt / normAI trong gen.js) hoặc dịch đoạn văn.
    - “Thêm vào sổ” = ghi users/{uid}/inbox/{id}; Sổ từ vựng đọc hộp thư này khi mở / quay lại tab rồi xoá.
-   Lưu trong chrome.storage.local: auth, keys (key nhập tay hoặc lấy từ mây), nb (trạng thái sổ), opt (cài đặt), stat, dev (chỉ dùng khi test). */
+   Lưu trong chrome.storage.local: store ("supabase" | không có = Firebase), auth, keys (key nhập tay hoặc lấy từ mây), nb (trạng thái sổ), opt (cài đặt), stat, dev (chỉ dùng khi test). */
 const ST = {
   get: k => new Promise(r => chrome.storage.local.get(k, o => r(o[k]))),
   set: (k, v) => new Promise(r => chrome.storage.local.set({ [k]: v }, r)),
@@ -25,7 +26,11 @@ async function req(u, o) {
 }
 function vnErr(e) {
   const m = String((e && [e.code, e.message].filter(Boolean).join(" ")) || e);
-  if (/INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(m)) return "Sai email hoặc mật khẩu.";
+  if (/INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL|invalid_credentials/.test(m)) return "Sai email hoặc mật khẩu.";
+  if (/email_not_confirmed/.test(m)) return "Email chưa được xác nhận — mở thư xác nhận của Supabase (xem cả Spam), hoặc đăng nhập một lần ở trang tổng Góc tự học.";
+  if (/mfa_verification_failed|mfa_challenge_expired/.test(m)) return "Mã 6 số không đúng — xem lại app xác thực (mã đổi mỗi 30 giây; kiểm tra giờ trên điện thoại).";
+  if (/42501|row-level security/.test(m)) return "Supabase từ chối quyền (đăng nhập lại; nếu đã bật 2 bước thì cần nhập mã).";
+  if (/refresh_token_|session_not_found|bad_jwt|PGRST30/.test(m)) return "Phiên đăng nhập đã hết — bấm icon 📒 của extension để đăng nhập lại.";
   if (/INVALID_CODE|INVALID_VERIFICATION_CODE|MISSING_CODE/.test(m)) return "Mã 6 số không đúng — xem lại app xác thực (mã đổi mỗi 30 giây; kiểm tra giờ trên điện thoại).";
   if (/INVALID_MFA_PENDING_CREDENTIAL|SESSION_EXPIRED/.test(m)) return "Phiên nhập mã đã hết hạn — đăng nhập lại.";
   if (/TOO_MANY/.test(m)) return "Thử sai quá nhiều lần — đợi vài phút rồi thử lại.";
@@ -38,8 +43,15 @@ function vnErr(e) {
   return (e && e.message) || m;
 }
 
-/* ---------- Firebase ---------- */
-const FB = () => GTH_CFG.fb;
+/* ---------- nơi lưu: Firebase (mặc định) hoặc Supabase ---------- */
+const FB = () => GTH_CFG.fb, SB = () => GTH_CFG.sb;
+async function store() { return (await ST.get("store")) === "supabase" && SB() ? "supabase" : "firebase"; }
+async function SN() { return (await store()) === "supabase" ? "Supabase" : "Firebase"; }
+async function setStore(s) {   // đổi nơi lưu → đăng xuất (từ đang chờ gửi vẫn giữ, đăng nhập nơi mới là gửi tiếp)
+  s = s === "supabase" && SB() ? "supabase" : "firebase";
+  if (s === await store()) return;
+  await signOut(); if (s === "supabase") await ST.set("store", "supabase"); else await ST.del("store");
+}
 function jwtUid(t) { try { const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return p.user_id || p.sub; } catch (e) { return null; } }
 async function idt(path, body, v2) {
   if (!FB()) throw E("Bản extension này chưa có cấu hình Firebase");
@@ -54,6 +66,7 @@ async function setAuth(uid, email, j) {
 }
 // Tài khoản đã bật xác thực 2 bước (app xác thực): Firebase trả mfaPendingCredential thay cho token → trả { mfa } để popup hỏi mã 6 số.
 async function signIn(email, pw) {
+  if (await store() === "supabase") return sbSignIn(email, pw);
   const j = await idt("accounts:signInWithPassword", { email, password: pw, returnSecureToken: true });
   if (j.mfaPendingCredential) {
     const f = (j.mfaInfo || []).filter(x => x.totpInfo)[0];
@@ -63,6 +76,7 @@ async function signIn(email, pw) {
   return setAuth(j.localId, j.email, j);
 }
 async function mfaDone(p, code) {
+  if (p.factor) return sbMfaDone(p, code);
   const j = await idt("accounts/mfaSignIn:finalize", { mfaPendingCredential: p.cred, mfaEnrollmentId: p.id, totpVerificationInfo: { verificationCode: String(code || "").replace(/\D/g, "") } }, true);
   return setAuth(p.uid, p.email, j);
 }
@@ -71,6 +85,7 @@ const DEAD = /TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|I
 async function token() {
   const a = await ST.get("auth"); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
   if (Date.now() < a.exp) return a;
+  if (await store() === "supabase") return sbRefresh();
   let j;
   try {
     j = await req("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(FB().apiKey),
@@ -90,6 +105,10 @@ async function fs(path, o = {}, again) {   // token bị từ chối (401) → l
   catch (e) { if (e.status === 401 && !again) { a.exp = 0; await ST.set("auth", a); return fs(path, o, true); } throw e; }
 }
 const unF = f => { const o = {}; Object.keys(f || {}).forEach(k => { const v = f[k]; o[k] = "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "booleanValue" in v ? v.booleanValue : null; }); return o; };
+async function kvMany(uid, ks) {   // nhiều khoá một lúc → {khoá: giá trị | null}
+  if (await store() === "supabase") return sbKv(ks);
+  const out = {}; for (const k of ks) out[k] = await kv(uid, k); return out;
+}
 async function kv(uid, k) {   // một khoá localStorage đã đồng bộ (gộp các phần @1, @2…); không có → null
   const base = docs() + "/users/" + uid + "/kv/" + did(k);
   let d; try { d = await fs(base); } catch (e) { if (e.status === 404) return null; throw e; }
@@ -106,14 +125,16 @@ async function refreshCloud(force) {
 }
 async function refreshCloud2(a, nb) {
   const keys = (await ST.get("keys")) || {};
+  const AK = ["aikey:provider", "aikey:deepseek", "aikey:dsmodel", "aikey:gemini", "aikey:model"];
+  const V = await kvMany(a.uid, (keys.from !== "manual" ? AK : []).concat(["stv:mine", "stv:xs", "stv:srs"]));
   if (keys.from !== "manual") {
-    const [p, ds, dm, g, gm] = await Promise.all(["aikey:provider", "aikey:deepseek", "aikey:dsmodel", "aikey:gemini", "aikey:model"].map(k => kv(a.uid, k)));
+    const [p, ds, dm, g, gm] = AK.map(k => V[k]);
     await ST.set("keys", { from: "cloud", provider: p === "deepseek" ? "deepseek" : g && !ds ? "gemini" : ds ? "deepseek" : "gemini", deepseek: ds || "", dsmodel: dm || "", gemini: g || "", gmodel: gm || "", at: Date.now() });
   }
   let mine = {}, srs = {}, xs = {};
-  try { mine = JSON.parse((await kv(a.uid, "stv:mine")) || "{}"); } catch (e) {}
-  try { xs = JSON.parse((await kv(a.uid, "stv:xs")) || "{}"); } catch (e) {}
-  try { srs = JSON.parse((await kv(a.uid, "stv:srs")) || "{}"); } catch (e) {}
+  try { mine = JSON.parse(V["stv:mine"] || "{}"); } catch (e) {}
+  try { xs = JSON.parse(V["stv:xs"] || "{}"); } catch (e) {}
+  try { srs = JSON.parse(V["stv:srs"] || "{}"); } catch (e) {}
   const out = { at: Date.now(), mine: {}, srs: {}, xs: {} };
   Object.keys(xs).forEach(k => { out.xs[k] = (xs[k] || []).map(e => e.v).filter(Boolean).join("; ").slice(0, 120); });
   Object.keys(mine).forEach(k => { const m = mine[k] || {}; out.mine[k] = ((m.s || []).map(s => s[2]).filter(Boolean).join("; ") || (m.ai && m.ai.senses || []).map(s => s.vi).join("; ")).slice(0, 90); });
@@ -304,6 +325,7 @@ async function lookupFull(text, ctx) {
 /* ---------- gửi vào Sổ từ vựng ---------- */
 // act: "add" thêm từ mới (kèm phần AI) · "due" đưa từ đã có vào ôn hôm nay
 async function postInbox(it) {   // ghi một mục vào users/{uid}/inbox/{id} (id cố định → gửi lại nhiều lần cũng chỉ là một mục)
+  if (await store() === "supabase") return sbInbox(it);
   const a = await token();
   const f = { w: it.w, act: it.act || "add", ctx: (it.ctx || "").slice(0, 400), url: (it.url || "").slice(0, 500), title: (it.title || "").slice(0, 200), t: it.t || Date.now(), ai: it.ai ? JSON.stringify(it.ai) : "", sense: it.sense ? JSON.stringify(it.sense) : "" };
   const fields = {}; Object.keys(f).forEach(k => { fields[k] = typeof f[k] === "number" ? { integerValue: String(f[k]) } : { stringValue: String(f[k]) }; });
@@ -334,9 +356,9 @@ async function sendInbox(it) {
 const RETRY = e => !!e && e.code !== "NOAUTH" && (e.code === "NET" || !e.status || e.status === 408 || e.status === 429 || e.status >= 500 || /UNAVAILABLE|RESOURCE_EXHAUSTED|DEADLINE_EXCEEDED|INTERNAL|ABORTED|QUOTA/i.test(String(e.code) + " " + e.message));
 function qErr(e) {   // lỗi khi ghi Firestore, nói bằng tiếng Việt cho người dùng biết vì sao chưa gửi được
   if (!e) return "";
-  if (e.code === "NET" || !e.status) return "Không kết nối được mạng / Firebase.";
-  if (e.status === 429 || /RESOURCE_EXHAUSTED|QUOTA/i.test(String(e.code) + " " + e.message)) return "Firebase hết hạn mức miễn phí của ngày (đặt lại khoảng 14–15 giờ chiều giờ Việt Nam).";
-  if (e.status >= 500) return "Máy chủ Firebase đang lỗi (HTTP " + e.status + ").";
+  if (e.code === "NET" || !e.status) return "Không kết nối được mạng / máy chủ lưu trữ.";
+  if (/RESOURCE_EXHAUSTED|QUOTA/i.test(String(e.code) + " " + e.message) || (e.status === 429 && !e.sb)) return "Firebase hết hạn mức miễn phí của ngày (đặt lại khoảng 14–15 giờ chiều giờ Việt Nam).";
+  if (e.status >= 500) return "Máy chủ lưu trữ đang lỗi (HTTP " + e.status + ").";
   return vnErr(e);
 }
 async function qPut(it, e) {
@@ -371,5 +393,61 @@ async function outbox() { const q = (await ST.get("outbox")) || []; return q.map
 async function pagesUrl() { const o = await opt(); return (o.pages || GTH_CFG.pages || "").trim(); }
 async function info() {
   const a = await ST.get("auth"), K = await keys(), nb = await ST.get("nb"), s = await ST.get("stat");
-  return { email: a ? a.email : "", fb: !!FB(), provider: K.provider || "", hasKey: !!(K.provider === "gemini" ? K.gemini : K.deepseek || K.gemini), keyFrom: K.from || "", mine: nb ? Object.keys(nb.mine).length : 0, nbAt: nb ? nb.at : 0, sent: s ? s.n : 0, last: s ? s.last || 0 : 0, opt: await opt(), pages: await pagesUrl(), q: await outbox() };
+  return { email: a ? a.email : "", store: await store(), sbAvail: !!SB(), fb: (await store()) === "supabase" ? !!SB() : !!FB(), provider: K.provider || "", hasKey: !!(K.provider === "gemini" ? K.gemini : K.deepseek || K.gemini), keyFrom: K.from || "", mine: nb ? Object.keys(nb.mine).length : 0, nbAt: nb ? nb.at : 0, sent: s ? s.n : 0, last: s ? s.last || 0 : 0, opt: await opt(), pages: await pagesUrl(), q: await outbox() };
+}
+
+/* ---------- Supabase (giai đoạn 5, 09/12/2026) — GoTrue + PostgREST, schema _src/supabase/schema.sql ----------
+   Đăng nhập mật khẩu → phiên aal1; tài khoản có factor TOTP đã xác minh → trả { mfa } (popup hỏi mã) rồi challenge + verify → aal2.
+   kv: đọc bảng kv (k=in.(…)); hộp thư: upsert bảng inbox (id cố định, on_conflict=user_id,id), data = {w, act, ctx, url, title, t, ai, sense}. */
+const sql = s => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+async function sbreq(path, o = {}) {
+  if (!SB()) throw E("Bản extension này chưa có cấu hình Supabase");
+  let r; try { r = await fetch(await url(SB().url + path), Object.assign({}, o, { headers: Object.assign({ apikey: SB().key, "Content-Type": "application/json" }, o.headers || {}) })); }
+  catch (e) { throw E("Không kết nối được mạng", 0, "NET"); }
+  const txt = await r.text().catch(() => ""); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) {
+    const code = j ? String(j.error_code || (typeof j.code === "string" ? j.code : "") || j.error || "") : "", msg = j ? String(j.msg || j.message || j.error_description || "") : "";
+    const er = E((code ? code + ": " : "") + (msg || "HTTP " + r.status), r.status, code || "HTTP" + r.status); er.sb = 1; throw er;
+  }
+  return j;
+}
+const sbTotp = u => ((u && u.factors) || []).filter(f => f.status === "verified" && f.factor_type === "totp")[0] || null;
+const sbSave = (j, p) => setAuth((j.user && j.user.id) || p.uid, (j.user && j.user.email) || p.email, { idToken: j.access_token, refreshToken: j.refresh_token, expiresIn: j.expires_in }).then(async a => { a.sb = 1; await ST.set("auth", a); return a; });
+async function sbSignIn(email, pw) {
+  const j = await sbreq("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email, password: pw }) }), f = sbTotp(j.user);
+  if (f) return { mfa: { tok: j.access_token, factor: f.id, uid: j.user.id, email: j.user.email || email } };
+  return sbSave(j, { email });
+}
+async function sbMfaDone(p, code) {
+  const h = { Authorization: "Bearer " + p.tok };
+  const ch = await sbreq("/auth/v1/factors/" + encodeURIComponent(p.factor) + "/challenge", { method: "POST", headers: h, body: "{}" });
+  const j = await sbreq("/auth/v1/factors/" + encodeURIComponent(p.factor) + "/verify", { method: "POST", headers: h, body: JSON.stringify({ challenge_id: ch.id, code: String(code || "").replace(/\D/g, "") }) });
+  return sbSave(j, p);
+}
+let SBREF = null;   // refresh token của Supabase chỉ dùng được MỘT lần → mọi lời gọi cùng lúc chờ chung một lần làm mới
+function sbRefresh() {
+  if (!SBREF) SBREF = (async () => {
+    const a = await ST.get("auth"); if (!a) throw E("Chưa đăng nhập", 401, "NOAUTH");
+    if (Date.now() < a.exp) return a;
+    let j;
+    try { j = await sbreq("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: a.ref }) }); }
+    catch (e) { if (e.code !== "NET" && [400, 401, 403].includes(e.status)) { await signOut(); throw E("Phiên đăng nhập đã hết — đăng nhập lại", 401, "NOAUTH"); } throw e; }
+    a.tok = j.access_token; a.ref = j.refresh_token || a.ref; a.exp = Date.now() + (+j.expires_in || 3600) * 1000 - 120000;
+    await ST.set("auth", a); return a;
+  })().finally(() => { SBREF = null; });
+  return SBREF;
+}
+async function sbRest(path, o = {}, again) {   // PostgREST báo JWT hết hạn / hỏng (401) → làm mới một lần rồi gọi lại
+  const a = await token();
+  try { return await sbreq(path, Object.assign({}, o, { headers: Object.assign({ Authorization: "Bearer " + a.tok }, o.headers || {}) })); }
+  catch (e) { if (e.status === 401 && !again && /PGRST30|JWT|bad_jwt/i.test(e.message)) { a.exp = 0; await ST.set("auth", a); return sbRest(path, o, true); } throw e; }
+}
+async function sbKv(ks) {
+  const rows = (await sbRest("/rest/v1/kv?select=k,v&k=in." + encodeURIComponent("(" + ks.map(sql).join(",") + ")"))) || [], out = {};
+  ks.forEach(k => { out[k] = null; }); rows.forEach(r => { out[r.k] = r.v; }); return out;
+}
+async function sbInbox(it) {
+  const a = await token();
+  const data = { w: it.w, act: it.act || "add", ctx: (it.ctx || "").slice(0, 400), url: (it.url || "").slice(0, 500), title: (it.title || "").slice(0, 200), t: it.t || Date.now(), ai: it.ai ? JSON.stringify(it.ai) : "", sense: it.sense ? JSON.stringify(it.sense) : "" };
+  await sbRest("/rest/v1/inbox?on_conflict=user_id,id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify([{ user_id: a.uid, id: it.id, data }]) });
 }

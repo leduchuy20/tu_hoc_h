@@ -32,6 +32,7 @@ const H = {
   signin: async m => { const r = await signIn(m.email, m.pw); return r.mfa ? { mfa: r.mfa } : info(); },
   mfa: m => mfaDone(m.p, m.code).then(info),
   signout: () => signOut().then(info),
+  setstore: m => setStore(m.store).then(info),   // 🗄️ Firebase ↔ Supabase (đăng xuất, giữ từ đang chờ gửi)
   refresh: () => refreshCloud(true).then(info),
   setopt: async m => { await ST.set("opt", Object.assign(await opt(), m.opt)); return info(); },
   setkey: async m => { if (!m.key) await ST.del("keys"); else await ST.set("keys", { from: "manual", provider: m.provider, deepseek: m.provider === "deepseek" ? m.key : "", gemini: m.provider === "gemini" ? m.key : "" }); if (!m.key) await refreshCloud(true).catch(() => {}); return info(); },

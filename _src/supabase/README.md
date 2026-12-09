@@ -87,3 +87,7 @@ python _src/supabase/tests/t_schema.py
 - **Mất cả app lẫn khoá thiết lập**: Dashboard → SQL Editor:
   `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'EMAIL_CUA_BAN');` rồi đăng nhập lại bằng mật khẩu.
 - Test: `tests/t_supa_sec.py` (37 kiểm tra; `sbmock.py` giả factors / aal2 / link trong thư).
+
+## Giai đoạn 5 — extension (09/12/2026)
+
+Extension 1.3.0 (`extension/`): popup có dòng **🗄️ Nơi lưu** (chỉ đổi được khi chưa đăng nhập; `chrome.storage.local "store"` = `supabase` hoặc không có = Firebase) — chọn giống nơi lưu của trang tổng. `gen.js` có `GTH_CFG.sb` (từ `_src/supabase_config.json`, `ext_build.py`). Bản Supabase trong `lib.js` (`sbSignIn` / `sbMfaDone` / `sbRefresh` — làm mới một lần cho mọi lời gọi cùng lúc / `sbKv` đọc 8 khoá bằng một request `k=in.(…)` / `sbInbox` upsert bảng `inbox`). `manifest.json` thêm quyền `https://*.supabase.co/*`. Test: `tests/t_ext_supa.py` (26 kiểm tra, chạy extension thật trong Chromium).

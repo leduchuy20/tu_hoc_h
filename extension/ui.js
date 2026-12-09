@@ -174,7 +174,7 @@ var GTHUI = (function () {
     else if (more) body += '<details class="more"><summary>Xem thêm: định nghĩa, ví dụ, mẹo nhớ</summary>' + more + "</details>";
     if (r.multi) body += '<p class="sw"><a href="#" data-act="asT">🌐 Không phải cụm từ? Dịch cả câu</a></p>';
     var bar;
-    if (st.sent && st.queued) bar = '<span class="msg wait" title="Firebase hoặc mạng đang lỗi — extension đã giữ lại và tự gửi lại mỗi phút. Xem ở icon 📒 trên thanh công cụ.">⏳ Chưa gửi được — đã giữ lại, sẽ tự gửi khi Firebase hoạt động lại</span>';
+    if (st.sent && st.queued) bar = '<span class="msg wait" title="Máy chủ lưu trữ hoặc mạng đang lỗi — extension đã giữ lại và tự gửi lại mỗi phút. Xem ở icon 📒 trên thanh công cụ.">⏳ Chưa gửi được — đã giữ lại, sẽ tự gửi khi Firebase hoạt động lại</span>';
     else if (st.sent === "add") bar = '<span class="msg ok">✓ Đã gửi “' + esc(r.add) + '” vào sổ</span><button class="b" data-act="nb">Mở sổ</button>';
     else if (st.sent === "sense") bar = '<span class="msg ok">✓ Đã thêm nghĩa vào thẻ “' + esc(h.k) + '”</span><button class="b" data-act="nbw" data-w="' + esc(h.k) + '">Xem trong sổ</button>';
     else if (h && r.diff && info.email) bar = '<button class="b p" data-act="sense"' + (st.busy ? " disabled" : "") + '>' + (st.busy ? '<span class="spin"></span>Đang gửi…' : "➕ Thêm nghĩa này vào sổ") + '</button><button class="b" data-act="due" title="Đưa từ này vào ôn hôm nay">🔁 Ôn</button>';
@@ -189,7 +189,7 @@ var GTHUI = (function () {
     var q = (st.q || {})[x.w.toLowerCase()];
     if (x.have && !q) return "";   // dòng đã ghi “📒 có trong sổ”
     if (q === "ok") return '<span class="msg ok" title="Đã gửi vào sổ">✓</span>';
-    if (q === "wait") return '<span class="msg wait" title="Firebase lỗi — đã giữ lại, sẽ tự gửi">⏳</span>';
+    if (q === "wait") return '<span class="msg wait" title="Máy chủ lưu trữ lỗi — đã giữ lại, sẽ tự gửi">⏳</span>';
     if (q === "busy") return '<button class="b" disabled><span class="spin" style="margin:0"></span></button>';
     return '<button class="b" data-act="qadd" data-w="' + esc(x.w) + '" title="' + (st.info && st.info.email ? "Thêm vào sổ" : "Mở trang Thêm từ") + '">➕</button>' + (q && q !== "busy" ? '<span class="msg bad" title="' + esc(q) + '">!</span>' : "");
   }

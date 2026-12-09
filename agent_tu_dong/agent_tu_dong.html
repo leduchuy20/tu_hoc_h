@@ -1869,7 +1869,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (/user_already_exists|email_exists/i.test(c + m)) return "Email này đã có tài khoản — bấm Đăng nhập.";
     if (/weak_password/i.test(c + m)) return "Mật khẩu quá yếu (ít nhất 6 ký tự).";
     if (/email_address_invalid|validation_failed/i.test(c + m)) return "Email không hợp lệ.";
-    if (/over_email_send_rate_limit|over_request_rate_limit/i.test(c + m)) return "Gửi quá nhiều lần — đợi một lúc rồi thử lại.";
+    if (/over_email_send_rate_limit/i.test(c + m)) return "Supabase (gói miễn phí, chưa cài SMTP riêng) chỉ gửi được 2 thư mỗi giờ cho cả project — đợi khoảng 1 giờ rồi thử lại. Nếu đang tạo tài khoản: tài khoản có thể ĐÃ được tạo ở lần trước — mở thư xác nhận (xem cả Spam) rồi bấm Đăng nhập.";
+    if (/over_request_rate_limit/i.test(c + m)) return "Gửi quá nhiều lần — đợi một lúc rồi thử lại.";
     if (/refresh_token_|session_not_found|bad_jwt|PGRST30[0-9]/i.test(c + m)) return "Phiên đăng nhập hết hạn — đăng nhập lại.";
     if (/42501|row-level security|permission denied/i.test(c + m)) return "Supabase từ chối (chưa chạy schema.sql, hoặc tài khoản đã bật 2 bước mà phiên chưa nhập mã).";
     if (/PGRST205|PGRST202/.test(c + m)) return "Database Supabase chưa có bảng / hàm cần thiết — chạy _src/supabase/schema.sql trong SQL Editor.";
