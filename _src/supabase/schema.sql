@@ -1,5 +1,5 @@
 -- =====================================================================
--- Góc tự học — schema Supabase (giai đoạn 0, 09/12/2026)
+-- Góc tự học — schema Supabase (giai đoạn 0, 09/12/2026; 10/12/2026: thêm kv_history = lịch sử tiến độ)
 -- Chạy trong Supabase Dashboard → SQL Editor → dán cả file → Run.
 -- Chạy lại nhiều lần vẫn an toàn (create if not exists / create or replace).
 --
@@ -9,6 +9,7 @@
 --            stvx = phần AI tự bổ sung · stvi = ảnh tự chọn (data URL)
 --            stvr = Từ liên quan · stve = định nghĩa Anh – Anh  (thêm coll mới không cần sửa schema)
 --   inbox  hộp thư: extension “Thêm vào sổ” ghi vào, Sổ từ vựng đọc rồi xoá
+--   kv_history  bản cũ của kv (một bản / khoá / ngày, 30 ngày) — trigger tự ghi, người dùng chỉ đọc
 -- Kiểu dữ liệu cố ý giữ đơn giản (text, bigint, boolean, thời gian) để sau này
 -- dựng lại y hệt trên Cloudflare D1 (SQLite) nếu cần.
 -- =====================================================================
@@ -146,7 +147,50 @@ end $$;
 revoke all on function public.kv_put(jsonb) from public, anon;
 grant execute on function public.kv_put(jsonb) to authenticated;
 
--- ---------- 5. RPC: dung lượng đã dùng (cho thẻ ☁️ trên trang tổng) ----------
+-- ---------- 5. Lịch sử tiến độ (10/12/2026) ----------
+-- Mỗi khoá kv giữ tối đa MỘT bản cũ cho mỗi ngày (giờ Việt Nam), 30 ngày gần nhất: lần sửa (hoặc xoá) ĐẦU TIÊN trong ngày
+-- chép giá trị ngay trước đó vào kv_history. Dùng khi một lần gộp / một máy làm hỏng tiến độ → trang tổng “🕘 Lịch sử tiến độ”
+-- chọn bản cũ để khôi phục. Postgres tự nén giá trị dài (TOAST) nên tốn ít chỗ. Người dùng chỉ ĐỌC được lịch sử của chính mình.
+create table if not exists public.kv_history (
+  user_id  uuid        not null references auth.users (id) on delete cascade,
+  k        text        not null,
+  day      date        not null,                     -- ngày (giờ Việt Nam) của lần sửa đã làm bản này bị thay
+  v        text        not null,                     -- giá trị TRƯỚC lần sửa đó
+  h        text        not null default '',
+  rev      bigint      not null,
+  ver_at   timestamptz not null,                     -- lúc giá trị này được ghi lên mây
+  saved_at timestamptz not null default now(),
+  primary key (user_id, k, day)
+);
+
+create or replace function public.gth_kv_hist() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare d date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+begin
+  if tg_op = 'UPDATE' and new.v is not distinct from old.v then return null; end if;
+  if tg_op = 'DELETE' and not exists (select 1 from auth.users u where u.id = old.user_id) then return null; end if;   -- đang xoá cả tài khoản
+  insert into public.kv_history (user_id, k, day, v, h, rev, ver_at)
+    values (old.user_id, old.k, d, old.v, old.h, old.rev, old.updated_at)
+    on conflict (user_id, k, day) do nothing;
+  if found then
+    delete from public.kv_history x where x.user_id = old.user_id and x.k = old.k and x.day < d - 30;
+  end if;
+  return null;
+end $$;
+revoke all on function public.gth_kv_hist() from public, anon, authenticated;
+
+drop trigger if exists kv_hist on public.kv;
+create trigger kv_hist after update or delete on public.kv for each row execute function public.gth_kv_hist();
+
+alter table public.kv_history enable row level security;
+drop policy if exists kvh_own on public.kv_history;
+drop policy if exists kvh_mfa on public.kv_history;
+create policy kvh_own on public.kv_history for select to authenticated using (user_id = (select auth.uid()));
+create policy kvh_mfa on public.kv_history as restrictive for select to authenticated using ((select public.mfa_ok()));
+revoke all on public.kv_history from anon, public, authenticated;
+grant select on public.kv_history to authenticated;
+
+-- ---------- 6. RPC: dung lượng đã dùng (cho thẻ ☁️ trên trang tổng) ----------
 -- Gói Free: database tối đa 500 MB (vượt thì chuyển sang chỉ đọc).
 create or replace function public.gth_usage()
 returns table (tbl text, my_rows bigint, my_bytes bigint, db_bytes bigint)
@@ -158,7 +202,10 @@ language sql stable security definer set search_path = '' as $$
     from public.docs where user_id = auth.uid()
   union all
   select 'inbox', count(*), coalesce(sum(octet_length(data::text)), 0), pg_database_size(current_database())
-    from public.inbox where user_id = auth.uid();
+    from public.inbox where user_id = auth.uid()
+  union all
+  select 'kv_history', count(*), coalesce(sum(octet_length(v) + octet_length(k)), 0), pg_database_size(current_database())
+    from public.kv_history where user_id = auth.uid();
 $$;
 revoke all on function public.gth_usage() from public, anon;
 grant execute on function public.gth_usage() to authenticated;

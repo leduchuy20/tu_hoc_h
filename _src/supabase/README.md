@@ -100,6 +100,12 @@ Extension 1.3.0 (`extension/`, lịch sử — 1.4.0 đã bỏ phần chọn nơ
 - **Test** (đều chạy trên Supabase cục bộ, `sbmock.py` có thêm `deny` = RLS từ chối, `revoke(uid)` = thu hồi phiên, `uid(email)`): `_src/tests/t_cloud.py`, `t_login.py`, `t_rel.py`, `t_en.py`, `t_ext.py` (chuyển từ Firebase giả) + `tests/t_schema.py`, `t_supa.py`, `t_supa_sec.py`, `t_ext_supa.py`. Đã bỏ `fsmock.py`, `t_sync.py` (dấu thay đổi), `t_2fa.py` (2 bước Firebase — `t_supa_sec.py` thay), `t_switch.py`, `t_migrate.py` (bản cũ ở `_backup/truoc-go-firebase/`).
 - Ghi chú: kéo `docs` có thể lấy lại vài mục cuối (xem mốc kéo bên dưới); hook của Sổ so `at` (phần AI, Từ liên quan, Anh – Anh) và kích thước ảnh để không coi đó là dữ liệu mới.
 
+## 🕘 Lịch sử tiến độ (10/12/2026)
+
+- Bảng `kv_history` + trigger `kv_hist` (schema.sql mục 5): lần sửa / xoá đầu tiên trong ngày (giờ VN) của một khoá kv chép giá trị cũ vào `kv_history (user_id, k, day, v, h, rev, ver_at)`; mỗi khoá một bản / ngày, xoá bản > 30 ngày khi có bản mới. Chỉ đọc (RLS + mfa), không có quyền ghi.
+- REST: `GET /rest/v1/kv_history?select=k,day,ver_at,rev&order=k.asc,day.desc` (danh sách), `...?select=v&k=eq.X&day=eq.D` (giá trị).
+- Trang tổng: “🕘 Lịch sử tiến độ” → khôi phục = thay khoá đó (`forcePut`: đọc rev hiện tại rồi ghi đè, thử lại khi xung đột), `cloud:undo` để hoàn tác. Test: `tests/t_schema.py`, `tests/t_history.py`.
+
 ## Tốc độ + sao lưu (10/12/2026)
 
 - **Mốc kéo** `cloud:pull2:<coll>` = {t, id, r}: `t`/`id` = mục mới nhất đã thấy, `r` = giờ máy chủ lúc đọc trang đầu (header `Date` của PostgREST — trình duyệt đọc được, đã thử trên project thật). Lần sau bắt đầu từ `(t, id)` nếu `r − 60 giây ≥ t`, không thì từ `r − 60 giây` (một ghi đang chạy dở lúc đọc có updated_at sớm hơn nhưng hiện ra muộn). Mốc cũ không có `r` → lùi 60 giây từ `t` một lần. Trước đây luôn lùi từ `t` → mục ghi dồn bị kéo lại mỗi lần mở Sổ.

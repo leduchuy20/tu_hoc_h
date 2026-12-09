@@ -2082,6 +2082,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
                    push(coll, [{id, v | null = xoá}]) → số mục đã ghi (lỗi giữa chừng: e.wrote) · count(coll, onlyDel)
        STORE.inbox list() → [{id, w, act, ctx, url, t, ai, sense}] · del(ids)
        STORE.usage() → {mine, db, rows} (byte) — dung lượng (tuỳ chọn)
+       STORE.kv.history (tuỳ chọn) list() → [{k, day, ver_at, rev}] · get(k, day) → giá trị cũ — 🕘 lịch sử tiến độ
        STORE.dump(step) → {kv: {k: v}, docs: {coll: {id: v | null = đã xoá}}, inbox: [{id, data}]} · STORE.inbox.put(rows) — 💾 sao lưu / khôi phục
      ====================================================================== */
   function conflict() { return E("CONFLICT", 409, "CONFLICT"); }
@@ -2254,6 +2255,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (bad) { var ce = conflict(); ce.wrote = wrote; throw ce; }
       return wrote;
     }
+    /* 🕘 lịch sử tiến độ (bảng kv_history, trigger tự ghi một bản cũ / khoá / ngày, 30 ngày) — chỉ đọc */
+    async function histList() { return (await rest("/rest/v1/kv_history?select=k,day,ver_at,rev&order=k.asc,day.desc&limit=3000")) || []; }
+    async function histGet(k, day) { var r = (await rest("/rest/v1/kv_history?select=v&k=eq." + enc(k) + "&day=eq." + enc(day) + "&limit=1")) || []; return r[0] ? r[0].v : null; }
     async function kvDel(items) { await kvRpc(items.map(function (it) { return { k: it.k, del: true, rev: +it.u }; })); return items.length; }
     /* ----- docs ----- */
     /* Kéo theo con trỏ (updated_at, id). Một ghi đang chạy dở lúc ta đọc có thể hiện ra muộn với updated_at SỚM hơn mốc → lần sau quét lại từ
@@ -2335,7 +2339,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     return {
       name: "supabase",
       auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
-      kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel },
+      kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel, history: { list: histList, get: histGet } },
       docs: { pull: docsPull, push: docsPush, count: docsCount },
       inbox: { list: inboxList, del: inboxDel, put: inboxPut },
       dump: dump,
@@ -2409,6 +2413,18 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (!items.length) return 0;
     await STORE.kv.put(items, function (k, x) { meta[k] = x; });
     return items.length;
+  }
+  async function forcePut(k) {   // 🕘 khôi phục / hoàn tác: ghi ĐÈ đúng khoá này lên mây (không gộp với bản trên mây), điều kiện = rev vừa đọc
+    var meta = J("cloud:meta", {});
+    for (var tries = 0; tries < 3; tries++) {
+      var hd = await STORE.kv.head([k]), r = hd[k], v = LS.g(k);
+      try {
+        if (v === null) { if (r) await STORE.kv.del([{ k: k, u: r.u, n: r.n }]); delete meta[k]; }
+        else await pushKeys([k], meta, hd);
+        LS.s("cloud:meta", JSON.stringify(meta)); return;
+      } catch (e) { if (e.code !== "CONFLICT") throw e; }   // máy khác ghi xen vào giữa lúc đọc và ghi → đọc lại, ghi lại
+    }
+    throw E("Máy khác đang ghi cùng lúc — thử lại sau ít giây.");
   }
   async function reconcile(list, meta, remote, first) {   // so từng khoá trên máy với bản trên mây → kéo về / cần đẩy / cần xoá (gộp khi cả hai cùng đổi)
     var pulled = [], push = [], dels = [];
@@ -2850,7 +2866,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<div class="row"><button class="btn" data-cl="login">🔐 Đăng nhập</button><button class="btn ghost" data-cl="signup">✨ Tạo tài khoản</button></div>';
     } else {
       h = clStatus(a, c, l) +
-        '<div class="row"><button class="btn" data-cl="sync">🔄 Đồng bộ ngay</button><button class="btn ghost" data-cl="resync" title="Máy này thiếu dữ liệu so với máy khác? Bấm để so lại và kéo lại toàn bộ từ ' + SN() + '">⤵ Lấy lại toàn bộ từ ' + SN() + '</button><button class="btn ghost" data-cl="out">Đăng xuất khỏi máy này</button></div>' + bkHTML() +
+        '<div class="row"><button class="btn" data-cl="sync">🔄 Đồng bộ ngay</button><button class="btn ghost" data-cl="resync" title="Máy này thiếu dữ liệu so với máy khác? Bấm để so lại và kéo lại toàn bộ từ ' + SN() + '">⤵ Lấy lại toàn bộ từ ' + SN() + '</button><button class="btn ghost" data-cl="out">Đăng xuất khỏi máy này</button></div>' + bkHTML() + histHTML() +
         '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi. Nhãn ☁️ ở góc dưới trái mọi trang cho biết trạng thái: <b style="color:#16a34a">✓ xanh</b> đã lưu · <b style="color:#d97706">số cam</b> số thay đổi chưa lên mây · <b style="color:#d97706">📴</b> offline · <b style="color:#dc2626">! đỏ</b> lỗi — bấm vào nhãn để xem chi tiết. Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
     }
     if (er && a) h += '<p class="msg err">⚠️ ' + esc(er.m) + '</p>';
@@ -2866,7 +2882,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var m = { clCode2: "en2", clRePw: "en1", clOffCode: "off", clNewPw2: "chpw", clPwCode: "chpw" }[e.target.id];
     var bt = m && document.querySelector('#cloudBox [data-cl="' + m + '"]'); if (bt) { e.preventDefault(); bt.click(); }
   });
-  document.addEventListener("toggle", function (e) {   // mở 🔐 Bảo mật → lấy trạng thái tài khoản
+  document.addEventListener("toggle", function (e) {   // mở 🔐 Bảo mật → lấy trạng thái tài khoản; mở 🕘 Lịch sử → tải danh sách bản cũ
+    if (e.target && e.target.id === "clHist") { if (UI.histOpen !== e.target.open) { UI.histOpen = e.target.open; if (UI.histOpen) histLoad(false); draw(); } return; }
     if (!e.target || e.target.id !== "clSec") return; UI.secOpen = e.target.open;
     if (e.target.open && auth()) { var s = J("cloud:sec", null); if (!s || Date.now() - s.t > 60000) STORE.auth.lookup().then(draw, function (er) { say("❌ " + vnErr(er), "err"); }); }
   }, true);
@@ -2877,6 +2894,50 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       '<p class="cl-note">Gói miễn phí của Supabase không tự sao lưu — thỉnh thoảng tải một bản về máy (tiến độ mọi khoá, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, API key AI — <b>giữ file kín</b>). Khôi phục chỉ gộp thêm, không xoá dữ liệu đang có.' +
       (bk ? ' Lần sao lưu gần nhất: <b>' + new Date(bk.t).toLocaleString("vi-VN") + "</b> (" + mb(bk.size) + ")." : " Chưa sao lưu lần nào trên máy này.") + "</p></div>";
   }
+  /* 🕘 Lịch sử tiến độ (10/12/2026): xem các bản cũ (một bản / khoá / ngày, 30 ngày, do trigger kv_history ghi) và khôi phục một bản;
+     trước khi thay, giá trị hiện tại cất ở cloud:undo (24 giờ) để ↶ Hoàn tác. Khôi phục = THAY (không gộp) — mục đích là bỏ một lần gộp / sửa hỏng. */
+  var HLAB = { "stv:srs": "Sổ từ vựng · thẻ ôn (SRS)", "stv:mine": "Sổ từ vựng · từ của tôi", "stv:log": "Sổ từ vựng · số liệu ôn theo ngày", "stv:fix": "Sổ từ vựng · nghĩa đã sửa",
+    "stv:chk": "Sổ từ vựng · kết quả soát nghĩa", "stv:xs": "Sổ từ vựng · nghĩa gặp trên web", "stv:write": "Sổ từ vựng · câu đã viết", "stv:noi": "Sổ từ vựng · luyện nói", "stv:badge": "Sổ từ vựng · huy hiệu",
+    "stv:prefs": "Sổ từ vựng · cài đặt ôn tập", "ox5k_srs": "Oxford 5000 · ôn từ", "ox5k_learned": "Oxford 5000 · từ đã học", "wf:srs": "Word form · ôn họ từ", "wf:quiz": "Word form · điểm quiz",
+    "gocTu.v1": "Gốc từ · tiến độ", "hub:plan": "Trang tổng · lộ trình hôm nay", "ic3:stat": "IC3 · kết quả từng câu" };
+  function hLab(k) { return HLAB[k] || k; }
+  function hCount(v) { try { var o = JSON.parse(v); return Array.isArray(o) ? o.length : o && typeof o === "object" ? Object.keys(o).length : null; } catch (e) { return null; } }
+  function hDay(d) { var x = String(d).split("-"); return x.length === 3 ? x[2] + "/" + x[1] : d; }
+  function histHTML() {
+    var H = UI.hist || {}, b = "", undo = J("cloud:undo", null);
+    if (UI.histOpen) {
+      if (H.err) b = '<p class="msg err">❌ ' + esc(H.err) + "</p>";
+      else if (!H.rows) b = '<p class="cl-note">⏳ Đang tải lịch sử…</p>';
+      else if (!H.rows.length) b = '<p class="cl-note">Chưa có bản cũ nào. Từ lần sửa tiến độ tiếp theo, mỗi khoá sẽ giữ một bản cũ mỗi ngày (30 ngày gần nhất).</p>';
+      else {
+        var keys = []; H.rows.forEach(function (r) { if (keys.indexOf(r.k) < 0 && own(r.k)) keys.push(r.k); });
+        keys.sort(function (x, y) { return (HLAB[x] ? 0 : 1) - (HLAB[y] ? 0 : 1) || hLab(x).localeCompare(hLab(y)); });
+        var sel = keys.indexOf(H.sel) >= 0 ? H.sel : keys[0]; H.sel = sel;
+        b = '<p class="cl-note">Mỗi khoá tiến độ giữ <b>một bản cũ mỗi ngày</b> (giá trị ngay trước lần sửa đầu tiên của ngày đó), 30 ngày gần nhất. Khôi phục sẽ <b>thay</b> dữ liệu của khoá đó trên máy này rồi đồng bộ lên — đóng các tab khoá học / Sổ từ vựng đang mở trước khi khôi phục.</p>' +
+          '<div class="row"><select id="clHk" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;max-width:100%">' + keys.map(function (k) { return '<option value="' + esc(k) + '"' + (k === sel ? " selected" : "") + ">" + esc(hLab(k)) + "</option>"; }).join("") + "</select></div>" +
+          '<div class="cl-hl">' + H.rows.filter(function (r) { return r.k === sel; }).map(function (r) {
+            var pk = H.pick && H.pick.k === r.k && H.pick.day === r.day;
+            return '<div class="cl-hv" style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px dashed rgba(128,128,128,.3)"><span>📅 Bản lưu lúc <b>' + esc(new Date(r.ver_at).toLocaleString("vi-VN")) + '</b> <small>(dùng tới ngày ' + esc(hDay(r.day)) + ")</small></span>" +
+              '<button class="btn ghost" data-cl="hpick" data-k="' + esc(r.k) + '" data-d="' + esc(r.day) + '">' + (pk ? "Đang chọn" : "Xem / khôi phục") + "</button></div>";
+          }).join("") + "</div>";
+        if (H.pick && H.pick.k === sel) {
+          var p = H.pick, n1 = hCount(p.v), n0 = hCount(LS.g(p.k));
+          b += '<div class="msg warn" style="margin-top:8px">Thay <b>' + esc(hLab(p.k)) + "</b> trên máy này bằng bản lúc <b>" + esc(new Date(p.ver_at).toLocaleString("vi-VN")) + "</b>" +
+            (n1 != null ? ": <b>" + n1 + " mục</b>" + (n0 != null ? " (hiện tại " + n0 + " mục)" : "") : "") + ". Máy khác nhận bản này ở lần đồng bộ sau (máy nào đã học thêm thì sẽ gộp với phần học thêm đó)." +
+            '<div class="row" style="margin-top:8px"><button class="btn" data-cl="hdo">↺ Khôi phục bản này</button><button class="btn ghost" data-cl="hx">Huỷ</button></div></div>';
+        }
+      }
+    }
+    if (undo && Date.now() - undo.t < 86400000) b += '<p class="cl-note">Đã khôi phục <b>' + esc(hLab(undo.k)) + "</b> lúc " + esc(new Date(undo.t).toLocaleString("vi-VN")) + ' · <a href="#" data-cl="hundo">↶ Hoàn tác (trả lại bản trước khi khôi phục)</a></p>';
+    return '<details class="cl-more" id="clHist"' + (UI.histOpen ? " open" : "") + "><summary>🕘 Lịch sử tiến độ (30 ngày)</summary>" + b + "</details>";
+  }
+  function histLoad(force) {
+    if (!STORE.kv.history || !auth()) return;
+    if (!force && UI.hist && UI.hist.rows && Date.now() - UI.hist.t < 60000) return;
+    var keep = UI.hist || {}; UI.hist = { sel: keep.sel, pick: keep.pick };
+    STORE.kv.history.list().then(function (rows) { UI.hist.rows = rows; UI.hist.t = Date.now(); draw(); }, function (e) { UI.hist.err = vnErr(e); draw(); });
+  }
+  document.addEventListener("change", function (e) { if (e.target && e.target.id === "clHk") { UI.hist.sel = e.target.value; UI.hist.pick = null; draw(); } });
   function usageRow() {   // 📦 dung lượng database (gói Free tối đa 500 MB)
     var a = auth(); if (!a || !STORE.usage) return "";
     if (!UI.use || Date.now() - UI.use.t > 300000) { UI.use = { t: Date.now() }; STORE.usage().then(function (u) { UI.use = { t: Date.now(), u: u }; draw(); }, function () { UI.use = { t: Date.now() - 240000 }; }); }   // lỗi → thử lại sau 1 phút
@@ -2939,6 +3000,27 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         } catch (er) { say("❌ " + vnErr(er), "err"); }
       };
       fi.click();
+    }
+    if (act === "hpick") {
+      var hk = b.getAttribute("data-k"), hd = b.getAttribute("data-d"), hr = (UI.hist.rows || []).filter(function (r) { return r.k === hk && r.day === hd; })[0];
+      b.disabled = true;
+      try { var hv = await STORE.kv.history.get(hk, hd); if (hv == null) throw E("Không còn bản này trên mây."); UI.hist.pick = { k: hk, day: hd, v: hv, ver_at: hr ? hr.ver_at : "" }; UI.msg = ""; draw(); }
+      catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
+    }
+    if (act === "hx") { UI.hist.pick = null; draw(); }
+    if (act === "hdo") {
+      var hp = UI.hist && UI.hist.pick; if (!hp || !own(hp.k)) return;
+      LS.s("cloud:undo", JSON.stringify({ k: hp.k, v: LS.g(hp.k), t: Date.now() }));
+      LS.s(hp.k, hp.v); UI.hist.pick = null;
+      say("⏳ Đang lưu bản đã khôi phục lên mây…");
+      try { await forcePut(hp.k); setST(pending() ? "pending" : "saved"); histLoad(true); say("✅ Đã khôi phục " + hLab(hp.k) + " về bản lúc " + new Date(hp.ver_at).toLocaleString("vi-VN") + ". Mở lại các trang khoá học để thấy dữ liệu mới.", "ok"); }
+      catch (er) { say("❌ " + vnErr(er), "err"); }
+    }
+    if (act === "hundo") {
+      var un = J("cloud:undo", null); if (!un) return;
+      if (un.v == null) localStorage.removeItem(un.k); else LS.s(un.k, un.v);
+      LS.s("cloud:undo", null);
+      try { await forcePut(un.k); setST(pending() ? "pending" : "saved"); histLoad(true); say("↶ Đã hoàn tác: " + hLab(un.k) + " trở lại như trước khi khôi phục.", "ok"); } catch (er) { say("❌ " + vnErr(er), "err"); }
     }
     if (act === "out") { signOut(); UI.step = ""; UI.en = null; setST(""); say("Đã đăng xuất. Dữ liệu trên máy này vẫn còn nguyên.", "ok"); }
   });

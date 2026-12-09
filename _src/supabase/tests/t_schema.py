@@ -8,7 +8,7 @@ B = "22222222-2222-2222-2222-222222222222"
 con = psycopg2.connect(host="/tmp", port=5544, user="postgres", dbname="postgres")
 con.autocommit = True
 ok_n = fail_n = 0
-for t in ("auth.mfa_factors", "public.kv", "public.docs", "public.inbox"):   # dọn phần còn sót của lần chạy trước (chạy lại nhiều lần được)
+for t in ("auth.mfa_factors", "public.kv", "public.kv_history", "public.docs", "public.inbox"):   # kv trước: xoá kv cũng ghi lịch sử   # dọn phần còn sót của lần chạy trước (chạy lại nhiều lần được)
     con.cursor().execute("delete from %s where user_id in (%%s, %%s)" % t, (A, B))
 for u, em in ((A, "a@test.vn"), (B, "b@test.vn")):   # lần chạy trước xoá B (kiểm tra xoá tài khoản) → tạo lại
     con.cursor().execute("insert into auth.users (id, email) values (%s, %s) on conflict do nothing", (u, em))
@@ -131,11 +131,33 @@ check("B (chưa bật 2 bước) không bị ảnh hưởng", run("select count(
 e = err(lambda: run("select * from auth.mfa_factors", uid=A))
 check("không đọc trực tiếp được auth.mfa_factors", e is not None and "permission denied" in e)
 
+print("kv_history (lịch sử tiến độ, 10/12/2026)")
+H = lambda uid=A: run("select k, day, v from public.kv_history where user_id = %s order by k, day", (A,), uid=uid, aal="aal2")
+hs = [x for x in H() if x[0] == "stv:srs"]
+check("sửa nhiều lần trong ngày → chỉ MỘT bản cũ (giá trị trước lần sửa đầu tiên)", len(hs) == 1 and hs[0][2] == '{"a":1}')
+put(A, [{"k": "same:k", "v": "x1"}], aal="aal2"); put(A, [{"k": "same:k", "v": "x1"}], aal="aal2")
+check("ghi lại đúng giá trị cũ → không tạo bản lịch sử", not [x for x in H() if x[0] == "same:k"])
+put(A, [{"k": "del:k", "v": "sắp xoá"}], aal="aal2"); put(A, [{"k": "del:k", "del": True}], aal="aal2")
+check("xoá khoá → giữ bản trước khi xoá", [x[2] for x in H() if x[0] == "del:k"] == ["sắp xoá"])
+put(A, [{"k": "hist:k", "v": "q1"}], aal="aal2")
+cur = con.cursor()
+for back, v in ((40, "cũ 40 ngày"), (10, "cũ 10 ngày")):
+    cur.execute("insert into public.kv_history (user_id, k, day, v, rev, ver_at) values (%s, 'hist:k', (now() at time zone 'Asia/Ho_Chi_Minh')::date - %s, %s, 1, now())", (A, back, v))
+put(A, [{"k": "hist:k", "v": "q2"}], aal="aal2")
+check("bản mới trong ngày → xoá bản quá 30 ngày, giữ bản 10 ngày", sorted(x[2] for x in H() if x[0] == "hist:k") == ["cũ 10 ngày", "q1"])
+check("B không đọc được lịch sử của A", run("select count(*) from public.kv_history where user_id = %s", (A,), uid=B) == [(0,)])
+e = err(lambda: run("insert into public.kv_history (user_id, k, day, v, rev, ver_at) values (%s, 'x', current_date, 'y', 1, now())", (A,), uid=A, aal="aal2"))
+check("người dùng không tự ghi / sửa được lịch sử", e is not None and "permission denied" in e)
+e = err(lambda: run("select count(*) from public.kv_history", role="anon"))
+check("anon không đọc được kv_history", e is not None and "permission denied" in e)
+check("đã bật 2 bước + phiên aal1 → không thấy lịch sử", run("select count(*) from public.kv_history", uid=A, aal="aal1") == [(0,)])
+
 print("gth_usage + xoá tài khoản")
-u = run("select tbl, my_rows from public.gth_usage() order by tbl", uid=A, aal="aal2")
-check("gth_usage đếm đúng dòng của A", u == [("docs", 250), ("inbox", 0), ("kv", 1)])
+u = dict(run("select tbl, my_rows from public.gth_usage() order by tbl", uid=A, aal="aal2"))
+nkv = run("select count(*) from kv", uid=A, aal="aal2")[0][0]
+check("gth_usage đếm đúng dòng của A (kể cả kv_history)", u["docs"] == 250 and u["inbox"] == 0 and u["kv"] == nkv and u["kv_history"] >= 3)
 con.cursor().execute("delete from auth.users where id = %s", (B,))
-check("xoá user → dữ liệu của user đó xoá theo", run("select count(*) from kv where user_id = %s", (B,), role="authenticated", uid=A, aal="aal2") == [(0,)])
+check("xoá user (có trigger lịch sử) → dữ liệu của user đó xoá theo", run("select count(*) from kv where user_id = %s", (B,), role="authenticated", uid=A, aal="aal2") == [(0,)])
 
 print(f"\n{ok_n} đạt, {fail_n} lỗi")
 sys.exit(1 if fail_n else 0)
