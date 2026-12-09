@@ -1515,7 +1515,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     s: function (k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   };
   function J(k, d) { try { var v = LS.g(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
+  var NOSYNC = ["aikey:usage"];   // 09/12/2026: bộ đếm lượt gọi AI đổi sau MỖI lần gọi → đồng bộ nó gây xung đột liên tục khi chạy lô (mỗi xung đột đọc lại toàn bộ) → mỗi máy tự đếm riêng
+  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && NOSYNC.indexOf(k) < 0 && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
   function hash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + "." + s.length; }
   function did(k) { return String(k).replace(/[^A-Za-z0-9_.-]/g, function (c) { return "~" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
   function undid(s) { return String(s).replace(/~([0-9a-f]{4})/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); }); }
@@ -1650,9 +1651,37 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var f = {}; Object.keys(o).forEach(function (k) { var v = o[k]; if (v === undefined) return; f[k] = typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? { integerValue: String(Math.round(v)) } : { stringValue: String(v) }; }); return f;
   }
   function unF(f) { var o = {}; Object.keys(f || {}).forEach(function (k) { var v = f[k]; o[k] = "stringValue" in v ? v.stringValue : "integerValue" in v ? +v.integerValue : "booleanValue" in v ? v.booleanValue : "timestampValue" in v ? v.timestampValue : null; }); return o; }
-  async function commit(writes) {   // trả writeResults theo đúng thứ tự
+  /* ---------- 🔖 dấu thay đổi (09/12/2026, tiết kiệm lượt đọc) ----------
+     users/{uid}/meta/stamp: mỗi lần một máy GHI gì lên mây (mục tiến độ, Từ liên quan, Anh–Anh, ảnh…) thì ghi đè dấu này → updateTime đổi.
+     Máy lưu "cloud:seen:<trang>" = {u: updateTime của dấu lúc TRANG ĐÓ đã đồng bộ ĐẦY ĐỦ, t} — riêng từng trang vì mỗi trang kéo phần riêng
+     (Sổ từ vựng kéo thêm Từ liên quan, Anh–Anh, ảnh… qua GTH_CLOUD_HOOKS; trang tổng chỉ kéo mục tiến độ). Mở trang: chỉ đọc dấu (1 lượt); trùng "cloud:seen" → không máy nào
+     ghi gì mới → bỏ qua phần liệt kê toàn bộ (~100–200 lượt đọc) và phần kéo dữ liệu Sổ; khác → đồng bộ đầy đủ như cũ.
+     Tự ghi dấu kèm điều kiện updateTime = "cloud:seen": thành công = không máy nào khác ghi xen vào → cập nhật "cloud:seen"; thất bại → ghi dấu
+     không điều kiện (để máy khác biết) và xoá "cloud:seen" → lần sau đồng bộ đầy đủ. Không bao giờ dời mốc kéo dữ liệu → tệ nhất là kéo chậm, không mất.
+     Lưới an toàn: nút Đồng bộ ngay / Lấy lại toàn bộ luôn đồng bộ đầy đủ; "cloud:seen" quá 24 giờ cũng đồng bộ đầy đủ. */
+  var CUR = null;   // đang đồng bộ đầy đủ: dấu đọc lúc bắt đầu (null = không trong lúc đồng bộ đầy đủ; "" = không chắc)
+  function devId() { var d = LS.g("cloud:dev"); if (!d) { d = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); LS.s("cloud:dev", d); } return d; }
+  function seenK() { return "cloud:seen:" + location.pathname.replace(/\/index\.html$/, "/"); }
+  function seenGet() { var o = J(seenK(), null); return o && o.u ? o : null; }
+  function seenAdvance(pre, u) {   // ghi dấu có điều kiện thành công: mọi trang đang “thấy” đúng dấu cũ thì cũng thấy dấu mới (thay đổi là của chính máy này, đã có sẵn trên máy)
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("cloud:seen:") === 0) { var o = J(k, null); if (o && o.u === pre) LS.s(k, JSON.stringify({ u: u, t: o.t })); } } } catch (e) {}
+  }
+  async function readStamp() { try { var d = await fs(uroot() + "/meta/stamp"); return d.updateTime || ""; } catch (e) { if (e.status === 404) return ""; throw e; } }
+  async function bump() {
+    var sg = seenGet(), seen = CUR !== null ? CUR : (sg ? sg.u : ""), w = { update: { name: uroot() + "/meta/stamp", fields: F({ d: devId(), t: Date.now() }) } };
+    if (seen) {
+      try { var j = await fs(base() + ":commit", { method: "POST", body: JSON.stringify({ writes: [Object.assign({ currentDocument: { updateTime: seen } }, w)] }) }), u = (j.writeResults || [])[0].updateTime;
+        seenAdvance(seen, u); if (CUR !== null) CUR = u; return true; }
+      catch (e) { if (!(e.status === 400 || e.status === 404 || e.status === 409 || /FAILED_PRECONDITION|NOT_FOUND/.test(String(e.code)))) throw e; }
+    }
+    await fs(base() + ":commit", { method: "POST", body: JSON.stringify({ writes: [w] }) });
+    if (CUR !== null) CUR = ""; else LS.s(seenK(), null);
+    return false;
+  }
+  async function commit(writes) {   // trả writeResults theo đúng thứ tự; ghi xong thì cập nhật dấu thay đổi
     var out = [];
-    for (var i = 0; i < writes.length; i += BATCH) { var j = await fs(base() + ":commit", { method: "POST", body: JSON.stringify({ writes: writes.slice(i, i + BATCH) }) }); out = out.concat(j.writeResults || []); }
+    try { for (var i = 0; i < writes.length; i += BATCH) { var j = await fs(base() + ":commit", { method: "POST", body: JSON.stringify({ writes: writes.slice(i, i + BATCH) }) }); out = out.concat(j.writeResults || []); } }
+    finally { if (out.length) await bump(); }
     return out;
   }
   function write(coll, id, fields) {   // cho trang dùng: ghi users/{uid}/{coll}/{id} + s = giờ máy chủ
@@ -1728,13 +1757,46 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       var pre = remote ? (r ? { updateTime: r.u } : { exists: false }) : (m && m.u ? { updateTime: m.u } : { exists: false });
       groups.push({ k: k, h: hash(v), n: Math.max(1, Math.ceil(v.length / CH)), w: docWrites(k, v, pre, (r || m || {}).n) });
     });
+    var wrote = 0;
+    try {
     for (var i = 0; i < groups.length;) {
       var batch = [], gs = [];
       while (i < groups.length && (!batch.length || batch.length + groups[i].w.length <= BATCH)) { gs.push(groups[i]); batch = batch.concat(groups[i].w); i++; }
       var res = (await fs(base() + ":commit", { method: "POST", body: JSON.stringify({ writes: batch }) })).writeResults || [], at = 0;
       gs.forEach(function (g) { var wr = res[at]; at += g.w.length; if (wr) meta[g.k] = { h: g.h, u: wr.updateTime, n: g.n }; });
+      wrote += res.length;
     }
+    } finally { if (wrote) await bump(); }
     return groups.length;
+  }
+  async function reconcile(list, meta, remote, first) {   // so từng khoá trên máy với bản trên mây → kéo về / cần đẩy / cần xoá (gộp khi cả hai cùng đổi)
+    var pulled = [], push = [], dels = [];
+    for (var ix = 0; ix < list.length; ix++) {
+      var k = list[ix];
+        var lv = LS.g(k), lh = lv === null ? null : hash(lv), m = meta[k], r = remote[k];
+      if (r && lh === r.h) { meta[k] = { h: lh, u: r.u, n: r.n }; continue; }
+      if (!r) { if (lv !== null) push.push(k); else delete meta[k]; continue; }
+      if (lv === null) { if (m && m.h === r.h) dels.push(k); else { LS.s(k, await getValue(k, r.n)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); } continue; }
+      var lc = !m || m.h !== lh, rc = !m || m.h !== r.h;
+      if (!lc) { LS.s(k, await getValue(k, r.n)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); }
+      else if (!rc) push.push(k);
+      else {   // cả hai cùng đổi → gộp
+        var rv = await getValue(k, r.n), mv = merge(lv, rv, first || !m);
+        if (mv !== lv) { LS.s(k, mv); pulled.push(k); }
+        if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n }; else push.push(k);
+      }
+    }
+    return { pulled: pulled, push: push, dels: dels };
+  }
+  async function resolveKeys(ch, meta) {   // xung đột khi gửi nhanh (09/12/2026): chỉ đọc lại các khoá vừa định gửi (1 lượt / khoá) thay vì liệt kê toàn bộ
+    var remote = {};
+    for (var i = 0; i < ch.length; i++) {
+      try { var d = await fs(uroot() + "/kv/" + did(ch[i]) + "?mask.fieldPaths=h&mask.fieldPaths=n"), f = unF(d.fields || {}); remote[ch[i]] = { h: f.h, n: f.n || 1, u: d.updateTime }; }
+      catch (e) { if (e.status !== 404) throw e; }
+    }
+    var rc = await reconcile(ch, meta, remote, false), n = await pushKeys(rc.push, meta, remote);
+    LS.s("cloud:meta", JSON.stringify(meta)); var l = J("cloud:last", {}); l.t = Date.now(); l.pushed = n; LS.s("cloud:last", JSON.stringify(l));
+    return { pulled: rc.pulled, pushed: n };
   }
   var busy = null, lastFull = 0;
   function fullSync(why) {
@@ -1747,21 +1809,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         tok = j.nextPageToken;
       } while (tok);
       var keys = {}; localKeys().concat(Object.keys(remote), Object.keys(meta)).forEach(function (k) { if (own(k)) keys[k] = 1; });
-      var pulled = [], push = [], dels = [];
-      for (var k in keys) {
-        var lv = LS.g(k), lh = lv === null ? null : hash(lv), m = meta[k], r = remote[k];
-        if (r && lh === r.h) { meta[k] = { h: lh, u: r.u, n: r.n }; continue; }
-        if (!r) { if (lv !== null) push.push(k); else delete meta[k]; continue; }
-        if (lv === null) { if (m && m.h === r.h) dels.push(k); else { LS.s(k, await getValue(k, r.n)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); } continue; }
-        var lc = !m || m.h !== lh, rc = !m || m.h !== r.h;
-        if (!lc) { LS.s(k, await getValue(k, r.n)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); }
-        else if (!rc) push.push(k);
-        else {   // cả hai cùng đổi → gộp
-          var rv = await getValue(k, r.n), mv = merge(lv, rv, first || !m);
-          if (mv !== lv) { LS.s(k, mv); pulled.push(k); }
-          if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n }; else push.push(k);
-        }
-      }
+      var rc = await reconcile(Object.keys(keys), meta, remote, first), pulled = rc.pulled, push = rc.push, dels = rc.dels;
       var n = await pushKeys(push, meta, remote);
       if (dels.length) { var dw = []; dels.forEach(function (k) { var id = uroot() + "/kv/" + did(k); dw.push({ delete: id, currentDocument: { updateTime: remote[k].u } }); for (var p = 1; p < (remote[k].n || 1); p++) dw.push({ delete: id + "@" + p }); delete meta[k]; }); try { await commit(dw); } catch (e) {} }
       LS.s("cloud:meta", JSON.stringify(meta)); lastFull = Date.now();
@@ -1777,7 +1825,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var ch = localKeys().filter(function (k) { var m = meta[k]; return !m || m.h !== hash(LS.g(k)); });
     if (!ch.length) return 0;
     try { var n = await pushKeys(ch, meta, null); LS.s("cloud:meta", JSON.stringify(meta)); var l = J("cloud:last", {}); l.t = Date.now(); l.pushed = n; l.keys = Object.keys(meta).length; LS.s("cloud:last", JSON.stringify(l)); return n; }
-    catch (e) { if (e.status === 400 || e.status === 409 || /FAILED_PRECONDITION|ABORTED/.test(String(e.code))) { var r = await fullSync("conflict"); afterPull(r); return 0; } throw e; }
+    catch (e) {
+      if (!(e.status === 400 || e.status === 409 || /FAILED_PRECONDITION|ABORTED/.test(String(e.code)))) throw e;
+      var r; try { r = await resolveKeys(ch, meta); } catch (e2) { if (!(e2.status === 400 || e2.status === 409 || /FAILED_PRECONDITION|ABORTED/.test(String(e2.code)))) throw e2; r = await fullSync("conflict"); }   // vẫn xung đột → đồng bộ đầy đủ như cũ
+      afterPull(r); return 0;
+    }
   }
   async function hooks(mode) {   // chạy hết các hook (Sổ: Anh–Anh, Từ liên quan, ảnh / phần AI, hộp thư); trả lỗi đầu tiên (09/12/2026) để nhãn ☁️ báo đỏ thay vì im lặng thử lại mãi
     var hs = window.GTH_CLOUD_HOOKS || [], first = null;
@@ -1806,8 +1858,25 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   async function syncNow(why) {
     if (!cfg() || !auth()) return null;
-    try { var r = await fullSync(why); if (afterPull(r)) return r; try { sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {} var he = await hooks(); draw(); if (he) throw he; okSync(); return r; }
+    try {
+      var hasMeta = Object.keys(J("cloud:meta", {})).length > 0, sg = seenGet(), seen = sg && sg.u, seenAt = sg ? +sg.t || 0 : 0;
+      var auto = why === "load" || why === "visible";   // mở trang / quay lại tab: thử kiểm tra nhanh bằng dấu thay đổi; bấm tay, đăng nhập, xung đột… luôn đầy đủ
+      var s0 = hasMeta ? await readStamp() : "";
+      if (auto && hasMeta && seen && s0 && s0 === seen && Date.now() - seenAt < 86400000) {
+        if (pending()) await quickPush();   // không máy nào ghi gì mới → chỉ gửi phần của máy này, không liệt kê / kéo về
+        var hq = await hooks("quick"); draw(); if (hq) throw hq;
+        var l = J("cloud:last", {}); l.t = Date.now(); l.why = why + " · dấu không đổi"; LS.s("cloud:last", JSON.stringify(l));
+        okSync(); return { pulled: [], pushed: 0, quick: true };
+      }
+      CUR = s0;
+      var r = await fullSync(why); if (afterPull(r)) return r;
+      try { sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {}
+      var he = await hooks(); draw(); if (he) throw he;
+      LS.s(seenK(), CUR ? JSON.stringify({ u: CUR, t: Date.now() }) : null);   // trang này đã đồng bộ đầy đủ tới dấu này
+      okSync(); return r;
+    }
     catch (e) { setErr(e); throw e; }
+    finally { CUR = null; }
   }
   /* ---------- trạng thái lưu (nhãn ☁️ góc dưới trái) ---------- */
   var ST = { s: "", t: 0, m: "" }, pTimer = null;
@@ -1827,7 +1896,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var meta = J("cloud:meta", {}); if (!Object.keys(meta).length) return 1;
     return localKeys().filter(function (k) { var m = meta[k]; return !m || m.h !== hash(LS.g(k)); }).length + dirtyIDB();
   }
-  function setST(s, m) { ST.s = s; ST.m = m || ""; if (s === "saved") ST.t = Date.now(); badge(); }
+  function setST(s, m) { ST.s = s; ST.m = m || ""; if (s === "saved") ST.t = Date.now(); if (document.getElementById("cloudBox")) draw(); else badge(); }   // trang tổng: vẽ lại cả thẻ ☁️ (trước đây chỉ nhãn góc dưới đổi, thẻ kẹt ở “Đang lưu…”)
   function changed() {   // trang vừa ghi dữ liệu → hẹn lưu sau 2,5 giây (gộp nhiều lần ghi liền nhau)
     if (!auth() || !cfg()) return;
     if (Date.now() < HOLD) return;   // đang chờ thử lại sau lỗi: giữ nhãn đỏ / cam, không gửi dồn

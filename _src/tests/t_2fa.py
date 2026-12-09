@@ -37,7 +37,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     A, pa = device(b)
     modal(pa, "huy@test.vn", "matkhau123", True); pa.wait_for_timeout(1200)
-    ok("Đang đồng bộ với" in msg(pa) and pa.locator("#clSec").count() == 1, "tạo tài khoản → có mục 🔐 Bảo mật tài khoản")
+    ok("Tài khoản " in msg(pa) and pa.locator("#clSec").count() == 1, "tạo tài khoản → có mục 🔐 Bảo mật tài khoản")
     pa.click("#clSec > summary"); pa.wait_for_timeout(500)
     t = msg(pa)
     ok("chưa xác minh" in t and "2 bước: chưa bật" in t and "Cách bật trên Firebase" in t, "trạng thái: email chưa xác minh, 2 bước chưa bật")
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     otp(pb, bad); pb.wait_for_timeout(600)
     ok("Mã 6 số không đúng" in lm(pb) and pb.input_value("#glC0") == "" and pb.input_value("#glC5") == "", "mã sai → báo lỗi, xoá 6 ô để nhập lại")
     otp(pb, totp(fb.mfa["uid1"]["key"])); pb.wait_for_timeout(1500)
-    ok(pb.locator("#gthLogin").is_hidden() and "Đang đồng bộ với" in msg(pb) and pb.evaluate("JSON.parse(localStorage.getItem('cloud:auth')).uid") == "uid1", "mã đúng → đăng nhập + đồng bộ")
+    ok(pb.locator("#gthLogin").is_hidden() and "Tài khoản " in msg(pb) and pb.evaluate("JSON.parse(localStorage.getItem('cloud:auth')).uid") == "uid1", "mã đúng → đăng nhập + đồng bộ")
     ok(not pb.errs, "máy B không lỗi JS " + "; ".join(pb.errs[:2]))
     # ---------- quên mật khẩu (máy C chưa đăng nhập) ----------
     C, pc = device(b)
@@ -110,7 +110,7 @@ with sync_playwright() as p:
     pa.fill("#clOffPw", "moi12345"); pa.fill("#clOffCode", totp(fb.mfa["uid1"]["key"])); pa.click("[data-cl=off]"); pa.wait_for_timeout(700)
     ok("Đã tắt xác thực 2 bước" in msg(pa) and not fb.mfa and "2 bước: chưa bật" in msg(pa), "tắt xác thực 2 bước")
     pc.fill("#glPw", "moi12345"); pc.click("#gthLogin .gl-go"); pc.wait_for_timeout(1500)
-    ok("Đang đồng bộ với" in msg(pc), "tắt rồi → đăng nhập không cần mã")
+    ok("Tài khoản " in msg(pc), "tắt rồi → đăng nhập không cần mã")
     ok(not pa.errs and not pc.errs, "không lỗi JS " + "; ".join((pa.errs + pc.errs)[:2]))
     # ảnh màn hình bước QR trên điện thoại
     D, pd = device(b, (390, 844), dark=True)
