@@ -120,9 +120,12 @@ def cloud_block():
     if not m: raise SystemExit("Không thấy PREFIXES trong hub_shell.html")
     cf = os.path.join(R, "_src", "cloud_config.json")
     cfg = json.dumps(json.load(open(cf, encoding="utf8"))) if os.path.isfile(cf) else "null"
-    src = src.replace("__PREFIXES__", m.group(1)).replace("__CFG__", cfg)
+    sf = os.path.join(R, "_src", "supabase_config.json")   # 09/12/2026: cấu hình Supabase (URL + publishable key, công khai) — chỉ lấy url, key
+    sb = json.load(open(sf, encoding="utf8")) if os.path.isfile(sf) else None
+    sbcfg = json.dumps({"url": sb["url"], "key": sb["key"]}) if sb else "null"
+    src = src.replace("__PREFIXES__", m.group(1)).replace("__CFG__", cfg).replace("__SBCFG__", sbcfg)
     if "</script" in src.lower(): raise SystemExit("cloud.js không được chứa </script>")
-    return "<!-- CLOUD START · đồng bộ đám mây Firebase (tạo bởi _src/finalize.py từ _src/cloud.js) -->\n<script>\n" + src + "\n</script>\n<!-- CLOUD END -->\n"
+    return "<!-- CLOUD START · đồng bộ đám mây Firebase / Supabase (tạo bởi _src/finalize.py từ _src/cloud.js) -->\n<script>\n" + src + "\n</script>\n<!-- CLOUD END -->\n"
 
 def strip(s, tag):
     return re.sub(r"<!-- " + tag + r" START.*?<!-- " + tag + r" END -->\n?", "", s, flags=re.S)

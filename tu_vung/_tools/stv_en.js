@@ -161,10 +161,10 @@ async function cloudEN(C, mode) {
       if (rec && (!EN[k] || (EN[k].at || 0) < (rec.at || 0))) { EN[k] = rec; await IDB.eput(k, rec).catch(() => {}); changed++; }
     } };
     if (full) {
-      const res = await C.query("stve", null); await apply(res.docs);
+      const res = await C.docs.pull("stve", null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
       Object.keys(EN).filter(k => !seen.has(k)).forEach(k => markSet(ED_K, k));
-    } else await C.query("stve", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
+    } else await C.docs.pull("stve", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
   }
   await pushDirty(C, ED_K, "stve", k => EN[k] ? JSON.stringify(EN[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) enRedraw();

@@ -212,10 +212,10 @@ async function cloudREL(C, mode) {
       if (rec && (!REL[k] || (REL[k].at || 0) < (rec.at || 0))) { REL[k] = rec; await IDB.rput(k, rec).catch(() => {}); changed++; }
     } };
     if (full) {   // lần đầu: kéo hết rồi mới biết mục nào máy này có mà mây chưa có
-      const res = await C.query("stvr", null); await apply(res.docs);
+      const res = await C.docs.pull("stvr", null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
       Object.keys(REL).filter(k => !seen.has(k)).forEach(k => markSet(RD_K, k));
-    } else await C.query("stvr", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
+    } else await C.docs.pull("stvr", mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); });   // lưu mốc sau mỗi trang 300 mục
   }
   await pushDirty(C, RD_K, "stvr", k => REL[k] ? JSON.stringify(REL[k]) : null);   // gói nhỏ, xong gói nào bỏ gói đó khỏi hàng chờ (stv_add.js)
   if (changed) relRedraw();

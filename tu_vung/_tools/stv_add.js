@@ -939,10 +939,10 @@ async function cloudCompare() {   // so số từ có phần AI: máy này ↔ F
   el.innerHTML = `<div class="muted" style="font-size:13px"><span class="spin"></span> Đang so với Firebase…</div>`;
   try {
     if (AUTO_READY) await AUTO_READY;
-    const tot = await C.count("stvx"), del = await C.count("stvx", true), cloud = tot - del, local = Object.keys(AUTO).length, dirty = (JSON.parse(lget("cloud:xdirty", "[]")) || []).length;
+    const tot = await C.docs.count("stvx"), del = await C.docs.count("stvx", true), cloud = tot - del, local = Object.keys(AUTO).length, dirty = (JSON.parse(lget("cloud:xdirty", "[]")) || []).length;
     const okk = cloud === local && !dirty;
     el.innerHTML = `<div class="note ${okk ? "ok" : "warn"}" style="font-size:14px">☁️ Phần AI trên <b>Firebase: ${fmt(cloud)}</b> từ · trên <b>máy này: ${fmt(local)}</b> từ${dirty ? ` · ${dirty} từ đang chờ đẩy lên` : ""}. ${okk ? "Khớp ✓" : `Chưa khớp — <a href="#" data-aa="ecsync">⤵ đồng bộ lại toàn bộ phần AI</a> (đẩy phần máy này có mà mây thiếu, kéo phần mây có mà máy thiếu).`}</div>`;
-  } catch (e) { el.innerHTML = `<div class="muted" style="font-size:13px">Không so được với Firebase: ${esc(C.vnErr(e))}</div>`; }
+  } catch (e) { el.innerHTML = `<div class="muted" style="font-size:13px">Không so được với dữ liệu trên mây: ${esc(C.vnErr(e))}</div>`; }
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-aa=ecsync]"); if (!t) return; e.preventDefault();
@@ -979,13 +979,13 @@ const XD = "cloud:xdirty", IDR = "cloud:idirty";
 async function pushDirty(C, dk, coll, valOf) {
   let ks = []; try { ks = JSON.parse(lget(dk, "[]")); } catch (e) {}
   for (let i = 0; i < ks.length;) {
-    const part = [], writes = []; let bytes = 0;
+    const part = [], items = []; let bytes = 0;
     while (i < ks.length && part.length < 100) {
       const k = ks[i], v = await valOf(k), n = (v ? v.length : 0) + 300;
       if (part.length && bytes + n > 3e6) break;
-      part.push(k); writes.push(C.write(coll, k, v != null ? { v } : { del: true })); bytes += n; i++;
+      part.push(k); items.push({ id: k, v: v != null ? v : null }); bytes += n; i++;
     }
-    await C.commit(writes);
+    await C.docs.push(coll, items);   // lớp STORE của cloud.js (Firebase / Supabase…)
     const done = new Set(part); let now = []; try { now = JSON.parse(lget(dk, "[]")); } catch (e) {}
     lput(dk, JSON.stringify(now.filter(k => !done.has(k))));
   }
@@ -1010,8 +1010,8 @@ async function cloudIDB(C, mode) {
         } else if (d.del) { if (!ownImg(k)) { await IDB.del(k).catch(() => {}); delete URLC[k]; changed++; } }
         else { try { await IDB.put(k, await (await fetch(d.v)).blob()); delete URLC[k]; changed++; } catch (e) {} }
       } };
-      if (!full) { await C.query(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); continue; }   // lưu mốc sau mỗi trang
-      const res = await C.query(coll, null); await apply(res.docs);
+      if (!full) { await C.docs.pull(coll, mark, async (docs, cur) => { await apply(docs); lput(pk, JSON.stringify(cur)); }); continue; }   // lưu mốc sau mỗi trang
+      const res = await C.docs.pull(coll, null); await apply(res.docs);
       if (res.mark) lput(pk, JSON.stringify(res.mark));
       if (full) {   // vừa kéo toàn bộ → thứ gì máy này có mà mây chưa có thì đẩy lên (không bao giờ xoá dữ liệu trên máy vì mây thiếu)
         if (coll === "stvx") Object.keys(AUTO).filter(k => !seen.has(k)).forEach(markX);
@@ -1033,13 +1033,11 @@ async function cloudInbox(C, mode) {
   if (!C.auth() || !C.cfg()) return;
   if (mode !== "full" && Date.now() - INBOX_AT < (mode === "vis" ? 3000 : 60000)) return;
   INBOX_AT = Date.now();
-  let j; try { j = await C.fs("projects/" + C.cfg().projectId + "/databases/(default)/documents/users/" + C.auth().uid + "/inbox?pageSize=200"); } catch (e) { if (e.status === 404) return; throw e; }
-  const ds = (j && j.documents) || []; if (!ds.length) return;
-  const g = (f, k) => f && f[k] ? (f[k].stringValue !== undefined ? f[k].stringValue : f[k].integerValue !== undefined ? f[k].integerValue : "") : "";
-  const its = ds.map(d => ({ w: String(g(d.fields, "w")).trim(), act: g(d.fields, "act") || "add", ctx: g(d.fields, "ctx"), url: g(d.fields, "url"), t: +g(d.fields, "t") || Date.now(), ai: g(d.fields, "ai"), sense: g(d.fields, "sense") })).filter(x => x.w).sort((a, b) => a.t - b.t);
+  const ds = await C.inbox.list(); if (!ds.length) return;   // [{id, w, act, ctx, url, t, ai, sense}] — lớp STORE của cloud.js
+  const its = ds.filter(x => x.w).sort((a, b) => a.t - b.t);
   if (AUTO_READY) await AUTO_READY;
   const r = inboxApply(its);
-  await C.commit(ds.map(d => ({ delete: d.name })));
+  await C.inbox.del(ds.map(d => d.id));
   if (r.add || r.due || r.sense) {
     toast("📥 Nhận từ extension: " + [r.add ? r.add + " từ mới" : "", r.sense ? r.sense + " nghĩa mới cho từ đã có" : "", r.due ? r.due + " từ đưa vào ôn hôm nay" : ""].filter(Boolean).join(" · ") + (r.need ? " (" + r.need + " từ chưa có nghĩa → ➕ Thêm từ)" : ""));
     const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "add"].includes(a)) route();

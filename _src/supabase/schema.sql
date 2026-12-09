@@ -1,0 +1,164 @@
+-- =====================================================================
+-- Góc tự học — schema Supabase (giai đoạn 0, 09/12/2026)
+-- Chạy trong Supabase Dashboard → SQL Editor → dán cả file → Run.
+-- Chạy lại nhiều lần vẫn an toàn (create if not exists / create or replace).
+--
+-- Ba bảng, mọi bảng đều có user_id và Row Level Security:
+--   kv     một dòng = một khoá localStorage được đồng bộ (tiến độ mọi khoá học, aikey:*)
+--   docs   dữ liệu theo từ của Sổ từ vựng, nhóm theo coll:
+--            stvx = phần AI tự bổ sung · stvi = ảnh tự chọn (data URL)
+--            stvr = Từ liên quan · stve = định nghĩa Anh – Anh  (thêm coll mới không cần sửa schema)
+--   inbox  hộp thư: extension “Thêm vào sổ” ghi vào, Sổ từ vựng đọc rồi xoá
+-- Kiểu dữ liệu cố ý giữ đơn giản (text, bigint, boolean, thời gian) để sau này
+-- dựng lại y hệt trên Cloudflare D1 (SQLite) nếu cần.
+-- =====================================================================
+
+-- ---------- 1. Bảng ----------
+create table if not exists public.kv (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  k          text        not null check (length(k) between 1 and 200),
+  v          text        not null,
+  h          text        not null default '',          -- băm nội dung do trình duyệt tính (so nhanh, khỏi tải v)
+  rev        bigint      not null default 1,           -- tăng 1 mỗi lần sửa → ghi có điều kiện (chống ghi đè khi 2 máy cùng sửa)
+  updated_at timestamptz not null default now(),
+  primary key (user_id, k)
+);
+
+create table if not exists public.docs (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  coll       text        not null check (coll ~ '^[a-z0-9_]{1,32}$'),
+  id         text        not null check (length(id) between 1 and 300),
+  v          text,                                     -- JSON (stvx / stvr / stve) hoặc data URL ảnh (stvi)
+  del        boolean     not null default false,       -- true = đã xoá trên một máy (để máy khác cũng xoá)
+  updated_at timestamptz not null default now(),
+  primary key (user_id, coll, id)
+);
+-- kéo dữ liệu mới theo con trỏ (updated_at, id) — xem README mục “Cách kéo dữ liệu”
+create index if not exists docs_pull on public.docs (user_id, coll, updated_at, id);
+
+create table if not exists public.inbox (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text        not null check (length(id) between 1 and 200),   -- id cố định → extension gửi lại cũng không trùng
+  data       jsonb       not null,                     -- {w, act: add|due|sense, ctx, url, title, t, ai, sense}
+  created_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+-- ---------- 2. Trigger: giờ máy chủ + rev ----------
+-- updated_at luôn do máy chủ ghi (clock_timestamp: mỗi dòng một giờ riêng, kể cả trong cùng một lệnh ghi nhiều dòng);
+-- không cho đổi user_id của dòng đã có.
+create or replace function public.gth_touch() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.updated_at := clock_timestamp();
+  if tg_op = 'UPDATE' then
+    new.user_id := old.user_id;
+    if tg_table_name = 'kv' then new.rev := old.rev + 1; end if;
+  elsif tg_table_name = 'kv' then
+    new.rev := 1;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists kv_touch on public.kv;
+create trigger kv_touch before insert or update on public.kv for each row execute function public.gth_touch();
+drop trigger if exists docs_touch on public.docs;
+create trigger docs_touch before insert or update on public.docs for each row execute function public.gth_touch();
+
+-- ---------- 3. Row Level Security ----------
+-- mfa_ok(): tài khoản đã bật xác thực 2 bước thì phiên đăng nhập phải qua bước 2 (aal2) mới đọc / ghi được dữ liệu;
+-- chưa bật thì aal1 là đủ. Dạng security definer để không cần cấp quyền đọc bảng auth.mfa_factors.
+create or replace function public.mfa_ok() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+      or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified');
+$$;
+revoke all on function public.mfa_ok() from public, anon;
+grant execute on function public.mfa_ok() to authenticated;
+
+alter table public.kv    enable row level security;
+alter table public.docs  enable row level security;
+alter table public.inbox enable row level security;
+
+drop policy if exists kv_own    on public.kv;
+drop policy if exists docs_own  on public.docs;
+drop policy if exists inbox_own on public.inbox;
+create policy kv_own    on public.kv    for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy docs_own  on public.docs  for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy inbox_own on public.inbox for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+drop policy if exists kv_mfa    on public.kv;
+drop policy if exists docs_mfa  on public.docs;
+drop policy if exists inbox_mfa on public.inbox;
+create policy kv_mfa    on public.kv    as restrictive for all to authenticated using ((select public.mfa_ok())) with check ((select public.mfa_ok()));
+create policy docs_mfa  on public.docs  as restrictive for all to authenticated using ((select public.mfa_ok())) with check ((select public.mfa_ok()));
+create policy inbox_mfa on public.inbox as restrictive for all to authenticated using ((select public.mfa_ok())) with check ((select public.mfa_ok()));
+
+revoke all on public.kv, public.docs, public.inbox from anon, public;
+grant select, insert, update, delete on public.kv, public.docs, public.inbox to authenticated;
+
+-- ---------- 4. RPC: ghi kv có điều kiện ----------
+-- POST /rest/v1/rpc/kv_put  {"items": [{"k": "...", "v": "...", "h": "...", "rev": N}, {"k": "...", "del": true, "rev": N}]}
+--   rev bỏ trống / null = ghi không điều kiện · 0 = chỉ tạo mới (đã có thì báo xung đột) · N > 0 = chỉ ghi khi rev trên mây đúng bằng N
+-- Trả mỗi mục một dòng: key, ok (false = xung đột: máy khác vừa sửa → kéo bản mới về gộp rồi ghi lại), rev_now, at.
+-- Mục xung đột không làm hỏng các mục khác trong cùng lệnh.
+create or replace function public.kv_put(items jsonb)
+returns table (key text, ok boolean, rev_now bigint, at timestamptz)
+language plpgsql security invoker set search_path = '' as $$
+declare
+  it jsonb; kk text; ex bigint; rv bigint; ra timestamptz; uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  if jsonb_typeof(items) <> 'array' then raise exception 'items must be an array' using errcode = '22023'; end if;
+  for it in select value from jsonb_array_elements(items) loop
+    kk := it ->> 'k';
+    ex := (it ->> 'rev')::bigint;
+    rv := null; ra := null;
+    if coalesce((it ->> 'del')::boolean, false) then
+      delete from public.kv t where t.user_id = uid and t.k = kk and (ex is null or t.rev = ex);
+      if found or ex is null then
+        key := kk; ok := true; rev_now := 0; at := clock_timestamp(); return next; continue;
+      end if;
+    elsif ex is null then
+      insert into public.kv as t (user_id, k, v, h) values (uid, kk, it ->> 'v', coalesce(it ->> 'h', ''))
+        on conflict (user_id, k) do update set v = excluded.v, h = excluded.h
+        returning t.rev, t.updated_at into rv, ra;
+    elsif ex = 0 then
+      insert into public.kv as t (user_id, k, v, h) values (uid, kk, it ->> 'v', coalesce(it ->> 'h', ''))
+        on conflict (user_id, k) do nothing
+        returning t.rev, t.updated_at into rv, ra;
+    else
+      update public.kv t set v = it ->> 'v', h = coalesce(it ->> 'h', '')
+        where t.user_id = uid and t.k = kk and t.rev = ex
+        returning t.rev, t.updated_at into rv, ra;
+    end if;
+    if rv is not null then
+      key := kk; ok := true; rev_now := rv; at := ra; return next;
+    else   -- xung đột: báo rev hiện tại trên mây (0 = không có dòng)
+      select t.rev, t.updated_at into rv, ra from public.kv t where t.user_id = uid and t.k = kk;
+      key := kk; ok := false; rev_now := coalesce(rv, 0); at := ra; return next;
+    end if;
+  end loop;
+end $$;
+revoke all on function public.kv_put(jsonb) from public, anon;
+grant execute on function public.kv_put(jsonb) to authenticated;
+
+-- ---------- 5. RPC: dung lượng đã dùng (cho thẻ ☁️ trên trang tổng) ----------
+-- Gói Free: database tối đa 500 MB (vượt thì chuyển sang chỉ đọc).
+create or replace function public.gth_usage()
+returns table (tbl text, my_rows bigint, my_bytes bigint, db_bytes bigint)
+language sql stable security definer set search_path = '' as $$
+  select 'kv',    count(*), coalesce(sum(octet_length(v) + octet_length(k)), 0), pg_database_size(current_database())
+    from public.kv where user_id = auth.uid()
+  union all
+  select 'docs',  count(*), coalesce(sum(coalesce(octet_length(v), 0) + octet_length(id)), 0), pg_database_size(current_database())
+    from public.docs where user_id = auth.uid()
+  union all
+  select 'inbox', count(*), coalesce(sum(octet_length(data::text)), 0), pg_database_size(current_database())
+    from public.inbox where user_id = auth.uid();
+$$;
+revoke all on function public.gth_usage() from public, anon;
+grant execute on function public.gth_usage() to authenticated;

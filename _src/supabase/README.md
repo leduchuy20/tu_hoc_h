@@ -1,0 +1,80 @@
+# _src/supabase — database Supabase của Góc tự học
+
+Kế hoạch chuyển từ Firebase sang Supabase: xem mục “🗄️ Chuyển sang Supabase” trong `CLAUDE.md`.
+
+| File | Việc |
+|---|---|
+| `schema.sql` | Toàn bộ cấu trúc database: 3 bảng `kv`, `docs`, `inbox` + Row Level Security + trigger + RPC `kv_put`, `gth_usage`. Chạy lại nhiều lần vẫn an toàn. |
+| `tests/shim.sql` | Giả lập phần Supabase có sẵn (role `anon` / `authenticated`, schema `auth`) để thử `schema.sql` trên Postgres thường. |
+| `tests/t_schema.py` | 32 kiểm tra: ghi có điều kiện, RLS giữa 2 người dùng, kéo theo con trỏ, hộp thư, xác thực 2 bước (aal1 / aal2), xoá tài khoản. |
+
+## Tạo project (làm một lần, khoảng 5 phút)
+
+1. Vào **supabase.com** → Sign in (đăng nhập bằng GitHub là nhanh nhất) → **New project**.
+2. Điền:
+   - Name: `goc-tu-hoc`
+   - Database password: bấm Generate rồi **lưu lại ở chỗ an toàn** (trang web không cần mật khẩu này, chỉ dùng khi quản trị).
+   - Region: **Southeast Asia (Singapore)** — gần Việt Nam nhất.
+   - Gói: **Free**.
+3. Đợi project tạo xong (1–2 phút).
+4. Menu trái → **SQL Editor** → New query → dán **toàn bộ** nội dung `schema.sql` → **Run**. Thấy “Success. No rows returned” là xong.
+5. Lấy 2 thông tin để gửi Claude (cả hai đều **công khai**, giống apiKey của Firebase — trang web nào dùng Supabase cũng để lộ chúng):
+   - **Project URL**: dạng `https://xxxxxxxx.supabase.co`
+   - **Publishable key** (`sb_publishable_…`) — nếu project chỉ có “anon key” (chuỗi dài bắt đầu bằng `eyJ…`) thì gửi anon key.
+   - Cả hai nằm trong Project Settings → mục API / API Keys (hoặc nút **Connect** ở trên cùng).
+6. ⚠️ **KHÔNG gửi** `service_role` key hay secret key (`sb_secret_…`): key đó bỏ qua mọi quyền, ai có nó là đọc / xoá được hết dữ liệu.
+
+Phần cài đặt đăng nhập (Site URL, email, xác thực 2 bước) để tới giai đoạn 3.
+
+## Mô hình dữ liệu (Firebase → Supabase)
+
+| Firestore hiện tại | Supabase |
+|---|---|
+| `users/{uid}/kv/{id}` (+ `{id}@1`, `@2`… khi dài) | `kv (user_id, k, v, h, rev, updated_at)` — một dòng, không cần chia phần |
+| `users/{uid}/stvx|stvi|stvr|stve/{từ}` (field `v`, `del`, `s`) | `docs (user_id, coll, id, v, del, updated_at)` |
+| `users/{uid}/inbox/{id}` | `inbox (user_id, id, data jsonb, created_at)` |
+| `users/{uid}/meta/stamp` | bỏ — Supabase không tính tiền theo lượt đọc nên không cần dấu thay đổi |
+| `currentDocument.updateTime` (ghi có điều kiện) | cột `rev` + RPC `kv_put` |
+
+Ảnh tự chọn (`stvi`) để ngay trong bảng `docs` (data URL), không dùng Supabase Storage: một nơi lưu, một kiểu API, ảnh của người dùng ít và đã thu nhỏ ≤ 640 px. Nếu sau này ảnh nhiều thì chuyển sang Storage.
+
+## Cách gọi (cho các giai đoạn sau)
+
+REST của Supabase (PostgREST), header `apikey: <publishable key>` + `Authorization: Bearer <access token của người dùng>`:
+
+- Liệt kê khoá: `GET /rest/v1/kv?select=k,h,rev` (một request cho mọi khoá).
+- Đọc giá trị: `GET /rest/v1/kv?select=k,v,h,rev&k=in.(…)`.
+- Ghi có điều kiện: `POST /rest/v1/rpc/kv_put` body `{"items": [{"k", "v", "h", "rev"}]}` — `rev` null = không điều kiện, 0 = chỉ tạo mới, N = chỉ ghi khi trên mây đúng rev N; dòng trả về `ok = false` là xung đột (kéo bản mới, gộp, ghi lại).
+- Ghi docs theo gói: `POST /rest/v1/docs?on_conflict=user_id,coll,id` + header `Prefer: resolution=merge-duplicates` (không gửi `user_id`, mặc định là người đang đăng nhập).
+- **Cách kéo dữ liệu** mới của một coll: sắp theo `(updated_at, id)`, con trỏ = dòng cuối đã nhận:
+  `GET /rest/v1/docs?coll=eq.stvr&or=(updated_at.gt.T,and(updated_at.eq.T,id.gt.ID))&order=updated_at,id&limit=1000`.
+  Mốc lưu trên máy **lùi lại 60 giây** so với dòng cuối: một lệnh ghi đang chạy dở có thể mang giờ sớm hơn nhưng hiện ra muộn hơn; đọc lại vài dòng trùng không tốn gì, còn bỏ sót thì mất dữ liệu.
+- Dung lượng: `POST /rest/v1/rpc/gth_usage` → số dòng, số byte của người dùng và cả database (gói Free tối đa 500 MB).
+
+## Chạy thử schema trên máy
+
+Cần Postgres 16 và `psycopg2-binary`:
+
+```
+initdb -D /tmp/pg -U postgres -A trust && pg_ctl -D /tmp/pg -o "-k /tmp -p 5544" start
+psql -h /tmp -p 5544 -U postgres -f _src/supabase/tests/shim.sql
+psql -h /tmp -p 5544 -U postgres -f _src/supabase/schema.sql
+python _src/supabase/tests/t_schema.py
+```
+
+## Chạy test giai đoạn 2 (đồng bộ qua Supabase, 2 máy)
+
+`tests/t_supa.py` chạy trang thật trong Playwright; `tests/sbmock.py` giả phần đăng nhập (GoTrue) bằng Python, còn `/rest/v1/*` được chuyển tới **PostgREST thật** chạy cục bộ trên Postgres có `shim.sql` + `schema.sql` — truy vấn, RLS, RPC giống hệt Supabase.
+
+1. Postgres 16 (cổng 5544, socket `/tmp`), tạo vai trò + database:
+   ```
+   psql -h /tmp -p 5544 -U postgres -c "create role anon nologin; create role authenticated nologin; create role authenticator noinherit login; grant anon, authenticated to authenticator;"
+   psql -h /tmp -p 5544 -U postgres -c "create database sbtest"
+   sed '/^create role/d; /^insert into auth.users/d' _src/supabase/tests/shim.sql | psql -h /tmp -p 5544 -U postgres -d sbtest
+   psql -h /tmp -p 5544 -U postgres -d sbtest -f _src/supabase/schema.sql
+   ```
+2. PostgREST 12 (tải bản `linux-static-x64` từ github.com/PostgREST/postgrest/releases): `./postgrest _src/supabase/tests/pgrst.conf` (cổng 3555, cùng jwt-secret với `sbmock.py`).
+3. Dựng trang bản test (không nhúng `_src/cloud_config.json`, xem CLAUDE.md), server tĩnh cổng 8765 phục vụ thư mục CHA của `goc_tu_hoc`.
+4. `python _src/supabase/tests/t_supa.py` (cần `pip install psycopg2-binary playwright`). Mỗi lần chạy, `SB()` xoá sạch dữ liệu trong `sbtest`.
+
+Đã kiểm tra trên project thật (09/12/2026, qua trình duyệt, chưa đăng nhập): mọi URL truy vấn mà `cloud.js` dùng đều được PostgREST nhận đúng cú pháp (trả 401 quyền, không phải 400), lỗi đăng nhập có dạng `{"code": 400, "error_code": "invalid_credentials", "msg": …}` giống `sbmock.py`.

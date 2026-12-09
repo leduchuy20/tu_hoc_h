@@ -96,7 +96,7 @@ with sync_playwright() as p:
     # 09/12/2026: đẩy hàng chờ theo gói nhỏ, lỗi giữa chừng không ghi lại các gói đã xong
     r = pg.evaluate("""async () => { const keep = lget('t:dk', null), sizes = []; let calls = 0;
       lput('t:dk', JSON.stringify(Array.from({length: 250}, (_, i) => 'k' + i)));
-      const C = { write: (c, k, f) => ({ k, f }), commit: async ws => { calls++; sizes.push(ws.length); if (calls === 2) { const e = new Error('boom'); e.status = 503; throw e; } } };
+      const C = { docs: { push: async (coll, items) => { calls++; sizes.push(items.length); if (calls === 2) { const e = new Error('boom'); e.status = 503; throw e; } return items.length; } } };   // giả lớp STORE (GTHCloud.docs)
       let err = ''; try { await pushDirty(C, 't:dk', 'x', k => 'v' + k); } catch (e) { err = e.message; }
       const left = JSON.parse(lget('t:dk', '[]')); lput('t:dk', null); return { sizes, err, left: left.length, first: left[0] }; }""")
     ok(r["sizes"] == [100, 100] and r["err"] == "boom" and r["left"] == 150 and r["first"] == "k100", "đẩy theo gói ≤ 100 mục; gói lỗi giữa chừng → chỉ còn phần chưa gửi trong hàng chờ (%s)" % r)

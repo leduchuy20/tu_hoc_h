@@ -1,0 +1,6 @@
+{
+  "url": "https://lnpuoaaydygfwbzpbcne.supabase.co",
+  "key": "sb_publishable_cWBlqvnjUViaZ0G4uACKIQ_JGcLajAc",
+  "region": "ap-south-1 (Mumbai)",
+  "note": "Publishable key công khai (giống apiKey Firebase). KHÔNG BAO GIỜ ghi service_role / sb_secret_ key vào đây."
+}
