@@ -103,6 +103,17 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const fmt = n => n.toLocaleString("vi-VN");
 function toast(m) { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+/* biểu tượng nét (kiểu lucide, vẽ lại) cho giao diện mới 10/12/2026 */
+const ICP = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>', left: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>', flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2.2-4.8.3 1.6 1.1 2.6 2.3 2.8C11 8.6 11 6 12 3z"/>',
+  cards: '<rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/>',
+  vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>', flip: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>', minus: '<path d="M5 12h14"/>', check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', mark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+};
+const ico = (n, c) => `<svg class="ic${c ? " " + c : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICP[n] || ""}</svg>`;
 function posTag(p) { return p ? p.split("/").map(x => `<span class="pos ${x}" title="${POSN[x] || x}">${x}</span>`).join("") : ""; }
 function rootTags(w) { return w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}" title="Mở bài ${m} khoá Gốc từ: ${esc(it[1])}" onclick="event.stopPropagation()">🧬 ${esc(it[0])}</a>`; }).join(" "); }
 /* phát âm */
@@ -133,15 +144,40 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
   const spc = nr >= 10 ? Math.min(40000, Math.max(3000, ms / nr)) : 9000, left = saved ? saved.q.length - saved.pos : nSes, mn = Math.max(1, Math.round(left * spc / 60000));
   const goal = agT.r + due, pct = goal ? Math.min(1, agT.r / goal) : 1, R = 34, C = 2 * Math.PI * R;
   const ring = `<svg class="ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${R}" class="rbg"/><circle cx="42" cy="42" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 42 42)"/></svg><div class="rtx"><b>${goal ? Math.round(pct * 100) + "%" : "✓"}</b></div>`;
-  const cta = saved ? `<a class="btn acc go" href="#/srs">↩ Ôn tiếp lượt dở · còn ${left} thẻ</a>` : nSes ? `<a class="btn acc go" href="#/srs">▶ Ôn ngay · ${nSes} thẻ</a>` : `<a class="btn go" href="#/lich">☕ Hết thẻ hôm nay · xem lịch ôn</a>`;
-  const today_ = `<div class="card hnow">
-      <div class="hring">${ring}</div>
-      <div class="hmain"><div class="kicker">Hôm nay</div>
-        <div class="hbig"><b>${fmt(due)}</b> thẻ đến hạn${agT.r ? ` · <span class="ok">đã ôn ${fmt(agT.r)}</span>` : ""}</div>
-        <div class="hsub">${nSes || saved ? `⏱ ≈ ${mn} phút cho ${saved ? "phần còn lại của lượt" : "lượt " + nSes + " thẻ"}` : "Bạn đã ôn hết thẻ đến hạn 🎉"} · ✨ ${fmt(unl)} từ chưa học</div>
-        <div class="row" style="margin-top:12px">${cta}<a class="btn ghost" href="#/lich">📅 Lịch ôn</a></div></div>
-      <a class="hstk${stk.today ? " on" : ""}" href="#/thongke" title="Thống kê, streak, huy hiệu"><span class="fl">🔥</span><b>${stk.cur}</b><small>ngày liên tiếp</small>${stk.today ? `<em class="ok">✓ Hôm nay đã tính</em>` : ""}${!stk.today && need ? `<em>Còn: ${need}</em>` : ""}</a>
+  // ---- giao diện mới theo Figma (10/12/2026): khung tra từ + thẻ “Từ hôm nay” · Nhịp học hôm nay · Từ vừa lưu ----
+  const cta = saved ? `<a class="btn go" href="#/srs">Ôn tiếp lượt dở ${ico("right")}</a>` : nSes ? `<a class="btn go" href="#/srs">Bắt đầu ôn ${ico("right")}</a>` : `<a class="btn ghost go" href="#/lich">Xem lịch ôn ${ico("right")}</a>`;
+  const pool = WORDS.filter(w => w.s.some(x => x[1])), wod = pool.length ? pool[(t * 7919) % pool.length] : WORDS[0];
+  const rec = WORDS.filter(w => MINE[w.k] && MINE[w.k].at).sort((a, b) => MINE[b.k].at - MINE[a.k].at);
+  for (let d = DAYS.length - 1; d >= 0 && rec.length < 6; d--) (DAYW[d] || []).slice().reverse().forEach(w => { if (rec.length < 6 && !rec.includes(w)) rec.push(w); });
+  const tries = rec.slice(0, 3);
+  const hero = `<section class="hhero">
+      <div class="hh-l"><div class="kicker">Sổ từ vựng · Anh – Việt</div>
+        <h1>Mỗi ngày, thêm một từ.</h1>
+        <p class="hh-sub">Tra nghĩa, nghe phát âm và ôn lại đúng lúc.</p>
+        <form class="hsearch" id="hsf" autocomplete="off">${ico("search")}<input id="hsq" type="search" placeholder="Nhập từ tiếng Anh để tra cứu…" spellcheck="false" aria-label="Tra từ"><button class="btn" type="submit">Tra từ ${ico("right")}</button><div class="qsl" id="hsl" hidden></div></form>
+        ${tries.length ? `<div class="htry">Thử: ${tries.map(w => `<a class="chip" href="#/w/${encodeURIComponent(w.k)}">${esc(w.w)}</a>`).join("")}</div>` : ""}
+        <div class="hh-meta">📒 <b>${fmt(WORDS.length)}</b> từ · ghi từ ${dayLabel(0)} → ${dayLabel(DAYS.length - 1)} · ${fmt(WORDS.filter(w => w.t.length).length)} từ nối với khoá <a href="${GT}">Gốc từ</a></div></div>
+      <a class="hh-r" href="#/w/${encodeURIComponent(wod.k)}" title="Mở trang từ">
+        <span class="wod-bg"></span><span class="wod-dot d1"></span><span class="wod-dot d2"></span><span class="wod-plus p1">+</span><span class="wod-plus p2">+</span>
+        <span class="wod"><span class="wod-k">Từ hôm nay</span>${wod.s[0] && wod.s[0][0] ? `<span class="wod-pos">${esc(wod.s[0][0])}</span>` : ""}<b>${esc(wod.w)}</b><span class="ipa">${esc((wod.s.find(x => x[1]) || [])[1] || "")}</span><span class="wod-vi">${esc(wod.s[0] ? wod.s[0][2] : "")}</span></span></a>
+    </section>`;
+  const DOWS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"], dots = [];
+  for (let d = t - 6; d <= t; d++) { const okd = dayOk(dayAgg(d)), fz = stk.fz && stk.fz[d]; dots.push(`<i class="${okd ? "on" : fz ? "fz" : d === t ? "td" : ""}" title="${DOWS[new Date(d * 86400000).getUTCDay()]} ${dayDate(d)}: ${okd ? "đã tính" : fz ? "ngày nghỉ 🧊" : d === t ? "hôm nay — chưa tính" : "bỏ lỡ"}"></i>`); }
+  const pulse = `<h2 class="hsec">Nhịp học hôm nay</h2><div class="hpulse">
+      <a class="card hp hstreak${stk.today ? " on" : ""}" href="#/thongke" title="Thống kê, streak, huy hiệu"><div class="hp-h"><span class="hp-i fl">${ico("flame")}</span>Chuỗi ngày học</div>
+        <div class="hp-n"><b>${stk.cur}</b> ngày</div><div class="sdots">${dots.join("")}</div>
+        <small>${stk.today ? `<em class="ok">✓ Hôm nay đã tính</em>` : need ? `Còn: ${need}` : ""}</small></a>
+      <a class="card hp hgoal" href="#/lich"><div class="hp-h">Mục tiêu trong ngày</div>
+        <div class="hg-r"><div class="hring">${ring}</div><div><div class="hp-n"><b>${fmt(agT.r)}/${fmt(goal || agT.r)}</b></div><small>thẻ đã ôn hôm nay</small></div></div></a>
+      <div class="card hp hnow${due || saved ? " due" : ""}"><div class="hn-l"><span class="hp-i cd">${ico("cards")}</span>
+        <div class="hbig">${saved ? `Còn <b>${fmt(left)}</b> thẻ của lượt dở` : due ? `Cần ôn tập hôm nay` : `Đã ôn hết thẻ đến hạn 🎉`}</div>
+        <div class="hsub">${due ? `<b>${fmt(due)}</b> thẻ đến hạn · ` : ""}${nSes || saved ? `≈ ${mn} phút cho lượt ${saved ? "này" : nSes + " thẻ"} · ` : ""}✨ ${fmt(unl)} từ chưa học</div></div>${cta}</div>
     </div>`;
+  const STL = { n: ["new", "mark", "Mới"], l: ["lrn", "mark", "Đang học"], k: ["ok", "check", "Đã thuộc"] };
+  const recent = `<div class="hsech"><h2 class="hsec">Từ vừa lưu</h2><a class="cnt" href="#/mine">${fmt(WORDS.length)} từ · xem hết ${ico("chev")}</a></div>
+    <div class="card rtab"><div class="rt-h"><span>Từ vựng</span><span>Phiên âm</span><span>Loại từ</span><span>Trạng thái</span><span></span></div>
+    ${rec.slice(0, 6).map(w => { const k = isDue(w) ? ["due", "clock", "Cần ôn"] : STL[st(w)], ip = (w.s.find(x => x[1]) || [])[1] || "", ps = [...new Set(w.s.map(x => x[0]).filter(Boolean))].map(x => x.split("/").map(p => POSN[p] || p).join(" / ")).slice(0, 2).join(", ");
+      return `<a class="rt-r" href="#/w/${encodeURIComponent(w.k)}"><b>${esc(w.w)}</b><span class="ipa">${esc(ip)}</span><span class="rt-p">${esc(ps) || "—"}</span><span><span class="stb ${k[0]}">${ico(k[1])}${k[2]}</span></span>${ico("chev", "rt-c")}</a>`; }).join("")}</div>`;
   // tiến độ + 14 ngày đã ôn + 7 ngày tới đến hạn
   const past = []; for (let d = t - 13; d <= t; d++) { const a = dayAgg(d); past.push({ d, v: a ? a.r : 0 }); }
   const fut = []; for (let i = 0; i < 7; i++) fut.push({ d: t + i, v: 0 });
@@ -161,11 +197,10 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
       <div class="tg"><h3>Sổ của tôi</h3>${tile("#/add", "➕", "Thêm từ", "Gõ, dán đoạn văn, hoặc từ extension")}${tile("#/mine", "📚", "Từ của tôi", "Tìm, lọc, sửa mọi từ trong sổ", fmt(WORDS.length))}${tile("#/soat", "🔎", "Soát nghĩa", chk ? "Nghĩa AI nghi sai, cần bạn xem lại" : "AI kiểm tra nghĩa đã ghi", chk ? "⚠️ " + chk : null, chk)}${tile("#/roots", "🧬", "Gốc từ", "Từ trong sổ nối với khoá Gốc từ", fmt(WORDS.filter(w => w.t.length).length))}</div>
       <div class="tg"><h3>AI bổ sung</h3>${tile("#/enrich/all", "🤖", "Bổ sung AI", "Câu ví dụ, mẹo nhớ, họ từ, hình", fmt(ai) + "/" + fmt(WORDS.length))}${tile("#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh kiểu Cambridge", fmt(en) + "/" + fmt(WORDS.length))}${tile("#/lienquan", "🔗", "Từ liên quan", "Đồng / trái nghĩa, collocation, thành ngữ, họ từ", fmt(WORDS.filter(relOk).length) + "/" + fmt(WORDS.length))}${tile("#/ai", "⚙️", "Key AI", "DeepSeek / Gemini dùng cho các phần AI", aiKey() ? "✓" : "chưa có", !aiKey())}</div>
     </div>`;
-  // cần chú ý: hay quên + vừa thêm
+  // cần chú ý: hay quên (từ vừa thêm đã có ở bảng “Từ vừa lưu”)
   const chip = w => `<a class="chip" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">${esc(w.w)}</a>`;
   const lch = leech.sort((a, b) => (SRS[b.k].l || 0) - (SRS[a.k].l || 0)).slice(0, 12);
-  const rec = WORDS.filter(w => MINE[w.k] && MINE[w.k].at).sort((a, b) => MINE[b.k].at - MINE[a.k].at).slice(0, 12);
-  const att = lch.length || rec.length ? `<div class="card hatt">${lch.length ? `<div><div class="ct">😵 Hay quên <a class="mini" href="#/luyen/quen">luyện riêng →</a></div><div class="chips">${lch.map(chip).join("")}</div></div>` : ""}${rec.length ? `<div><div class="ct">🆕 Vừa thêm / bổ sung <a class="mini" href="#/mine">xem hết →</a></div><div class="chips">${rec.map(chip).join("")}</div></div>` : ""}</div>` : "";
+  const att = lch.length ? `<div class="card hatt"><div><div class="ct">😵 Hay quên <a class="mini" href="#/luyen/quen">luyện riêng →</a></div><div class="chips">${lch.map(chip).join("")}</div></div></div>` : "";
   const dirL = { en: "Anh → nghĩa", vi: "nghĩa → Anh", mix: "trộn hai chiều", type: "gõ từ", listen: "nghe → viết", cloze: "điền vào câu", speak: "nói từ", all: "trộn mọi kiểu" }[PREF.dir] || "";
   const sets = `<details class="card setbox"${sessionStorage.getItem("stvSet") ? " open" : ""}><summary><span>⚙️ Cài đặt ôn tập</span><small>${PREF.perSes || "Tất cả"} thẻ / lượt · ${dirL} · ${{ old: "cũ trước", new: "mới trước", mix: "xen kẽ" }[PREF.first]}</small></summary>
     <div class="settings">
@@ -179,10 +214,10 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
       <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nhớ tốt được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên quay lại sớm. Kiểu gõ / nghe / điền câu chỉ dùng cho từ đã học; từ mới vẫn lật thẻ lần đầu.</p>
     </div></details>`;
   return `<div class="view home">
-  <div class="kicker">📒 Khoá học · Góc tự học</div>
-  <h1>Sổ từ vựng của bạn</h1>
-  <p class="muted hlead">${fmt(WORDS.length)} từ · ghi từ ${dayLabel(0)} → ${dayLabel(DAYS.length - 1)} · ${fmt(WORDS.filter(w => w.t.length).length)} từ nối với khoá <a href="${GT}">Gốc từ</a></p>
-  ${today_}
+  ${hero}
+  ${pulse}
+  ${recent}
+  <h2 class="hsec">Tiến độ & công cụ</h2>
   ${prog}
   ${tools}
   ${att}
@@ -203,26 +238,42 @@ function viewDay(di) {
 }
 
 /* ================= TỪ ================= */
-function viewWord(k) {
+function viewWord(k) {   // làm lại 10/12/2026 theo frame “Chi tiết từ vựng” (Figma): đầu trang lớn, cột Nghĩa + cột phụ (Word form, Từ liên quan, Gốc từ)
   const w = KEY[decodeURIComponent(k)]; if (!w) return `<div class="view"><p>Không tìm thấy từ.</p></div>`;
-  const s = SRS[w.k], stt = st(w);
+  const s = SRS[w.k], stt = st(w), dueNow = isDue(w);
   const same = new Set(); w.t.forEach(([m, i]) => WORDS.forEach(x => { if (x !== w && x.t.some(t => t[0] === m && t[1] === i)) same.add(x); }));
-  const pz = w.bd ? `<div class="kicker" style="margin-top:14px">Tách theo khoá Gốc từ</div><div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .12}s">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
-  return `<div class="view"><div class="kicker"><a href="javascript:history.back()" style="text-decoration:none">← Quay lại</a></div>
-  <div class="card wp"><div class="row" style="justify-content:space-between"><div class="w">${esc(w.w)} ${sayBtn(w.w)}</div>
-    <span class="pos" style="font-size:13px">${{ n: "⚪ Chưa học", l: "🔵 Đang học", k: "🟢 Đã thuộc" }[stt]}${s && revN(s) ? ` · 🔁 ${revInfo(s)}` : ""}${s ? ` · ôn lại ${isDue(w) ? "ngay" : s.t ? inDays(s.d, s.t) : s.d <= today() ? "hôm nay" : "sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")"}` : ""}</span></div>
-    <div style="margin-top:10px">${w.s.map((x, i) => `<div class="sense">${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${enLine(w, i)}${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}${enFoot(w)}</div>
+  const pz = w.bd ? `<div class="card wcard"><h3>Tách theo khoá Gốc từ</h3><div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .12}s">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div></div>` : "";
+  const ips = [...new Set(w.s.map(x => x[1]).filter(Boolean))], pss = [...new Set(w.s.map(x => x[0]).filter(Boolean))];
+  const stb = dueNow ? ["due", "clock", "Cần ôn"] : { n: ["new", "mark", "Chưa học"], l: ["lrn", "mark", "Đang học"], k: ["ok", "check", "Đã thuộc"] }[stt];
+  const when = s ? (dueNow ? "ôn lại ngay" : s.t ? "ôn lại " + inDays(s.d, s.t) : s.d <= today() ? "ôn lại hôm nay" : "ôn lại sau " + (s.d - today()) + " ngày (" + dayDate(s.d) + ")") : "chưa vào lịch ôn";
+  const main = !s || s.d > today() ? `<button class="btn" data-act="learnNow" data-k="${esc(w.k)}">${ico("plus")} Đưa vào ôn hôm nay</button>` : `<a class="btn" href="#/srs">${ico("cards")} Ôn tập ngay</a>`;
+  const roots = w.t.length ? `<div class="card wcard"><h3>🧬 Gốc từ liên quan</h3><div class="chips">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
+      ${same.size ? `<div class="muted" style="font-size:13.5px;margin:10px 0 6px">Cùng gốc trong sổ của bạn:</div><div class="chips">${[...same].slice(0, 40).map(x => `<a class="chip" href="#/w/${encodeURIComponent(x.k)}">${esc(x.w)}</a>`).join("")}</div>` : ""}</div>` : "";
+  return `<div class="view wordv wp">
+  <div class="wcrumb"><a href="javascript:history.back()">${ico("left")} Quay lại</a>${ico("chev", "cs")}<span>${esc(w.w)}</span></div>
+  <section class="whero">
+    <div class="kicker">Mục từ Anh – Việt</div>
+    <div class="whw"><span class="w">${esc(w.w)}</span>${pss.length ? `<span class="wlv">${pss.map(esc).join(" · ")}</span>` : ""}</div>
+    <div class="wmeta"><button class="say sq" data-say="${esc(w.w)}" title="Nghe">${ico("vol")}</button>${ips.length ? `<span class="ipa">${ips.map(esc).join(" · ")}</span>` : ""}${pss.length ? `<span class="wpos">${pss.map(x => x.split("/").map(p => POSN[p] || p).join(" / ")).join(", ")}</span>` : ""}
+      <span class="stb ${stb[0]}">${ico(stb[1])}${stb[2]}</span>
+      <span class="wact">${main}</span></div>
+    <div class="wsub">${s && revN(s) ? `🔁 ${revInfo(s)} · ` : ""}${when}</div>
+  </section>
+  <div class="wgrid"><div class="wmain">
+    <div class="card wp"><h2 class="wh">Nghĩa tiếng Việt</h2>
+    ${w.s.map((x, i) => `<div class="sense"><span class="sn">${i + 1}</span>${posTag(x[0])}${x[0] ? `<span class="muted" style="font-size:13px">${x[0].split("/").map(p => POSN[p] || p).join(" / ")}</span>` : ""} ${x[1] && ips.length > 1 ? `<span class="ipa">${esc(x[1])}</span>` : ""}<div class="vi">${esc(x[2])}</div>${enLine(w, i)}${!x[4] && !w.mine && isFixed(w, i) ? `<div class="dl">✏️ Bạn đã sửa · nghĩa gốc trong file: <i>${esc(w.o[i])}</i></div>` : ""}${x[3].length ? `<div class="dl">Ghi ngày: ${x[3].map(d => `<a href="#/day/${d}">${dayLabel(d)}</a>`).join(", ")}</div>` : ""}${x[4] ? `<div class="dl">🌐 Gặp trên web${x[4].c ? `: <i>“${esc(x[4].c)}”</i>` : ""}${/^https?:\/\//.test(x[4].u) ? ` · <a href="${esc(x[4].u)}" target="_blank" rel="noopener">nguồn</a>` : ""} · <a href="#" data-act="xsdel" data-k="${esc(w.k)}" data-t="${x[4].t}">bỏ nghĩa này</a></div>` : ""}</div>`).join("")}${enFoot(w)}
+    ${exBlock(w)}</div>
     ${w.mine ? "" : chkBanner(w)}<div id="fixw"></div>
-    ${relBlock(w)}
-    ${wfBlock(w)}
-    ${ejInfo(w)}
-    ${xInfo(w)}
-    ${pz}
-    ${w.t.length ? `<div class="kicker" style="margin-top:14px">Gốc từ liên quan</div><div class="chips" style="margin:6px 0">${w.t.map(([m, i]) => { const it = D.items[m + "-" + i]; return `<a class="rt" href="${GT}#/m/${m}/${i}">🧬 ${esc(it[0])} = ${esc(it[1])} · bài ${m} →</a>`; }).join("")}</div>
-      ${same.size ? `<div class="muted" style="font-size:14px;margin:8px 0 4px">Cùng gốc trong sổ của bạn:</div><div class="chips">${[...same].slice(0, 40).map(x => `<a class="chip" href="#/w/${encodeURIComponent(x.k)}">${esc(x.w)}</a>`).join("")}</div>` : ""}` : ""}
+    ${ejInfo(w) || xInfo(w) ? `<div class="card wcard wx">${ejInfo(w)}${xInfo(w)}</div>` : ""}
     ${wrPast(w)}
-    <div class="row" style="margin-top:18px">${w.mine ? "" : `<button class="btn ghost sm" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</button>`}<a class="btn ghost sm" href="#/luyen/viet/${encodeURIComponent(w.k)}">✍️ Viết câu</a>${!s || s.d > today() ? `<button class="btn acc sm" data-act="learnNow" data-k="${esc(w.k)}">➕ Đưa vào ôn hôm nay</button>` : ""}${s ? `<button class="btn ghost sm" data-act="reset" data-k="${esc(w.k)}">↺ Đặt lại thành chưa học</button>` : ""}${wordActs(w)}</div>
-  </div></div>`;
+    <div class="row wacts">${w.mine ? "" : `<button class="btn ghost sm" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</button>`}<a class="btn ghost sm" href="#/luyen/viet/${encodeURIComponent(w.k)}">✍️ Viết câu</a>${s ? `<button class="btn ghost sm" data-act="reset" data-k="${esc(w.k)}">↺ Đặt lại thành chưa học</button>` : ""}${wordActs(w)}</div>
+  </div>
+  <aside class="wside">
+    ${wfBlock(w)}
+    ${relBlock(w)}
+    ${pz}
+    ${roots}
+  </aside></div></div>`;
 }
 
 /* ================= TRA CỨU ================= */
@@ -318,9 +369,11 @@ function loadSes(scope, id) {
 }
 function viewSRS(scope = "all", id) {
   SES = loadSes(scope, id) || buildSession(scope, id); saveSes();
-  return `<div class="view srs"><div class="kicker"><a href="#/" class="sexit" title="Thoát lượt ôn (lượt dở được giữ)">✕</a> 🔁 Ôn tập ngắt quãng · <a href="#/lich" style="text-decoration:none">📅 Lịch ôn</a></div><h1 style="font-size:30px">${esc(SES.title)}</h1>
+  return `<div class="view srs"><div class="shtop"><a href="#/" class="sexit2">${ico("left")} Thoát ôn tập</a><a href="#/" class="sexit" title="Thoát lượt ôn (lượt dở được giữ)">✕</a><span class="scount">${ico("cards")}<span id="scount"></span></span></div>
+    <h1 class="stitle">${esc(SES.title)}</h1><p class="ssub">Nhớ lại nghĩa trước khi lật thẻ · <a href="#/lich">📅 Lịch ôn</a></p>
     ${SES.resumed && SES.pos ? `<div class="note" style="font-size:14px;margin-bottom:8px">↩ Đang ôn tiếp lượt dở (đã ôn ${SES.pos} thẻ). <a href="#" data-act="sesnew">Bắt đầu lượt mới</a></div>` : ""}
-    <div class="shead"><div id="sinfo"></div><div id="sundo"></div></div><div class="qbar sbar"><i id="sbar"></i></div><div class="muted" id="jit" style="font-size:12.5px"></div><div id="sbox"></div>
+    <div class="sprog"><span>Tiến độ phiên ôn</span><b id="sdone2"></b></div><div class="qbar sbar"><i id="sbar"></i></div>
+    <div class="shead"><div id="sinfo"></div><div id="sundo"></div></div><div class="muted" id="jit" style="font-size:12.5px"></div><div id="sbox"></div>
     <p class="muted khint" style="font-size:13px;text-align:center;margin-top:16px"><kbd>Space</kbd> lật thẻ · <kbd>Enter</kbd> kiểm tra (thẻ gõ) · <kbd>1</kbd> Quên <kbd>2</kbd> Khó <kbd>3</kbd> Nhớ <kbd>4</kbd> Dễ · <kbd>S</kbd> nghe · <kbd>Z</kbd> hoàn tác</p></div>`;
 }
 function drawCard() {
@@ -328,6 +381,7 @@ function drawCard() {
   const left = SES.q.length - SES.pos;
   $("#sinfo").innerHTML = sesHead(); drawUndo();
   $("#sbar").style.width = (SES.total ? Math.min(100, SES.pos / (SES.pos + left) * 100) : 100) + "%";
+  { const tt = SES.pos + left, a = $("#scount"), b = $("#sdone2"); if (a) a.textContent = left > 0 ? `Thẻ ${SES.pos + 1} / ${tt}` : `Xong ${tt} thẻ`; if (b) b.textContent = `${SES.pos}/${tt} thẻ đã ôn`; }
   if (left <= 0) {
     clearSes();
     const tot = [1, 2, 3, 4].reduce((a, k) => a + (SES.stat[k] || 0), 0), nx = buildSession(SES.scope, SES.id);
@@ -343,8 +397,9 @@ function drawCard() {
   const front = typed ? drillFront(w, c.dir, c.cz) : c.dir === "en"
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
     : `<div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div><div class="muted" style="margin-top:10px;font-size:14px">Từ tiếng Anh là gì? (${w.w.length} ký tự, bắt đầu bằng “${esc(w.w[0])}”)</div>`;
-  box.innerHTML = `<div class="card fc"><span class="tag ${catOf(c) === "nw" ? "new" : catOf(c) === "ln" ? "lrn" : "rev"}">${{ nw: "✨ Từ mới", ln: "🟠 Đang học", rv: "🔁 Ôn lại" }[catOf(c)]}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span>${c.dir === "listen" ? "" : `<span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>`}${front}
-    <div id="ans"></div></div><div id="rates">${SES.flipped || typed ? "" : `<div class="rate one"><button class="flipb" data-act="flip"><b>Hiện đáp án</b><kbd>Space</kbd></button></div>`}</div>`;
+  const side = { en: "EN · Từ vựng", vi: "VI · Nghĩa → EN", type: "Gõ từ", listen: "Nghe → viết", cloze: "Điền vào câu", speak: "Nói từ" }[c.dir] || "Thẻ";
+  box.innerHTML = `<div class="card fc"><div class="fctop"><span class="tag ${catOf(c) === "nw" ? "new" : catOf(c) === "ln" ? "lrn" : "rev"}">${{ nw: "✨ Từ mới", ln: "🟠 Đang học", rv: "🔁 Ôn lại" }[catOf(c)]}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span><span class="fside">${side}${c.dir === "listen" ? "" : sayBtn(w.w)}</span></div>${front}
+    <div id="ans"></div></div><div id="rates">${SES.flipped || typed ? "" : `<div class="rate one"><button class="flipb" data-act="flip">${ico("flip")}<b>Lật thẻ</b><kbd>Space</kbd></button></div>`}</div>`;
   // 10/12/2026: nút “Hiện đáp án” và 4 nút chấm cùng nằm ở thanh dính đáy màn hình (#rates, CSS sticky) — mặt sau dài không phải cuộn xuống tìm nút;
   // sang thẻ mới mà đang cuộn xuống thì đưa đầu thẻ về tầm nhìn.
   const ct = box.getBoundingClientRect().top; if (ct < 0) window.scrollTo(0, Math.max(0, scrollY + ct - 90));
@@ -358,13 +413,13 @@ function flip(given) {
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
     <div class="ameta"><span>📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span>${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">Chi tiết</a></span></div>${wrBox(w, false)}</div>`;
-  hydrateImgs(); drawRates(); enCard(w);
+  $(".fc")?.classList.add("back"); hydrateImgs(); drawRates(); enCard(w);
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
 // Nút chấm thẻ. Thẻ kiểu gõ: gõ sai chỉ còn Quên, gần đúng Quên / Khó, đúng Khó / Nhớ / Dễ. Enter = nút gợi ý (viền đậm).
 function drawRates() {
   const c = SES.q[SES.pos], s0 = SRS[c.w.k], al = SES.allow || [1, 2, 3, 4], df = SES.allow ? DEFQ[c.res] : 0;
-  $("#rates").innerHTML = `<div class="rate${al.length < 4 ? " few" : ""}">${[[1, "Quên"], [2, "Khó"], [3, "Nhớ"], [4, "Dễ"]].filter(([q]) => al.includes(q)).map(([q, l]) => { const n = next(s0, q); return `<button class="r${q}${q === df ? " def" : ""}" data-rate="${q}" title="Phím ${q}${q === df ? " hoặc Enter" : ""} · gặp lại ${n.h || n.i > 0 ? "sau " + ivNext(n) : "ở lượt ôn sau"}"><b>${l}</b><small>${n.h || n.i > 0 ? ivNext(n) : "lượt sau"}</small><kbd>${q}</kbd></button>`; }).join("")}</div>`;
+  $("#rates").innerHTML = `<div class="rq">Bạn nhớ từ này đến mức nào?</div><div class="rate${al.length < 4 ? " few" : ""}">${[[1, "Quên", "x"], [2, "Khó", "minus"], [3, "Nhớ", "check"], [4, "Dễ", "spark"]].filter(([q]) => al.includes(q)).map(([q, l, ic]) => { const n = next(s0, q); return `<button class="r${q}${q === df ? " def" : ""}" data-rate="${q}" title="Phím ${q}${q === df ? " hoặc Enter" : ""} · gặp lại ${n.h || n.i > 0 ? "sau " + ivNext(n) : "ở lượt ôn sau"}">${ico(ic, "ri")}<b>${l}</b><small>${n.h || n.i > 0 ? ivNext(n) : "lượt sau"}</small><kbd>${q}</kbd></button>`; }).join("")}</div>`;
 }
 function srsOverride() {
   const c = SES && SES.q[SES.pos]; if (!c || !SES.flipped || !TYPEM.includes(c.dir) || c.res === "ok") return;
@@ -581,6 +636,24 @@ document.addEventListener("click", e => {
   if (e.target.closest("#qsbtn")) { const o = document.documentElement.classList.toggle("qs-open"); if (o) setTimeout(() => $("#qs").focus(), 30); else qsHide(); return; }
   if (!e.target.closest(".qsrch")) { qsHide(); if (!e.target.closest("#qsbtn")) document.documentElement.classList.remove("qs-open"); }
 });
+/* ---------- ô “Tra từ” trên Tổng quan (10/12/2026) ---------- */
+function hsGo(q) {
+  q = String(q || "").trim(); if (!q) return; const lk = q.toLowerCase();
+  if (KEY[lk]) location.hash = "#/w/" + encodeURIComponent(lk);   // có trong sổ → trang từ
+  else if (/^[a-z][a-z'’ -]*$/i.test(q) && q.split(/\s+/).length <= 4) location.hash = "#/add/" + encodeURIComponent(q);   // từ tiếng Anh chưa có → tra bằng AI ở Thêm từ
+  else location.hash = "#/mine/" + encodeURIComponent(q);   // nghĩa tiếng Việt / cụm dài → tìm trong sổ
+}
+function hsDraw() {
+  const i = $("#hsq"), l = $("#hsl"); if (!i || !l) return; const q = i.value.trim();
+  if (!q) { l.hidden = true; l.innerHTML = ""; return; }
+  const r = qsFind(q).slice(0, 6), lk = q.toLowerCase();
+  l.innerHTML = r.map(w => `<a href="#/w/${encodeURIComponent(w.k)}"><b>${esc(w.w)}</b><span>${w.s.slice(0, 2).map(x => (x[0] ? x[0] + " · " : "") + esc(x[2])).join("; ")}</span></a>`).join("")
+    + (KEY[lk] ? "" : /^[a-z][a-z'’ -]*$/i.test(q) ? `<a class="all" href="#/add/${encodeURIComponent(q)}">➕ Tra “${esc(q)}” bằng AI và thêm vào sổ</a>` : `<a class="all" href="#/mine/${encodeURIComponent(q)}">↵ Tìm “${esc(q)}” trong Từ của tôi</a>`);
+  l.hidden = false;
+}
+document.addEventListener("submit", e => { if (e.target.id !== "hsf") return; e.preventDefault(); hsGo($("#hsq").value); });
+document.addEventListener("input", e => { if (e.target.id === "hsq") hsDraw(); });
+document.addEventListener("click", e => { if (!e.target.closest("#hsf")) { const l = $("#hsl"); if (l) l.hidden = true; } });
 /* ---------- 🔍 tìm nhanh ---------- */
 let QSI = -1;
 function qsFind(q) {

@@ -1,4 +1,4 @@
-"""Test trang Tổng quan mới của Sổ từ vựng (06/12/2026): bỏ thẻ tháng; Hôm nay · Tiến độ & dự báo · Công cụ · Cần chú ý · ⚙️ Cài đặt.
+"""Test trang Tổng quan của Sổ từ vựng — giao diện theo Figma (10/12/2026): ô Tra từ + Từ hôm nay · Nhịp học hôm nay · Từ vừa lưu · Tiến độ · Công cụ · Cần chú ý · ⚙️ Cài đặt.
 Chạy: server tĩnh cổng 8765 phục vụ thư mục CHA của goc_tu_hoc, rồi  python _src/tests/t_home.py"""
 import sys
 from playwright.sync_api import sync_playwright
@@ -17,9 +17,18 @@ with sync_playwright() as p:
         pg.goto(BASE); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(300)
         ok(pg.locator(".card.month").count() == 0 and "Theo tháng" not in pg.inner_text("#app"), name + ": đã bỏ các thẻ tháng")
         due = pg.evaluate("WORDS.filter(isDue).length")
-        ok(pg.inner_text(".hbig b").replace(".", "") == str(due) and "đã ôn 20" in pg.inner_text(".hbig"), name + ": Hôm nay: %d thẻ đến hạn, đã ôn 20" % due)
-        ok("phút" in pg.inner_text(".hsub") and "Ôn ngay · 20 thẻ" in pg.inner_text(".hnow .go"), name + ": ước tính thời gian + nút Ôn ngay")
-        ok(pg.locator(".hstk b").inner_text() == str(pg.evaluate("stkCalc().cur")), name + ": ô streak")
+        ok(pg.inner_text(".hnow .hsub b").replace(".", "") == str(due) and pg.inner_text(".hgoal .hp-n b").startswith("20/"), name + ": Nhịp học: %d thẻ đến hạn, mục tiêu đã ôn 20" % due)
+        ok("phút" in pg.inner_text(".hnow .hsub") and "lượt 20 thẻ" in pg.inner_text(".hnow .hsub") and "Bắt đầu ôn" in pg.inner_text(".hnow .go"), name + ": ước tính thời gian + nút Bắt đầu ôn")
+        ok(pg.locator(".hstreak .hp-n b").inner_text() == str(pg.evaluate("stkCalc().cur")) and pg.locator(".hstreak .sdots i").count() == 7, name + ": ô chuỗi ngày học + 7 chấm")
+        ok(pg.locator(".hhero #hsq").count() == 1 and pg.locator(".hh-r").is_visible() == (vp[0] >= 500), name + ": khung Tra từ + thẻ Từ hôm nay (ẩn trên điện thoại)")
+        ok(pg.locator(".rtab .rt-r").count() == 6, name + ": bảng Từ vừa lưu 6 dòng")
+        w0 = pg.evaluate("WORDS[5].k"); pg.fill("#hsq", w0[:3]); pg.wait_for_timeout(150)
+        ok(pg.locator("#hsl a").count() >= 1 and not pg.locator("#hsl").is_hidden(), name + ": gõ vào ô Tra từ → gợi ý từ trong sổ")
+        pg.fill("#hsq", w0); pg.press("#hsq", "Enter"); pg.wait_for_timeout(300)
+        ok(pg.evaluate("location.hash") == "#/w/" + pg.evaluate("encodeURIComponent(%r)" % w0), name + ": Tra từ có trong sổ → trang từ")
+        pg.goto(BASE + "#/"); pg.wait_for_timeout(250); pg.fill("#hsq", "zyzzogeton"); pg.click(".hsearch button[type=submit]"); pg.wait_for_timeout(300)
+        ok(pg.evaluate("location.hash").startswith("#/add/zyzzogeton"), name + ": từ chưa có → mở Thêm từ (tra bằng AI)")
+        pg.goto(BASE + "#/"); pg.wait_for_timeout(300)
         ok(pg.locator(".mbars.past .mb").count() == 14 and pg.locator(".mbars.fut .mb").count() == 7, name + ": biểu đồ 14 ngày qua + 7 ngày tới")
         tot = pg.evaluate("Object.keys(SRS).length"); fsum = int(pg.inner_text(".pcharts > div:nth-child(2) .ct span").split()[0].replace(".", ""))
         ok(fsum <= tot and fsum > 0, name + ": dự báo đến hạn %d / %d thẻ đã học" % (fsum, tot))
@@ -27,7 +36,7 @@ with sync_playwright() as p:
         ok(pg.locator(".hatt .chip").count() >= 1, name + ": khối Hay quên có từ")
         ok(not pg.evaluate("document.querySelector('.setbox').open"), name + ": ⚙️ Cài đặt thu gọn")
         pg.click(".setbox summary"); pg.select_option("[data-pref=perSes]", "30"); pg.wait_for_timeout(300)
-        ok(pg.evaluate("document.querySelector('.setbox').open") and "Ôn ngay · 30 thẻ" in pg.inner_text(".hnow .go") and "30 thẻ / lượt" in pg.inner_text(".setbox summary"), name + ": đổi số thẻ / lượt → trang vẽ lại, ⚙️ vẫn mở")
+        ok(pg.evaluate("document.querySelector('.setbox').open") and "lượt 30 thẻ" in pg.inner_text(".hnow .hsub") and "30 thẻ / lượt" in pg.inner_text(".setbox summary"), name + ": đổi số thẻ / lượt → trang vẽ lại, ⚙️ vẫn mở")
         ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), name + ": không tràn ngang")
         hrefs = pg.evaluate("[...document.querySelectorAll('.tile')].map(a => a.getAttribute('href'))")
         bad = []
@@ -36,7 +45,7 @@ with sync_playwright() as p:
             if len(pg.inner_text("#app").strip()) < 20: bad.append(h)
         ok(not bad and not pe, name + ": mọi ô công cụ mở được trang, không lỗi JS " + str(bad) + " ".join(pe[:2]))
         pg.goto(BASE + "#/"); pg.wait_for_timeout(200); pg.click(".hnow .go"); pg.wait_for_timeout(300)
-        ok(pg.url.endswith("#/srs") and pg.locator(".fc").count() == 1, name + ": bấm Ôn ngay → vào lượt ôn")
+        ok(pg.url.endswith("#/srs") and pg.locator(".fc").count() == 1, name + ": bấm Bắt đầu ôn → vào lượt ôn")
         ctx.close()
     b.close()
 print("\n%d lỗi" % len(errs)); sys.exit(1 if errs else 0)

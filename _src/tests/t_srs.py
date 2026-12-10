@@ -13,10 +13,10 @@ with sync_playwright() as p:
     pg = ctx.new_page(); cons = []; pg.on("pageerror", lambda e: cons.append(str(e)))
     pg.goto(BASE); pg.wait_for_timeout(300); pg.evaluate("sessionStorage.setItem('stvSet', '1'); route()")   # ⚙️ Cài đặt ôn tập mở sẵn (Tổng quan mới thu gọn)
     t = pg.inner_text("#app")
-    ok("từ chưa học" in t and "từ mới còn lại hôm nay" not in t and "Ôn ngay · 20 thẻ" in t, "trang chủ: không còn giới hạn từ mới / ngày, lượt 20 thẻ")
+    ok("từ chưa học" in t and "từ mới còn lại hôm nay" not in t and "lượt 20 thẻ" in t, "trang chủ: không còn giới hạn từ mới / ngày, lượt 20 thẻ")
     ok(pg.locator("[data-pref=perSes]").count() == 1 and pg.locator("[data-pref=first]").count() == 1, "cài đặt: số thẻ mỗi lượt + ưu tiên cũ / mới")
     pg.select_option("[data-pref=perSes]", "10"); pg.wait_for_timeout(200)
-    ok("Ôn ngay · 10 thẻ" in pg.inner_text("#app"), "đổi số thẻ mỗi lượt = 10")
+    ok("lượt 10 thẻ" in pg.inner_text("#app"), "đổi số thẻ mỗi lượt = 10")
     # lượt 1: 10 thẻ mới
     pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     ok(pg.evaluate("SES.q.length") == 10 and pg.evaluate("SES.q.every(c => c.nw)"), "lượt 10 thẻ mới")
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(400)
     ok(pg.evaluate("SES.pos") == 3, "tải lại trang vẫn ôn tiếp")
     pg.goto(BASE + "#/"); pg.wait_for_timeout(200)
-    ok("Ôn tiếp lượt dở · còn 7 thẻ" in pg.inner_text("#app"), "trang chủ: nút Ôn tiếp lượt dở")
+    ok("Còn 7 thẻ của lượt dở" in pg.inner_text("#app") and "Ôn tiếp lượt dở" in pg.inner_text(".hnow .go"), "trang chủ: nút Ôn tiếp lượt dở")
     # gốc từ trong thẻ → xem nhanh, không rời lượt
     rk = pg.evaluate("WORDS.find(w => w.t.length && !SRS[w.k] && WORDS.filter(x => x.k.includes(w.k) || x.s.some(s => norm(s[2]).includes(w.k))).length === 1).k")
     pg.evaluate("k => sessionStorage.setItem('stvLib', JSON.stringify({q: k}))", rk)
