@@ -65,6 +65,13 @@ with sync_playwright() as p:
         k2 = pg.evaluate("WORDS.find(w => !enFresh(w) && !w.mine && w.s.length === 1 && !SRS[w.k]).k")
         pg.evaluate("k => { SES.q.splice(SES.pos, 0, {w: KEY[k], nw: 1, dir: 'en'}); drawCard(); }", k2); pg.keyboard.press("Space") if not mob else pg.click("[data-act=flip]"); pg.wait_for_timeout(1500)
         ok("card definition 1" in pg.inner_text("#ansm"), name + ": lật thẻ chưa có định nghĩa → AI viết và hiện ngay dưới nghĩa")
+        # 10/12/2026: nút chấm dính đáy màn hình — mặt sau dài vẫn thấy nút, không phải cuộn; nút “Hiện đáp án” cùng chỗ
+        pg.evaluate("document.querySelector('#ans').insertAdjacentHTML('beforeend', '<div style=\"height:1400px\"></div>')"); pg.evaluate("scrollTo(0, 0)"); pg.wait_for_timeout(150)
+        bb = pg.evaluate("(() => { const r = document.querySelector('#rates .rate').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()")
+        ok(bb[1] <= bb[2] + 1 and bb[0] > 0, name + ": mặt sau dài → 4 nút chấm vẫn nằm trong màn hình (đáy %d / %d)" % (bb[1], bb[2]))
+        pg.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); pg.wait_for_timeout(100); pg.keyboard.press("3"); pg.wait_for_timeout(300)
+        fb = pg.evaluate("(() => { const f = document.querySelector('#rates .flipb'), r = f && f.getBoundingClientRect(), c = document.querySelector('.fc').getBoundingClientRect(); return [!!f, r ? r.bottom <= innerHeight + 1 : false, c.top >= 0 && c.top < innerHeight]; })()")
+        ok(fb == [True, True, True], name + ": thẻ sau: nút “Hiện đáp án” ở thanh đáy, đầu thẻ mới hiện trong màn hình " + str(fb))
         ok(not pe, name + ": không lỗi JS " + "; ".join(pe[:2]))
         ctx.close()
     # chế độ tối

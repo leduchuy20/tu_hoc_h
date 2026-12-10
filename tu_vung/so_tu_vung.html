@@ -417,6 +417,15 @@ body.dark .sst .q1{color:#f19a91}body.dark .sst .q2{color:#f3c46b}body.dark .sst
 body.dark #rates .r1{background:#3a2220;color:#f6b1aa;border-color:#6b3732}body.dark #rates .r2{background:#3a2e1a;color:#f3cf8a;border-color:#6a5328}
 body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.dark #rates .r4{background:#1b2d3d;color:#a8d2f5;border-color:#2d4e6b}
 @media (hover:none){#rates .rate button kbd,.srs .khint{display:none}}
+/* 10/12/2026: thanh nút dính đáy màn hình khi ôn (máy tính / máy tính bảng) — mặt sau dài vẫn thấy nút, không phải cuộn */
+#rates{position:sticky;bottom:0;z-index:30;margin-top:4px;padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 72%,color-mix(in srgb,var(--bg) 0%,transparent))}
+#rates:empty{display:none}
+#rates .rate{margin-top:0}
+#rates .rate.one{grid-template-columns:1fr}
+#rates .rate .flipb{flex-direction:row;justify-content:center;gap:10px;padding:15px 6px;background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:var(--shadow)}
+#rates .rate .flipb kbd{position:static;opacity:.75;color:var(--ink);font-size:11.5px}
+#rates .rate .flipb:hover{transform:translateY(-1px)}
+@media (max-width:1100px) and (min-width:641px){html.srs-on #hubBack{display:none!important}}
 @media (max-width:640px){
   html.srs-on .top .nav{display:none}
   html.srs-on #hubBack{display:none!important}
@@ -424,6 +433,8 @@ body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.
   .view.srs{padding-bottom:110px}
   html.srs-on #rates .rate{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);grid-template-columns:repeat(4,1fr)}
   html.srs-on #rates .rate.few{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+  html.srs-on #rates .rate.one{grid-template-columns:1fr}
+  #rates{position:static;padding:0;margin:0;background:none}
   html.srs-on #rates .rate button{padding:10px 2px;border-radius:12px}
   html.srs-on #rates .rate button:hover{transform:none}
   .as .av{font-size:18px}
@@ -944,7 +955,10 @@ function drawCard() {
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
     : `<div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div><div class="muted" style="margin-top:10px;font-size:14px">Từ tiếng Anh là gì? (${w.w.length} ký tự, bắt đầu bằng “${esc(w.w[0])}”)</div>`;
   box.innerHTML = `<div class="card fc"><span class="tag ${catOf(c) === "nw" ? "new" : catOf(c) === "ln" ? "lrn" : "rev"}">${{ nw: "✨ Từ mới", ln: "🟠 Đang học", rv: "🔁 Ôn lại" }[catOf(c)]}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span>${c.dir === "listen" ? "" : `<span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>`}${front}
-    <div id="ans"></div>${SES.flipped || typed ? "" : `<button class="btn acc" style="margin-top:22px" data-act="flip">Hiện đáp án <kbd style="color:var(--ink)">Space</kbd></button>`}</div><div id="rates"></div>`;
+    <div id="ans"></div></div><div id="rates">${SES.flipped || typed ? "" : `<div class="rate one"><button class="flipb" data-act="flip"><b>Hiện đáp án</b><kbd>Space</kbd></button></div>`}</div>`;
+  // 10/12/2026: nút “Hiện đáp án” và 4 nút chấm cùng nằm ở thanh dính đáy màn hình (#rates, CSS sticky) — mặt sau dài không phải cuộn xuống tìm nút;
+  // sang thẻ mới mà đang cuộn xuống thì đưa đầu thẻ về tầm nhìn.
+  const ct = box.getBoundingClientRect().top; if (ct < 0) window.scrollTo(0, Math.max(0, scrollY + ct - 90));
   if (c.dir === "en" && PREF.auto) speak(w.w);
   if (c.dir === "listen") setTimeout(() => speak(w.w), 250);
   if (typed) dFocus();
@@ -953,7 +967,6 @@ function flip(given) {
   if (!SES || SES.flipped || SES.pos >= SES.q.length) return; SES.flipped = true;
   const c = SES.q[SES.pos], w = c.w, typed = TYPEM.includes(c.dir);
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
-  $(".fc [data-act=flip]")?.remove();
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
     <div class="ameta"><span>📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span>${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">Chi tiết</a></span></div>${wrBox(w, false)}</div>`;
   hydrateImgs(); drawRates(); enCard(w);

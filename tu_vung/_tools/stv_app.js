@@ -344,7 +344,10 @@ function drawCard() {
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
     : `<div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div><div class="muted" style="margin-top:10px;font-size:14px">Từ tiếng Anh là gì? (${w.w.length} ký tự, bắt đầu bằng “${esc(w.w[0])}”)</div>`;
   box.innerHTML = `<div class="card fc"><span class="tag ${catOf(c) === "nw" ? "new" : catOf(c) === "ln" ? "lrn" : "rev"}">${{ nw: "✨ Từ mới", ln: "🟠 Đang học", rv: "🔁 Ôn lại" }[catOf(c)]}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span>${c.dir === "listen" ? "" : `<span style="position:absolute;top:10px;right:12px">${sayBtn(w.w)}</span>`}${front}
-    <div id="ans"></div>${SES.flipped || typed ? "" : `<button class="btn acc" style="margin-top:22px" data-act="flip">Hiện đáp án <kbd style="color:var(--ink)">Space</kbd></button>`}</div><div id="rates"></div>`;
+    <div id="ans"></div></div><div id="rates">${SES.flipped || typed ? "" : `<div class="rate one"><button class="flipb" data-act="flip"><b>Hiện đáp án</b><kbd>Space</kbd></button></div>`}</div>`;
+  // 10/12/2026: nút “Hiện đáp án” và 4 nút chấm cùng nằm ở thanh dính đáy màn hình (#rates, CSS sticky) — mặt sau dài không phải cuộn xuống tìm nút;
+  // sang thẻ mới mà đang cuộn xuống thì đưa đầu thẻ về tầm nhìn.
+  const ct = box.getBoundingClientRect().top; if (ct < 0) window.scrollTo(0, Math.max(0, scrollY + ct - 90));
   if (c.dir === "en" && PREF.auto) speak(w.w);
   if (c.dir === "listen") setTimeout(() => speak(w.w), 250);
   if (typed) dFocus();
@@ -353,7 +356,6 @@ function flip(given) {
   if (!SES || SES.flipped || SES.pos >= SES.q.length) return; SES.flipped = true;
   const c = SES.q[SES.pos], w = c.w, typed = TYPEM.includes(c.dir);
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
-  $(".fc [data-act=flip]")?.remove();
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
     <div class="ameta"><span>📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span>${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">Chi tiết</a></span></div>${wrBox(w, false)}</div>`;
   hydrateImgs(); drawRates(); enCard(w);

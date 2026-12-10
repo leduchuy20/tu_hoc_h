@@ -417,6 +417,15 @@ body.dark .sst .q1{color:#f19a91}body.dark .sst .q2{color:#f3c46b}body.dark .sst
 body.dark #rates .r1{background:#3a2220;color:#f6b1aa;border-color:#6b3732}body.dark #rates .r2{background:#3a2e1a;color:#f3cf8a;border-color:#6a5328}
 body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.dark #rates .r4{background:#1b2d3d;color:#a8d2f5;border-color:#2d4e6b}
 @media (hover:none){#rates .rate button kbd,.srs .khint{display:none}}
+/* 10/12/2026: thanh nút dính đáy màn hình khi ôn (máy tính / máy tính bảng) — mặt sau dài vẫn thấy nút, không phải cuộn */
+#rates{position:sticky;bottom:0;z-index:30;margin-top:4px;padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 72%,color-mix(in srgb,var(--bg) 0%,transparent))}
+#rates:empty{display:none}
+#rates .rate{margin-top:0}
+#rates .rate.one{grid-template-columns:1fr}
+#rates .rate .flipb{flex-direction:row;justify-content:center;gap:10px;padding:15px 6px;background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:var(--shadow)}
+#rates .rate .flipb kbd{position:static;opacity:.75;color:var(--ink);font-size:11.5px}
+#rates .rate .flipb:hover{transform:translateY(-1px)}
+@media (max-width:1100px) and (min-width:641px){html.srs-on #hubBack{display:none!important}}
 @media (max-width:640px){
   html.srs-on .top .nav{display:none}
   html.srs-on #hubBack{display:none!important}
@@ -424,6 +433,8 @@ body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.
   .view.srs{padding-bottom:110px}
   html.srs-on #rates .rate{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);grid-template-columns:repeat(4,1fr)}
   html.srs-on #rates .rate.few{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+  html.srs-on #rates .rate.one{grid-template-columns:1fr}
+  #rates{position:static;padding:0;margin:0;background:none}
   html.srs-on #rates .rate button{padding:10px 2px;border-radius:12px}
   html.srs-on #rates .rate button:hover{transform:none}
   .as .av{font-size:18px}
