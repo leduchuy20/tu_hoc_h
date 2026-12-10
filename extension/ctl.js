@@ -49,6 +49,7 @@ function GTHCtl(box, o) {
     var a = b.getAttribute("data-act");
     if (a === "close") { if (o.onClose) o.onClose(); }
     else if (a === "say") GTHUI.speak(b.getAttribute("data-t"));
+    else if (a === "srcmore") { var t = b.closest(".tsrc"); if (t) { var op = t.classList.toggle("open"); b.textContent = op ? "Thu gọn ▴" : "Xem hết ▾"; } }
     else if (a === "retry") run(S.text, S.ctx);
     else if (a === "asT") run(S.text, S.ctx, "t");   // 🌐 Dịch cả câu
     else if (a === "asW") run(S.text, S.ctx, "w");   // 📖 Tra như cụm từ / thành ngữ

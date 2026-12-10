@@ -807,6 +807,21 @@ body.dark .sresume{background:#221d0f;border-color:#4a3c13}
 .wi .wi-a::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0}
 .wi .say,.wi .rt,.wi .thumb,.wi a:not(.wi-a),.wi button{position:relative;z-index:1}
 .wi .wi-a:focus-visible{outline:none}.wi:has(.wi-a:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+/* tab “Một từ / Dán đoạn văn” và từ được chọn theo giao diện lexi (10/12/2026) */
+.tabs button{border-radius:var(--r-ctl);font-weight:600}
+.tabs button.on{background:var(--acc-soft);color:var(--acc-ink);border-color:var(--acc-line)}
+.tok button{border-radius:8px}
+.tok button.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+/* 🌐 Dịch đoạn trong tab Dán đoạn văn (10/12/2026) */
+.ptr{margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--hero);border:1px solid var(--acc-line)}
+.ptr.stale{opacity:.6}
+.ptl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc-ink)}.ptl span{text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)}
+.ptv{margin-top:4px;font-size:16px;line-height:1.6}
+.ptw{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ptw button{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;text-align:left;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font:inherit;color:inherit;max-width:100%}
+.ptw button b{font-weight:700}.ptw button small{color:var(--muted);font-size:12.5px}.ptw button .pos{margin:0}
+.ptw button.have{border-style:dashed}
+.ptw button.sel{border-color:var(--acc);background:var(--acc);color:#fff}.ptw button.sel small{color:rgba(255,255,255,.85)}.ptw button.sel .pos{background:rgba(255,255,255,.2);color:#fff}
 </style>
 <!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
 <link rel="manifest" href="../manifest.webmanifest">
@@ -3653,7 +3668,10 @@ async function imgOpenverse(q) {
 }
 
 /* ================= TRANG THÊM TỪ ================= */
-let ED = null, PASTE = "";
+let ED = null, PASTE = "", PNOTE = false;
+// 10/12/2026 (người dùng dán cả đoạn văn vào ô “Một từ” → trang tra cả đoạn như một từ, chữ khổng lồ): đoạn dài / có nhiều câu → chuyển sang tab “Dán đoạn văn” để chọn từ
+const isPassage = t => { t = String(t || "").trim(); return t.split(/\s+/).length > 8 || t.length > 80 || /[.!?;:]["'”’)]?\s+\S/.test(t); };
+function toPara(t) { PASTE = String(t).trim(); PSEL = new Set(); PNOTE = true; sessionStorage.setItem("stvAddTab", "para"); if (location.hash === "#/add") route(); else location.hash = "#/add"; }
 const getQ = () => { try { return JSON.parse(sessionStorage.getItem("stvQueue") || "[]"); } catch (e) { return []; } };
 const setQ = q => { try { sessionStorage.setItem("stvQueue", JSON.stringify(q)); } catch (e) {} };
 const STOP = new Set("the and for are but not you all any can her was one our out his has had have him how its may new now old see two way who did get got let put say she too use with that this from they will would there their what about which when your been were more some them than then into only also just like over such very much most even back after where these those while being does here each other could should might must shall upon".split(" "));
@@ -3670,6 +3688,8 @@ function viewAdd(word, mode) {
   ${word ? "" : `<div class="tabs" style="margin-bottom:12px"><button class="${tab === "one" ? "on" : ""}" data-aa="tab" data-v="one">Một từ</button><button class="${tab === "para" ? "on" : ""}" data-aa="tab" data-v="para">Dán đoạn văn</button></div>`}
   ${tab === "para" && !word ? `<div class="card addbox"><label style="font-weight:700">Dán đoạn văn bạn đang đọc, rồi bấm chọn những từ muốn học
       <textarea id="ptext" rows="6" placeholder="Paste an English paragraph here…">${esc(PASTE)}</textarea></label>
+      <div class="row"><button class="btn ghost" data-aa="ptr" id="ptrb">🌐 Dịch đoạn</button><span class="muted" id="ptrs" style="font-size:13px">${aiKey() ? "AI dịch cả đoạn + gợi ý từ đáng học (" + provName() + ")" : `Cần <a href="#/ai">API key AI</a> để dịch`}</span></div>
+      <div id="ptrbox"></div>
       <div class="muted" style="font-size:13px">Từ viền nét đứt là từ đã có trong sổ (vẫn chọn được để bổ sung). Câu chứa từ sẽ được lưu làm “câu gặp”.</div>
       <div class="tok" id="ptok"></div>
       <div class="row"><button class="btn acc" data-aa="pgo" disabled>Tra các từ đã chọn →</button><span class="muted" id="pcount" style="font-size:14px"></span></div></div>`
@@ -3685,18 +3705,53 @@ function bindAdd() {
   const aw = $("#aw");
   if (aw) { aw.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); goLook(); } }; if (!word) aw.focus(); }
   const pt = $("#ptext"); if (pt) { pt.oninput = () => { PASTE = pt.value; drawTok(); }; drawTok(); }
-  if (word) { if (mode === "edit") openEdit(word.toLowerCase()); else startLookup(word); }
+  if (word) { if (mode === "edit") openEdit(word.toLowerCase()); else if (isPassage(word)) { toPara(word); return; } else startLookup(word); }
+  if (pt && PNOTE) { PNOTE = false; const n = document.createElement("div"); n.className = "note"; n.style.marginBottom = "10px"; n.textContent = "📋 Bạn vừa dán một đoạn văn — bấm chọn những từ muốn học bên dưới, câu chứa từ sẽ được lưu làm “câu gặp”."; pt.closest(".addbox").before(n); }
 }
-function goLook() { const w = ($("#aw").value || "").trim().replace(/\s+/g, " "); if (!w) return; const ctx = ($("#actx") || $("#ectx") || {}).value || ""; NEXTCTX = ctx; const h = "#/add/" + encodeURIComponent(w); if (location.hash === h) startLookup(w); else location.hash = h; }
+function goLook() { const w = ($("#aw").value || "").trim().replace(/\s+/g, " "); if (!w) return; if (isPassage(w)) return toPara(w); const ctx = ($("#actx") || $("#ectx") || {}).value || ""; NEXTCTX = ctx; const h = "#/add/" + encodeURIComponent(w); if (location.hash === h) startLookup(w); else location.hash = h; }
 let NEXTCTX = "", PSEL = new Set();
 function sentences(t) { return (String(t).match(/[^.!?\n]+[.!?]*/g) || []).map(s => s.trim()).filter(Boolean); }
 function drawTok() {
   const box = $("#ptok"); if (!box) return;
   const toks = [...new Set((PASTE.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).map(x => x.toLowerCase().replace(/’/g, "'")))].filter(x => x.length >= 3 && !STOP.has(x));
-  PSEL = new Set([...PSEL].filter(x => toks.includes(x)));
+  PSEL = new Set([...PSEL].filter(x => toks.includes(x) || (PTR && PTR.text === PASTE.trim() && PTR.words.some(y => y.k === x))));
+  drawPtr();
   box.innerHTML = toks.map(t => `<button class="${KEY[t] ? "have" : ""} ${PSEL.has(t) ? "sel" : ""}" data-aa="ptok" data-t="${esc(t)}" title="${KEY[t] ? "Đã có trong sổ: " + esc(KEY[t].s.map(s => s[2]).join("; ")) : "Chưa có trong sổ"}">${esc(t)}</button>`).join("") || `<span class="muted">Dán đoạn văn tiếng Anh vào ô trên.</span>`;
   $("#pcount").textContent = PSEL.size ? PSEL.size + " từ đã chọn" : "";
   const g = $("[data-aa=pgo]"); if (g) g.disabled = !PSEL.size;
+}
+/* 🌐 Dịch đoạn (10/12/2026): AI dịch cả đoạn đã dán + gợi ý ≤ 6 mục đáng học (ưu tiên thành ngữ / cụm động từ / collocation), tự chọn sẵn các mục đó.
+   Câu lệnh giống extension (trPrompt trong extension/lib.js). PTR = {text, vi, words: [{w, k, pos, vi}]} — chỉ trong bộ nhớ trang. */
+let PTR = null, PTR_BUSY = false;
+const PTRSCH = { type: "object", properties: { vi: { type: "string" }, words: { type: "array", items: { type: "object", properties: { w: { type: "string" }, pos: { type: "string" }, vi: { type: "string" } }, required: ["w", "vi"] } } }, required: ["vi", "words"] };
+function parPrompt(t) {
+  return `Dịch đoạn tiếng Anh sau sang tiếng Việt tự nhiên, đúng nghĩa trong ngữ cảnh (người đọc là sinh viên Việt Nam, trình độ khoảng B1–B2):
+"""${t}"""
+Trả về MỘT đối tượng JSON: {"vi": "bản dịch", "words": [{"w": "", "pos": "", "vi": ""}]}
+- words: tối đa 6 mục đáng học trong đoạn, ƯU TIÊN thành ngữ (idiom), cụm động từ (phrasal verb) và cụm từ cố định / collocation có trong đoạn, sau đó mới tới từ đơn B1 trở lên (bỏ từ quá dễ).
+- w ở dạng gốc như trong từ điển (thành ngữ / cụm động từ viết đủ cả cụm, động từ ở nguyên mẫu); pos dùng mã n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom (thành ngữ), prep, conj; vi = nghĩa trong đoạn này, ngắn gọn.`;
+}
+async function parTranslate() {
+  const t = PASTE.trim(); if (!t || PTR_BUSY) return;
+  if (!aiKey()) { toast("Chưa có API key AI — vào ⚙️ Cài đặt AI"); location.hash = "#/ai"; return; }
+  PTR_BUSY = true; drawPtr();
+  try {
+    const j = await aiJSONs(parPrompt(t.slice(0, 4000)), PTRSCH, 2500), str = x => typeof x === "string" ? x.trim() : "";
+    const words = (Array.isArray(j.words) ? j.words : []).map(x => ({ w: str(x && x.w), pos: str(x && x.pos), vi: str(x && x.vi) })).filter(x => x.w).slice(0, 6).map(x => Object.assign(x, { k: x.w.toLowerCase() }));
+    if (!str(j.vi)) throw new Error("AI không trả bản dịch");
+    PTR = { text: t, vi: str(j.vi), words, err: "" };
+    words.forEach(x => PSEL.add(x.k));   // chọn sẵn các mục AI gợi ý
+  } catch (e) { PTR = { text: t, vi: "", words: [], err: aiErr(e) }; }
+  PTR_BUSY = false; drawTok();
+}
+function drawPtr() {
+  const box = $("#ptrbox"), b = $("#ptrb"); if (!box) return;
+  if (b) { b.disabled = PTR_BUSY || !PASTE.trim(); b.innerHTML = PTR_BUSY ? `<span class="spin"></span> Đang dịch…` : PTR && PTR.text === PASTE.trim() && PTR.vi ? "🌐 Dịch lại" : "🌐 Dịch đoạn"; }
+  if (!PTR || PTR_BUSY) { box.innerHTML = ""; return; }
+  if (PTR.err) { box.innerHTML = `<div class="note warn" style="margin-top:10px">⚠️ ${esc(PTR.err)}</div>`; return; }
+  const stale = PTR.text !== PASTE.trim();
+  box.innerHTML = `<div class="ptr${stale ? " stale" : ""}"><div class="ptl">Bản dịch · VI${stale ? ` <span>· đoạn văn đã đổi, bấm Dịch lại</span>` : ""}</div><div class="ptv">${esc(PTR.vi)}</div>
+    ${PTR.words.length ? `<div class="ptl" style="margin-top:12px">Đáng học trong đoạn <span>· bấm để chọn / bỏ chọn</span></div><div class="ptw">${PTR.words.map(x => `<button class="${PSEL.has(x.k) ? "sel" : ""}${KEY[x.k] ? " have" : ""}" data-aa="ptok" data-t="${esc(x.k)}" title="${KEY[x.k] ? "Đã có trong sổ" : "Chưa có trong sổ"}"><b>${esc(x.w)}</b>${x.pos ? posTag(x.pos) : ""}<small>${esc(x.vi)}</small></button>`).join("")}</div>` : ""}</div>`;
 }
 function newED(w) {
   const k = w.toLowerCase();
@@ -4356,8 +4411,11 @@ document.addEventListener("click", e => {
   if (t.tagName === "A") e.preventDefault();
   if (a === "look") goLook();
   else if (a === "tab") { sessionStorage.setItem("stvAddTab", t.dataset.v); route(); }
+  else if (a === "ptr") parTranslate();
   else if (a === "ptok") { const w = t.dataset.t; PSEL.has(w) ? PSEL.delete(w) : PSEL.add(w); drawTok(); }
-  else if (a === "pgo") { const ss = sentences(PASTE); const q = [...PSEL].map(w => ({ w, ctx: (ss.find(s => new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(s)) || "").slice(0, 300) })); setQ(q); PSEL.clear(); location.hash = "#/add/" + encodeURIComponent(q[0].w); }
+  else if (a === "pgo") { const ss = sentences(PASTE), rq = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");   // câu gặp: khớp đúng chữ, không thấy thì khớp dạng chia (cease → ceases, keep on → kept on)
+    const find = w => ss.find(s => new RegExp("\\b" + rq(w) + "\\b", "i").test(s)) || ss.find(s => new RegExp("\\b" + w.split(" ").map(p => rq(p.length > 3 ? p.replace(/(e|y)$/i, "") : p) + "[a-z'’]*").join("\\s+"), "i").test(s)) || "";
+    const q = [...PSEL].map(w => ({ w, ctx: find(w).slice(0, 300) })); setQ(q); PSEL.clear(); location.hash = "#/add/" + encodeURIComponent(q[0].w); }
   else if (a === "qclear") { setQ([]); route(); }
   else if (a === "audio") { const au = new Audio(t.dataset.u); au.play().catch(() => speak(t.dataset.w)); }
   else if (a === "prov") { lput(AIP, t.dataset.v === "deepseek" ? "deepseek" : null); route(); return; }

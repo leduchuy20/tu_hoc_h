@@ -115,11 +115,19 @@ var GTHUI = (function () {
     ".gth button.b.p{background:var(--acc);border-color:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px -6px color-mix(in srgb,var(--acc) 70%,transparent)}",
     "@media (prefers-color-scheme:dark){.gth button.b.p{color:#fff}}",
     ".gth .diff{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px}@media (prefers-color-scheme:dark){.gth .diff{background:#221d0f;border-color:#4a3c13;color:#fcd34d}}",
-    ".gth .spin{border-top-color:var(--acc)}.gth a{color:var(--acc)}"
+    ".gth .spin{border-top-color:var(--acc)}.gth a{color:var(--acc)}",
+    /* thẻ dịch (10/12/2026): bản gốc + bản dịch, mỗi bản một khung có nhãn */
+    ".gth .tsrc{padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}",
+    ".gth .tl{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}.gth .tl .say{width:22px;height:22px;font-size:12px;border-radius:7px}",
+    ".gth .ts{font-size:14px;line-height:1.55;color:var(--ink)}",
+    ".gth .tsrc.clamp .ts{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.gth .tsrc.open .ts{display:block}",
+    ".gth button.lk{border:0;background:none;padding:4px 0 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--acc);cursor:pointer}",
+    ".gth .tr{margin-top:10px;font-weight:500;font-size:15.5px}.gth .tr .tl{color:var(--acc-i)}"
   ].join("\n");
 
   var LOGO = '<span class="lg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span>';
-  function head(text, sub, kick) { return '<div class="kk">' + LOGO + "<span>" + (kick || "Tra từ · Anh – Việt") + '</span><button class="x" data-act="close" title="Đóng (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + "</div></div>"; }
+  function kick(label) { return '<div class="kk">' + LOGO + "<span>" + (label || "Tra từ · Anh – Việt") + '</span><button class="x" data-act="close" title="Đóng (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'; }
+  function head(text, sub, k) { return kick(k) + '<div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + "</div></div>"; }
   function loading(text) {
     return '<div class="in">' + head(text.length > 40 ? text.slice(0, 40) + "…" : text, '<span class="spin"></span>Đang tra…') + "</div>";
   }
@@ -233,7 +241,11 @@ var GTHUI = (function () {
         '<span class="m">' + esc(x.vi) + (x.have ? ' <span class="st ' + (x.have.st === "k" ? "ok" : "in") + '">● ' + (x.have.st === "k" ? "đã thuộc" : "có trong sổ") + "</span>" : "") + "</span></div>" +
         '<button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">🔍</button>' + qadd(x, st) + "</div>";
     }).join("");
-    return '<div class="in">' + head(r.text.split(" ").length <= 12 ? "Dịch câu" : "Dịch đoạn", "", "Dịch · Anh → Việt") + '<div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
+    // 10/12/2026: không còn tiêu đề to “Dịch đoạn” — hiện thẳng bản gốc (dài thì thu gọn 4 dòng, có “Xem hết”) rồi bản dịch
+    var one = r.text.split(" ").length <= 12, lng = r.text.length > 260;
+    return '<div class="in">' + kick((one ? "Dịch câu" : "Dịch đoạn") + " · Anh → Việt") +
+      '<div class="tsrc' + (lng ? " clamp" : "") + '"><div class="tl">Bản gốc · EN ' + say(r.text.slice(0, 600)) + '</div><p class="ts">' + esc(r.text) + "</p>" + (lng ? '<button class="lk" data-act="srcmore">Xem hết ▾</button>' : "") + "</div>" +
+      '<div class="tr"><div class="tl">Bản dịch · VI</div>' + esc(r.vi) + "</div>" +
       (ws ? '<div class="cd"><div class="wh">Từ đáng học</div>' + ws + "</div>" : "") +
       (r.canPhrase ? '<p class="sw"><a href="#" data-act="asW">📖 Đây là thành ngữ / cụm từ? Tra như một mục từ</a></p>' : "") +
       '</div><div class="bar"><button class="b" data-act="say" data-t="' + esc(r.text.slice(0, 600)) + '">🔊 Nghe đoạn</button><button class="b" data-act="copy">📋 Chép bản dịch</button>' + (st.msg ? '<span class="msg ok">' + esc(st.msg) + "</span>" : "") + "</div>";

@@ -153,6 +153,7 @@ with sync_playwright() as p:
     select("#p3"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
     t = pg.inner_text("gth-tra .gth")
     ok("dịch đoạn" in t.lower() and "Uỷ ban hoãn" in t and "postpone" in t and "có trong sổ" in t, "đoạn dài → bản dịch + từ đáng học (đánh dấu từ đã có)")
+    ok(pg.locator("gth-tra .gth .hd").count() == 0 and pg.locator("gth-tra .gth .tsrc .ts").count() == 1 and "committee" in pg.inner_text("gth-tra .gth .tsrc").lower() and "bản dịch" in pg.inner_text("gth-tra .gth .tr").lower(), "thẻ dịch: hiện bản gốc + bản dịch (không còn tiêu đề to “Dịch đoạn”)")
     ok(pg.locator("gth-tra .wl [data-act=qadd][data-w=quorum]").count() == 1 and pg.locator("gth-tra .wl [data-act=qadd][data-w=stream]").count() == 0, "bản dịch: từ chưa có trong sổ có nút ➕, từ đã có thì không")
     n_in = len(inbox()); pg.click("gth-tra .wl [data-act=qadd][data-w=quorum]"); pg.wait_for_timeout(1200)
     q = [v for v in inbox().values() if v["w"] == "quorum"]
@@ -166,12 +167,12 @@ with sync_playwright() as p:
     t = pg.inner_text("gth-tra .gth")
     ok("một công đôi việc" in t and "một mũi tên trúng hai đích" in t and "Thêm cụm này vào sổ" in t and any("Lưu ý: đây là một nhóm nhiều chữ" in x for x in prompts), "thành ngữ 6 chữ: tra như mục từ, thêm vào sổ được")
     pg.click("gth-tra [data-act=asT]"); pg.wait_for_timeout(800)
-    ok("Dịch câu" in pg.inner_text("gth-tra .gth") and pg.locator("gth-tra [data-act=asW]").count() == 1, "🌐 Dịch cả câu → chuyển sang thẻ dịch")
+    ok("dịch câu" in pg.inner_text("gth-tra .gth").lower() and pg.locator("gth-tra [data-act=asW]").count() == 1, "🌐 Dịch cả câu → chuyển sang thẻ dịch")
     pg.click("gth-tra [data-act=asW]"); pg.wait_for_timeout(800)
     ok("một mũi tên trúng hai đích" in pg.inner_text("gth-tra .gth"), "📖 Tra như cụm từ → quay lại thẻ thành ngữ")
     pg.keyboard.press("Escape")
     select("#p6"); pg.click("gth-tra .fab"); pg.wait_for_timeout(900)
-    ok("Dịch câu" in pg.inner_text("gth-tra .gth"), "cụm chữ thường (không phải cụm cố định) → tự chuyển sang dịch câu")
+    ok("dịch câu" in pg.inner_text("gth-tra .gth").lower(), "cụm chữ thường (không phải cụm cố định) → tự chuyển sang dịch câu")
     pg.keyboard.press("Escape")
     ok("ƯU TIÊN thành ngữ" in sw.evaluate("trPrompt('x')"), "dịch câu: AI ưu tiên liệt kê thành ngữ / cụm động từ")
     # trang web không giả cú bấm được

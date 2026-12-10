@@ -807,6 +807,21 @@ body.dark .sresume{background:#221d0f;border-color:#4a3c13}
 .wi .wi-a::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0}
 .wi .say,.wi .rt,.wi .thumb,.wi a:not(.wi-a),.wi button{position:relative;z-index:1}
 .wi .wi-a:focus-visible{outline:none}.wi:has(.wi-a:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+/* tab “Một từ / Dán đoạn văn” và từ được chọn theo giao diện lexi (10/12/2026) */
+.tabs button{border-radius:var(--r-ctl);font-weight:600}
+.tabs button.on{background:var(--acc-soft);color:var(--acc-ink);border-color:var(--acc-line)}
+.tok button{border-radius:8px}
+.tok button.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+/* 🌐 Dịch đoạn trong tab Dán đoạn văn (10/12/2026) */
+.ptr{margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--hero);border:1px solid var(--acc-line)}
+.ptr.stale{opacity:.6}
+.ptl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc-ink)}.ptl span{text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)}
+.ptv{margin-top:4px;font-size:16px;line-height:1.6}
+.ptw{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ptw button{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;text-align:left;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font:inherit;color:inherit;max-width:100%}
+.ptw button b{font-weight:700}.ptw button small{color:var(--muted);font-size:12.5px}.ptw button .pos{margin:0}
+.ptw button.have{border-style:dashed}
+.ptw button.sel{border-color:var(--acc);background:var(--acc);color:#fff}.ptw button.sel small{color:rgba(255,255,255,.85)}.ptw button.sel .pos{background:rgba(255,255,255,.2);color:#fff}
 </style>
 </head>
 <body>
