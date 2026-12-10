@@ -681,11 +681,16 @@ function inDays(n, t) {
   const d = n - today(); return d < 0 ? "quá hạn " + (-d) + " ngày" : d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : "còn " + d + " ngày"; }
 const st = w => { const s = SRS[w.k]; return !s ? "n" : s.i >= 21 ? "k" : "l"; };
 const isDue = w => { const s = SRS[w.k]; return !!s && (s.t ? Date.now() >= s.t : s.d <= today()); };   // s.t = mốc giờ (ms) của bậc 6 / 12 tiếng (s.h = số giờ)
-function saveSRS() {
-  put("srs", SRS);
+function saveSum() {
   // tóm tắt cho trang tổng (index.html)
   const months = {}; MONTHS.forEach(m => { const ws = MONW[m]; months[m] = { total: ws.length, learned: ws.filter(w => SRS[w.k]).length, known: ws.filter(w => st(w) === "k").length }; });
-  put("summary", { months, mine: WORDS.filter(w => w.mine).length, extra: WORDS.filter(w => !w.mine && MINE[w.k]).length, auto: WORDS.filter(w => !MINE[w.k] && AUTO[w.k]).length, total: WORDS.length, learned: Object.keys(SRS).length, known: WORDS.filter(w => st(w) === "k").length, due: WORDS.filter(isDue).length, t: Date.now() });
+  const sm = { months, mine: WORDS.filter(w => w.mine).length, extra: WORDS.filter(w => !w.mine && MINE[w.k]).length, auto: WORDS.filter(w => !MINE[w.k] && AUTO[w.k]).length, total: WORDS.length, learned: Object.keys(SRS).length, known: WORDS.filter(w => st(w) === "k").length, due: WORDS.filter(isDue).length, t: Date.now() };
+  let sm0 = null; try { sm0 = JSON.parse(localStorage.getItem(P + "summary")); } catch (e) {}
+  if (!sm0 || JSON.stringify(Object.assign({}, sm0, { t: 0 })) !== JSON.stringify(Object.assign({}, sm, { t: 0 }))) put("summary", sm);   // 10/12/2026: chỉ ghi khi số liệu đổi (trước ghi mỗi lần mở vì t = giờ → máy khác nhận tín hiệu Realtime)
+}
+function saveSRS() {
+  put("srs", SRS);
+  saveSum();
   badge();
 }
 function badge() { const n = WORDS.filter(isDue).length; ["dueBadge", "dueBadge2"].forEach(id => { const b = document.getElementById(id); if (b) { b.hidden = !n; b.textContent = n > 999 ? "999+" : n; } }); }
@@ -4081,6 +4086,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   };
   function J(k, d) { try { var v = LS.g(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   var NOSYNC = ["aikey:usage"];   // 09/12/2026: bộ đếm lượt gọi AI đổi sau MỖI lần gọi → đồng bộ nó gây xung đột liên tục khi chạy lô (mỗi xung đột đọc lại toàn bộ) → mỗi máy tự đếm riêng
+  // 10/12/2026: khoá chỉ là số liệu tính lại từ khoá khác hoặc trạng thái giao diện → máy khác ghi thì kéo về im lặng, không nhắc / không tải lại trang (Realtime)
+  var QUIET = ["stv:summary", "hub:snap", "hub:others", "hub:plan", "hub:dark"];
   function own(k) { return !!k && k.indexOf("cloud:") !== 0 && NOSYNC.indexOf(k) < 0 && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
   function hash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + "." + s.length; }
   function cfg() {   // cấu hình Supabase {url, key} (+ projectId = mã project để hiện trên giao diện)
@@ -4874,7 +4881,26 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   async function rtApply() {
     var w = RT.want; RT.want = {};
     if ((w.docs || w.inbox) && (window.GTH_CLOUD_HOOKS || []).length && auth()) { try { var he = await hooks("full"); if (!he) okSync(); } catch (e) {} draw(); }
-    if (w.kv) { RT.kv = true; rtKv(); }
+    if (w.kv && auth()) { var real = true; try { real = await rtPeek(); } catch (e) {} if (real) { RT.kv = true; rtKv(); } }
+  }
+  /* 10/12/2026 (người dùng: mở Sổ ở máy 1, không sửa gì, máy 2 vẫn hiện “Máy khác vừa lưu…”). Tín hiệu kv chỉ nói “có ghi” — trước khi nhắc,
+     liệt kê kv (1 lần đọc nhẹ: k, h, rev) xem khoá nào thật sự khác bản máy này đang có: không khoá nào → bỏ qua; chỉ khoá QUIET (hoặc đang ở
+     trang tổng — trang này vẽ lại từ localStorage) → kéo về im lặng rồi báo sự kiện storage để trang vẽ lại; còn lại → nhắc / đồng bộ như cũ. */
+  async function rtPeek() {
+    var meta = J("cloud:meta", {}), remote = await STORE.kv.list(), quiet = [], real = 0, hub = !!document.getElementById("cloudBox");
+    Object.keys(remote).forEach(function (k) {
+      if (!own(k)) return;
+      var m = meta[k], r = remote[k]; if (m && m.h === r.h) return;
+      var lv = LS.g(k); if (lv !== null && hash(lv) === r.h) { meta[k] = { h: r.h, u: r.u, n: r.n }; return; }
+      if (hub || QUIET.indexOf(k) >= 0) quiet.push(k); else real++;
+    });
+    Object.keys(meta).forEach(function (k) { if (own(k) && !remote[k]) real++; });   // máy khác xoá khoá
+    if (quiet.length && !busy) {
+      var rc = await reconcile(quiet, meta, remote, false); await pushKeys(rc.push, meta, remote);
+      rc.pulled.forEach(function (k) { try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });
+    } else if (quiet.length) real++;
+    LS.s("cloud:meta", JSON.stringify(meta));
+    return real > 0;
   }
   function rtKv() {
     clearTimeout(RT.kt); if (!RT.kv || !auth()) return rtBar(false);

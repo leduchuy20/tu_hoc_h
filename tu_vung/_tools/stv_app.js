@@ -81,11 +81,16 @@ function inDays(n, t) {
   const d = n - today(); return d < 0 ? "quá hạn " + (-d) + " ngày" : d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : "còn " + d + " ngày"; }
 const st = w => { const s = SRS[w.k]; return !s ? "n" : s.i >= 21 ? "k" : "l"; };
 const isDue = w => { const s = SRS[w.k]; return !!s && (s.t ? Date.now() >= s.t : s.d <= today()); };   // s.t = mốc giờ (ms) của bậc 6 / 12 tiếng (s.h = số giờ)
-function saveSRS() {
-  put("srs", SRS);
+function saveSum() {
   // tóm tắt cho trang tổng (index.html)
   const months = {}; MONTHS.forEach(m => { const ws = MONW[m]; months[m] = { total: ws.length, learned: ws.filter(w => SRS[w.k]).length, known: ws.filter(w => st(w) === "k").length }; });
-  put("summary", { months, mine: WORDS.filter(w => w.mine).length, extra: WORDS.filter(w => !w.mine && MINE[w.k]).length, auto: WORDS.filter(w => !MINE[w.k] && AUTO[w.k]).length, total: WORDS.length, learned: Object.keys(SRS).length, known: WORDS.filter(w => st(w) === "k").length, due: WORDS.filter(isDue).length, t: Date.now() });
+  const sm = { months, mine: WORDS.filter(w => w.mine).length, extra: WORDS.filter(w => !w.mine && MINE[w.k]).length, auto: WORDS.filter(w => !MINE[w.k] && AUTO[w.k]).length, total: WORDS.length, learned: Object.keys(SRS).length, known: WORDS.filter(w => st(w) === "k").length, due: WORDS.filter(isDue).length, t: Date.now() };
+  let sm0 = null; try { sm0 = JSON.parse(localStorage.getItem(P + "summary")); } catch (e) {}
+  if (!sm0 || JSON.stringify(Object.assign({}, sm0, { t: 0 })) !== JSON.stringify(Object.assign({}, sm, { t: 0 }))) put("summary", sm);   // 10/12/2026: chỉ ghi khi số liệu đổi (trước ghi mỗi lần mở vì t = giờ → máy khác nhận tín hiệu Realtime)
+}
+function saveSRS() {
+  put("srs", SRS);
+  saveSum();
   badge();
 }
 function badge() { const n = WORDS.filter(isDue).length; ["dueBadge", "dueBadge2"].forEach(id => { const b = document.getElementById(id); if (b) { b.hidden = !n; b.textContent = n > 999 ? "999+" : n; } }); }

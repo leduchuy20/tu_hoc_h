@@ -93,8 +93,15 @@ def wait(pg, ms, until=None):
     t = time.time() + ms / 1000
     while time.time() < t:
         pg.wait_for_timeout(100); rt.pump()
-        if until and until(): return True
-    return bool(until and until())
+        if until and _try(until): return True
+    return bool(until and _try(until))
+
+
+def _try(f):   # trang đang tải lại → evaluate lỗi “context destroyed”: coi như chưa xong
+    try: return f()
+    except Exception as e:
+        if "destroyed" in str(e) or "navigation" in str(e): return False
+        raise
 
 
 def login(pg, create):
@@ -165,6 +172,24 @@ with sync_playwright() as p:
         c3 = sb.db.cursor(); c3.execute("select count(*) from public.inbox where user_id = %s", (uid,)); return c3.fetchone()[0]
     got = wait(pb, 15000, lambda: len([s for s in rt.socks if s["uid"] == uid]) > before and inbox_left() == 0 and (pb.evaluate("!!MINE.brouhaha") or pa.evaluate("!!MINE.brouhaha")))
     ok(got and len(rt.live(uid)) == 2, "mất kết nối → tự nối lại (vẫn 2 kết nối); từ gửi vào hộp thư lúc đó vẫn được Sổ nhận (một trang nhận, trang kia nhận qua tiến độ)")
+
+    # ---------- mở lại Sổ không sửa gì → máy kia không nhắc; chỉ số liệu tóm tắt đổi → kéo im lặng (người dùng báo 10/12/2026) ----------
+    wait(pa, 4000); wait(pb, 4000)
+    def sum_at():
+        c4 = sb.db.cursor(); c4.execute("select updated_at from public.kv where user_id = %s and k = 'stv:summary'", (uid,)); r = c4.fetchone(); return r and r[0]
+    pa.evaluate("window.__keep = 3"); pa.mouse.click(5, 300)
+    pb.reload(); wait(pb, 7000); wait(pa, 3000); s0 = sum_at()   # lần mở này có thể cập nhật tóm tắt (từ hộp thư vừa thêm chưa được tính) — tín hiệu “im lặng”
+    pb.reload(); wait(pb, 7000); wait(pa, 3000)
+    ok(sum_at() == s0, "mở lại Sổ không sửa gì → không ghi lại stv:summary")
+    ok(pa.locator("#cloudRT").count() == 0 and pa.evaluate("window.__keep === 3"), "máy kia không hiện “Máy khác vừa lưu…”, không tải lại")
+    tot = pa.evaluate("JSON.parse(localStorage.getItem('stv:summary')).total"); pa.mouse.click(5, 300)
+    pb.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:summary')); s.total += 5; localStorage.setItem('stv:summary', JSON.stringify(s)); GTHCloud.save(); }")
+    got = wait(pa, 9000, lambda: pa.evaluate("JSON.parse(localStorage.getItem('stv:summary')).total") == tot + 5)
+    ok(got and pa.locator("#cloudRT").count() == 0 and pa.evaluate("window.__keep === 3"), "chỉ số liệu tóm tắt (stv:summary) đổi → máy kia kéo về im lặng, không nhắc, không tải lại")
+    pa.goto(HUB); wait(pa, 3000, lambda: pa.evaluate("GTHCloud.rt().up")); pa.evaluate("window.__keep = 4"); pa.mouse.click(5, 300)
+    pb.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:srs') || '{}'); s.theta = {r: 2, i: 3, e: 2.5, l: 0, d: 99999}; localStorage.setItem('stv:srs', JSON.stringify(s)); GTHCloud.save(); }")
+    got = wait(pa, 9000, lambda: "theta" in (pa.evaluate("localStorage.getItem('stv:srs')") or ""))
+    ok(got and pa.locator("#cloudRT").count() == 0 and pa.evaluate("window.__keep === 4"), "trang tổng: tiến độ mới từ máy khác kéo về im lặng + vẽ lại, không tải lại trang")
 
     # ---------- đăng xuất → ngắt Realtime ----------
     pa.goto(HUB); wait(pa, 2500, lambda: pa.evaluate("GTHCloud.rt().up"))
