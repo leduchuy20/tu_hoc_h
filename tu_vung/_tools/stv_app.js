@@ -400,7 +400,7 @@ function drawCard() {
     ? `<div class="w">${esc(w.w)}</div>${PREF.ipa && ipa ? `<div class="ipa" style="font-size:17px;margin-top:6px">${esc(ipa[1])}</div>` : ""}<div style="margin-top:8px">${[...new Set(w.s.map(s => s[0]).filter(Boolean))].map(posTag).join("")}</div>`
     : `<div class="q">${w.s.map(s => `<div>${posTag(s[0])}${esc(s[2])}</div>`).join("")}</div><div class="muted" style="margin-top:10px;font-size:14px">Từ tiếng Anh là gì? (${w.w.length} ký tự, bắt đầu bằng “${esc(w.w[0])}”)</div>`;
   const side = { en: "EN · Từ vựng", vi: "VI · Nghĩa → EN", type: "Gõ từ", listen: "Nghe → viết", cloze: "Điền vào câu", speak: "Nói từ" }[c.dir] || "Thẻ";
-  box.innerHTML = `<div class="card fc"><div class="fctop"><span class="tag ${catOf(c) === "nw" ? "new" : catOf(c) === "ln" ? "lrn" : "rev"}">${{ nw: "✨ Từ mới", ln: "🟠 Đang học", rv: "🔁 Ôn lại" }[catOf(c)]}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span><span class="fside">${side}${c.dir === "listen" ? "" : sayBtn(w.w)}</span></div>${front}
+  box.innerHTML = `<div class="card fc${typed ? "" : " tap"}"${typed ? "" : ' title="Chạm vào thẻ để lật (hoặc phím Space)"'}><div class="fctop"><span class="tag ${catOf(c) === "nw" ? "new" : catOf(c) === "ln" ? "lrn" : "rev"}">${{ nw: "✨ Từ mới", ln: "🟠 Đang học", rv: "🔁 Ôn lại" }[catOf(c)]}${!c.nw && revN(s0) ? `<span class="tagn"> · đã ôn ${revInfo(s0, 1)} lần</span>` : ""}</span><span class="fside">${side}${c.dir === "listen" ? "" : sayBtn(w.w)}</span></div>${front}
     <div id="ans"></div></div><div id="rates">${SES.flipped || typed ? "" : `<div class="rate one"><button class="flipb" data-act="flip">${ico("flip")}<b>Lật thẻ</b><kbd>Space</kbd></button></div>`}</div>`;
   // 10/12/2026: nút “Hiện đáp án” và 4 nút chấm cùng nằm ở thanh dính đáy màn hình (#rates, CSS sticky) — mặt sau dài không phải cuộn xuống tìm nút;
   // sang thẻ mới mà đang cuộn xuống thì đưa đầu thẻ về tầm nhìn.
@@ -415,7 +415,7 @@ function flip(given) {
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
     <div class="ameta"><span>📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span>${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">Chi tiết</a></span></div>${wrBox(w, false)}</div>`;
-  $(".fc")?.classList.add("back"); hydrateImgs(); drawRates(); enCard(w);
+  { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w);
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
 // Nút chấm thẻ. Thẻ kiểu gõ: gõ sai chỉ còn Quên, gần đúng Quên / Khó, đúng Khó / Nhớ / Dễ. Enter = nút gợi ý (viền đậm).
@@ -575,6 +575,8 @@ document.addEventListener("click", e => {
   const r = e.target.closest("[data-rate]"); if (r) return rate(+r.dataset.rate);
   const o = e.target.closest("[data-ans]"); if (o) return answerQ(+o.dataset.ans);
   const sg = e.target.closest(".seg[data-seg] button"); if (sg) { const k = sg.parentNode.dataset.seg; QS[k] = k === "n" ? +sg.dataset.v : sg.dataset.v; if (k === "scope" && !["day", "month"].includes(QS.scope)) QS.id = ""; $("#app").innerHTML = viewQuiz(); return; }
+  { // 10/12/2026: chạm / bấm vào mặt trước thẻ để lật (trừ thẻ gõ / nghe / điền — cần ô nhập; trừ nút, link, ô nhập trong thẻ)
+    const fc = e.target.closest(".fc"); if (fc && SES && !SES.flipped && SES.pos < SES.q.length && !TYPEM.includes(SES.q[SES.pos].dir) && !e.target.closest("button,a,input,textarea,select,label,summary,details")) { flip(); return; } }
   const a = e.target.closest("[data-act]"); if (!a) return; const act = a.dataset.act;
   if (act === "flip") flip();
   if (act === "undo") { e.preventDefault(); undoRate(); }

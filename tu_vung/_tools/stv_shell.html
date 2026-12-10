@@ -793,6 +793,12 @@ body.dark .sresume{background:#221d0f;border-color:#4a3c13}
 @media (prefers-reduced-motion:reduce){.sopt,.stog i,.stog i::after{transition:none}}
 @media (max-width:760px){.sgrid4{grid-template-columns:repeat(2,1fr)}.sgrid3{grid-template-columns:1fr}.sgrid3.two{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.view.sprep{padding-bottom:70px}.sgo{bottom:calc(56px + env(safe-area-inset-bottom,0px));padding-bottom:10px}.sgo .btn{padding:13px 18px}.ss-n b{font-size:34px}.sseg button{flex-basis:56px}}
+/* chạm vào mặt trước thẻ để lật (10/12/2026) */
+.fc.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fc.tap:hover{border-color:var(--acc-line);box-shadow:0 1px 2px rgba(15,23,42,.05),0 10px 26px -14px color-mix(in srgb,var(--acc) 45%,transparent)}
+.fc.tap:active{transform:scale(.995)}
+.fc.tap::after{content:"Chạm vào thẻ để lật";position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12px;color:var(--muted);opacity:.8;pointer-events:none}
+@media (hover:hover){.fc.tap::after{content:"Bấm vào thẻ hoặc phím Space để lật"}}
 </style>
 </head>
 <body>

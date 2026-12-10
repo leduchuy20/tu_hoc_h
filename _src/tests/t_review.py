@@ -72,6 +72,16 @@ with sync_playwright() as p:
         pg.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); pg.wait_for_timeout(100); pg.keyboard.press("3"); pg.wait_for_timeout(300)
         fb = pg.evaluate("(() => { const f = document.querySelector('#rates .flipb'), r = f && f.getBoundingClientRect(), c = document.querySelector('.fc').getBoundingClientRect(); return [!!f, r ? r.bottom <= innerHeight + 1 : false, c.top >= 0 && c.top < innerHeight]; })()")
         ok(fb == [True, True, True], name + ": thẻ sau: nút “Hiện đáp án” ở thanh đáy, đầu thẻ mới hiện trong màn hình " + str(fb))
+        # 10/12/2026: chạm vào mặt trước thẻ để lật; chạm nút nghe không lật
+        pg.evaluate("localStorage.removeItem('ses:stv')"); pg.goto(BASE + "#/"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(400)
+        pg.evaluate("k => { SES.q.splice(SES.pos, 0, {w: KEY[k], nw: 0, dir: 'en'}); drawCard(); }", k); pg.wait_for_timeout(150)
+        ok(pg.locator(".fc.tap").count() == 1, name + ": mặt trước thẻ bấm được (.tap)")
+        pg.click(".fc .fside .say"); pg.wait_for_timeout(150)
+        ok(not pg.evaluate("SES.flipped"), name + ": chạm nút nghe trên thẻ → không lật")
+        pg.click(".fc", position={"x": 60, "y": 150}); pg.wait_for_timeout(300)
+        ok(pg.evaluate("SES.flipped") and pg.locator("#ansm").count() == 1 and pg.locator(".fc.tap").count() == 0 and pg.locator("#rates .r3").count() == 1, name + ": chạm vào thẻ → lật, hiện đáp án + 4 nút chấm")
+        pg.click(".fc", position={"x": 60, "y": 60}); pg.wait_for_timeout(200)
+        ok(pg.evaluate("SES.flipped") and pg.locator("#rates .r3").count() == 1, name + ": chạm lần nữa vào mặt sau không làm gì (không chấm nhầm)")
         ok(not pe, name + ": không lỗi JS " + "; ".join(pe[:2]))
         ctx.close()
     # chế độ tối
