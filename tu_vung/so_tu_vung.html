@@ -799,6 +799,14 @@ body.dark .sresume{background:#221d0f;border-color:#4a3c13}
 .fc.tap:active{transform:scale(.995)}
 .fc.tap::after{content:"Chạm vào thẻ để lật";position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12px;color:var(--muted);opacity:.8;pointer-events:none}
 @media (hover:hover){.fc.tap::after{content:"Bấm vào thẻ hoặc phím Space để lật"}}
+/* dòng từ dạng danh sách (10/12/2026): thẻ là <div>, link tên từ trùm cả thẻ; nút nghe / link gốc từ nằm trên lớp link */
+.wi{position:relative}
+@media (min-width:801px){.wl>.wi{grid-template-columns:minmax(170px,230px) minmax(0,1fr)}}
+.wi .hw{min-width:0}
+.wi .wi-a{color:inherit;text-decoration:none}
+.wi .wi-a::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0}
+.wi .say,.wi .rt,.wi .thumb,.wi a:not(.wi-a),.wi button{position:relative;z-index:1}
+.wi .wi-a:focus-visible{outline:none}.wi:has(.wi-a:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 </style>
 <!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
 <link rel="manifest" href="../manifest.webmanifest">
@@ -962,8 +970,9 @@ function confetti() {
 }
 function wordRow(w) {
   const s = st(w);
-  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}${revN(SRS[w.k]) ? `<span class="rvn" title="${revInfo(SRS[w.k])}">🔁 ${revInfo(SRS[w.k], 1)}</span>` : ""}</div>
-    <div class="senses">${w.s.map((x, i) => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}${enLine(w, i, 1)}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
+  // 10/12/2026: không lồng <a> trong <a> nữa (link gốc từ nằm trong thẻ làm trình duyệt tách thẻ thành nhiều khối rời) — link trùm cả thẻ bằng ::after
+  return `<div class="card wi"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span><a class="wi-a" href="#/w/${encodeURIComponent(w.k)}">${esc(w.w)}</a> ${sayBtn(w.w)}${rowPic(w)}${revN(SRS[w.k]) ? `<span class="rvn" title="${revInfo(SRS[w.k])}">🔁 ${revInfo(SRS[w.k], 1)}</span>` : ""}</div>
+    <div class="senses">${w.s.map((x, i) => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}${enLine(w, i, 1)}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></div>`;
 }
 
 /* ================= TỔNG QUAN ================= */

@@ -130,8 +130,9 @@ function confetti() {
 }
 function wordRow(w) {
   const s = st(w);
-  return `<a class="card wi" href="#/w/${encodeURIComponent(w.k)}"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span>${esc(w.w)} ${sayBtn(w.w)}${rowPic(w)}${revN(SRS[w.k]) ? `<span class="rvn" title="${revInfo(SRS[w.k])}">🔁 ${revInfo(SRS[w.k], 1)}</span>` : ""}</div>
-    <div class="senses">${w.s.map((x, i) => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}${enLine(w, i, 1)}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></a>`;
+  // 10/12/2026: không lồng <a> trong <a> nữa (link gốc từ nằm trong thẻ làm trình duyệt tách thẻ thành nhiều khối rời) — link trùm cả thẻ bằng ::after
+  return `<div class="card wi"><div class="hw"><span class="dot ${s}" title="${{ n: "Chưa học", l: "Đang học", k: "Đã thuộc" }[s]}"></span><a class="wi-a" href="#/w/${encodeURIComponent(w.k)}">${esc(w.w)}</a> ${sayBtn(w.w)}${rowPic(w)}${revN(SRS[w.k]) ? `<span class="rvn" title="${revInfo(SRS[w.k])}">🔁 ${revInfo(SRS[w.k], 1)}</span>` : ""}</div>
+    <div class="senses">${w.s.map((x, i) => `<div>${posTag(x[0])}${x[1] ? `<span class="ipa">${esc(x[1])}</span> ` : ""}${esc(x[2])}${enLine(w, i, 1)}</div>`).join("")}${w.t.length ? `<div style="margin-top:3px">${rootTags(w)}</div>` : ""}</div></div>`;
 }
 
 /* ================= TỔNG QUAN ================= */
