@@ -234,6 +234,8 @@ with sync_playwright() as p:
     # popup: ô tra
     pp.fill("#q", "serendipity"); pp.press("#q", "Enter"); pp.wait_for_timeout(700)
     ok("sự tình cờ may mắn" in pp.inner_text("#res"), "popup: ô tra từ")
+    sz = pp.evaluate("(() => { const g = document.querySelector('#res .gth'), s = g && g.querySelector('svg'), r = s && s.getBoundingClientRect(); return [g ? getComputedStyle(g).borderRadius : '', r ? Math.round(r.width) : -1]; })()")
+    ok(sz[1] >= 0 and sz[1] <= 30, "popup: thẻ tra có CSS (biểu tượng SVG nhỏ, không phình to) " + str(sz))
     pw = c.new_page(); pw.goto(f"chrome-extension://{eid}/popup.html?win=1&q=serendipity"); pw.wait_for_timeout(800)
     ok("sự tình cờ may mắn" in pw.inner_text("#res"), "cửa sổ tra (cho trang PDF / chrome://)")
     pw.close()

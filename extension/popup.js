@@ -2,6 +2,7 @@
 var $ = function (s) { return document.querySelector(s); };
 var P = new URLSearchParams(location.search); if (P.get("win")) document.body.classList.add("win");
 function send(m) { return new Promise(function (r) { chrome.runtime.sendMessage(m, function (x) { r(x || { ok: false, err: "Không gọi được extension" }); }); }); }
+(function () { var st = document.createElement("style"); st.textContent = GTHUI.CSS; document.head.appendChild(st); })();   // 10/12/2026: CSS của thẻ tra (trước đây popup thiếu, thẻ hiện chữ trơn; biểu tượng SVG mới thì phình to)
 var box = document.createElement("div"); box.className = "gth page"; $("#res").appendChild(box); $("#res").innerHTML = ""; var ctl = null;
 function look(t) { t = (t || "").trim(); if (!t) return; $("#res").innerHTML = ""; $("#res").appendChild(box); if (!ctl) ctl = GTHCtl(box, { onClose: function () { $("#res").innerHTML = ""; } }); ctl.run(t, ""); }
 $("#go").onclick = function () { look($("#q").value); };
