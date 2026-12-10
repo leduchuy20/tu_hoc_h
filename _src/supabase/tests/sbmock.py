@@ -141,7 +141,7 @@ class SB:
 
     def forward(self, route, req, p, q):
         h = {"Content-Type": req.headers.get("content-type", "application/json")}
-        for k in ("prefer", "range", "accept"):
+        for k in ("prefer", "range", "accept", "x-client-info"):   # x-client-info: mã tab → trigger sync_ping (Realtime)
             if req.headers.get(k):
                 h[k.title()] = req.headers[k]
         a = req.headers.get("authorization", "")

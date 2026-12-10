@@ -617,7 +617,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
 (function () {
   "use strict";
   if (window.GTHCloud) return;
-  var PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"], SBDEF = {"url": "https://lnpuoaaydygfwbzpbcne.supabase.co", "key": "sb_publishable_cWBlqvnjUViaZ0G4uACKIQ_JGcLajAc"};   // SBDEF: _src/supabase_config.json {url, key}
+  var PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"], SBDEF = {"url": "https://lnpuoaaydygfwbzpbcne.supabase.co", "key": "sb_publishable_cWBlqvnjUViaZ0G4uACKIQ_JGcLajAc"};
+  var RTDEV = Math.random().toString(36).slice(2, 10);   // mã của TAB này (mỗi lần mở trang một mã) — gửi kèm mọi request, Realtime dùng để bỏ qua thay đổi của chính mình   // SBDEF: _src/supabase_config.json {url, key}
   var EXTRA = ["aikey:"];   // đồng bộ thêm (không có trong Xuất tiến độ): API key AI + model (03/12/2026, người dùng yêu cầu — máy mới đăng nhập là có key)
   var LS = {
     g: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -681,6 +682,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
                    push(coll, [{id, v | null = xoá}]) → số mục đã ghi (lỗi giữa chừng: e.wrote) · count(coll, onlyDel)
        STORE.inbox list() → [{id, w, act, ctx, url, t, ai, sense}] · del(ids)
        STORE.usage() → {mine, db, rows} (byte) — dung lượng (tuỳ chọn)
+       STORE.realtime (tuỳ chọn) {url() → địa chỉ websocket, table} — ⚡ Realtime nghe bảng tín hiệu (xem khối RT)
        STORE.kv.history (tuỳ chọn) list() → [{k, day, ver_at, rev}] · get(k, day) → giá trị cũ — 🕘 lịch sử tiến độ
        STORE.dump(step) → {kv: {k: v}, docs: {coll: {id: v | null = đã xoá}}, inbox: [{id, data}]} · STORE.inbox.put(rows) — 💾 sao lưu / khôi phục
      ====================================================================== */
@@ -692,7 +694,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     return a;
   }
   function clearPull() { try { Object.keys(localStorage).forEach(function (k) { if (/^cloud:(pull|xinit)/.test(k)) localStorage.removeItem(k); }); } catch (e) {} }
-  function signOut() { LS.s("cloud:auth", null); LS.s("cloud:meta", null); LS.s("cloud:last", null); LS.s("cloud:err", null); LS.s("cloud:sec", null); clearPull(); }
+  function signOut() { try { rtStop(); rtBar(false); RT.kv = false; } catch (e) {} LS.s("cloud:auth", null); LS.s("cloud:meta", null); LS.s("cloud:last", null); LS.s("cloud:err", null); LS.s("cloud:sec", null); clearPull(); }
   function sessionExpired(a) {   // nơi lưu thu hồi phiên (đổi mật khẩu, bật / tắt 2 bước, tài khoản bị khoá…) → đăng xuất máy này, mời đăng nhập lại; dữ liệu trên máy giữ nguyên
     LG.em = (a && a.email) || LG.em; signOut(); setST(""); toast("☁️ Phiên đăng nhập đã hết — đăng nhập lại để tiếp tục lưu lên mây"); setTimeout(function () { openLogin("in"); }, 400);
     return E("Phiên đăng nhập đã hết — đăng nhập lại", 401, "NOAUTH");
@@ -708,7 +710,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     function ql(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }   // giá trị trong in.(…) / or=(…) của PostgREST
     function enc(s) { return encodeURIComponent(s); }
     async function sreq(path, opt, raw) {   // gọi Supabase; lỗi → E(“mã: thông báo”, status, mã) — GoTrue trả {error_code, msg}, PostgREST trả {code, message}
-      var c = C(), h = Object.assign({ apikey: c.key, "Content-Type": "application/json" }, (opt && opt.headers) || {}), r;
+      var c = C(), h = Object.assign({ apikey: c.key, "Content-Type": "application/json", "x-client-info": "gth/" + RTDEV }, (opt && opt.headers) || {}), r;
       try { r = await fetch(c.url + path, Object.assign({}, opt || {}, { headers: h })); } catch (e) { throw E("NET", 0, "NET"); }
       var txt = ""; try { txt = await r.text(); } catch (e) {}
       var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
@@ -941,6 +943,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel, history: { list: histList, get: histGet } },
       docs: { pull: docsPull, push: docsPush, count: docsCount },
       inbox: { list: inboxList, del: inboxDel, put: inboxPut },
+      realtime: { url: function () { var c = C(); return c.url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + enc(c.key) + "&vsn=1.0.0"; }, table: "sync_ping" },
       dump: dump,
       usage: usage
     };
@@ -1096,10 +1099,10 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function setErr(e) { if (e && e.code === "NOAUTH") return; LS.s("cloud:err", JSON.stringify({ t: Date.now(), m: vnErr(e) })); draw(); }
 
   /* ---------- tải lại trang khi có dữ liệu mới từ máy khác ---------- */
-  function afterPull(r) {
+  function afterPull(r, why) {
     if (!r || !r.pulled.length) return false;
-    var key = "cloud:rl:" + location.pathname, n = +(sessionStorage.getItem(key) || 0);
-    if (n >= 2) return false;   // chống vòng lặp tải lại
+    var key = (why === "realtime" ? "cloud:rlrt:" : "cloud:rl:") + location.pathname, n = +(sessionStorage.getItem(key) || 0);
+    if (n >= (why === "realtime" ? 30 : 2)) return false;   // chống vòng lặp tải lại (Realtime: do máy khác vừa lưu, cho nhiều lần hơn)
     try { sessionStorage.setItem(key, String(n + 1)); } catch (e) {}
     toast("☁️ Đã tải tiến độ mới từ máy khác (" + r.pulled.length + " mục) — đang mở lại trang…");
     setTimeout(function () { navAt = Date.now(); location.reload(); }, 900);
@@ -1129,8 +1132,27 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     LS.s("cloud:bk", JSON.stringify({ t: Date.now(), size: blob.size, name: name }));
     return r;
   }
+  async function unzipPick(buf) {   // file .zip tải từ GitHub Actions (artifact): đọc thư mục trung tâm, lấy file .json(.gz) của tài khoản đang đăng nhập
+    var dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), e = -1;
+    for (var i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw E("File .zip bị hỏng.");
+    var cnt = dv.getUint16(e + 10, true), off = dv.getUint32(e + 16, true), list = [];
+    for (var j = 0; j < cnt; j++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) throw E("File .zip bị hỏng.");
+      var meth = dv.getUint16(off + 10, true), cs = dv.getUint32(off + 20, true), nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true), lo = dv.getUint32(off + 42, true);
+      list.push({ name: new TextDecoder().decode(buf.subarray(off + 46, off + 46 + nl)), meth: meth, cs: cs, lo: lo }); off += 46 + nl + xl + cl;
+    }
+    list = list.filter(function (x) { return /\.json(\.gz)?$/i.test(x.name); });
+    if (!list.length) throw E("Trong file .zip không có file sao lưu (.json.gz).");
+    var em = ((auth() || {}).email || "").replace(/[^A-Za-z0-9._-]/g, "_"), pick = list.filter(function (x) { return em && x.name.indexOf(em) >= 0; })[0] || list[0];
+    var st = pick.lo + 30 + dv.getUint16(pick.lo + 26, true) + dv.getUint16(pick.lo + 28, true), raw = buf.subarray(st, st + pick.cs);
+    if (pick.meth === 0) return raw;
+    if (pick.meth === 8 && window.DecompressionStream) return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    throw E("File .zip dùng kiểu nén trình duyệt này chưa đọc được — giải nén ra rồi chọn file .json.gz bên trong.");
+  }
   async function readBackup(file) {
     var buf = new Uint8Array(await file.arrayBuffer()), txt;
+    if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) buf = await unzipPick(buf);
     if (buf[0] === 0x1f && buf[1] === 0x8b) {
       if (!window.DecompressionStream) throw E("Trình duyệt này không giải nén được file .gz — thử Chrome / Edge bản mới.");
       txt = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
@@ -1180,7 +1202,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   async function syncNow(why) {
     if (!cfg() || !auth()) return null;
     try {
-      var r = await fullSync(why); if (afterPull(r)) return r;
+      var r = await fullSync(why); if (afterPull(r, why)) return r;
       try { sessionStorage.removeItem("cloud:rl:" + location.pathname); } catch (e) {}
       var he = await hooks(); draw(); if (he) throw he;
       okSync(); return r;
@@ -1347,12 +1369,90 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var st = document.createElement("style"); st.textContent = "@keyframes cloudLd{from{background-position:-40% 0}to{background-position:140% 0}}"; el.appendChild(st);
     document.body.appendChild(el); setTimeout(function () { loadBar(false); }, 15000);
   }
+  /* ⚡ Realtime (GĐ D, 10/12/2026). Một websocket tới Supabase Realtime (giao thức Phoenix, vsn 1.0.0 — đã thử bắt tay với project thật),
+     nghe postgres_changes của bảng NHỎ sync_ping (một dòng / tài khoản: lần cuối kv / docs / inbox đổi, từ tab nào). Có tín hiệu của tab KHÁC:
+       docs / inbox → trang có hook (Sổ từ vựng) kéo phần mới ngay, áp vào bộ nhớ + vẽ lại, không tải lại trang (từ thêm bằng extension hiện ngay);
+       kv (tiến độ) → trang đang giữ dữ liệu trong bộ nhớ nên phải đồng bộ + TẢI LẠI: chỉ làm khi rảnh (không thao tác 30 giây, không đang ôn thẻ),
+                       không thì hiện thanh nhắc “Cập nhật ngay”; tab ẩn thì đợi lúc quay lại.
+     Chỉ kết nối khi tab đang hiện; ẩn > 1 phút thì ngắt (đỡ pin, gói Free tối đa 200 kết nối cùng lúc). Heartbeat 25 giây; token mới → access_token.
+     Mất kết nối → nối lại giãn dần 2 giây → 2 phút; nối lại xong thì Sổ kéo phần mới (bù tín hiệu bị lỡ). */
+  var RT = { ws: null, ref: 0, jref: "", hb: null, tries: 0, tok: "", idle: Date.now(), want: {}, timer: null, pt: null, kt: null, hideT: null, up: false, was: false, kv: false, n: 0 };
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (ev) { addEventListener(ev, function () { RT.idle = Date.now(); }, { capture: true, passive: true }); });
+  function rtTopic() { return "realtime:gth-" + ((auth() || {}).uid || ""); }
+  function rtSend(ev, payload, topic) { try { RT.ws.send(JSON.stringify({ topic: topic || rtTopic(), event: ev, payload: payload || {}, ref: String(++RT.ref), join_ref: topic === "phoenix" ? null : RT.jref })); } catch (e) {} }
+  async function rtStart() {
+    if (RT.ws || !STORE.realtime || !cfg() || !auth() || document.hidden || !window.WebSocket) return;
+    clearTimeout(RT.timer);
+    var tok; try { tok = await STORE.auth.token(); } catch (e) { return; }
+    var a = auth(); if (RT.ws || document.hidden || !a || !tok) return;
+    a = { uid: a.uid, tok: tok };
+    var ws; try { ws = new WebSocket(STORE.realtime.url()); } catch (e) { return rtRetry(); }
+    RT.ws = ws; RT.tok = a.tok; RT.up = false;
+    ws.onopen = function () {
+      RT.jref = String(++RT.ref);
+      ws.send(JSON.stringify({ topic: rtTopic(), event: "phx_join", ref: RT.jref, join_ref: RT.jref, payload: {
+        config: { broadcast: { ack: false, self: false }, presence: { key: "", enabled: false }, private: false,
+          postgres_changes: [{ event: "*", schema: "public", table: STORE.realtime.table, filter: "user_id=eq." + a.uid }] },
+        access_token: a.tok } }));
+      clearInterval(RT.hb); RT.hb = setInterval(rtBeat, 25000);
+    };
+    ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } rtMsg(m); };
+    ws.onclose = function () { if (RT.ws === ws) rtDown(); };
+    ws.onerror = function () {};
+  }
+  async function rtBeat() {
+    if (!RT.ws || RT.ws.readyState !== 1) return;
+    rtSend("heartbeat", {}, "phoenix");
+    try { var tok = await STORE.auth.token(); if (tok && tok !== RT.tok) { RT.tok = tok; rtSend("access_token", { access_token: tok }); } } catch (e) {}
+  }
+  function rtMsg(m) {
+    var pl = m.payload || {};
+    if (m.event === "phx_reply" && m.ref === RT.jref) {
+      if (pl.status === "ok") { RT.up = true; RT.tries = 0; if (RT.was && (window.GTH_CLOUD_HOOKS || []).length) { RT.want.docs = 1; rtQueue(); } RT.was = true; }
+      else rtClose();
+      return;
+    }
+    if ((m.event === "system" && pl.status === "error") || m.event === "phx_error" || m.event === "phx_close") { rtClose(); return; }
+    if (m.event === "postgres_changes") { var r = pl.data && pl.data.record; if (r && r.dev !== "gth/" + RTDEV) { RT.n++; RT.want[r.what || "kv"] = 1; rtQueue(); } }
+  }
+  function rtQueue() { clearTimeout(RT.pt); RT.pt = setTimeout(rtApply, 1500); }   // gom các tín hiệu dồn dập (gửi theo gói) thành một lần kéo
+  async function rtApply() {
+    var w = RT.want; RT.want = {};
+    if ((w.docs || w.inbox) && (window.GTH_CLOUD_HOOKS || []).length && auth()) { try { var he = await hooks("full"); if (!he) okSync(); } catch (e) {} draw(); }
+    if (w.kv) { RT.kv = true; rtKv(); }
+  }
+  function rtKv() {
+    clearTimeout(RT.kt); if (!RT.kv || !auth()) return rtBar(false);
+    if (document.hidden) return;   // quay lại tab thì xử lý (visibilitychange)
+    var busy = Date.now() - RT.idle < 30000 || document.documentElement.classList.contains("srs-on") || ST.s === "saving";
+    if (!busy) { RT.kv = false; rtBar(false); syncNow("realtime").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function () {}); return; }
+    rtBar(true); RT.kt = setTimeout(rtKv, 10000);
+  }
+  function rtBar(on) {
+    var el = document.getElementById("cloudRT");
+    if (!on) { if (el) el.remove(); return; }
+    if (el || !document.body) return;
+    el = document.createElement("div"); el.id = "cloudRT"; el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10000;display:flex;gap:10px;align-items:center;background:#1f1b14;color:#fff;padding:8px 10px 8px 16px;border-radius:999px;font:600 13.5px/1.3 system-ui,sans-serif;box-shadow:0 8px 22px -8px rgba(0,0,0,.5);max-width:94vw";
+    el.innerHTML = '<span>☁️ Máy khác vừa lưu tiến độ mới</span><button type="button" style="font:inherit;border:0;border-radius:999px;padding:6px 12px;background:#0f766e;color:#fff;cursor:pointer;white-space:nowrap">Cập nhật ngay</button>';
+    el.querySelector("button").onclick = function () { RT.idle = 0; RT.kv = true; el.remove(); RT.kv = false; syncNow("realtime").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function () {}); };
+    document.body.appendChild(el);
+  }
+  function rtClose() { try { if (RT.ws) RT.ws.close(); } catch (e) {} }
+  function rtDown() { clearInterval(RT.hb); RT.ws = null; RT.up = false; if (!document.hidden && auth()) rtRetry(); }
+  function rtRetry() { clearTimeout(RT.timer); RT.tries++; RT.timer = setTimeout(rtStart, Math.min(120000, 2000 * Math.pow(2, Math.min(RT.tries - 1, 6)))); }
+  function rtStop() { clearTimeout(RT.timer); clearInterval(RT.hb); var w = RT.ws; RT.ws = null; RT.up = false; if (w) { w.onclose = null; try { w.close(); } catch (e) {} } }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { clearTimeout(RT.hideT); RT.hideT = setTimeout(rtStop, 60000); }
+    else { clearTimeout(RT.hideT); rtStart(); if (RT.kv) rtKv(); }
+  });
+
   var hiddenAt = 0;
   function start() {
     draw(); badge();
     if (!cfg() || !auth()) return;
     loadBar(true);
-    setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
+    setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); rtStart(); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
     setInterval(function () { if (!document.hidden && pending()) kick(); }, 30000);
     document.addEventListener("visibilitychange", function () {
       if (!auth()) return;
@@ -1490,7 +1590,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function bkHTML() {   // 💾 Sao lưu toàn bộ / Khôi phục
     var bk = J("cloud:bk", null), mb = function (b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1).replace(".", ",") + " MB"; };
     return '<div class="cl-bk" style="margin-top:10px"><div class="row"><button class="btn ghost" data-cl="backup">💾 Tải bản sao lưu toàn bộ</button><button class="btn ghost" data-cl="restore">⬆ Khôi phục từ file</button></div>' +
-      '<p class="cl-note">Gói miễn phí của Supabase không tự sao lưu — thỉnh thoảng tải một bản về máy (tiến độ mọi khoá, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, API key AI — <b>giữ file kín</b>). Khôi phục chỉ gộp thêm, không xoá dữ liệu đang có.' +
+      '<p class="cl-note">Gói miễn phí của Supabase không tự sao lưu — thỉnh thoảng tải một bản về máy (tiến độ mọi khoá, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, API key AI — <b>giữ file kín</b>). Khôi phục chỉ gộp thêm, không xoá dữ liệu đang có; nhận file .json.gz hoặc file .zip tải từ GitHub Actions.' +
       (bk ? ' Lần sao lưu gần nhất: <b>' + new Date(bk.t).toLocaleString("vi-VN") + "</b> (" + mb(bk.size) + ")." : " Chưa sao lưu lần nào trên máy này.") + "</p></div>";
   }
   /* 🕘 Lịch sử tiến độ (10/12/2026): xem các bản cũ (một bản / khoá / ngày, 30 ngày, do trigger kv_history ghi) và khôi phục một bản;
@@ -1590,7 +1690,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       catch (er) { b.disabled = false; say("❌ " + vnErr(er), "err"); }
     }
     if (act === "restore") {
-      var fi = document.createElement("input"); fi.type = "file"; fi.accept = ".gz,.json,application/json,application/gzip"; fi.style.display = "none"; document.body.appendChild(fi);
+      var fi = document.createElement("input"); fi.type = "file"; fi.accept = ".gz,.json,.zip,application/json,application/gzip,application/zip"; fi.style.display = "none"; document.body.appendChild(fi);
       fi.onchange = async function () {
         var f = fi.files && fi.files[0]; fi.remove(); if (!f) return;
         try {
@@ -1846,7 +1946,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     } catch (er) { toast("❌ " + vnErr(er)); }
   }
 
-  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
+  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, rt: function () { return { up: RT.up, n: RT.n, dev: "gth/" + RTDEV }; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
 })();
 

@@ -10,6 +10,7 @@
 --            stvr = Từ liên quan · stve = định nghĩa Anh – Anh  (thêm coll mới không cần sửa schema)
 --   inbox  hộp thư: extension “Thêm vào sổ” ghi vào, Sổ từ vựng đọc rồi xoá
 --   kv_history  bản cũ của kv (một bản / khoá / ngày, 30 ngày) — trigger tự ghi, người dùng chỉ đọc
+--   sync_ping   tín hiệu “vừa đổi” cho Realtime (một dòng / tài khoản) — trigger tự ghi, người dùng chỉ đọc
 -- Kiểu dữ liệu cố ý giữ đơn giản (text, bigint, boolean, thời gian) để sau này
 -- dựng lại y hệt trên Cloudflare D1 (SQLite) nếu cần.
 -- =====================================================================
@@ -190,7 +191,73 @@ create policy kvh_mfa on public.kv_history as restrictive for select to authenti
 revoke all on public.kv_history from anon, public, authenticated;
 grant select on public.kv_history to authenticated;
 
--- ---------- 6. RPC: dung lượng đã dùng (cho thẻ ☁️ trên trang tổng) ----------
+-- ---------- 6. Realtime: bảng tín hiệu sync_ping (10/12/2026) ----------
+-- Mỗi tài khoản một dòng: lần cuối kv / docs / inbox đổi, từ máy nào (dev = header x-client-info "gth/<mã tab>" của PostgREST).
+-- Trình duyệt nghe bảng NHỎ này qua Supabase Realtime (postgres_changes, lọc user_id) rồi tự kéo phần mới bằng đường đồng bộ có sẵn
+-- — không gửi cả dữ liệu (thẻ ôn, ảnh) qua Realtime. Trigger chạy MỘT lần mỗi câu lệnh (gửi 100 mục cùng lúc = 1 tín hiệu).
+create table if not exists public.sync_ping (
+  user_id uuid        primary key references auth.users (id) on delete cascade,
+  at      timestamptz not null default now(),
+  dev     text        not null default '',
+  what    text        not null default ''      -- kv | docs | inbox
+);
+
+create or replace function public.gth_dev() returns text
+language plpgsql stable set search_path = '' as $$
+begin
+  return coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-client-info', '');
+exception when others then return '';
+end $$;
+
+create or replace function public.gth_ping_new() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.sync_ping as p (user_id, at, dev, what)
+    select x.user_id, clock_timestamp(), public.gth_dev(), tg_table_name from (select distinct n.user_id from nt n) x
+     where exists (select 1 from auth.users u where u.id = x.user_id)
+  on conflict (user_id) do update set at = excluded.at, dev = excluded.dev, what = excluded.what;
+  return null;
+end $$;
+create or replace function public.gth_ping_old() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.sync_ping as p (user_id, at, dev, what)
+    select x.user_id, clock_timestamp(), public.gth_dev(), tg_table_name from (select distinct o.user_id from ot o) x
+     where exists (select 1 from auth.users u where u.id = x.user_id)      -- đang xoá cả tài khoản → bỏ qua
+  on conflict (user_id) do update set at = excluded.at, dev = excluded.dev, what = excluded.what;
+  return null;
+end $$;
+revoke all on function public.gth_ping_new() from public, anon, authenticated;
+revoke all on function public.gth_ping_old() from public, anon, authenticated;
+
+do $$ declare t text; begin
+  foreach t in array array['kv', 'docs', 'inbox'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_ping_i', t);
+    execute format('drop trigger if exists %I on public.%I', t || '_ping_u', t);
+    execute format('drop trigger if exists %I on public.%I', t || '_ping_d', t);
+    execute format('create trigger %I after insert on public.%I referencing new table as nt for each statement execute function public.gth_ping_new()', t || '_ping_i', t);
+    execute format('create trigger %I after update on public.%I referencing new table as nt for each statement execute function public.gth_ping_new()', t || '_ping_u', t);
+    execute format('create trigger %I after delete on public.%I referencing old table as ot for each statement execute function public.gth_ping_old()', t || '_ping_d', t);
+  end loop;
+end $$;
+
+alter table public.sync_ping enable row level security;
+drop policy if exists ping_own on public.sync_ping;
+drop policy if exists ping_mfa on public.sync_ping;
+create policy ping_own on public.sync_ping for select to authenticated using (user_id = (select auth.uid()));
+create policy ping_mfa on public.sync_ping as restrictive for select to authenticated using ((select public.mfa_ok()));
+revoke all on public.sync_ping from anon, public, authenticated;
+grant select on public.sync_ping to authenticated;
+
+-- đưa sync_ping vào publication của Supabase Realtime (chỉ khi có — Postgres thử nghiệm cục bộ không có)
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sync_ping') then
+    alter publication supabase_realtime add table public.sync_ping;
+  end if;
+end $$;
+
+-- ---------- 7. RPC: dung lượng đã dùng (cho thẻ ☁️ trên trang tổng) ----------
 -- Gói Free: database tối đa 500 MB (vượt thì chuyển sang chỉ đọc).
 create or replace function public.gth_usage()
 returns table (tbl text, my_rows bigint, my_bytes bigint, db_bytes bigint)

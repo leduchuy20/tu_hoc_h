@@ -106,9 +106,20 @@ Extension 1.3.0 (`extension/`, lịch sử — 1.4.0 đã bỏ phần chọn nơ
 - REST: `GET /rest/v1/kv_history?select=k,day,ver_at,rev&order=k.asc,day.desc` (danh sách), `...?select=v&k=eq.X&day=eq.D` (giá trị).
 - Trang tổng: “🕘 Lịch sử tiến độ” → khôi phục = thay khoá đó (`forcePut`: đọc rev hiện tại rồi ghi đè, thử lại khi xung đột), `cloud:undo` để hoàn tác. Test: `tests/t_schema.py`, `tests/t_history.py`.
 
+## 🤖 Tự sao lưu hằng tuần (GĐ B, 10/12/2026)
+
+- `sao_luu_github/`: `sao_luu.sh` + `sao-luu.yml` + `README.md` (hướng dẫn) — dùng trong một repo GitHub RIÊNG TƯ, secret `SUPABASE_DB_URL` (Session pooler). Kết quả là artifact `.zip` (90 ngày) chứa file cùng định dạng nút 💾; trang tổng khôi phục nhận thẳng `.zip`. Test `tests/t_backup_job.py`.
+
 ## Tốc độ + sao lưu (10/12/2026)
 
 - **Mốc kéo** `cloud:pull2:<coll>` = {t, id, r}: `t`/`id` = mục mới nhất đã thấy, `r` = giờ máy chủ lúc đọc trang đầu (header `Date` của PostgREST — trình duyệt đọc được, đã thử trên project thật). Lần sau bắt đầu từ `(t, id)` nếu `r − 60 giây ≥ t`, không thì từ `r − 60 giây` (một ghi đang chạy dở lúc đọc có updated_at sớm hơn nhưng hiện ra muộn). Mốc cũ không có `r` → lùi 60 giây từ `t` một lần. Trước đây luôn lùi từ `t` → mục ghi dồn bị kéo lại mỗi lần mở Sổ.
 - Trang 1.000 mục (`stvi` 100), trang sau tải trước trong lúc trang này ghi vào IndexedDB (`IDB.batch`: một transaction / trang); các hook chạy song song (`hooksRun`).
 - `tests/t_speed.py`: đo máy mới kéo dữ liệu cỡ thật + mở lại + ghi dồn + mục đến muộn. Kết quả lúc soạn (máy chủ cục bộ): 6,7 → ~2,5 giây, 34 → 12 lần đọc; mở lại 4 lần đọc rỗng.
 - **💾 Sao lưu**: `STORE.dump(step)` (kv theo offset, docs theo con trỏ `(coll, id)` trang 200, inbox ≤ 1.000) → `GTHCloud.backup()` tải `goc-tu-hoc-sao-luu-YYYY-MM-DD.json.gz` (`{app: "goc-tu-hoc-backup", v: 1, at, email, kv, docs: {coll: {id: v | null}}, inbox}`); `GTHCloud.restore(file)` gộp (xem CLAUDE.md). Test `tests/t_backup.py`. Gói Free không có sao lưu tự động của Supabase.
+
+## ⚡ Realtime (GĐ D, 10/12/2026)
+
+- `schema.sql` mục 6: `sync_ping (user_id, at, dev, what)` — trigger mức câu lệnh trên kv / docs / inbox cập nhật dòng của tài khoản; `dev` = header `x-client-info` (`gth/<mã tab>`, hàm `gth_dev()`) để tab bỏ qua tin của chính mình. Bảng nằm trong publication `supabase_realtime`; RLS chỉ đọc của mình (+ mfa).
+- Kết nối (đã thử bắt tay trên project thật): `wss://<ref>.supabase.co/realtime/v1/websocket?apikey=<publishable>&vsn=1.0.0` → `phx_join` topic `realtime:<tên>`, `payload.config.postgres_changes = [{event: "*", schema: "public", table: "sync_ping", filter: "user_id=eq.<uid>"}]`, `access_token` = JWT; trả `phx_reply {status: "ok"}`; heartbeat topic `phoenix` mỗi 25 giây.
+- Trong `cloud.js`: docs / inbox → chạy hook kéo tại chỗ; kv → đồng bộ đủ khi người dùng rảnh ≥ 30 giây, không thì hiện thanh “Máy khác vừa lưu…”. Chưa chạy mục 6 thì không có tin nào — mọi thứ chạy như trước.
+- Test: `tests/t_realtime.py` (WebSocket giả bằng `page.route_web_socket`; có vá lỗi `KeyError 'code'` của Playwright 1.63 khi đóng trang), `tests/t_schema.py` (sync_ping).

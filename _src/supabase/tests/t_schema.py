@@ -8,18 +8,19 @@ B = "22222222-2222-2222-2222-222222222222"
 con = psycopg2.connect(host="/tmp", port=5544, user="postgres", dbname="postgres")
 con.autocommit = True
 ok_n = fail_n = 0
-for t in ("auth.mfa_factors", "public.kv", "public.kv_history", "public.docs", "public.inbox"):   # kv trước: xoá kv cũng ghi lịch sử   # dọn phần còn sót của lần chạy trước (chạy lại nhiều lần được)
+for t in ("auth.mfa_factors", "public.kv", "public.kv_history", "public.docs", "public.inbox", "public.sync_ping"):   # kv trước: xoá kv cũng ghi lịch sử   # dọn phần còn sót của lần chạy trước (chạy lại nhiều lần được)
     con.cursor().execute("delete from %s where user_id in (%%s, %%s)" % t, (A, B))
 for u, em in ((A, "a@test.vn"), (B, "b@test.vn")):   # lần chạy trước xoá B (kiểm tra xoá tài khoản) → tạo lại
     con.cursor().execute("insert into auth.users (id, email) values (%s, %s) on conflict do nothing", (u, em))
 
 
-def run(sql, args=(), uid=None, role="authenticated", aal="aal1"):
+def run(sql, args=(), uid=None, role="authenticated", aal="aal1", dev=None):
     cur = con.cursor()
     cur.execute("begin")
     try:
         claims = json.dumps({"sub": uid, "role": role, "aal": aal}) if uid else "{}"
         cur.execute("select set_config('request.jwt.claims', %s, true)", (claims,))
+        if dev: cur.execute("select set_config('request.headers', %s, true)", (json.dumps({"x-client-info": dev}),))
         cur.execute("set local role " + role)
         cur.execute(sql, args)
         rows = cur.fetchall() if cur.description else cur.rowcount
@@ -48,7 +49,7 @@ def err(fn):
         return str(e).splitlines()[0]
 
 
-def put(uid, items, **kw):
+def put(uid, items, **kw):   # kw: aal, dev
     return run("select key, ok, rev_now from public.kv_put(%s::jsonb)", (json.dumps(items),), uid=uid, **kw)
 
 
@@ -151,6 +152,21 @@ check("người dùng không tự ghi / sửa được lịch sử", e is not No
 e = err(lambda: run("select count(*) from public.kv_history", role="anon"))
 check("anon không đọc được kv_history", e is not None and "permission denied" in e)
 check("đã bật 2 bước + phiên aal1 → không thấy lịch sử", run("select count(*) from public.kv_history", uid=A, aal="aal1") == [(0,)])
+
+print("sync_ping (tín hiệu Realtime, 10/12/2026)")
+P = lambda: run("select dev, what from public.sync_ping where user_id = %s", (A,), uid=A, aal="aal2")
+put(A, [{"k": "ping:k", "v": "1"}], aal="aal2", dev="gth/tabA")
+check("ghi kv → sync_ping ghi máy nào (x-client-info) + bảng kv", P() == [("gth/tabA", "kv")])
+run("insert into public.docs (coll, id, v) select 'stvr', 'p' || g, 'x' from generate_series(1, 120) g", uid=A, aal="aal2", dev="gth/tabB")
+cn = con.cursor(); cn.execute("select count(*) from public.sync_ping where user_id = %s", (A,))
+check("gửi 120 mục docs một lần → vẫn một dòng tín hiệu, what = docs", cn.fetchone()[0] == 1 and P() == [("gth/tabB", "docs")])
+run("delete from public.docs where coll = 'stvr' and id like 'p%%'", uid=A, aal="aal2", dev="gth/tabC")
+check("xoá docs → tín hiệu", P() == [("gth/tabC", "docs")])
+check("B không đọc được tín hiệu của A", run("select count(*) from public.sync_ping where user_id = %s", (A,), uid=B) == [(0,)])
+e = err(lambda: run("update public.sync_ping set dev = 'x'", uid=A, aal="aal2"))
+check("người dùng không tự sửa được sync_ping", e is not None and "permission denied" in e)
+e = err(lambda: run("select count(*) from public.sync_ping", role="anon"))
+check("anon không đọc được sync_ping", e is not None and "permission denied" in e)
 
 print("gth_usage + xoá tài khoản")
 u = dict(run("select tbl, my_rows from public.gth_usage() order by tbl", uid=A, aal="aal2"))
