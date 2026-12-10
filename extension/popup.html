@@ -26,10 +26,33 @@ label{display:block;margin:6px 0}input[type=email],input[type=password],input[ty
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px}.kv span:nth-child(odd){color:var(--mut)}
 @media (prefers-color-scheme:dark){.st .ic{color:#111}}
 details summary{cursor:pointer;font-weight:700}kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 4px}
+/* ===== giao diện mới theo thiết kế Figma “lexi” của Sổ từ vựng (10/12/2026) ===== */
+:root{--bg:#f8fafc;--paper:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#4f46e5;--acc-s:#eef2ff;--acc-i:#3730a3;--acc-l:#e0e7ff;--bad:#dc2626;--ok:#16a34a}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--paper:#121a2c;--ink:#e2e8f0;--mut:#94a3b8;--line:#253047;--acc:#6366f1;--acc-s:#1d2350;--acc-i:#c7d2fe;--acc-l:#2f3874;--bad:#f87171;--ok:#4ade80}}
+body{font-family:Inter,'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+header{gap:10px;padding:14px 14px 10px;background:var(--paper);border-bottom:1px solid var(--line);margin-bottom:12px}
+header .lg{width:30px;height:30px;border-radius:9px;background:var(--acc);display:grid;place-items:center;flex:none;box-shadow:0 4px 10px -4px color-mix(in srgb,var(--acc) 60%,transparent)}
+header .lg svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header b{font-size:16px;letter-spacing:-.01em}header b small{display:block;font-size:11px;font-weight:600;color:var(--mut);letter-spacing:0}
+header a{font-weight:600;color:var(--acc-i);text-decoration:none;padding:5px 9px;border-radius:8px;background:var(--acc-s);font-size:12.5px}
+.q{position:relative;margin:0 14px 12px;padding:5px 5px 5px 12px;gap:6px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.q:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent)}
+.q>svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round}
+.q input{border:0!important;background:transparent;padding:7px 2px;border-radius:0;outline:none}
+button{border-radius:10px;font-weight:600}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){button.p{color:#fff}}
+#res{border-radius:16px;background:var(--bg);box-shadow:0 1px 2px rgba(15,23,42,.05)}
+section{border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+section h3{color:var(--acc-i);font-size:11px;letter-spacing:.09em}
+input[type=email],input[type=password],input[type=url],input[type=text].k,select{border-radius:10px;background:var(--paper)}
+input[type=email]:focus,input[type=password]:focus,input[type=url]:focus,input[type=text].k:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent)}
+input[type=checkbox]{accent-color:var(--acc)}
+.st{border-radius:12px}.st .ic{border-radius:9px}
+details summary{font-weight:600}
 </style></head>
 <body>
-<header><b>📒 Tra từ · Góc tự học</b><a href="#" id="nb">Mở Sổ từ vựng ↗</a></header>
-<div class="q"><input id="q" type="search" placeholder="Gõ / dán từ hoặc câu tiếng Anh…" autofocus><button class="p" id="go">Tra</button></div>
+<header><span class="lg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span><b>Tra từ<small>Góc tự học · Sổ từ vựng</small></b><a href="#" id="nb">Mở Sổ từ vựng ↗</a></header>
+<div class="q"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Gõ / dán từ hoặc câu tiếng Anh…" autofocus><button class="p" id="go">Tra từ →</button></div>
 <div id="res"></div>
 <section id="acc"></section>
 <section><details id="setd"><summary>⚙️ Cài đặt</summary>

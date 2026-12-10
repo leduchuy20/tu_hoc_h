@@ -54,13 +54,33 @@ def build():
     open(os.path.join(E, "gen.js"), "w", encoding="utf8", newline="\n").write(out)
     print("extension/gen.js", len(out), "·", len(words), "từ trong sổ")
     try:
-        from PIL import Image
-        src = Image.open(os.path.join(R, "icons", "icon-192.png")).convert("RGBA")
+        src = lexi_icon(512)   # 10/12/2026: icon riêng của extension theo giao diện lexi (ô vuông chàm + quyển sách trắng)
         os.makedirs(os.path.join(E, "icons"), exist_ok=True)
+        from PIL import Image
         for n in (16, 32, 48, 128):
             src.resize((n, n), Image.LANCZOS).save(os.path.join(E, "icons", "icon%d.png" % n), optimize=True)
     except Exception as e:
         print("  (bỏ qua icon:", e, ")")
+
+
+def lexi_icon(S):
+    """Vẽ icon extension: ô vuông bo góc màu chàm #4f46e5 + hình quyển sách mở (nét trắng, giống logo trong Sổ từ vựng). Vẽ to gấp 4 rồi thu nhỏ để mịn."""
+    import math
+    from PIL import Image, ImageDraw
+    K = 4; W = S * K
+    im = Image.new("RGBA", (W, W), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, W - 1, W - 1], radius=int(W * .23), fill=(79, 70, 229, 255))
+    u = W * .62 / 24; ox = (W - 24 * u) / 2; oy = (W - 24 * u) / 2 + u * .5
+    P = lambda x, y: (ox + x * u, oy + y * u)
+    def arc(cx, cy, r, a0, a1, n=24):
+        return [P(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+    left = [P(2, 4), P(8, 4)] + arc(8, 8, 4, -90, 0) + [P(12, 21)] + arc(9, 21, 3, 0, -90) + [P(2, 18), P(2, 4)]
+    right = [P(22 - x, y) for x, y in [((p[0] - ox) / u, (p[1] - oy) / u) for p in left]]
+    lw = int(2.1 * u)
+    for pts in (left, right):
+        d.line(pts, fill=(255, 255, 255, 255), width=lw, joint="curve")
+        for q in (pts[0], pts[1], pts[-2]): d.ellipse([q[0] - lw / 2, q[1] - lw / 2, q[0] + lw / 2, q[1] + lw / 2], fill=(255, 255, 255, 255))
+    return im.resize((S, S), Image.LANCZOS)
 
 
 if __name__ == "__main__":

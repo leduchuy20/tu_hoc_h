@@ -8,7 +8,7 @@ Bôi đen cả câu / đoạn → bản dịch + các từ đáng học. Từ đ
 2. Bật **Chế độ dành cho nhà phát triển** (Developer mode, góc trên bên phải).
 3. Bấm **Tải tiện ích đã giải nén** (Load unpacked) → chọn thư mục `extension` này (`D:\experiences\goc_tu_hoc\extension`).
 4. Bấm icon mảnh ghép trên thanh công cụ → ghim 📒 **Góc tự học — Tra từ**.
-5. Bấm icon 📒 → **đăng nhập** bằng email / mật khẩu ☁️ đã tạo ở trang tổng Góc tự học. Tài khoản lưu trên Supabase (từ bản 1.4.0, 10/12/2026, đã gỡ Firebase — bản cũ đang đăng nhập Firebase sẽ hiện lại ô đăng nhập); tài khoản có xác thực 2 bước thì hỏi thêm mã 6 số.
+5. Bấm icon của extension (ô vuông tím có hình quyển sách — từ bản 1.5.0; bản cũ là 📒) → **đăng nhập** bằng email / mật khẩu ☁️ đã tạo ở trang tổng Góc tự học. Tài khoản lưu trên Supabase (từ bản 1.4.0, 10/12/2026, đã gỡ Firebase — bản cũ đang đăng nhập Firebase sẽ hiện lại ô đăng nhập); tài khoản có xác thực 2 bước thì hỏi thêm mã 6 số.
    Extension tự lấy API key DeepSeek / Gemini bạn đã lưu trong Sổ từ vựng (không phải dán lại).
    Tài khoản đã bật **🔐 xác thực 2 bước** (thẻ ☁️ trên trang tổng → Bảo mật tài khoản): sau mật khẩu, nhập mã 6 số đang hiện trong app xác thực (gõ đủ 6 số là tự xác nhận). Phiên đăng nhập được giữ, không phải nhập mã mỗi lần mở.
 

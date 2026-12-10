@@ -4,10 +4,11 @@ var GTHUI = (function () {
   var POSN = { n: "danh từ", v: "động từ", adj: "tính từ", adv: "trạng từ", phr: "cụm từ", phrv: "cụm động từ", idiom: "thành ngữ", prep: "giới từ", conj: "liên từ", pron: "đại từ", det: "hạn định từ", excl: "thán từ" };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function pos(p) { return p ? '<span class="pos" title="' + esc(POSN[p] || p) + '">' + esc(p) + "</span>" : ""; }
-  function say(t) { return '<button class="say" data-act="say" data-t="' + esc(t) + '" title="Nghe">🔊</button>'; }
+  var VOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  function say(t) { return '<button class="say" data-act="say" data-t="' + esc(t) + '" title="Nghe">' + VOL + '</button>'; }
   function have(h) {   // trạng thái trong sổ: chữ nhỏ có chấm màu, không dùng ô nền
     if (!h) return '<span class="st">Chưa có trong sổ</span>';
-    return '<span class="st ' + (h.st === "k" ? "ok" : "in") + '">● ' + (h.st === "k" ? "Đã thuộc" : h.st === "l" ? "Đang học" : "Có trong sổ") + (h.l >= 2 ? " · quên " + h.l + " lần" : "") + "</span>";
+    return '<span class="st ' + (h.st === "k" ? "ok" : "in") + '">' + (h.st === "k" ? "✓ Đã thuộc" : h.st === "l" ? "Đang học" : "Có trong sổ") + (h.l >= 2 ? " · quên " + h.l + " lần" : "") + "</span>";
   }
   var CSS = [
     ":host{all:initial}",
@@ -82,10 +83,43 @@ var GTHUI = (function () {
     ".gth .cd,.gth .ex,.gth .nb,.gth .rel,.gth .wfb,.gth details.more,.gth .ld{margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}",
     ".gth .cd .main{margin:0}.gth .cd .ss{margin:6px 0 0;padding-top:6px;border-top:1px dashed var(--line)}.gth .cd .wh{margin:0 0 2px}",
     ".gth .nb{background:var(--soft);color:var(--ink)}.gth .ld{border-style:dashed}.gth .diff{margin:10px 0 0}",
-    ".gth details.more[open] summary{margin-bottom:2px}.gth details.more .mr:first-of-type{margin-top:6px}"
+    ".gth details.more[open] summary{margin-bottom:2px}.gth details.more .mr:first-of-type{margin-top:6px}",
+    /* ===== giao diện mới theo thiết kế Figma “lexi” của Sổ từ vựng (10/12/2026): nền trắng / slate, nhấn chàm, góc 10–16px (đặt cuối để đè) ===== */
+    ".gth{--bg:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--soft:#f1f5f9;--page:#f8fafc;--acc:#4f46e5;--acc-s:#eef2ff;--acc-i:#3730a3;--acc-l:#e0e7ff;--acc2:#ea580c;--ok:#16a34a;--bad:#dc2626;font-family:Inter,'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 16px 40px -12px rgba(15,23,42,.28);background:var(--page)}",
+    "@media (prefers-color-scheme:dark){.gth{--bg:#121a2c;--ink:#e2e8f0;--mut:#94a3b8;--line:#253047;--soft:#1a2338;--page:#0b1020;--acc:#6366f1;--acc-s:#1d2350;--acc-i:#c7d2fe;--acc-l:#2f3874;--acc2:#fb923c;--ok:#4ade80;--bad:#f87171;box-shadow:0 16px 40px -12px rgba(0,0,0,.7)}}",
+    ".gth.page{background:var(--page)}",
+    ".gth .in{padding:12px 14px 12px}",
+    ".gth svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.14em}",
+    ".gth .kk{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--acc-i);margin-bottom:8px}",
+    ".gth .kk .lg{width:22px;height:22px;border-radius:7px;background:var(--acc);display:grid;place-items:center;flex:none}.gth .kk .lg svg{width:13px;height:13px;stroke:#fff}",
+    ".gth .kk .x{margin-left:auto;width:26px;height:26px;display:grid;place-items:center;border-radius:8px;font-size:15px;color:var(--mut)}",
+    ".gth .hd{padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--acc-s) 75%,var(--bg));border:1px solid var(--acc-l)}",
+    ".gth .w{font-size:26px;letter-spacing:-.03em;line-height:1.1}",
+    ".gth .sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin-top:6px;font-size:13.5px}.gth .sub .dot{margin:0 5px}",
+    ".gth .say{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--acc);opacity:1;font-size:14px;padding:0;vertical-align:middle}.gth .say:hover{border-color:var(--acc)}",
+    ".gth .ex .say,.gth .rr .say,.gth .wfw .say,.gth .mr .say{width:22px;height:22px;font-size:12px;border-radius:7px}",
+    ".gth .st{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:7px;background:var(--soft);color:var(--mut)}.gth .st.in{background:var(--acc-s);color:var(--acc-i)}.gth .st.ok{background:#dcfce7;color:#166534}",
+    "@media (prefers-color-scheme:dark){.gth .st.ok{background:#12301f;color:#86efac}}",
+    ".gth .wl .m .st{padding:1px 6px;font-size:11px}",
+    ".gth .cd,.gth .ex,.gth .nb,.gth .rel,.gth .wfb,.gth details.more,.gth .ld{border-radius:12px;padding:10px 12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}",
+    ".gth .main{border-left:0;padding:0}.gth .mv{font-size:18px;letter-spacing:-.01em}.gth .ml{color:var(--acc-i);font-weight:600;font-size:11.5px;margin-top:2px}",
+    ".gth .pos{color:var(--acc-i);background:var(--acc-s);border-radius:6px;padding:0 6px;min-width:0;text-align:center}",
+    ".gth .ex{background:var(--bg)}.gth .ex .en{font-style:normal;font-weight:500}.gth .nb{background:var(--soft)}",
+    ".gth .rel .rh,.gth .wfb .rh,.gth .wh{color:var(--ink);font-size:12.5px;text-transform:none;letter-spacing:0}",
+    ".gth .rtabs{background:var(--soft);border-radius:10px}.gth .rtl{border-radius:8px;font-weight:600}",
+    ".gth .rti-syn:checked~.rtabs .rtl-syn,.gth .rti-ant:checked~.rtabs .rtl-ant,.gth .rti-col:checked~.rtabs .rtl-col,.gth .rti-idi:checked~.rtabs .rtl-idi,.gth .rti-fam:checked~.rtabs .rtl-fam,.gth .wti-tb:checked~.rtabs .rtl-tb,.gth .wti-inf:checked~.rtabs .rtl-inf{background:var(--bg);color:var(--acc-i);box-shadow:0 1px 2px rgba(15,23,42,.12)}",
+    ".gth .rr a.rw:hover,.gth .wfw a.rw:hover,.gth .wl b:hover{color:var(--acc)}",
+    ".gth .tr{border-left:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc-s) 75%,var(--bg));border:1px solid var(--acc-l)}",
+    ".gth .bar{background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px 14px 12px}",
+    ".gth button.b{border-radius:10px;font-weight:600;background:var(--bg)}",
+    ".gth button.b.p{background:var(--acc);border-color:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px -6px color-mix(in srgb,var(--acc) 70%,transparent)}",
+    "@media (prefers-color-scheme:dark){.gth button.b.p{color:#fff}}",
+    ".gth .diff{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px}@media (prefers-color-scheme:dark){.gth .diff{background:#221d0f;border-color:#4a3c13;color:#fcd34d}}",
+    ".gth .spin{border-top-color:var(--acc)}.gth a{color:var(--acc)}"
   ].join("\n");
 
-  function head(text, sub) { return '<div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + '</div><button class="x" data-act="close" title="Đóng (Esc)">✕</button></div>'; }
+  var LOGO = '<span class="lg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span>';
+  function head(text, sub, kick) { return '<div class="kk">' + LOGO + "<span>" + (kick || "Tra từ · Anh – Việt") + '</span><button class="x" data-act="close" title="Đóng (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="hd"><div><div class="w">' + esc(text) + "</div>" + (sub ? '<div class="sub">' + sub + "</div>" : "") + "</div></div>"; }
   function loading(text) {
     return '<div class="in">' + head(text.length > 40 ? text.slice(0, 40) + "…" : text, '<span class="spin"></span>Đang tra…') + "</div>";
   }
@@ -199,7 +233,7 @@ var GTHUI = (function () {
         '<span class="m">' + esc(x.vi) + (x.have ? ' <span class="st ' + (x.have.st === "k" ? "ok" : "in") + '">● ' + (x.have.st === "k" ? "đã thuộc" : "có trong sổ") + "</span>" : "") + "</span></div>" +
         '<button class="b" data-act="look" data-w="' + esc(x.w) + '" title="Tra kỹ từ này">🔍</button>' + qadd(x, st) + "</div>";
     }).join("");
-    return '<div class="in">' + head(r.text.split(" ").length <= 12 ? "Dịch câu" : "Dịch đoạn", "") + '<div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
+    return '<div class="in">' + head(r.text.split(" ").length <= 12 ? "Dịch câu" : "Dịch đoạn", "", "Dịch · Anh → Việt") + '<div class="src">' + esc(r.text) + '</div><div class="tr">' + esc(r.vi) + "</div>" +
       (ws ? '<div class="cd"><div class="wh">Từ đáng học</div>' + ws + "</div>" : "") +
       (r.canPhrase ? '<p class="sw"><a href="#" data-act="asW">📖 Đây là thành ngữ / cụm từ? Tra như một mục từ</a></p>' : "") +
       '</div><div class="bar"><button class="b" data-act="say" data-t="' + esc(r.text.slice(0, 600)) + '">🔊 Nghe đoạn</button><button class="b" data-act="copy">📋 Chép bản dịch</button>' + (st.msg ? '<span class="msg ok">' + esc(st.msg) + "</span>" : "") + "</div>";

@@ -10,7 +10,8 @@
     if (host && host.isConnected) return;
     host = document.createElement("gth-tra"); host.style.cssText = "position:absolute;top:0;left:0;width:0;height:0;z-index:2147483647;";
     root = host.attachShadow({ mode: OPEN ? "open" : "closed" });   // “closed”: JavaScript của trang không đọc / bấm được vào khung tra
-    root.innerHTML = "<style>" + GTHUI.CSS + "\n.fab{position:absolute;width:30px;height:30px;border-radius:50%;border:1px solid #e7e0d3;background:#fffdf8;box-shadow:0 3px 12px rgba(0,0,0,.2);cursor:pointer;font-size:16px;line-height:28px;text-align:center;padding:0;animation:gthin .15s}" +
+    root.innerHTML = "<style>" + GTHUI.CSS + "\n.fab{position:absolute;width:32px;height:32px;border-radius:10px;border:0;background:#4f46e5;box-shadow:0 6px 16px -6px rgba(79,70,229,.7),0 1px 2px rgba(15,23,42,.2);cursor:pointer;display:grid;place-items:center;padding:0;animation:gthin .15s}" +
+      "\n.fab svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
       "\n.fab:hover{transform:scale(1.1)}\n@keyframes gthin{from{opacity:0;transform:scale(.6)}}\n.pop{position:absolute;animation:gthin .15s}</style>";
     (document.body || document.documentElement).appendChild(host);
   }
@@ -38,7 +39,7 @@
   function close() { hideFab(); if (box) { box.remove(); box = null; ctl = null; } try { speechSynthesis.cancel(); } catch (e) {} }
   function showFab(s) {
     ensure(); hideFab(); last = s;
-    fab = document.createElement("button"); fab.className = "fab"; fab.title = "Tra với Góc tự học (Alt+Shift+L)"; fab.textContent = "📒";
+    fab = document.createElement("button"); fab.className = "fab"; fab.title = "Tra với Góc tự học (Alt+Shift+L)"; fab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>';   // 10/12/2026: nút vuông chàm có hình quyển sách (giao diện lexi)
     var x = Math.min(window.innerWidth - 40, s.rect.right + 4) + window.scrollX, y = s.rect.bottom + 6 + window.scrollY;
     fab.style.left = x + "px"; fab.style.top = y + "px";
     fab.addEventListener("mousedown", function (e) { e.preventDefault(); e.stopPropagation(); });

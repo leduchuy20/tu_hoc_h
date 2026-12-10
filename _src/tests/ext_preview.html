@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;padding:24px;background:#e9edf3;font-family:system-ui;display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.box{position:relative}.lbl{font:600 12px system-ui;color:#475569;margin-bottom:6px}</style></head>
+<body><script src="../../extension/ui.js"></script><script>
+const R = { text: "adapt", add: "adapt", full: true, have: { k: "adapt", st: "l", l: 0, vi: "thích nghi, thích ứng" },
+  ai: { found: true, lemma: "adapt", context_vi: "thích nghi (với công việc mới)", senses: [{ pos: "v", ipa: "/əˈdæpt/", vi: "thích nghi, thích ứng", en: "to change your behaviour to deal with a new situation", cefr: "B2" }, { pos: "v", vi: "điều chỉnh, chuyển thể", en: "to change something to suit a different use" }],
+    examples: [{ en: "It took me a few weeks to adapt to my new job.", vi: "Tôi mất vài tuần để thích nghi với công việc mới." }, { en: "The teacher adapted the lesson for younger students.", vi: "Giáo viên đã điều chỉnh bài học cho học sinh nhỏ tuổi hơn." }],
+    synonyms: [{ w: "adjust", vi: "điều chỉnh", note: "thay đổi nhỏ" }, { w: "accommodate", vi: "thích nghi" }], antonyms: [{ w: "resist", vi: "chống lại" }], collocations: [{ c: "adapt to change", vi: "thích nghi với thay đổi", ex: "Companies must adapt to change." }], family: [{ w: "adaptation", pos: "n", vi: "sự thích nghi" }, { w: "adaptable", pos: "adj", vi: "dễ thích nghi" }], idioms: [],
+    forms: { n: [{ w: "adaptation", vi: "sự thích nghi", ex: "Adaptation takes time." }], v: [{ w: "adapt", vi: "thích nghi", ex: "Animals adapt quickly." }], a: [{ w: "adaptable", vi: "dễ thích nghi", ex: "She is very adaptable." }], p: [], r: [], neg: [], inf: [{ k: "v2", f: "adapted" }, { k: "ing", f: "adapting" }] },
+    mnemonic: "ad (hướng đến) + apt (vừa vặn) → làm cho vừa với hoàn cảnh", note: "adapt to + N" } };
+const T = { text: "The town showed remarkable resilience after the flood, and residents adapted quickly.", vi: "Thị trấn cho thấy khả năng phục hồi đáng kể sau trận lũ, và người dân đã thích nghi nhanh chóng.",
+  words: [{ w: "resilience", pos: "n", vi: "khả năng phục hồi" }, { w: "remarkable", pos: "adj", vi: "đáng chú ý" }, { w: "adapt", pos: "v", vi: "thích nghi", have: { st: "k" } }], canPhrase: false };
+const st = document.createElement("style"); st.textContent = GTHUI.CSS.replace(":host{all:initial}", ""); document.head.appendChild(st);
+const add = (lbl, html) => { const d = document.createElement("div"); d.className = "box"; d.innerHTML = `<div class="lbl">${lbl}</div><div class="gth" style="max-height:none;overflow:visible">${html}</div>`; document.body.appendChild(d); };
+add("Tra từ (đã có trong sổ)", GTHUI.word(R, { info: { email: "a@b.c" } }));
+add("Tra từ mới", GTHUI.word(Object.assign({}, R, { have: null, text: "resilience", add: "resilience", ai: Object.assign({}, R.ai, { context_vi: "", lemma: "resilience" }) }), { info: { email: "a@b.c" } }));
+add("Dịch câu", GTHUI.trans(T, { info: { email: "a@b.c" } }));
+</script></body></html>

@@ -41,6 +41,9 @@ function GTHCtl(box, o) {
   }
   function nbHash(w, ctx) { return "#/add/" + encodeURIComponent(w) + (ctx ? "/ctx=" + encodeURIComponent(ctx) : ""); }
   box.addEventListener("click", async function (e) {
+    // 10/12/2026 (người dùng báo trên gemini.google.com): bấm tab (nhãn <label for> của ô radio ẩn) làm trình duyệt FOCUS ô radio rồi cuộn mọi khung chứa
+    // — kể cả trang có body overflow:hidden — để đưa ô đó vào tầm nhìn → cả trang bị đẩy lên, nửa dưới đen. Tự chọn tab, không để trình duyệt focus.
+    var lb = e.target.closest("label.rtl"); if (lb) { e.preventDefault(); e.stopPropagation(); var ip = lb.htmlFor && box.querySelector("#" + CSS.escape(lb.htmlFor)); if (ip && !ip.disabled) ip.checked = true; return; }
     var b = e.target.closest("[data-act]"); if (!b) return; e.preventDefault(); e.stopPropagation();
     if (!e.isTrusted) return;   // trang web không giả cú bấm để tra / thêm từ thay bạn
     var a = b.getAttribute("data-act");
