@@ -31,7 +31,7 @@ with sync_playwright() as p:
       const w = ws[0]; AUTO[w.k] = { ai: { examples: [{ en: "We always " + w.k + " together.", vi: "Chúng tôi luôn … cùng nhau." }] } }; w.x = AUTO[w.k];
       localStorage.removeItem('ses:stv'); return ws.map(w => w.k); }""")
     # --- SRS kiểu Gõ từ
-    pg.goto(BASE + "#/"); pg.evaluate("sessionStorage.setItem('stvSet', '1'); route()"); pg.select_option("[data-pref=dir]", "type"); pg.select_option("[data-pref=first]", "old"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
+    pg.goto(BASE + "#/"); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["dir", "type"]); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["first", "old"]); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     c0 = pg.evaluate("SES.q[0]")
     ok(pg.locator("#dIn").count() == 1 and pg.locator(".fc [data-act=flip]").count() == 0 and pg.evaluate("SES.q[0].dir") == "type", "SRS · Gõ từ: thẻ có ô gõ, không có nút lật")
     k0 = pg.evaluate("SES.q[0].w.k"); pg.fill("#dIn", "zzzzzz"); pg.press("#dIn", "Enter"); pg.wait_for_timeout(150)

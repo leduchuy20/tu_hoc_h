@@ -11,11 +11,11 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1200, "height": 900})
     ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     pg = ctx.new_page(); cons = []; pg.on("pageerror", lambda e: cons.append(str(e)))
-    pg.goto(BASE); pg.wait_for_timeout(300); pg.evaluate("sessionStorage.setItem('stvSet', '1'); route()")   # ⚙️ Cài đặt ôn tập mở sẵn (Tổng quan mới thu gọn)
+    pg.goto(BASE); pg.wait_for_timeout(300);
     t = pg.inner_text("#app")
     ok("từ chưa học" in t and "từ mới còn lại hôm nay" not in t and "lượt 20 thẻ" in t, "trang chủ: không còn giới hạn từ mới / ngày, lượt 20 thẻ")
-    ok(pg.locator("[data-pref=perSes]").count() == 1 and pg.locator("[data-pref=first]").count() == 1, "cài đặt: số thẻ mỗi lượt + ưu tiên cũ / mới")
-    pg.select_option("[data-pref=perSes]", "10"); pg.wait_for_timeout(200)
+    ok(pg.locator("[data-pref]").count() == 0 and pg.locator(".setbox").count() == 0, "Tổng quan không còn khối ⚙️ Cài đặt ôn tập (đã chuyển sang màn hình chuẩn bị)")
+    pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["perSes", 10]); pg.wait_for_timeout(100); pg.evaluate("route()"); pg.wait_for_timeout(200)
     ok("lượt 10 thẻ" in pg.inner_text("#app"), "đổi số thẻ mỗi lượt = 10")
     # lượt 1: 10 thẻ mới
     pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
@@ -56,15 +56,15 @@ with sync_playwright() as p:
     ok(pg.evaluate("SES.pos") == 0 and pg.evaluate("SES.q.filter(c => c.nw).length") == 10, "lượt mới thêm 10 thẻ mới (đã học %d từ)" % learned)
     # ưu tiên ôn cũ / học mới
     pg.evaluate("() => { const t = today(); Object.keys(SRS).slice(0, 4).forEach(k => { SRS[k].d = t; delete SRS[k].t; }); saveSRS(); }")
-    pg.goto(BASE + "#/"); pg.select_option("[data-pref=first]", "old"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
+    pg.goto(BASE + "#/"); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["first", "old"]); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     ok(pg.evaluate("SES.q.slice(0, 4).every(c => !c.nw)"), "Ôn từ cũ trước: 4 thẻ đầu là thẻ ôn")
-    pg.goto(BASE + "#/"); pg.select_option("[data-pref=first]", "new"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
+    pg.goto(BASE + "#/"); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["first", "new"]); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     ok(pg.evaluate("SES.q[0].nw") and pg.evaluate("SES.q.length") == 10, "Học từ mới trước: thẻ đầu là từ mới")
-    pg.goto(BASE + "#/"); pg.select_option("[data-pref=first]", "mix"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
+    pg.goto(BASE + "#/"); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["first", "mix"]); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     ok(pg.evaluate("!SES.q[0].nw && !SES.q[1].nw && SES.q[2].nw"), "Xen kẽ: 2 ôn : 1 mới")
 
     # Quên → bỏ qua lượt này, vào đầu lượt sau; từ mới: lượt sau → 6 / 12 tiếng → 1 ngày
-    pg.evaluate("() => { localStorage.removeItem('ses:stv'); }"); pg.goto(BASE + "#/"); pg.select_option("[data-pref=first]", "new"); pg.select_option("[data-pref=perSes]", "10")
+    pg.evaluate("() => { localStorage.removeItem('ses:stv'); }"); pg.goto(BASE + "#/"); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["first", "new"]); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["perSes", 10])
     pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     n0 = pg.evaluate("SES.q.length"); kf = pg.evaluate("SES.q[0].w.k")
     pg.keyboard.press("Space"); pg.wait_for_timeout(100)
@@ -81,7 +81,6 @@ with sync_playwright() as p:
         if pg.evaluate("SES.pos >= SES.q.length"): break
         pg.keyboard.press("Space"); pg.keyboard.press("3"); pg.wait_for_timeout(50)
     ok("nằm đầu lượt ôn sau" in pg.inner_text("#app"), "xong lượt: báo từ Quên vào lượt sau")
-    pg.select_option("[data-pref=first]", "old") if pg.locator("[data-pref=first]").count() else None
     pg.evaluate("() => { PREF.first = 'old'; savePrefs && savePrefs(); localStorage.removeItem('ses:stv'); }") if pg.evaluate("typeof savePrefs") == "function" else pg.evaluate("() => { PREF.first = 'old'; localStorage.removeItem('ses:stv'); }")
     pg.goto(BASE + "#/"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     ok(pg.evaluate("k => SES.q.some(c => c.w.k === k)", kf) and pg.evaluate("k => SES.q.every(c => c.w.k !== k)", k12), "lượt sau: có từ Quên, chưa có từ đang chờ 12 tiếng")

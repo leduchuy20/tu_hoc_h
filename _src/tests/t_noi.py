@@ -99,7 +99,7 @@ with sync_playwright() as p:
     ok("Đúng 4/8" in pg.inner_text("#app") and pg.evaluate("JSON.parse(localStorage.getItem('stv:noi')).pron.th") == 50, "kết quả nhóm âm + lưu điểm")
     # kiểu thẻ 🗣️ Nói từ trong SRS
     ks = pg.evaluate("""() => { const ws = WORDS.filter(w => /^[a-z]{5,9}$/.test(w.k)).slice(0, 3), t = today(); ws.forEach(w => SRS[w.k] = { r: 2, i: 3, e: 2.5, l: 0, d: t }); saveSRS(); localStorage.removeItem('ses:stv'); return ws.map(w => w.k); }""")
-    pg.goto(BASE + "#/"); pg.evaluate("sessionStorage.setItem('stvSet', '1'); route()"); pg.select_option("[data-pref=dir]", "speak"); pg.select_option("[data-pref=first]", "old"); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
+    pg.goto(BASE + "#/"); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["dir", "speak"]); pg.evaluate("([k, v]) => { PREF[k] = v; savePref(); if (k === 'perSes' || k === 'first' || k === 'order') clearSes(); }", ["first", "old"]); pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)
     k0 = pg.evaluate("SES.q[0].w.k")
     ok(pg.locator(".fc .mic[data-k=card]").count() == 1 and pg.evaluate("SES.q[0].dir") == "speak", "SRS · 🗣️ Nói từ: thẻ có nút micro")
     say(["something else", k0.capitalize()]); pg.click(".fc .mic[data-k=card]"); pg.wait_for_timeout(300)

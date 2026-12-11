@@ -202,20 +202,7 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
   const chip = w => `<a class="chip" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">${esc(w.w)}</a>`;
   const lch = leech.sort((a, b) => (SRS[b.k].l || 0) - (SRS[a.k].l || 0)).slice(0, 12);
   const att = lch.length ? `<div class="card hatt"><div><div class="ct">😵 Hay quên <a class="mini" href="#/luyen/quen">luyện riêng →</a></div><div class="chips">${lch.map(chip).join("")}</div></div></div>` : "";
-  const dirL = { en: "Anh → nghĩa", vi: "nghĩa → Anh", mix: "trộn hai chiều", type: "gõ từ", listen: "nghe → viết", cloze: "điền vào câu", speak: "nói từ", all: "trộn mọi kiểu" }[PREF.dir] || "";
-  const sets = `<details class="card setbox"${sessionStorage.getItem("stvSet") ? " open" : ""}><summary><span>⚙️ Cài đặt ôn tập</span><small>${PREF.perSes || "Tất cả"} thẻ / lượt · ${dirL} · ${{ old: "cũ trước", new: "mới trước", mix: "xen kẽ" }[PREF.first]}</small></summary>
-    <div class="settings">
-      <label>Số thẻ mỗi lượt ôn <select data-pref="perSes">${[10, 15, 20, 30, 50, 100, 200, 0].map(n => `<option value="${n}" ${n == PREF.perSes ? "selected" : ""}>${n || "Tất cả"}</option>`).join("")}</select></label>
-      <label>Ưu tiên trong lượt <select data-pref="first"><option value="old" ${PREF.first === "old" ? "selected" : ""}>Ôn từ cũ trước</option><option value="new" ${PREF.first === "new" ? "selected" : ""}>Học từ mới trước</option><option value="mix" ${PREF.first === "mix" ? "selected" : ""}>Xen kẽ cũ / mới</option></select></label>
-      <label>Thứ tự học từ mới <select data-pref="order"><option value="seq" ${PREF.order === "seq" ? "selected" : ""}>Theo ngày trong sổ</option><option value="rand" ${PREF.order === "rand" ? "selected" : ""}>Ngẫu nhiên</option></select></label>
-      <label>Kiểu thẻ khi ôn <select data-pref="dir">${[["en", "Lật thẻ · tiếng Anh → nghĩa"], ["vi", "Lật thẻ · nghĩa → tiếng Anh"], ["mix", "Lật thẻ · trộn hai chiều"], ["type", "✍️ Gõ từ (nhìn nghĩa)"], ["listen", "🎧 Nghe → viết"], ["cloze", "🧩 Điền vào câu"], ["speak", "🗣️ Nói từ (nhìn nghĩa)"], ["all", "🎲 Trộn mọi kiểu"]].map(([v, l]) => `<option value="${v}" ${PREF.dir === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label>Tự đọc từ khi lật thẻ <input type="checkbox" data-pref="auto" ${PREF.auto ? "checked" : ""}></label>
-      <label>Hiện phiên âm ở mặt trước <input type="checkbox" data-pref="ipa" ${PREF.ipa ? "checked" : ""}></label>
-      <label title="Khi mở phiên ôn, AI bổ sung trước câu ví dụ, mẹo nhớ, ảnh cho các thẻ chưa có (cần API key)">🤖 Tự bổ sung AI cho thẻ khi ôn <input type="checkbox" data-pref="autoAI" ${PREF.autoAI !== false ? "checked" : ""}></label>
-      <label>Bỏ qua màn hình chuẩn bị, vào thẳng lượt ôn <input type="checkbox" data-pref="skipSetup" ${PREF.skipSetup ? "checked" : ""}></label>
-      <a class="mini" href="#/batdau" data-act="setup">⚙️ Mở màn hình chuẩn bị lượt ôn →</a>
-      <p class="muted" style="font-size:13px;margin:4px 0 0">Ôn tập theo kiểu lặp lại ngắt quãng (SRS): từ nhớ tốt được hẹn ôn thưa dần (1 → 3 → 7 → 15 ngày…), từ hay quên quay lại sớm. Kiểu gõ / nghe / điền câu chỉ dùng cho từ đã học; từ mới vẫn lật thẻ lần đầu.</p>
-    </div></details>`;
+  // 11/12/2026 (người dùng): bỏ khối ⚙️ Cài đặt ôn tập ở Tổng quan — mọi tuỳ chọn nằm ở màn hình chuẩn bị #/batdau (và nút ⚙️ Tuỳ chỉnh trong lượt ôn)
   return `<div class="view home">
   ${hero}
   ${pulse}
@@ -224,7 +211,6 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
   ${prog}
   ${tools}
   ${att}
-  ${sets}
   </div>`;
 }
 
@@ -592,7 +578,6 @@ document.addEventListener("click", e => {
   if (act === "xsdel") { e.preventDefault(); XS = get("xs", {}); XS[a.dataset.k] = (XS[a.dataset.k] || []).filter(x => String(x.t) !== a.dataset.t); if (!XS[a.dataset.k].length) delete XS[a.dataset.k]; put("xs", XS); syncMine(); toast("Đã bỏ nghĩa bổ sung"); route(); }
   if (act === "reset") { delete SRS[a.dataset.k]; saveSRS(); toast("Đã đặt lại"); route(); }
 });
-document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("setbox")) { try { e.target.open ? sessionStorage.setItem("stvSet", "1") : sessionStorage.removeItem("stvSet"); } catch (er) {} } }, true);   // giữ ⚙️ Cài đặt mở khi đổi tuỳ chọn (trang vẽ lại)
 document.addEventListener("change", e => {
   const p = e.target.closest("[data-pref]"); if (p) { const k = p.dataset.pref; PREF[k] = p.type === "checkbox" ? p.checked : (k === "perSes" ? +p.value : p.value); savePref(); if (k === "perSes" || k === "first" || k === "order") { clearSes(); route(); } if (k === "dir" && SES) { SES.q.forEach((c, i) => { if (i >= SES.pos) { delete c.dir; delete c.cz; } }); saveSes(); } return; }
   if (e.target.id === "qm" && e.target.value) { QS.scope = "month"; QS.id = e.target.value; $("#app").innerHTML = viewQuiz(); }

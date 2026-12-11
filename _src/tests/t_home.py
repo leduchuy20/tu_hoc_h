@@ -34,9 +34,9 @@ with sync_playwright() as p:
         ok(fsum <= tot and fsum > 0, name + ": dự báo đến hạn %d / %d thẻ đã học" % (fsum, tot))
         ok(pg.locator(".tg").count() == 3 and pg.locator(".tile").count() == 12, name + ": công cụ 3 nhóm, 12 ô")
         ok(pg.locator(".hatt .chip").count() >= 1, name + ": khối Hay quên có từ")
-        ok(not pg.evaluate("document.querySelector('.setbox').open"), name + ": ⚙️ Cài đặt thu gọn")
-        pg.click(".setbox summary"); pg.select_option("[data-pref=perSes]", "30"); pg.wait_for_timeout(300)
-        ok(pg.evaluate("document.querySelector('.setbox').open") and "lượt 30 thẻ" in pg.inner_text(".hnow .hsub") and "30 thẻ / lượt" in pg.inner_text(".setbox summary"), name + ": đổi số thẻ / lượt → trang vẽ lại, ⚙️ vẫn mở")
+        ok(pg.locator(".setbox").count() == 0 and pg.locator("#app [data-pref]").count() == 0, name + ": không còn khối ⚙️ Cài đặt ôn tập ở Tổng quan")
+        pg.evaluate("() => { PREF.perSes = 30; savePref(); clearSes(); route(); }"); pg.wait_for_timeout(300)
+        ok("lượt 30 thẻ" in pg.inner_text(".hnow .hsub"), name + ": số thẻ / lượt (chỉnh ở màn hình chuẩn bị) hiện trên Tổng quan")
         ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), name + ": không tràn ngang")
         hrefs = pg.evaluate("[...document.querySelectorAll('.tile')].map(a => a.getAttribute('href'))")
         bad = []
