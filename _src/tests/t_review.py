@@ -84,6 +84,14 @@ with sync_playwright() as p:
         ok(pg.evaluate("SES.flipped") and pg.locator("#ansm").count() == 1 and pg.locator(".fc.tap").count() == 0 and pg.locator("#rates .r3").count() == 1, name + ": chạm vào thẻ → lật, hiện đáp án + 4 nút chấm")
         pg.click(".fc", position={"x": 60, "y": 60}); pg.wait_for_timeout(200)
         ok(pg.evaluate("SES.flipped") and pg.locator("#rates .r3").count() == 1, name + ": chạm lần nữa vào mặt sau không làm gì (không chấm nhầm)")
+        if not mob:
+            ks = pg.evaluate("() => { const ws = WORDS.filter(w => w.s.length >= 3 && !w.mine).slice(0, 3); ws.forEach(w => { SRS[w.k] = {r: 3, i: 6, e: 2.4, l: 1, d: 0, n: 5}; }); return ws.map(w => w.k); }")
+            if SES_ok := pg.evaluate("!!SES"):
+                pg.evaluate("ks => { if (SES.flipped) { SES.flipped = false; } ks.slice().reverse().forEach(k => SES.q.splice(SES.pos, 0, {w: KEY[k], nw: 0, dir: 'en'})); drawCard(); }", ks); pg.wait_for_timeout(200)
+                pg.keyboard.press("Space"); pg.wait_for_timeout(300); pg.mouse.wheel(0, 3000); pg.wait_for_timeout(300); pg.click("#rates .r3"); pg.wait_for_timeout(300)
+                pg.keyboard.press("Space"); pg.wait_for_timeout(400)
+                top = pg.evaluate("document.querySelector('.fc').getBoundingClientRect().top")
+                ok(pg.evaluate("SES.flipped") and top >= 0, name + ": cuộn xuống, chấm bằng chuột rồi lật thẻ sau bằng Space → trang không nhảy về chỗ cũ (đầu thẻ ở %d px)" % top)
         ok(not pe, name + ": không lỗi JS " + "; ".join(pe[:2]))
         ctx.close()
     # chế độ tối

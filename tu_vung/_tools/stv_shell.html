@@ -840,6 +840,8 @@ body.dark .aibadge{background:var(--acc-soft);color:var(--acc-ink)}
 .ameta a.abtn.pr:hover{background:color-mix(in srgb,var(--acc) 16%,var(--paper))}
 .ameta a.abtn .ic{width:15px;height:15px}
 @media (max-width:640px){.ameta{flex-direction:column;align-items:stretch}.ameta .am-b{display:grid;grid-template-columns:1fr 1fr}.ameta .am-b a.abtn{justify-content:center}.ameta .am-b a.abtn:only-child{grid-column:1/-1}}
+/* 11/12/2026: tắt scroll anchoring của trình duyệt khi ôn — lật thẻ (Space) chèn mặt sau phía trên thanh nút dính #rates, Chrome bám theo thanh đó nên tự cuộn trang về chỗ cũ */
+html.srs-on,html.srs-on body{overflow-anchor:none}
 </style>
 </head>
 <body>
