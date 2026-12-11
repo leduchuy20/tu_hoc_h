@@ -822,6 +822,24 @@ body.dark .sresume{background:#221d0f;border-color:#4a3c13}
 .ptw button b{font-weight:700}.ptw button small{color:var(--muted);font-size:12.5px}.ptw button .pos{margin:0}
 .ptw button.have{border-style:dashed}
 .ptw button.sel{border-color:var(--acc);background:var(--acc);color:#fff}.ptw button.sel small{color:rgba(255,255,255,.85)}.ptw button.sel .pos{background:rgba(255,255,255,.2);color:#fff}
+/* nhãn AI + hàng nút cuối mặt sau thẻ ôn (10/12/2026) */
+.peek-word.wordv{padding:0}.peek-word .wcrumb{display:none}.peek-word .whero{margin-top:4px}
+.aibadge{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.04em;padding:1px 6px;border-radius:6px;background:var(--acc-soft);color:var(--acc-ink);vertical-align:2px;text-transform:none}
+body.dark .aibadge{background:var(--acc-soft);color:var(--acc-ink)}
+.exl .aibadge{margin-left:4px}
+.enfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.enfoot .enl-t{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--muted);margin-right:2px}
+.enfoot a.pill{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:3px 9px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--acc-ink);text-decoration:none}
+.enfoot a.pill:hover{border-color:var(--acc-line);background:var(--acc-soft)}
+.ameta{align-items:center;border-top:1px solid var(--line);padding-top:12px;gap:10px}
+.ameta .am-i{font-size:12.5px}
+.ameta .am-b{display:flex;gap:8px;flex-wrap:wrap}
+.ameta a.abtn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-decoration:none;transition:border-color .15s,background .15s}
+.ameta a.abtn:hover{border-color:var(--acc-line);background:var(--acc-soft)}
+.ameta a.abtn.pr{background:var(--acc-soft);border-color:var(--acc-line);color:var(--acc-ink)}
+.ameta a.abtn.pr:hover{background:color-mix(in srgb,var(--acc) 16%,var(--paper))}
+.ameta a.abtn .ic{width:15px;height:15px}
+@media (max-width:640px){.ameta{flex-direction:column;align-items:stretch}.ameta .am-b{display:grid;grid-template-columns:1fr 1fr}.ameta .am-b a.abtn{justify-content:center}.ameta .am-b a.abtn:only-child{grid-column:1/-1}}
 </style>
 <!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
 <link rel="manifest" href="../manifest.webmanifest">
@@ -1270,7 +1288,7 @@ function flip(given) {
   const c = SES.q[SES.pos], w = c.w, typed = TYPEM.includes(c.dir);
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
-    <div class="ameta"><span>📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span>${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">Chi tiết</a></span></div>${wrBox(w, false)}</div>`;
+    <div class="ameta"><span class="am-i">📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span class="am-b">${w.mine ? "" : `<a class="abtn" href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a>`}<a class="abtn pr" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}" title="Xem đủ: Word form, Từ liên quan, gốc từ… (không rời lượt ôn)">📄 Chi tiết từ ${ico("chev")}</a></span></div>${wrBox(w, false)}</div>`;
   { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w);
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
@@ -1324,7 +1342,7 @@ function exBlock(w) {   // câu bạn gặp (eJOY / extension / thêm từ) + c�
   const m = w.x || {}, a = m.ai || {}, j = w.ej || {}, out = [];
   const mine = m.ctx || j.c || "", ex = (a.examples || []).find(x => x.en && x.en !== mine);
   if (mine) out.push(`<div class="exr"><div class="exl">📌 Câu bạn gặp</div><div class="exs">${hlWord(mine, w)} ${sayBtn(mine)}</div>${m.ctx && a.context_vi ? `<div class="exv">→ nghĩa trong câu: ${esc(a.context_vi)}</div>` : ""}</div>`);
-  if (ex) out.push(`<div class="exr"><div class="exl">💬 Ví dụ</div><div class="exs">${hlWord(ex.en, w)} ${sayBtn(ex.en)}</div>${ex.vi ? `<div class="exv">${esc(ex.vi)}</div>` : ""}</div>`);
+  if (ex) out.push(`<div class="exr"><div class="exl">💬 Ví dụ <span class="aibadge">AI</span></div><div class="exs">${hlWord(ex.en, w)} ${sayBtn(ex.en)}</div>${ex.vi ? `<div class="exv">${esc(ex.vi)}</div>` : ""}</div>`);
   else if (!mine && j.e) out.push(`<div class="exr"><div class="exl">💬 Ví dụ</div><div class="exs">${hlWord(j.e, w)} ${sayBtn(j.e)}</div></div>`);
   return out.length ? `<div class="blk exb">${out.join("")}</div>` : "";
 }
@@ -1332,7 +1350,7 @@ function memoBlock(w) {   // hình / emoji + mẹo nhớ + tách gốc từ
   const m = w.x || {}, a = m.ai || {};
   const pic = m.img ? picTag(w.k, "pic sm") : m.emoji ? `<div class="emo">${esc(m.emoji)}</div>` : "";
   const pz = w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:15px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
-  const body = (a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)}</div>` : "") + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
+  const body = (a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)} <span class="aibadge">AI</span></div>` : "") + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
   return pic || body ? `<div class="blk memo">${pic ? `<div class="mv">${pic}</div>` : ""}<div class="mb">${body}</div></div>` : "";
 }
 function enCard(w) {   // mặt sau thẻ: chưa có định nghĩa Anh – Anh mà có key → viết luôn cho từ này (lặng lẽ, lỗi thì thôi)
@@ -2549,8 +2567,9 @@ const saveChk = () => put("chk", CHK), saveFix = () => put("fix", FIX);
 const numMeans = (w, max = 220) => baseS(w).map((x, j) => `${j + 1}) ${x[0] ? x[0] + ": " : ""}${x[2]}`).join("; ").slice(0, max);
 
 function ansSenses(w) {   // nghĩa ở mặt sau thẻ ôn: đánh số, nghĩa tiếng Việt to + dòng Anh – Anh (stv_en.js) dưới mỗi nghĩa; IPA hiện một lần ở đầu thẻ
-  const multi = w.s.length > 1;
-  return w.s.map((x, i) => `<div class="as">${multi ? `<span class="an">${i + 1}</span>` : ""}<div class="ab"><div class="av">${posTag(x[0])}<b>${esc(x[2])}</b>${!x[4] && !w.mine && isFixed(w, i) ? ` <span class="pos" title="Nghĩa gốc trong file: ${esc(w.o[i])}">✏️ đã sửa</span>` : ""}${x[4] ? ` <span class="pos" title="Nghĩa gặp trên web">🌐</span>` : ""}</div>${typeof enLine === "function" ? enLine(w, i) : ""}</div></div>`).join("");
+  const multi = w.s.length > 1; let tag = 0;   // 10/12/2026: nhãn AI một lần, ở dòng định nghĩa Anh – Anh đầu tiên (AI viết)
+  const enl = i => { const h = typeof enLine === "function" ? enLine(w, i) : ""; return h && !tag++ ? h.replace(/<\/div>$/, ' <span class="aibadge">AI</span></div>') : h; };
+  return w.s.map((x, i) => `<div class="as">${multi ? `<span class="an">${i + 1}</span>` : ""}<div class="ab"><div class="av">${posTag(x[0])}<b>${esc(x[2])}</b>${!x[4] && !w.mine && isFixed(w, i) ? ` <span class="pos" title="Nghĩa gốc trong file: ${esc(w.o[i])}">✏️ đã sửa</span>` : ""}${x[4] ? ` <span class="pos" title="Nghĩa gặp trên web">🌐</span>` : ""}</div>${enl(i)}</div></div>`).join("");
 }
 function chkBanner(w) {
   const c = CHK[w.k]; if (w.mine || !c || typeof c !== "object" || c.st !== "o") return "";
@@ -2861,7 +2880,8 @@ function enFoot(w) {   // dưới khối nghĩa ở trang từ
   const has = w.s.some((x, i) => enDef(w, i)), k = aiKey();
   const run = EN_BUSY[w.k] ? `<span class="spin"></span> Đang viết định nghĩa tiếng Anh…` : "";
   const why = !has && !run ? (k ? `<a href="#" data-en="one" data-k="${esc(w.k)}">✍️ Viết định nghĩa tiếng Anh</a>` : `Chưa có định nghĩa tiếng Anh · <a href="#/ai">cài key AI</a> để AI viết`) : "";
-  return `<div class="enfoot" id="enfoot">📖 ${run || why || `Định nghĩa Anh – Anh do AI viết (kiểu từ điển cho người học)${enOk(w) && !enFresh(w) && k ? ` · <a href="#" data-en="one" data-k="${esc(w.k)}">viết lại theo nghĩa mới</a>` : ""}${enOk(w) ? ` · <a href="#" data-en="redo" data-k="${esc(w.k)}">↻ viết lại</a>` : ""}`} · <a href="${cambUrl(w)}" target="_blank" rel="noopener">Cambridge ↗</a></div>`;
+  // 10/12/2026: gọn lại — “📖 Anh – Anh [AI]” + nút nhỏ (viết lại, Cambridge), không còn câu giải thích dài
+  return `<div class="enfoot" id="enfoot">${run || why ? `📖 ${run || why}` : `<span class="enl-t">📖 Anh – Anh <span class="aibadge">AI</span></span>${enOk(w) && !enFresh(w) && k ? `<a class="pill" href="#" data-en="one" data-k="${esc(w.k)}">↻ Viết theo nghĩa mới</a>` : ""}${enOk(w) ? `<a class="pill" href="#" data-en="redo" data-k="${esc(w.k)}" title="AI viết lại định nghĩa Anh – Anh">↻ Viết lại</a>` : ""}`}<a class="pill" href="${cambUrl(w)}" target="_blank" rel="noopener" title="Đối chiếu từ điển Cambridge">Cambridge ↗</a></div>`;
 }
 const enStr = x => typeof x === "string" ? x.trim() : "";
 function enPrompt(ws) {
@@ -3388,8 +3408,8 @@ function xInfo(w) {
   if (!m) return links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : "";
   const a = m.ai || {}, d = m.dict || {}, sec = (t, h, ai) => h ? `<div class="sec" style="margin-top:12px"><h3>${t}${ai ? ` <span class="aibadge">AI</span>` : ""}</h3>${h}</div>` : "";
   const pic = m.img ? `<div class="picbox" style="margin-top:12px">${picTag(w.k)}${credit(m.img)}</div>` : m.emoji ? `<div class="emo" style="margin-top:12px">${esc(m.emoji)}</div>` : "";
-  return `${m.auto ? `<div class="chk" style="margin-top:10px">🤖 Phần dưới do AI tự bổ sung (chưa kiểm) — nghĩa trong sổ của bạn giữ nguyên. Thấy sai thì bấm ✏️ để sửa.</div>` : !m.ok && m.ai ? `<div class="chk" style="margin-top:10px">🤖 Có nội dung AI gợi ý, bạn chưa đánh dấu “đã kiểm tra” — AI có thể sai.</div>` : ""}
-    ${pic}
+  // 10/12/2026 (người dùng): bỏ các dòng cảnh báo “do AI tự bổ sung / chưa kiểm” — phần nào AI viết chỉ gắn nhãn AI ở tiêu đề mục
+  return `${pic}
     ${w.mine ? "" : a.senses && a.senses.length ? sec("Nghĩa AI gợi ý", a.senses.map(s => `<div>${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}${esc(s.vi)}${s.cefr ? ` <span class="pos">${esc(s.cefr)}</span>` : ""}</div>`).join(""), 1) : ""}
     ${m.ctx ? sec("📌 Gặp trong câu", `<div class="ex"><i>“${esc(m.ctx)}”</i> ${sayBtn(m.ctx)}${m.ref ? `<div class="muted" style="font-size:13px">Nguồn: ${/^https?:\/\//.test(m.ref) ? `<a href="${esc(m.ref)}" target="_blank" rel="noopener">${esc(m.ref)}</a>` : esc(m.ref)}</div>` : ""}</div>${a.context_vi ? `<div><b>Nghĩa trong câu này:</b> ${esc(a.context_vi)}</div>` : ""}`) : ""}
     ${sec("Câu ví dụ", (a.examples || []).map(e => `<div class="ex">${esc(e.en)} ${sayBtn(e.en)}<div class="vi">${esc(e.vi || "")}</div></div>`).join(""), 1)}
@@ -4384,7 +4404,7 @@ document.addEventListener("click", e => {
   const rt = e.target.closest("a.rt");
   if (rt) { const m = (rt.getAttribute("href") || "").match(/#\/m\/(\d+)\/(\d+)/); if (m) { e.preventDefault(); e.stopPropagation(); peekRoot(+m[1], +m[2]); } return; }
   const pw = e.target.closest("[data-peekw]");
-  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view[^"]*">/, '<div class="peek-word">')); }
+  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view([^"]*)">/, '<div class="peek-word$1">')); }
 }, true);   // capture: thẻ gốc từ có onclick stopPropagation
 
 /* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */

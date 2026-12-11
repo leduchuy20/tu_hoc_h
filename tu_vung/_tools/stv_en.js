@@ -26,7 +26,8 @@ function enFoot(w) {   // dưới khối nghĩa ở trang từ
   const has = w.s.some((x, i) => enDef(w, i)), k = aiKey();
   const run = EN_BUSY[w.k] ? `<span class="spin"></span> Đang viết định nghĩa tiếng Anh…` : "";
   const why = !has && !run ? (k ? `<a href="#" data-en="one" data-k="${esc(w.k)}">✍️ Viết định nghĩa tiếng Anh</a>` : `Chưa có định nghĩa tiếng Anh · <a href="#/ai">cài key AI</a> để AI viết`) : "";
-  return `<div class="enfoot" id="enfoot">📖 ${run || why || `Định nghĩa Anh – Anh do AI viết (kiểu từ điển cho người học)${enOk(w) && !enFresh(w) && k ? ` · <a href="#" data-en="one" data-k="${esc(w.k)}">viết lại theo nghĩa mới</a>` : ""}${enOk(w) ? ` · <a href="#" data-en="redo" data-k="${esc(w.k)}">↻ viết lại</a>` : ""}`} · <a href="${cambUrl(w)}" target="_blank" rel="noopener">Cambridge ↗</a></div>`;
+  // 10/12/2026: gọn lại — “📖 Anh – Anh [AI]” + nút nhỏ (viết lại, Cambridge), không còn câu giải thích dài
+  return `<div class="enfoot" id="enfoot">${run || why ? `📖 ${run || why}` : `<span class="enl-t">📖 Anh – Anh <span class="aibadge">AI</span></span>${enOk(w) && !enFresh(w) && k ? `<a class="pill" href="#" data-en="one" data-k="${esc(w.k)}">↻ Viết theo nghĩa mới</a>` : ""}${enOk(w) ? `<a class="pill" href="#" data-en="redo" data-k="${esc(w.k)}" title="AI viết lại định nghĩa Anh – Anh">↻ Viết lại</a>` : ""}`}<a class="pill" href="${cambUrl(w)}" target="_blank" rel="noopener" title="Đối chiếu từ điển Cambridge">Cambridge ↗</a></div>`;
 }
 const enStr = x => typeof x === "string" ? x.trim() : "";
 function enPrompt(ws) {

@@ -13,8 +13,9 @@ const saveChk = () => put("chk", CHK), saveFix = () => put("fix", FIX);
 const numMeans = (w, max = 220) => baseS(w).map((x, j) => `${j + 1}) ${x[0] ? x[0] + ": " : ""}${x[2]}`).join("; ").slice(0, max);
 
 function ansSenses(w) {   // nghĩa ở mặt sau thẻ ôn: đánh số, nghĩa tiếng Việt to + dòng Anh – Anh (stv_en.js) dưới mỗi nghĩa; IPA hiện một lần ở đầu thẻ
-  const multi = w.s.length > 1;
-  return w.s.map((x, i) => `<div class="as">${multi ? `<span class="an">${i + 1}</span>` : ""}<div class="ab"><div class="av">${posTag(x[0])}<b>${esc(x[2])}</b>${!x[4] && !w.mine && isFixed(w, i) ? ` <span class="pos" title="Nghĩa gốc trong file: ${esc(w.o[i])}">✏️ đã sửa</span>` : ""}${x[4] ? ` <span class="pos" title="Nghĩa gặp trên web">🌐</span>` : ""}</div>${typeof enLine === "function" ? enLine(w, i) : ""}</div></div>`).join("");
+  const multi = w.s.length > 1; let tag = 0;   // 10/12/2026: nhãn AI một lần, ở dòng định nghĩa Anh – Anh đầu tiên (AI viết)
+  const enl = i => { const h = typeof enLine === "function" ? enLine(w, i) : ""; return h && !tag++ ? h.replace(/<\/div>$/, ' <span class="aibadge">AI</span></div>') : h; };
+  return w.s.map((x, i) => `<div class="as">${multi ? `<span class="an">${i + 1}</span>` : ""}<div class="ab"><div class="av">${posTag(x[0])}<b>${esc(x[2])}</b>${!x[4] && !w.mine && isFixed(w, i) ? ` <span class="pos" title="Nghĩa gốc trong file: ${esc(w.o[i])}">✏️ đã sửa</span>` : ""}${x[4] ? ` <span class="pos" title="Nghĩa gặp trên web">🌐</span>` : ""}</div>${enl(i)}</div></div>`).join("");
 }
 function chkBanner(w) {
   const c = CHK[w.k]; if (w.mine || !c || typeof c !== "object" || c.st !== "o") return "";

@@ -150,8 +150,8 @@ function xInfo(w) {
   if (!m) return links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : "";
   const a = m.ai || {}, d = m.dict || {}, sec = (t, h, ai) => h ? `<div class="sec" style="margin-top:12px"><h3>${t}${ai ? ` <span class="aibadge">AI</span>` : ""}</h3>${h}</div>` : "";
   const pic = m.img ? `<div class="picbox" style="margin-top:12px">${picTag(w.k)}${credit(m.img)}</div>` : m.emoji ? `<div class="emo" style="margin-top:12px">${esc(m.emoji)}</div>` : "";
-  return `${m.auto ? `<div class="chk" style="margin-top:10px">🤖 Phần dưới do AI tự bổ sung (chưa kiểm) — nghĩa trong sổ của bạn giữ nguyên. Thấy sai thì bấm ✏️ để sửa.</div>` : !m.ok && m.ai ? `<div class="chk" style="margin-top:10px">🤖 Có nội dung AI gợi ý, bạn chưa đánh dấu “đã kiểm tra” — AI có thể sai.</div>` : ""}
-    ${pic}
+  // 10/12/2026 (người dùng): bỏ các dòng cảnh báo “do AI tự bổ sung / chưa kiểm” — phần nào AI viết chỉ gắn nhãn AI ở tiêu đề mục
+  return `${pic}
     ${w.mine ? "" : a.senses && a.senses.length ? sec("Nghĩa AI gợi ý", a.senses.map(s => `<div>${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}${esc(s.vi)}${s.cefr ? ` <span class="pos">${esc(s.cefr)}</span>` : ""}</div>`).join(""), 1) : ""}
     ${m.ctx ? sec("📌 Gặp trong câu", `<div class="ex"><i>“${esc(m.ctx)}”</i> ${sayBtn(m.ctx)}${m.ref ? `<div class="muted" style="font-size:13px">Nguồn: ${/^https?:\/\//.test(m.ref) ? `<a href="${esc(m.ref)}" target="_blank" rel="noopener">${esc(m.ref)}</a>` : esc(m.ref)}</div>` : ""}</div>${a.context_vi ? `<div><b>Nghĩa trong câu này:</b> ${esc(a.context_vi)}</div>` : ""}`) : ""}
     ${sec("Câu ví dụ", (a.examples || []).map(e => `<div class="ex">${esc(e.en)} ${sayBtn(e.en)}<div class="vi">${esc(e.vi || "")}</div></div>`).join(""), 1)}
@@ -1146,7 +1146,7 @@ document.addEventListener("click", e => {
   const rt = e.target.closest("a.rt");
   if (rt) { const m = (rt.getAttribute("href") || "").match(/#\/m\/(\d+)\/(\d+)/); if (m) { e.preventDefault(); e.stopPropagation(); peekRoot(+m[1], +m[2]); } return; }
   const pw = e.target.closest("[data-peekw]");
-  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view[^"]*">/, '<div class="peek-word">')); }
+  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view([^"]*)">/, '<div class="peek-word$1">')); }
 }, true);   // capture: thẻ gốc từ có onclick stopPropagation
 
 /* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */

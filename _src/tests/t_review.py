@@ -41,6 +41,8 @@ with sync_playwright() as p:
         ok(pg.inner_text(".exs .hl").lower().startswith("unwind") or pg.locator(".exs .hl").count() == 1, name + ": tô đậm từ trong câu ví dụ (cả dạng chia): " + pg.inner_text(".exs .hl"))
         ok("thư giãn" in pg.inner_text(".exv").lower() and pg.locator(".memo .emo").count() == 1 and "un + wind" in pg.inner_text(".memo"), name + ": khối ví dụ có dịch, khối mẹo nhớ có hình / emoji")
         ok(pg.locator("#rates .rate button").count() == 4 and "7 ngày" in pg.inner_text("#rates .r2"), name + ": 4 nút chấm có số ngày gặp lại")
+        ok(pg.locator("#ans .aibadge").count() >= 2 and "chưa kiểm" not in pg.inner_text("#ans"), name + ": phần do AI viết gắn nhãn AI (%d nhãn), không còn cảnh báo" % pg.locator("#ans .aibadge").count())
+        ok(pg.locator(".ameta .abtn[data-fx=open]").count() + pg.locator(".ameta .abtn").count() >= 1 and pg.locator(".ameta .abtn.pr[data-peekw]").is_visible(), name + ": dòng cuối có nút “Chi tiết từ” dạng nút bấm")
         if mob:
             ok(pg.evaluate("getComputedStyle(document.querySelector('#rates .rate')).position") == "fixed", "điện thoại: nút chấm ghim đáy màn hình")
             tops = pg.evaluate("[...document.querySelectorAll('#rates .rate button')].map(b => Math.round(b.getBoundingClientRect().top))")

@@ -415,7 +415,7 @@ function flip(given) {
   const c = SES.q[SES.pos], w = c.w, typed = TYPEM.includes(c.dir);
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
-    <div class="ameta"><span>📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span>${w.mine ? "" : `<a href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a> · `}<a href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}">Chi tiết</a></span></div>${wrBox(w, false)}</div>`;
+    <div class="ameta"><span class="am-i">📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span class="am-b">${w.mine ? "" : `<a class="abtn" href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a>`}<a class="abtn pr" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}" title="Xem đủ: Word form, Từ liên quan, gốc từ… (không rời lượt ôn)">📄 Chi tiết từ ${ico("chev")}</a></span></div>${wrBox(w, false)}</div>`;
   { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w);
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
@@ -469,7 +469,7 @@ function exBlock(w) {   // câu bạn gặp (eJOY / extension / thêm từ) + c�
   const m = w.x || {}, a = m.ai || {}, j = w.ej || {}, out = [];
   const mine = m.ctx || j.c || "", ex = (a.examples || []).find(x => x.en && x.en !== mine);
   if (mine) out.push(`<div class="exr"><div class="exl">📌 Câu bạn gặp</div><div class="exs">${hlWord(mine, w)} ${sayBtn(mine)}</div>${m.ctx && a.context_vi ? `<div class="exv">→ nghĩa trong câu: ${esc(a.context_vi)}</div>` : ""}</div>`);
-  if (ex) out.push(`<div class="exr"><div class="exl">💬 Ví dụ</div><div class="exs">${hlWord(ex.en, w)} ${sayBtn(ex.en)}</div>${ex.vi ? `<div class="exv">${esc(ex.vi)}</div>` : ""}</div>`);
+  if (ex) out.push(`<div class="exr"><div class="exl">💬 Ví dụ <span class="aibadge">AI</span></div><div class="exs">${hlWord(ex.en, w)} ${sayBtn(ex.en)}</div>${ex.vi ? `<div class="exv">${esc(ex.vi)}</div>` : ""}</div>`);
   else if (!mine && j.e) out.push(`<div class="exr"><div class="exl">💬 Ví dụ</div><div class="exs">${hlWord(j.e, w)} ${sayBtn(j.e)}</div></div>`);
   return out.length ? `<div class="blk exb">${out.join("")}</div>` : "";
 }
@@ -477,7 +477,7 @@ function memoBlock(w) {   // hình / emoji + mẹo nhớ + tách gốc từ
   const m = w.x || {}, a = m.ai || {};
   const pic = m.img ? picTag(w.k, "pic sm") : m.emoji ? `<div class="emo">${esc(m.emoji)}</div>` : "";
   const pz = w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:15px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
-  const body = (a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)}</div>` : "") + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
+  const body = (a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)} <span class="aibadge">AI</span></div>` : "") + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
   return pic || body ? `<div class="blk memo">${pic ? `<div class="mv">${pic}</div>` : ""}<div class="mb">${body}</div></div>` : "";
 }
 function enCard(w) {   // mặt sau thẻ: chưa có định nghĩa Anh – Anh mà có key → viết luôn cho từ này (lặng lẽ, lỗi thì thôi)

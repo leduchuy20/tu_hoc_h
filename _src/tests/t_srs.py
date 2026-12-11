@@ -42,7 +42,8 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     ok(pg.locator("#peek").count() == 0 and pg.evaluate("SES.flipped"), "Esc đóng xem nhanh, thẻ vẫn đang lật")
     pg.click("#ans [data-peekw]"); pg.wait_for_timeout(300)
-    ok(pg.locator("#peek .wp").count() == 1 and pg.evaluate("location.hash") == "#/srs/list", "“chi tiết” → xem nhanh trang từ")
+    ok(pg.locator("#peek .peek-word.wordv").count() == 1 and pg.locator("#peek .wp").count() >= 1 and pg.evaluate("location.hash") == "#/srs/list", "“chi tiết” → xem nhanh trang từ (giao diện trang từ)")
+    ok(not pg.locator("#peek .wcrumb").first.is_visible() if pg.locator("#peek .wcrumb").count() else True, "xem nhanh: ẩn “Quay lại” (không rời lượt ôn)")
     pg.click("[data-peekclose] >> nth=0"); pg.keyboard.press("4"); pg.wait_for_timeout(200)
     # hết lượt chung → “Ôn tiếp lượt nữa”
     pg.goto(BASE + "#/srs"); pg.wait_for_timeout(300)

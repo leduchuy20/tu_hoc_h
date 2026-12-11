@@ -822,6 +822,24 @@ body.dark .sresume{background:#221d0f;border-color:#4a3c13}
 .ptw button b{font-weight:700}.ptw button small{color:var(--muted);font-size:12.5px}.ptw button .pos{margin:0}
 .ptw button.have{border-style:dashed}
 .ptw button.sel{border-color:var(--acc);background:var(--acc);color:#fff}.ptw button.sel small{color:rgba(255,255,255,.85)}.ptw button.sel .pos{background:rgba(255,255,255,.2);color:#fff}
+/* nhãn AI + hàng nút cuối mặt sau thẻ ôn (10/12/2026) */
+.peek-word.wordv{padding:0}.peek-word .wcrumb{display:none}.peek-word .whero{margin-top:4px}
+.aibadge{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.04em;padding:1px 6px;border-radius:6px;background:var(--acc-soft);color:var(--acc-ink);vertical-align:2px;text-transform:none}
+body.dark .aibadge{background:var(--acc-soft);color:var(--acc-ink)}
+.exl .aibadge{margin-left:4px}
+.enfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.enfoot .enl-t{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--muted);margin-right:2px}
+.enfoot a.pill{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:3px 9px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--acc-ink);text-decoration:none}
+.enfoot a.pill:hover{border-color:var(--acc-line);background:var(--acc-soft)}
+.ameta{align-items:center;border-top:1px solid var(--line);padding-top:12px;gap:10px}
+.ameta .am-i{font-size:12.5px}
+.ameta .am-b{display:flex;gap:8px;flex-wrap:wrap}
+.ameta a.abtn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-decoration:none;transition:border-color .15s,background .15s}
+.ameta a.abtn:hover{border-color:var(--acc-line);background:var(--acc-soft)}
+.ameta a.abtn.pr{background:var(--acc-soft);border-color:var(--acc-line);color:var(--acc-ink)}
+.ameta a.abtn.pr:hover{background:color-mix(in srgb,var(--acc) 16%,var(--paper))}
+.ameta a.abtn .ic{width:15px;height:15px}
+@media (max-width:640px){.ameta{flex-direction:column;align-items:stretch}.ameta .am-b{display:grid;grid-template-columns:1fr 1fr}.ameta .am-b a.abtn{justify-content:center}.ameta .am-b a.abtn:only-child{grid-column:1/-1}}
 </style>
 </head>
 <body>

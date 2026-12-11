@@ -336,7 +336,8 @@ with sync_playwright() as p:
     w0 = ep.evaluate("DAYW[0][0].k")
     ep.goto(BASE + "#/w/" + w0); ep.reload(); ep.wait_for_timeout(700)
     t = ep.inner_text("#app")
-    ok("AI tự bổ sung" in t and "I use the word" in t, "sau khi tải lại: trang từ có phần AI (từ IndexedDB)")
+    ok("I use the word" in t and ep.locator("#app .aibadge").count() > 0, "sau khi tải lại: trang từ có phần AI (từ IndexedDB), gắn nhãn AI")
+    ok("chưa kiểm" not in t, "không còn dòng cảnh báo “chưa kiểm”")
     ok(ep.evaluate("JSON.parse(localStorage.getItem('stv:summary')).auto") == n0, "summary.auto")
     # khi ôn: không gọi lại cho từ đã có
     before = sum(len(r["words"]) for r in ereq); done_set = set(ep.evaluate("Object.keys(AUTO)"))
