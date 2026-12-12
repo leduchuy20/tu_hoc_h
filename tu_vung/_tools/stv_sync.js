@@ -61,6 +61,11 @@ saveMine = function () {
   try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {}
   return true;
 };
+// cloud.js vừa kéo khối kv stv:srs / stv:mine về localStorage (không mở lại trang): gộp ngay vào bộ nhớ + vẽ lại, rồi lưu (thứ tự khoá cố định)
+(window.GTH_CLOUD_PULLED = window.GTH_CLOUD_PULLED || []).push(keys => {
+  let n = 0; for (const S of RSYNC) if (keys.includes(S.k)) { const m = extMerge(S); if (m) { n += m; S.save(); } else { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} } }
+  if (n) { const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "thongke"].includes(a)) { const y = window.scrollY; route(); window.scrollTo(0, y); } else badge(); }
+});
 async function rowSync(C, S, mode) {
   let H = rowHashes(S), changed = extMerge(S);
   if (mode !== "quick" || lget(S.pk, null) === null) {

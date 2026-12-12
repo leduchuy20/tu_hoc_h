@@ -1823,6 +1823,14 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   /* ---------- tải lại trang khi có dữ liệu mới từ máy khác ---------- */
   function afterPull(r, why) {
     if (!r || !r.pulled.length) return false;
+    /* 12/12/2026: trang có hook từng dòng (Sổ từ vựng) tự gộp stv:srs / stv:mine vừa kéo vào bộ nhớ (GTH_CLOUD_PULLED) → không mở lại trang vì hai khoá này
+       (trước đây máy đang ôn bị tải lại liên tục khi máy kia lưu, máy kia lại lưu khi tải lại → vòng lặp). Còn khoá khác mới mở lại trang như cũ. */
+    var live = (window.GTH_CLOUD_PULLED || []).length ? r.pulled.filter(function (k) { return GUARDK.indexOf(k) >= 0; }) : [];
+    if (live.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(live); } catch (e) {} });
+    var rest = r.pulled.filter(function (k) { return live.indexOf(k) < 0 && QUIET.indexOf(k) < 0; });
+    r.pulled.forEach(function (k) { if (QUIET.indexOf(k) >= 0) try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });   // khoá phụ (tóm tắt, ảnh chụp tiến độ…): trang tự vẽ lại, không mở lại trang
+    if (!rest.length) return false;
+    r = { pulled: rest, pushed: r.pushed };
     var key = (why === "realtime" ? "cloud:rlrt:" : "cloud:rl:") + location.pathname, n = +(sessionStorage.getItem(key) || 0);
     if (n >= (why === "realtime" ? 30 : 2)) return false;   // chống vòng lặp tải lại (Realtime: do máy khác vừa lưu, cho nhiều lần hơn)
     try { sessionStorage.setItem(key, String(n + 1)); } catch (e) {}
@@ -2190,6 +2198,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (quiet.length && !busy) {
       var rc = await reconcile(quiet, meta, remote, false); await pushKeys(rc.push, meta, remote);
       rc.pulled.forEach(function (k) { try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });
+      var lv2 = rc.pulled.filter(function (k) { return GUARDK.indexOf(k) >= 0; }); if (lv2.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(lv2); } catch (e) {} });
     } else if (quiet.length) real++;
     LS.s("cloud:meta", JSON.stringify(meta));
     return real > 0;
