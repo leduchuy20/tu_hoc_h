@@ -1616,8 +1616,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (typeof l.r === "number" && typeof r.r === "number" && ("d" in l || "d" in r)) return (r.r > l.r || (r.r === l.r && (r.d || 0) > (l.d || 0))) ? r : l;   // thẻ SRS: lấy thẻ đã ôn nhiều hơn
       var tl = l.up || l.at || l.ts, tr = r.up || r.at || r.ts;
       if (typeof tl === "number" && typeof tr === "number" && tl !== tr) return tr > tl ? r : l;   // mục có mốc thời gian: lấy bản mới hơn
-      return preferR ? Object.assign({}, l, r) : Object.assign({}, r, l);
+      var o = preferR ? Object.assign({}, l, r) : Object.assign({}, r, l);   // 12/12/2026: gộp SÂU từng khoá con (trước đây lấy nguyên một bên → stv:log mất số lượt ôn của máy kia trong cùng ngày)
+      Object.keys(l).forEach(function (k) { if (k in r && JSON.stringify(l[k]) !== JSON.stringify(r[k])) o[k] = pick(l[k], r[k], preferR); });
+      return o;
     }
+    if (Array.isArray(l) && Array.isArray(r) && l.length === r.length && l.length && l.every(function (v, i) { return typeof v === "number" && typeof r[i] === "number"; })) return l.map(function (v, i) { return Math.max(v, r[i]); });   // [Quên, Khó, Nhớ, Dễ] của stv:log…
     if (typeof l === "number" && typeof r === "number") return Math.max(l, r);   // điểm cao nhất, số lượt…
     if (l === true || r === true) return true;   // cờ “đã học / đã xong”
     return preferR ? r : l;

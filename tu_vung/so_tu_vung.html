@@ -2769,6 +2769,7 @@ function stkCalc() {   // { cur, best, today: đã tính hôm nay?, fz: {ngày: 
   return { cur, best: Math.max(best, cur), today: td, fz, first, fzWeek: !!used[wkOf(t)] };
 }
 function logRate(q, isNew, ms) {
+  LOG = get("log", {});   // 12/12/2026: đọc lại từ localStorage (đồng bộ mây có thể vừa gộp số của máy khác) — không ghi đè bằng bản cũ trong bộ nhớ
   const t = today(), id = devId(), before = dayOk(dayAgg(t));
   const e = LOG[t] = LOG[t] || {}, x = e[id] = e[id] || { r: 0, nw: 0, q: [0, 0, 0, 0], ms: 0 };
   x.r++; if (isNew) x.nw++; else x.q[q - 1]++; x.ms += Math.max(0, Math.min(60000, ms || 0));
@@ -2778,6 +2779,7 @@ function logRate(q, isNew, ms) {
   checkBadges(true);
 }
 function unlogRate(q, isNew, ms) {   // ↶ hoàn tác lần chấm vừa rồi (giao diện ôn)
+  LOG = get("log", {});
   const e = LOG[today()], x = e && e[devId()]; if (!x || !x.r) return;
   x.r--; if (isNew) x.nw = Math.max(0, x.nw - 1); else x.q[q - 1] = Math.max(0, x.q[q - 1] - 1); x.ms = Math.max(0, x.ms - Math.max(0, Math.min(60000, ms || 0)));
   if (WORDS.some(isDue)) delete x.cl;
@@ -5368,8 +5370,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (typeof l.r === "number" && typeof r.r === "number" && ("d" in l || "d" in r)) return (r.r > l.r || (r.r === l.r && (r.d || 0) > (l.d || 0))) ? r : l;   // thẻ SRS: lấy thẻ đã ôn nhiều hơn
       var tl = l.up || l.at || l.ts, tr = r.up || r.at || r.ts;
       if (typeof tl === "number" && typeof tr === "number" && tl !== tr) return tr > tl ? r : l;   // mục có mốc thời gian: lấy bản mới hơn
-      return preferR ? Object.assign({}, l, r) : Object.assign({}, r, l);
+      var o = preferR ? Object.assign({}, l, r) : Object.assign({}, r, l);   // 12/12/2026: gộp SÂU từng khoá con (trước đây lấy nguyên một bên → stv:log mất số lượt ôn của máy kia trong cùng ngày)
+      Object.keys(l).forEach(function (k) { if (k in r && JSON.stringify(l[k]) !== JSON.stringify(r[k])) o[k] = pick(l[k], r[k], preferR); });
+      return o;
     }
+    if (Array.isArray(l) && Array.isArray(r) && l.length === r.length && l.length && l.every(function (v, i) { return typeof v === "number" && typeof r[i] === "number"; })) return l.map(function (v, i) { return Math.max(v, r[i]); });   // [Quên, Khó, Nhớ, Dễ] của stv:log…
     if (typeof l === "number" && typeof r === "number") return Math.max(l, r);   // điểm cao nhất, số lượt…
     if (l === true || r === true) return true;   // cờ “đã học / đã xong”
     return preferR ? r : l;

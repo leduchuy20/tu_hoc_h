@@ -28,6 +28,7 @@ function stkCalc() {   // { cur, best, today: đã tính hôm nay?, fz: {ngày: 
   return { cur, best: Math.max(best, cur), today: td, fz, first, fzWeek: !!used[wkOf(t)] };
 }
 function logRate(q, isNew, ms) {
+  LOG = get("log", {});   // 12/12/2026: đọc lại từ localStorage (đồng bộ mây có thể vừa gộp số của máy khác) — không ghi đè bằng bản cũ trong bộ nhớ
   const t = today(), id = devId(), before = dayOk(dayAgg(t));
   const e = LOG[t] = LOG[t] || {}, x = e[id] = e[id] || { r: 0, nw: 0, q: [0, 0, 0, 0], ms: 0 };
   x.r++; if (isNew) x.nw++; else x.q[q - 1]++; x.ms += Math.max(0, Math.min(60000, ms || 0));
@@ -37,6 +38,7 @@ function logRate(q, isNew, ms) {
   checkBadges(true);
 }
 function unlogRate(q, isNew, ms) {   // ↶ hoàn tác lần chấm vừa rồi (giao diện ôn)
+  LOG = get("log", {});
   const e = LOG[today()], x = e && e[devId()]; if (!x || !x.r) return;
   x.r--; if (isNew) x.nw = Math.max(0, x.nw - 1); else x.q[q - 1] = Math.max(0, x.q[q - 1] - 1); x.ms = Math.max(0, x.ms - Math.max(0, Math.min(60000, ms || 0)));
   if (WORDS.some(isDue)) delete x.cl;
