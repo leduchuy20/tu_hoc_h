@@ -129,7 +129,7 @@ with sync_playwright() as p:
     ok(got and pb.evaluate("window.__keep === 1"), "từ extension gửi vào hộp thư hiện ngay trong Sổ đang mở (không tải lại trang)")
 
     # ---------- máy A thêm Từ liên quan → máy B nhận ngay; A bỏ qua tín hiệu của chính nó ----------
-    wait(pa, 2500); nA = pa.evaluate("GTHCloud.rt().n"); devA = pa.evaluate("GTHCloud.rt().dev"); sA = rt.live(uid)[0]; r0 = len(sA["recs"])
+    wait(pa, 5000); nA = pa.evaluate("GTHCloud.rt().n")   # chờ máy B gửi xong phần của hộp thư (stvm…) rồi mới đếm; devA = pa.evaluate("GTHCloud.rt().dev"); sA = rt.live(uid)[0]; r0 = len(sA["recs"])
     pa.evaluate("async () => { const r = {syn: [{w: 'relax', vi: 'thư giãn', note: ''}], ant: [], col: [], fam: [], idi: [], at: Date.now(), m: 'rt'}; REL.unwind = r; await IDB.rput('unwind', r); markSet(RD_K, 'unwind'); GTHCloud.save(); }")
     got = wait(pb, 8000, lambda: pb.evaluate("!!(REL.unwind && REL.unwind.m === 'rt')"))
     ok(got and pb.evaluate("window.__keep === 1"), "Từ liên quan máy A vừa tạo hiện ngay ở máy B (không tải lại trang)")

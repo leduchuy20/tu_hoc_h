@@ -60,6 +60,13 @@ with sync_playwright() as p:
     cb, B = device(b); login(B, False); B.goto(STV); B.wait_for_timeout(2500); sync(B)
     ok(B.evaluate("Object.keys(SRS).length") == 30 and B.evaluate("k => SRS[k].r", ks[0]) == 9, "máy B: có đủ 30 thẻ, thẻ vừa chấm r = 9")
     ok(len(B.evaluate("JSON.parse(localStorage.getItem('cloud:pullh:stvs'))")) == 30, "máy B: đã kéo bản từng dòng (30 dòng)")
+    # máy B chỉ nhận (không sửa gì) → KHÔNG được gửi lại khối kv (trước đây thứ tự khoá khác → máy A thấy “Máy khác vừa lưu” / tự mở lại trang)
+    A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 10, n: 10}); saveSRS(); }", ks[0]); sync(A)
+    rev0 = sb.kv(uid)["stv:srs"]["rev"]
+    sync(B); B.wait_for_timeout(3500)
+    ok(B.evaluate("k => SRS[k].r", ks[0]) == 10 and sb.kv(uid)["stv:srs"]["rev"] == rev0, "máy B nhận lượt ôn mới mà không gửi lại khối kv (rev %s → %s)" % (rev0, sb.kv(uid)["stv:srs"]["rev"]))
+    ok(A.evaluate("localStorage.getItem('stv:srs')") == B.evaluate("localStorage.getItem('stv:srs')"), "hai máy cùng nội dung → cùng một chuỗi (thứ tự khoá cố định)")
+    A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 9, n: 9}); saveSRS(); }", ks[0]); sync(A); sync(B)
     # hai máy sửa hai thẻ khác nhau
     A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 5, n: 5}); saveSRS(); }", ks[1])
     B.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 6, n: 6}); saveSRS(); }", ks[2])
@@ -120,6 +127,7 @@ with sync_playwright() as p:
     B.click("#cloudGuard [data-cg=x]"); B.wait_for_timeout(200)
     ok(B.locator("#cloudGuard .cg").count() == 0, "Đã hiểu → tắt băng vàng")
     # xoá có chủ ý nhiều thẻ → xác nhận → gửi
+    A.goto(STV); A.wait_for_timeout(2500); sync(A)   # máy A nhận bản máy B vừa gộp (thực tế: tín hiệu Realtime)
     A.evaluate("ks => { ks.slice(5, 28).forEach(k => delete SRS[k]); saveSRS(); }", ks); A.evaluate("GTHCloud.save()"); A.wait_for_timeout(3500)
     ok(A.locator("#cloudGuard .cg.out").count() == 1, "xoá 23 thẻ: băng đỏ hỏi lại")
     A.click("#cloudGuard [data-cg=ok]"); A.wait_for_timeout(1000); sync(A)

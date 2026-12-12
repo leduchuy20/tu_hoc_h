@@ -45,9 +45,22 @@ function memMerge(S) {   // localStorage có thể vừa được ghi từ ngoà
 const LASTRAW = {};
 RSYNC.forEach(S => { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} });
 function extMerge(S) { let raw = null; try { raw = localStorage.getItem(S.k); } catch (e) {} if (raw === LASTRAW[S.k] || raw === null) return 0; return memMerge(S); }
-const saveSRS0 = saveSRS, saveMine0 = saveMine;
-saveSRS = function () { const n = extMerge(RSYNC[0]); saveSRS0(); try { LASTRAW["stv:srs"] = localStorage.getItem("stv:srs"); } catch (e) {} return n; };
-saveMine = function () { extMerge(RSYNC[1]); const r = saveMine0.apply(this, arguments); try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {} return r; };
+/* Ghi theo THỨ TỰ KHOÁ CỐ ĐỊNH (12/12/2026): hai máy cùng nội dung → cùng chuỗi → cùng băm. Trước đây máy B nhận lượt ôn của máy A qua từng dòng
+   rồi lưu lại với thứ tự khoá khác → băm khác → B gửi lại khối kv → máy A (đang ôn) thấy “Máy khác vừa lưu tiến độ mới” / tự mở lại trang. */
+const sortedJSON = o => { const r = {}; Object.keys(o || {}).sort().forEach(k => { r[k] = o[k]; }); return JSON.stringify(r); };
+saveSRS = function () {
+  const n = extMerge(RSYNC[0]);
+  try { localStorage.setItem(P + "srs", sortedJSON(SRS)); } catch (e) {}
+  saveSum(); badge();
+  try { LASTRAW["stv:srs"] = localStorage.getItem("stv:srs"); } catch (e) {}
+  return n;
+};
+saveMine = function () {
+  extMerge(RSYNC[1]);
+  try { localStorage.setItem(P + "mine", sortedJSON(MINE)); } catch (e) { toast("⚠️ Bộ nhớ trình duyệt đã đầy — hãy Xuất từ của tôi rồi xoá bớt"); return false; }
+  try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {}
+  return true;
+};
 async function rowSync(C, S, mode) {
   let H = rowHashes(S), changed = extMerge(S);
   if (mode !== "quick" || lget(S.pk, null) === null) {

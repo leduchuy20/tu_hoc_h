@@ -4774,9 +4774,22 @@ function memMerge(S) {   // localStorage có thể vừa được ghi từ ngoà
 const LASTRAW = {};
 RSYNC.forEach(S => { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} });
 function extMerge(S) { let raw = null; try { raw = localStorage.getItem(S.k); } catch (e) {} if (raw === LASTRAW[S.k] || raw === null) return 0; return memMerge(S); }
-const saveSRS0 = saveSRS, saveMine0 = saveMine;
-saveSRS = function () { const n = extMerge(RSYNC[0]); saveSRS0(); try { LASTRAW["stv:srs"] = localStorage.getItem("stv:srs"); } catch (e) {} return n; };
-saveMine = function () { extMerge(RSYNC[1]); const r = saveMine0.apply(this, arguments); try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {} return r; };
+/* Ghi theo THỨ TỰ KHOÁ CỐ ĐỊNH (12/12/2026): hai máy cùng nội dung → cùng chuỗi → cùng băm. Trước đây máy B nhận lượt ôn của máy A qua từng dòng
+   rồi lưu lại với thứ tự khoá khác → băm khác → B gửi lại khối kv → máy A (đang ôn) thấy “Máy khác vừa lưu tiến độ mới” / tự mở lại trang. */
+const sortedJSON = o => { const r = {}; Object.keys(o || {}).sort().forEach(k => { r[k] = o[k]; }); return JSON.stringify(r); };
+saveSRS = function () {
+  const n = extMerge(RSYNC[0]);
+  try { localStorage.setItem(P + "srs", sortedJSON(SRS)); } catch (e) {}
+  saveSum(); badge();
+  try { LASTRAW["stv:srs"] = localStorage.getItem("stv:srs"); } catch (e) {}
+  return n;
+};
+saveMine = function () {
+  extMerge(RSYNC[1]);
+  try { localStorage.setItem(P + "mine", sortedJSON(MINE)); } catch (e) { toast("⚠️ Bộ nhớ trình duyệt đã đầy — hãy Xuất từ của tôi rồi xoá bớt"); return false; }
+  try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {}
+  return true;
+};
 async function rowSync(C, S, mode) {
   let H = rowHashes(S), changed = extMerge(S);
   if (mode !== "quick" || lget(S.pk, null) === null) {
@@ -5324,7 +5337,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (!isObj(x) || !isObj(y)) return preferR ? b : a;
     var o = preferR ? Object.assign({}, x, y) : Object.assign({}, y, x);
     Object.keys(x).forEach(function (k) { if (k in y && JSON.stringify(x[k]) !== JSON.stringify(y[k])) o[k] = pick(x[k], y[k], preferR); });
-    return JSON.stringify(o);
+    var so = {}; Object.keys(o).sort().forEach(function (k) { so[k] = o[k]; });   // 12/12/2026: thứ tự khoá cố định (Sổ cũng lưu thẻ ôn như vậy) → cùng nội dung = cùng băm, không gửi lại vô ích
+    return JSON.stringify(so);
   }
 
   /* ---------- đồng bộ localStorage (qua STORE.kv) ---------- */
@@ -5798,7 +5812,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (!own(k)) return;
       var m = meta[k], r = remote[k]; if (m && m.h === r.h) return;
       var lv = LS.g(k); if (lv !== null && hash(lv) === r.h) { meta[k] = { h: r.h, u: r.u, n: r.n }; return; }
-      if (hub || QUIET.indexOf(k) >= 0) quiet.push(k); else real++;
+      if (hub || QUIET.indexOf(k) >= 0 || (GUARDK.indexOf(k) >= 0 && (window.GTH_CLOUD_PENDING || []).length)) quiet.push(k); else real++;   // 12/12/2026: thẻ ôn / từ tự thêm đã tới từng dòng (Sổ: stv_sync.js gộp vào bộ nhớ) → kéo khối kv im lặng, không nhắc / mở lại trang
     });
     Object.keys(meta).forEach(function (k) { if (own(k) && !remote[k]) real++; });   // máy khác xoá khoá
     if (quiet.length && !busy) {
