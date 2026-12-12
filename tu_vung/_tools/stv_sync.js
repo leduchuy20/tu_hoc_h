@@ -61,10 +61,39 @@ saveMine = function () {
   try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {}
   return true;
 };
-// cloud.js vừa kéo khối kv stv:srs / stv:mine về localStorage (không mở lại trang): gộp ngay vào bộ nhớ + vẽ lại, rồi lưu (thứ tự khoá cố định)
+/* ---------- ⚡ Cập nhật tại chỗ khi máy khác lưu (12/12/2026): Sổ từ vựng không mở lại trang vì bất kỳ khoá nào ----------
+   cloud.js kéo khoá mới về localStorage rồi gọi GTH_CLOUD_PULLED(keys): đọc lại các bản trang giữ trong bộ nhớ (SRS, MINE gộp; FIX, XS, CHK, PREF, LOG
+   thay), áp lại nghĩa sửa / nghĩa bổ sung (syncMine), vẽ lại trang đang xem. Đang ôn, đang gõ, đang mở khung xem nhanh → chờ xong mới vẽ lại. */
+window.GTH_CLOUD_LIVE = () => true;
+let LIVE_WAIT = false;
+function liveBusy() {
+  const a = document.activeElement;
+  return document.documentElement.classList.contains("srs-on") || !!$("#peek") || !!(a && a.matches && a.matches("input, textarea, select, [contenteditable=true]"));
+}
+function liveRedraw() {
+  if (liveBusy()) { LIVE_WAIT = true; return; }
+  LIVE_WAIT = false; const y = window.scrollY; route(); window.scrollTo(0, y);
+}
+document.addEventListener("focusout", () => setTimeout(() => { if (LIVE_WAIT && !liveBusy()) liveRedraw(); }, 60));
+document.addEventListener("click", () => setTimeout(() => { if (LIVE_WAIT && !liveBusy()) liveRedraw(); }, 400));   // đóng khung xem nhanh, thoát lượt ôn…
+window.addEventListener("hashchange", () => { LIVE_WAIT = false; });   // đổi trang thì route() vẽ mới
 (window.GTH_CLOUD_PULLED = window.GTH_CLOUD_PULLED || []).push(keys => {
-  let n = 0; for (const S of RSYNC) if (keys.includes(S.k)) { const m = extMerge(S); if (m) { n += m; S.save(); } else { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} } }
-  if (n) { const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "thongke"].includes(a)) { const y = window.scrollY; route(); window.scrollTo(0, y); } else badge(); }
+  let redraw = false, sm = false;
+  for (const S of RSYNC) if (keys.includes(S.k)) {
+    const m = extMerge(S);
+    if (m) { S.save(); redraw = true; } else { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} }
+    if (S.k === "stv:mine") sm = true;
+  }
+  const has = k => keys.includes("stv:" + k);
+  if (has("fix")) { FIX = get("fix", {}); sm = true; }
+  if (has("xs")) { XS = get("xs", {}); sm = true; }
+  if (has("chk")) CHK = get("chk", {});
+  if (has("prefs")) Object.assign(PREF, get("prefs", {}));
+  if (has("log")) LOG = get("log", {});
+  if (has("dark")) setTheme(get("dark", false));
+  if (sm) syncMine();
+  badge();
+  if (redraw || keys.some(k => k.startsWith("stv:") && !["stv:srs", "stv:mine", "stv:summary", "stv:newlog", "stv:dark"].includes(k))) liveRedraw();
 });
 async function rowSync(C, S, mode) {
   let H = rowHashes(S), changed = extMerge(S);

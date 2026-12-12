@@ -1923,11 +1923,14 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function setErr(e) { if (e && e.code === "NOAUTH") return; LS.s("cloud:err", JSON.stringify({ t: Date.now(), m: vnErr(e) })); draw(); }
 
   /* ---------- tải lại trang khi có dữ liệu mới từ máy khác ---------- */
+  /* Khoá trang tự cập nhật tại chỗ được (không cần mở lại trang): trang khai báo window.GTH_CLOUD_LIVE(k) → true (Sổ từ vựng: mọi khoá, 12/12/2026)
+     và nhận danh sách khoá vừa kéo qua window.GTH_CLOUD_PULLED. Thẻ ôn / từ tự thêm luôn sống trên trang có hook từng dòng. */
+  function isLive(k) { if (GUARDK.indexOf(k) >= 0 && (window.GTH_CLOUD_PENDING || []).length) return true; try { return !!(window.GTH_CLOUD_LIVE && window.GTH_CLOUD_LIVE(k)); } catch (e) { return false; } }
   function afterPull(r, why) {
     if (!r || !r.pulled.length) return false;
     /* 12/12/2026: trang có hook từng dòng (Sổ từ vựng) tự gộp stv:srs / stv:mine vừa kéo vào bộ nhớ (GTH_CLOUD_PULLED) → không mở lại trang vì hai khoá này
        (trước đây máy đang ôn bị tải lại liên tục khi máy kia lưu, máy kia lại lưu khi tải lại → vòng lặp). Còn khoá khác mới mở lại trang như cũ. */
-    var live = (window.GTH_CLOUD_PULLED || []).length ? r.pulled.filter(function (k) { return GUARDK.indexOf(k) >= 0; }) : [];
+    var live = (window.GTH_CLOUD_PULLED || []).length ? r.pulled.filter(isLive) : [];
     if (live.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(live); } catch (e) {} });
     var rest = r.pulled.filter(function (k) { return live.indexOf(k) < 0 && QUIET.indexOf(k) < 0; });
     r.pulled.forEach(function (k) { if (QUIET.indexOf(k) >= 0) try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });   // khoá phụ (tóm tắt, ảnh chụp tiến độ…): trang tự vẽ lại, không mở lại trang
@@ -2294,13 +2297,13 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (!own(k)) return;
       var m = meta[k], r = remote[k]; if (m && m.h === r.h) return;
       var lv = LS.g(k); if (lv !== null && hash(lv) === r.h) { meta[k] = { h: r.h, u: r.u, n: r.n }; return; }
-      if (hub || QUIET.indexOf(k) >= 0 || (GUARDK.indexOf(k) >= 0 && (window.GTH_CLOUD_PENDING || []).length)) quiet.push(k); else real++;   // 12/12/2026: thẻ ôn / từ tự thêm đã tới từng dòng (Sổ: stv_sync.js gộp vào bộ nhớ) → kéo khối kv im lặng, không nhắc / mở lại trang
+      if (hub || QUIET.indexOf(k) >= 0 || isLive(k)) quiet.push(k); else real++;   // 12/12/2026: thẻ ôn / từ tự thêm đã tới từng dòng (Sổ: stv_sync.js gộp vào bộ nhớ) → kéo khối kv im lặng, không nhắc / mở lại trang
     });
     Object.keys(meta).forEach(function (k) { if (own(k) && !remote[k]) real++; });   // máy khác xoá khoá
     if (quiet.length && !busy) {
       var rc = await reconcile(quiet, meta, remote, false); await pushKeys(rc.push, meta, remote);
       rc.pulled.forEach(function (k) { try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });
-      var lv2 = rc.pulled.filter(function (k) { return GUARDK.indexOf(k) >= 0; }); if (lv2.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(lv2); } catch (e) {} });
+      var lv2 = rc.pulled.filter(isLive); if (lv2.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(lv2); } catch (e) {} });
     } else if (quiet.length) real++;
     LS.s("cloud:meta", JSON.stringify(meta));
     return real > 0;

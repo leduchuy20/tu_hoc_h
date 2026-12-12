@@ -145,7 +145,20 @@ with sync_playwright() as p:
     pa.evaluate("() => { SRS.theta = {r: 2, i: 3, e: 2.5, l: 0, d: 99999}; saveSRS(); GTHCloud.save(); }")
     got = wait(pb, 10000, lambda: pb.evaluate("!!(SRS.theta && SRS.theta.r === 2)"))
     ok(got and pb.evaluate("window.__keep === 1"), "thẻ ôn của máy A tới máy B ngay (từng dòng), máy B đang thao tác không bị mở lại trang")
-    # khoá tiến độ khác (chưa tách dòng) → vẫn thanh nhắc như cũ
+    # ⚡ khoá khác của Sổ (nghĩa sửa stv:fix) → cũng cập nhật tại chỗ: vào bộ nhớ, không thanh nhắc, không mở lại trang
+    k0 = pb.evaluate("WORDS[3].k")
+    pa.evaluate("k => { FIX[k] = {v: {0: 'nghĩa sửa từ máy A'}, at: Date.now()}; put('fix', FIX); GTHCloud.save(); }", k0)
+    got = wait(pb, 10000, lambda: pb.evaluate("k => !!(FIX[k] && KEY[k].s[0][2] === 'nghĩa sửa từ máy A')", k0))
+    ok(got and pb.evaluate("window.__keep === 1") and pb.locator("#cloudRT").count() == 0, "⚡ nghĩa sửa trên máy A hiện ngay ở máy B (bộ nhớ + thẻ từ), không thanh nhắc, không mở lại trang")
+    pb.goto(STV + "#/w/" + k0); pb.wait_for_timeout(800); pb.evaluate("window.__keep = 1"); pb.focus("#qs") if pb.locator("#qs").count() else None
+    pa.evaluate("k => { FIX[k] = {v: {0: 'nghĩa lần hai'}, at: Date.now()}; put('fix', FIX); GTHCloud.save(); }", k0)
+    got = wait(pb, 10000, lambda: pb.evaluate("k => KEY[k].s[0][2] === 'nghĩa lần hai'", k0))
+    typing = "nghĩa lần hai" not in pb.inner_text("#app")
+    pb.evaluate("document.activeElement && document.activeElement.blur()"); wait(pb, 800)
+    ok(got and pb.evaluate("window.__keep === 1") and "nghĩa lần hai" in pb.inner_text("#app"), "trang từ đang mở: nhận nghĩa mới, vẽ lại tại chỗ%s" % (" (chờ bỏ con trỏ khỏi ô nhập)" if typing else ""))
+    pb.goto(STV); wait(pb, 2500, lambda: pb.evaluate("typeof GTHCloud !== 'undefined' && GTHCloud.rt().up")); pb.evaluate("window.__keep = 1")
+    # trang KHÔNG tự cập nhật được (giả lập: tắt GTH_CLOUD_LIVE, như các khoá học khác) → vẫn thanh nhắc như cũ
+    pb.evaluate("window.GTH_CLOUD_LIVE = () => false"); pb.mouse.click(5, 300)
     pa.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:fix') || '{}'); s.zeta = {v: {0: 'nghĩa sửa'}, at: Date.now()}; localStorage.setItem('stv:fix', JSON.stringify(s)); GTHCloud.save(); }")
     got = wait(pb, 8000, lambda: pb.locator("#cloudRT").count() > 0)
     ok(got and pb.evaluate("window.__keep === 1") and "zeta" not in (pb.evaluate("localStorage.getItem('stv:fix')") or ""), "máy B đang thao tác: hiện thanh “Máy khác vừa lưu tiến độ mới”, chưa tải lại / chưa kéo")

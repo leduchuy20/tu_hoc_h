@@ -4790,10 +4790,39 @@ saveMine = function () {
   try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {}
   return true;
 };
-// cloud.js vừa kéo khối kv stv:srs / stv:mine về localStorage (không mở lại trang): gộp ngay vào bộ nhớ + vẽ lại, rồi lưu (thứ tự khoá cố định)
+/* ---------- ⚡ Cập nhật tại chỗ khi máy khác lưu (12/12/2026): Sổ từ vựng không mở lại trang vì bất kỳ khoá nào ----------
+   cloud.js kéo khoá mới về localStorage rồi gọi GTH_CLOUD_PULLED(keys): đọc lại các bản trang giữ trong bộ nhớ (SRS, MINE gộp; FIX, XS, CHK, PREF, LOG
+   thay), áp lại nghĩa sửa / nghĩa bổ sung (syncMine), vẽ lại trang đang xem. Đang ôn, đang gõ, đang mở khung xem nhanh → chờ xong mới vẽ lại. */
+window.GTH_CLOUD_LIVE = () => true;
+let LIVE_WAIT = false;
+function liveBusy() {
+  const a = document.activeElement;
+  return document.documentElement.classList.contains("srs-on") || !!$("#peek") || !!(a && a.matches && a.matches("input, textarea, select, [contenteditable=true]"));
+}
+function liveRedraw() {
+  if (liveBusy()) { LIVE_WAIT = true; return; }
+  LIVE_WAIT = false; const y = window.scrollY; route(); window.scrollTo(0, y);
+}
+document.addEventListener("focusout", () => setTimeout(() => { if (LIVE_WAIT && !liveBusy()) liveRedraw(); }, 60));
+document.addEventListener("click", () => setTimeout(() => { if (LIVE_WAIT && !liveBusy()) liveRedraw(); }, 400));   // đóng khung xem nhanh, thoát lượt ôn…
+window.addEventListener("hashchange", () => { LIVE_WAIT = false; });   // đổi trang thì route() vẽ mới
 (window.GTH_CLOUD_PULLED = window.GTH_CLOUD_PULLED || []).push(keys => {
-  let n = 0; for (const S of RSYNC) if (keys.includes(S.k)) { const m = extMerge(S); if (m) { n += m; S.save(); } else { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} } }
-  if (n) { const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "thongke"].includes(a)) { const y = window.scrollY; route(); window.scrollTo(0, y); } else badge(); }
+  let redraw = false, sm = false;
+  for (const S of RSYNC) if (keys.includes(S.k)) {
+    const m = extMerge(S);
+    if (m) { S.save(); redraw = true; } else { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} }
+    if (S.k === "stv:mine") sm = true;
+  }
+  const has = k => keys.includes("stv:" + k);
+  if (has("fix")) { FIX = get("fix", {}); sm = true; }
+  if (has("xs")) { XS = get("xs", {}); sm = true; }
+  if (has("chk")) CHK = get("chk", {});
+  if (has("prefs")) Object.assign(PREF, get("prefs", {}));
+  if (has("log")) LOG = get("log", {});
+  if (has("dark")) setTheme(get("dark", false));
+  if (sm) syncMine();
+  badge();
+  if (redraw || keys.some(k => k.startsWith("stv:") && !["stv:srs", "stv:mine", "stv:summary", "stv:newlog", "stv:dark"].includes(k))) liveRedraw();
 });
 async function rowSync(C, S, mode) {
   let H = rowHashes(S), changed = extMerge(S);
@@ -5454,11 +5483,14 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function setErr(e) { if (e && e.code === "NOAUTH") return; LS.s("cloud:err", JSON.stringify({ t: Date.now(), m: vnErr(e) })); draw(); }
 
   /* ---------- tải lại trang khi có dữ liệu mới từ máy khác ---------- */
+  /* Khoá trang tự cập nhật tại chỗ được (không cần mở lại trang): trang khai báo window.GTH_CLOUD_LIVE(k) → true (Sổ từ vựng: mọi khoá, 12/12/2026)
+     và nhận danh sách khoá vừa kéo qua window.GTH_CLOUD_PULLED. Thẻ ôn / từ tự thêm luôn sống trên trang có hook từng dòng. */
+  function isLive(k) { if (GUARDK.indexOf(k) >= 0 && (window.GTH_CLOUD_PENDING || []).length) return true; try { return !!(window.GTH_CLOUD_LIVE && window.GTH_CLOUD_LIVE(k)); } catch (e) { return false; } }
   function afterPull(r, why) {
     if (!r || !r.pulled.length) return false;
     /* 12/12/2026: trang có hook từng dòng (Sổ từ vựng) tự gộp stv:srs / stv:mine vừa kéo vào bộ nhớ (GTH_CLOUD_PULLED) → không mở lại trang vì hai khoá này
        (trước đây máy đang ôn bị tải lại liên tục khi máy kia lưu, máy kia lại lưu khi tải lại → vòng lặp). Còn khoá khác mới mở lại trang như cũ. */
-    var live = (window.GTH_CLOUD_PULLED || []).length ? r.pulled.filter(function (k) { return GUARDK.indexOf(k) >= 0; }) : [];
+    var live = (window.GTH_CLOUD_PULLED || []).length ? r.pulled.filter(isLive) : [];
     if (live.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(live); } catch (e) {} });
     var rest = r.pulled.filter(function (k) { return live.indexOf(k) < 0 && QUIET.indexOf(k) < 0; });
     r.pulled.forEach(function (k) { if (QUIET.indexOf(k) >= 0) try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });   // khoá phụ (tóm tắt, ảnh chụp tiến độ…): trang tự vẽ lại, không mở lại trang
@@ -5825,13 +5857,13 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (!own(k)) return;
       var m = meta[k], r = remote[k]; if (m && m.h === r.h) return;
       var lv = LS.g(k); if (lv !== null && hash(lv) === r.h) { meta[k] = { h: r.h, u: r.u, n: r.n }; return; }
-      if (hub || QUIET.indexOf(k) >= 0 || (GUARDK.indexOf(k) >= 0 && (window.GTH_CLOUD_PENDING || []).length)) quiet.push(k); else real++;   // 12/12/2026: thẻ ôn / từ tự thêm đã tới từng dòng (Sổ: stv_sync.js gộp vào bộ nhớ) → kéo khối kv im lặng, không nhắc / mở lại trang
+      if (hub || QUIET.indexOf(k) >= 0 || isLive(k)) quiet.push(k); else real++;   // 12/12/2026: thẻ ôn / từ tự thêm đã tới từng dòng (Sổ: stv_sync.js gộp vào bộ nhớ) → kéo khối kv im lặng, không nhắc / mở lại trang
     });
     Object.keys(meta).forEach(function (k) { if (own(k) && !remote[k]) real++; });   // máy khác xoá khoá
     if (quiet.length && !busy) {
       var rc = await reconcile(quiet, meta, remote, false); await pushKeys(rc.push, meta, remote);
       rc.pulled.forEach(function (k) { try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });
-      var lv2 = rc.pulled.filter(function (k) { return GUARDK.indexOf(k) >= 0; }); if (lv2.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(lv2); } catch (e) {} });
+      var lv2 = rc.pulled.filter(isLive); if (lv2.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(lv2); } catch (e) {} });
     } else if (quiet.length) real++;
     LS.s("cloud:meta", JSON.stringify(meta));
     return real > 0;
