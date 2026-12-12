@@ -55,6 +55,14 @@ with sync_playwright() as p:
     ok(pg.locator("#scard [data-sj=start]").count() == 1, "trang Bổ sung AI: có khối 📚 Nghĩa gợi ý")
     n0 = len(CALLS); pg.click("#scard [data-sj=start]"); pg.wait_for_function("SJOB && !SJOB.running", timeout=15000); pg.wait_for_timeout(300)
     ok(pg.evaluate("ks => ks.every(k => AUTO[k].ai.senses.length === 4)", ks) and len(CALLS) - n0 == 1, "hàng loạt: viết xong trong một lần gọi (%d lần)" % (len(CALLS) - n0))
+    # sửa lỗi 12/12: AI trả ít nghĩa / không có “en” → không làm mất nghĩa AI cũ của từ tự thêm
+    r = pg.evaluate("""() => { const old = [{pos:'adj', ipa:'', vi:'không đối thủ, vô song', en:'having no rival', cefr:'C1'}, {pos:'adj', ipa:'', vi:'không ai sánh bằng', en:'so good no one can compete', cefr:'B2'}, {pos:'adj', ipa:'', vi:'độc nhất, không gì bằng', en:'unique and unmatched', cefr:'C1'}];
+      const m = sugMerge(old, normSenses([{pos:'adj', ipa:'/ʌnˈraɪvəld/', vi:'Vô song, không đối thủ', cefr:'C1', ex:'Her skill is unrivaled.', ex_vi:'…'}]));
+      const m2 = sugMerge([{vi:'quỹ đạo, đường bay', en:'curved path'}, {vi:'đường phát triển, hướng đi', en:'way something develops'}], normSenses([{pos:'n', vi:'Quỹ đạo', ex:'x'}, {pos:'n', vi:'Đường hướng phát triển', ex:'y'}]));
+      return {n: m.length, en: m.map(s => s.en), ex: m[0].ex, ipa: m[0].ipa, en2: m2.map(s => s.en), n2: m2.length}; }""")
+    ok(r["n"] == 3 and r["en"] == ["having no rival", "so good no one can compete", "unique and unmatched"] and r["ex"] and r["ipa"], "AI trả 1 nghĩa → giữ đủ 3 nghĩa cũ + định nghĩa Anh – Anh (%s)" % r)
+    ok(r["n2"] == 2 and r["en2"] == ["curved path", "way something develops"], "nghĩa viết khác chữ vẫn giữ “en” cũ (%s)" % r["en2"])
+    ok("en:" in pg.evaluate("sugPrompt([KEY[%r]])" % k0) and "en" in pg.evaluate("SSCHEMA.properties.items.items.properties.senses.items.required"), "câu lệnh nghĩa gợi ý xin cả định nghĩa tiếng Anh")
     pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(BASE + "#/w/" + k0); pg.wait_for_timeout(600)
     ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "điện thoại: không tràn ngang")
     ok(not pe, "không lỗi JS " + "; ".join(pe[:2]))

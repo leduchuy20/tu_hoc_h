@@ -4549,7 +4549,7 @@ document.addEventListener("click", e => {
 
 /* ================= 📚 NGHĨA GỢI Ý (12/12/2026, người dùng yêu cầu) =================
    ai.senses = tối đa 4 nghĩa phổ biến {pos, ipa, vi, en?, cefr, ex: câu ví dụ đúng nghĩa đó, exvi: dịch}. Mọi từ có phần AI đều hiện khối này ở trang từ.
-   Từ có phần AI mà nghĩa gợi ý chưa có câu ví dụ → AI viết lại (gộp 8 từ / lần): khi mở trang từ / khung xem nhanh, hàng loạt ở 🤖 Bổ sung AI. Giữ “en” của nghĩa cũ trùng chữ (định nghĩa Anh – Anh của từ tự thêm). */
+   Từ có phần AI mà nghĩa gợi ý chưa có câu ví dụ → AI viết lại (gộp 8 từ / lần): khi mở trang từ / khung xem nhanh, hàng loạt ở 🤖 Bổ sung AI. Gộp với nghĩa AI cũ bằng sugMerge: nghĩa khớp chữ giữ “en” cũ, nghĩa cũ không khớp vẫn giữ (tối đa 4) — sửa lỗi 12/12/2026 làm mất định nghĩa Anh – Anh / bớt nghĩa của từ tự thêm. */
 const SUG_BUSY = {};
 const sugOf = w => { const a = w && w.x && w.x.ai; return !!(a && Array.isArray(a.senses) && a.senses.length && a.senses.some(s => s.ex)); };
 const sugNeed = w => !!(w && w.x && w.x.ai) && !w.preview && !sugOf(w);
@@ -4571,13 +4571,24 @@ ${ws.map((w, i) => `${i + 1}. ${w.w} — ${w.s.map((x, j) => `${j + 1}) ${x[0] ?
 Mỗi từ: senses = tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến; nghĩa đã ghi trong sổ (nếu đúng) phải có trong danh sách; từ ít nghĩa thì ít mục, không bịa nghĩa hiếm. Mỗi nghĩa:
 - pos: mã loại từ n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl.
 - ipa: phiên âm giọng Mỹ trong /…/ (nghĩa khác cách đọc thì ghi đúng cách đọc của nghĩa đó).
-- vi: nghĩa tiếng Việt ngắn gọn (≤ 12 chữ). cefr: A1…C2, không chắc thì "".
+- vi: nghĩa tiếng Việt ngắn gọn (≤ 12 chữ). en: định nghĩa tiếng Anh đơn giản kiểu từ điển cho người học (≤ 15 từ). cefr: A1…C2, không chắc thì "".
 - ex: một câu ví dụ tiếng Anh tự nhiên, ngắn (≤ 14 từ), dùng ĐÚNG nghĩa này; ex_vi: dịch câu đó.
-Trả về JSON {"items": [ … ]} đủ ${ws.length} mục đúng thứ tự, mỗi mục dạng {"word":"","senses":[{"pos":"n","ipa":"/…/","vi":"","cefr":"","ex":"","ex_vi":""}]}.`;
+Trả về JSON {"items": [ … ]} đủ ${ws.length} mục đúng thứ tự, mỗi mục dạng {"word":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":"","ex":"","ex_vi":""}]}.`;
 }
-const SSCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: { word: { type: "string" }, senses: { type: "array", items: { type: "object", properties: Object.assign({ pos: { type: "string", enum: POSC } }, ...["ipa", "vi", "cefr", "ex", "ex_vi"].map(k => ({ [k]: { type: "string" } }))), required: ["pos", "ipa", "vi", "cefr", "ex", "ex_vi"] } } }, required: ["word", "senses"] } } }, required: ["items"] };
+const SSCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: { word: { type: "string" }, senses: { type: "array", items: { type: "object", properties: Object.assign({ pos: { type: "string", enum: POSC } }, ...["ipa", "vi", "en", "cefr", "ex", "ex_vi"].map(k => ({ [k]: { type: "string" } }))), required: ["pos", "ipa", "vi", "en", "cefr", "ex", "ex_vi"] } } }, required: ["word", "senses"] } } }, required: ["items"] };
+function sugMerge(old, ss) {   // 12/12/2026 (sửa lỗi): gộp nghĩa gợi ý mới với nghĩa AI cũ — không làm mất nghĩa / định nghĩa Anh – Anh cũ
+  old = (Array.isArray(old) ? old : []).filter(o => o && o.vi); const used = new Set();
+  const out = ss.map(s => {
+    const t = vtok(s.vi); let bi = -1, bn = 0;
+    old.forEach((o, i) => { if (used.has(i) || (s.pos && o.pos && s.pos !== o.pos)) return; const u = vtok(o.vi); let n = 0; u.forEach(x => { if (t.has(x)) n++; }); if (n > bn && n >= Math.max(1, Math.ceil(Math.min(t.size, u.size) / 2))) { bn = n; bi = i; } });
+    if (bi < 0) return s; used.add(bi); const o = old[bi];
+    return Object.assign({}, s, { en: s.en || o.en || "", ipa: s.ipa || o.ipa || "", cefr: s.cefr || o.cefr || "" });
+  });
+  old.forEach((o, i) => { if (!used.has(i) && out.length < 4) out.push(o); });   // AI trả ít nghĩa hơn → giữ nghĩa cũ chưa khớp
+  return out;
+}
 async function sugSave(w, ss) {
-  const k = w.k, low = x => String(x || "").trim().toLowerCase(), keep = old => ss.map(s => { const o = (old || []).find(x => x.en && low(x.vi) === low(s.vi)); return o && !s.en ? Object.assign({}, s, { en: o.en }) : s; });
+  const k = w.k, keep = old => sugMerge(old, ss);
   if (MINE[k] && MINE[k].ai) { MINE[k].ai = Object.assign({}, MINE[k].ai, { senses: keep(MINE[k].ai.senses) }); MINE[k].up = Date.now(); saveMine(); w.x = MINE[k]; aiFill(w); return true; }
   const o = AUTO[k]; if (!o || !o.ai) return false;
   const rec = Object.assign({}, o, { ai: Object.assign({}, o.ai, { senses: keep(o.ai.senses) }), at: Date.now() });
@@ -4586,7 +4597,7 @@ async function sugSave(w, ss) {
 }
 async function sugAsk(ws) {
   const p = sugPrompt(ws), ds = prov() === "deepseek";
-  const j = ds ? await dsJSON(p, 420 * ws.length + 300, ws.length) : await gemJSON(p, SSCHEMA, ws.length);
+  const j = ds ? await dsJSON(p, 520 * ws.length + 300, ws.length) : await gemJSON(p, SSCHEMA, ws.length);
   const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
   let ok = 0;
   for (let i = 0; i < ws.length; i++) {
