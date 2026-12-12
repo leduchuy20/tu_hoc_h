@@ -277,7 +277,7 @@ const DUE = [
   { icon: "🏫", c: "#15924a", name: "Hiểu & dạy HS THCS", key: "thcs_srs", href: "tam_ly_hoc/hieu_va_day_hoc_sinh_thcs.html#review", unit: "câu" }
 ];
 // roll: giờ bắt đầu ngày ôn (Sổ từ vựng: 4 giờ sáng như Anki); không có thì tính từ 0 giờ
-function dueOf(k, roll) { const s = get(k, {}), t = roll ? Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - roll * 3600000) / 86400000) : dayNum(); let n = 0, all = 0; Object.values(s || {}).forEach(v => { if (v && typeof v.d === "number") { all++; if (v.d <= t) n++; } }); return { n, all }; }
+function dueOf(k, roll) { const s = get(k, {}), t = roll ? Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - roll * 3600000) / 86400000) : dayNum(); let n = 0, all = 0; Object.values(s || {}).forEach(v => { if (v && typeof v.d === "number") { all++; if (v.t ? Date.now() >= v.t : v.d <= t) n++; } }); return { n, all }; }   // 12/12/2026: thẻ bậc giờ (6 / 12 tiếng, v.t = mốc ms) chỉ đến hạn khi tới giờ — giống isDue của Sổ (trước: đếm theo ngày → trang tổng báo “14 thẻ đến hạn” mà vào Sổ thì đã ôn hết)
 // Mỗi khoá: nơi lưu tiến độ + cách đọc. Thêm khoá mới = thêm 1 object vào mảng này (xem CLAUDE.md).
 const COURSES = [
   { id: "goc", group: "Ngôn ngữ", icon: "🧬", c: "#e2560b", name: "Gốc từ tiếng Anh",
