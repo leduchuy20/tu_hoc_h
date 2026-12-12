@@ -80,7 +80,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("KEY['penultimate'].s[0][0]") == "adj" and pg.evaluate("KEY['the lure of'].s[0][1]").startswith("/test-"), "sau khi tải lại vẫn có (lấy từ phần AI trong IndexedDB)")
     pg.goto(BASE + "#/w/penultimate"); pg.wait_for_timeout(400)
     t = pg.inner_text(".wp")
-    ok("/test-penultimate/" in t and "Nghĩa AI gợi ý" in t and "nghĩa khác hẳn" in t, "trang từ: IPA + nghĩa AI gợi ý")
+    ok("/test-penultimate/" in t and "Nghĩa gợi ý" in t and "nghĩa khác hẳn" in t, "trang từ: IPA + nghĩa AI gợi ý")
     # từ eJOY trùng từ bạn từng tự thêm (stv:mine): thành 1 thẻ, giữ tiến độ, lấy loại từ + IPA từ nghĩa bạn đã thêm
     pg.evaluate("""() => { const m = JSON.parse(localStorage.getItem('stv:mine') || '{}'); m.ephemeral = { w: 'ephemeral', at: Date.now() - 86400000, s: [['adj', '/ɪˈfem.ər.əl/', 'phù du, chóng tàn']], ok: true };
       localStorage.setItem('stv:mine', JSON.stringify(m)); const r = JSON.parse(localStorage.getItem('stv:srs') || '{}'); r.ephemeral = { r: 2, i: 6, e: 2.5, l: 0, d: today() + 3, n: 4 }; localStorage.setItem('stv:srs', JSON.stringify(r)); }""")

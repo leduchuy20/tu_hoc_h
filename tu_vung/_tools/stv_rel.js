@@ -47,7 +47,7 @@ function relBlock(w, fb) {   // khối 4 tab — dùng ở trang từ và xem tr
   const r = relOf(w, fb), n = ++RELN, tabs = [["syn", "Đồng nghĩa"], ["ant", "Trái nghĩa"], ["col", "Collocation"], ["idi", "Thành ngữ"], ["fam", "Họ từ"]];
   const first = (tabs.find(([t]) => t === RTAB && r[t].length) || tabs.find(([t]) => r[t].length) || tabs[0])[0];
   const busy = REL_BUSY[w.k], k = typeof aiKey === "function" && aiKey();
-  const foot = w.preview ? "" : `<div class="rfoot" id="relfoot">${busy ? `<span class="spin"></span> Đang tìm từ liên quan…` : !relCount(r) ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔗 Tìm từ liên quan bằng AI</a>` : `Chưa có từ liên quan · <a href="#/ai">cài key AI</a> để AI tìm`) : `${REL[w.k] ? "Do AI tìm" : "Từ phần Bổ sung AI"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ tìm lại${relRich(r) ? "" : " (thêm nghĩa tiếng Việt)"}</a>` : ""}`}</div>`;
+  const foot = w.preview ? "" : `<div class="rfoot${!busy && relCount(r) ? " rdone" : ""}" id="relfoot">${busy ? `<span class="spin"></span> Đang tìm từ liên quan…` : !relCount(r) ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔗 Tìm từ liên quan bằng AI</a>` : `Chưa có từ liên quan · <a href="#/ai">cài key AI</a> để AI tìm`) : `${REL[w.k] ? "Do AI tìm" : "Từ phần Bổ sung AI"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ tìm lại${relRich(r) ? "" : " (thêm nghĩa tiếng Việt)"}</a>` : ""}`}</div>`;
   if (!relCount(r)) return w.preview ? "" : `<div class="relb" id="relw"><h3>🔗 Từ liên quan</h3>${foot}</div>`;
   return `<div class="relb" id="relw"><h3>🔗 Từ liên quan</h3>
     ${tabs.map(([t]) => `<input type="radio" name="rt${n}" id="rt${n}${t}" class="rti rti-${t}" ${t === first ? "checked" : ""}${r[t].length ? "" : " disabled"}>`).join("")}
@@ -92,8 +92,9 @@ async function relAsk(ws) {
   let ok = 0; ws.forEach((w, i) => { const it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null); if (relSave(w, it)) ok++; });
   return ok;
 }
-const relCur = () => { const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
-function relPaint(w) { if (relCur() !== w) return; const el = $("#relw"); if (el) el.outerHTML = relBlock(w); const f = $("#wfw"); if (f) f.outerHTML = wfBlock(w); }
+// 12/12/2026: trang từ có thể đang mở trong khung xem nhanh (#peek) của lượt ôn (địa chỉ vẫn #/srs)
+const relCur = () => { const pk = $("#peek .peek-word[data-k]"); if (pk) return KEY[pk.dataset.k] || null; const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
+function relPaint(w) { if (relCur() !== w) return; const r = $("#peek .peek-word") || document, el = r.querySelector("#relw"); if (el) el.outerHTML = relBlock(w); const f = r.querySelector("#wfw"); if (f) f.outerHTML = wfBlock(w); }
 async function relOne(w, force) {
   if (!w || REL_BUSY[w.k] || !aiKey() || (!force && relOk(w))) return;
   REL_BUSY[w.k] = 1; const f = $("#relfoot"); if (f) f.innerHTML = `<span class="spin"></span> Đang tìm từ liên quan…`; const g = $("#wffoot"); if (g) g.innerHTML = `<span class="spin"></span> Đang viết word form…`;
@@ -116,7 +117,7 @@ function wfCur(w) {   // họ từ của khoá Word form: thử chính từ, kho
 }
 function wfBlock(w) {
   const f = relOf(w).wf, cur = wfCur(w), busy = REL_BUSY[w.k], k = typeof aiKey === "function" && aiKey(), n = ++WFN;
-  const foot = `<div class="rfoot" id="wffoot">${busy ? `<span class="spin"></span> Đang viết word form…` : !f ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔤 Viết nghĩa, câu ví dụ, biến thể bằng AI</a>` : `<a href="#/ai">Cài key AI</a> để AI viết nghĩa, câu ví dụ và biến thể`) : `${cur ? "Dạng từ theo khoá Word form · nghĩa, câu ví dụ, biến thể do AI viết" : "Do AI viết"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ viết lại</a>` : ""}`}</div>`;
+  const foot = `<div class="rfoot${!busy && f ? " rdone" : ""}" id="wffoot">${busy ? `<span class="spin"></span> Đang viết word form…` : !f ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔤 Viết nghĩa, câu ví dụ, biến thể bằng AI</a>` : `<a href="#/ai">Cài key AI</a> để AI viết nghĩa, câu ví dụ và biến thể`) : `${cur ? "Dạng từ theo khoá Word form · nghĩa, câu ví dụ, biến thể do AI viết" : "Do AI viết"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ viết lại</a>` : ""}`}</div>`;
   if (!f && !cur) return `<div class="relb wfb" id="wfw"><h3>🔤 Word form</h3>${foot}</div>`;
   const same = x => x.toLowerCase() === w.k;
   const rows = ["n", "p", "v", "a", "r", "neg"].map(c => {

@@ -61,12 +61,17 @@ async function enAsk(ws) {
   return ok;
 }
 function enPaint(w) {   // vẽ lại riêng các dòng Anh – Anh + chân trang ở trang từ đang mở (không vẽ lại cả trang: giữ ô đang gõ, nút đang xác nhận, vị trí cuộn)
-  const card = $(".card.wp"); if (!card) return;
+  const root = $("#peek .peek-word") || document, card = root.querySelector(".card.wp"); if (!card) return;
   $$(".sense", card).forEach((el, i) => { const o = el.querySelector(":scope > .en"); if (o) o.remove(); const vi = el.querySelector(":scope > .vi"), h = enLine(w, i); if (vi && h) vi.insertAdjacentHTML("afterend", h); });
-  const f = $("#enfoot"); if (f) f.outerHTML = enFoot(w);
+  const f = root.querySelector("#enfoot"); if (f) f.outerHTML = enFoot(w);
 }
-const enCur = () => { const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
-function enRefresh(w) { if (enCur() === w) enPaint(w); }
+// 12/12/2026: trang từ đang mở có thể là khung xem nhanh (#peek) trong lượt ôn — khi đó địa chỉ vẫn là #/srs (trước đây ↻ Viết lại trong khung này quay mãi vì không vẽ lại)
+const enCur = () => { const pk = $("#peek .peek-word[data-k]"); if (pk) return KEY[pk.dataset.k] || null; const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
+function enRefresh(w) {
+  if (enCur() === w) enPaint(w);
+  const c = typeof SES !== "undefined" && SES && SES.q[SES.pos], m = $("#ansm");   // mặt sau thẻ đang lật cũng là từ này → cập nhật dòng Anh – Anh
+  if (c && c.w === w && SES.flipped && m) m.innerHTML = ansSenses(w);
+}
 function enRedraw() {   // dữ liệu mới (nạp từ IndexedDB / kéo từ mây): trang từ thì vẽ tại chỗ, trang danh sách thì vẽ lại
   const a = location.hash.split("/")[1] || "", w = enCur();
   if (w) enPaint(w); else if (["", "day", "mine", "anhanh"].includes(a) && !(EJOB && EJOB.running)) { const y = window.scrollY; route(); window.scrollTo(0, y); }

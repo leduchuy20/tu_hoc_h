@@ -842,6 +842,49 @@ body.dark .aibadge{background:var(--acc-soft);color:var(--acc-ink)}
 @media (max-width:640px){.ameta{flex-direction:column;align-items:stretch}.ameta .am-b{display:grid;grid-template-columns:1fr 1fr}.ameta .am-b a.abtn{justify-content:center}.ameta .am-b a.abtn:only-child{grid-column:1/-1}}
 /* 11/12/2026: tắt scroll anchoring của trình duyệt khi ôn — lật thẻ (Space) chèn mặt sau phía trên thanh nút dính #rates, Chrome bám theo thanh đó nên tự cuộn trang về chỗ cũ */
 html.srs-on,html.srs-on body{overflow-anchor:none}
+/* 12/12/2026: xem nhanh trang từ trong lượt ôn — khung hẹp (≤ 720px) nên xếp một cột (Word form, Từ liên quan xuống dưới), không tràn ngang */
+.peek-word .wgrid{grid-template-columns:minmax(0,1fr)}
+.peek-word .wside,.peek-word .wmain{min-width:0}
+.peek-word .wft td{overflow-wrap:anywhere}
+.peek-in:has(.peek-word) .peek-sc{overflow-x:hidden}
+/* máy tính: khung chi tiết từ rộng ra, giữ 2 cột như trang từ (cột phải ≥ 340px cho Word form) */
+@media (min-width:1000px){.peek-in:has(.peek-word){width:min(1180px,94vw)}.peek-word .wgrid{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr)}}
+/* 12/12/2026: 💡 mẹo nhớ chi tiết (câu chốt + nghe giống / cấu tạo / hình dung / lưu ý) */
+.mnd{display:grid;gap:7px}
+.mnd .mhook{font-size:15.5px;line-height:1.45}
+.mrow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;font-size:14.5px;line-height:1.5}
+.mrow .ml{color:var(--muted);font-size:12.5px;font-weight:700;padding-top:2px;white-space:nowrap}
+.mrow .mt .hl{font-weight:700}
+.mbusy{font-size:12.5px;margin-left:6px}
+.mfoot{margin-top:8px}
+@media (max-width:640px){.mrow{grid-template-columns:1fr;gap:1px}}
+/* khung xem nhanh trong lượt ôn: bỏ các nút “Do AI viết · ↻ viết lại / tìm lại” — chỉ để ở trang từ trong Sổ của tôi */
+.peek-word .rfoot.rdone,.peek-word #enfoot .pill[data-en]{display:none}
+/* 12/12/2026: khung xem nhanh — khung ngoài bo góc + cắt (overflow:hidden), phần cuộn ở .peek-sc bên trong nên thanh cuộn không làm vuông 2 góc bên phải */
+.peek-in{overflow:hidden;padding:0;display:flex;flex-direction:column}
+.peek-sc{overflow:auto;min-height:0;padding:24px;scrollbar-width:thin;overscroll-behavior:contain}
+.peek-x{z-index:2}
+@media (max-width:640px){.peek-sc{padding:18px 16px}}
+/* 12/12/2026: 📚 nghĩa gợi ý (tối đa 4 nghĩa, nhãn từ loại + ví dụ) */
+.sugl{display:grid;gap:10px}
+.sgi{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.sgi:last-child{border-bottom:0;padding-bottom:0}
+.sgn{width:24px;height:24px;border-radius:8px;background:var(--acc-soft,var(--soft));color:var(--acc);font-size:12.5px;font-weight:800;display:grid;place-items:center}
+.sgh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:15.5px}
+.sgh .ipa{color:var(--muted);font-size:14px}
+.sgx{margin-top:4px;font-size:14.5px;line-height:1.5}
+.sgx .vi{color:var(--muted);font-size:13.5px}
+.sgv{font-size:16px;font-weight:700;color:var(--ink)}
+.sglv{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--acc-soft,var(--soft));color:var(--acc-ink,var(--acc))}
+.sgi .hl,.sgi b{display:inline;font-size:inherit;line-height:inherit;margin:0}
+.sgx .hl{font-weight:800;background:color-mix(in srgb,var(--acc2) 18%,transparent);border-radius:4px;padding:0 3px}
+.peek-word #sugsec .rfoot.rdone{display:none}
+/* 12/12/2026: 🕘 Lịch sử thẻ (khung xem nhanh) */
+.wsub .shist{color:var(--acc);font-weight:700;text-decoration:none;white-space:nowrap}
+.peek-word .shist{display:none}
+#shist .shr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+#shist .shr.now{background:var(--acc-soft,var(--soft));border-radius:12px;padding:10px 12px;border:0;margin:8px 0 4px}
+#shist .shr .muted{font-size:13.5px}
 </style>
 </head>
 <body>

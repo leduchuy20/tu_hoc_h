@@ -842,6 +842,49 @@ body.dark .aibadge{background:var(--acc-soft);color:var(--acc-ink)}
 @media (max-width:640px){.ameta{flex-direction:column;align-items:stretch}.ameta .am-b{display:grid;grid-template-columns:1fr 1fr}.ameta .am-b a.abtn{justify-content:center}.ameta .am-b a.abtn:only-child{grid-column:1/-1}}
 /* 11/12/2026: tắt scroll anchoring của trình duyệt khi ôn — lật thẻ (Space) chèn mặt sau phía trên thanh nút dính #rates, Chrome bám theo thanh đó nên tự cuộn trang về chỗ cũ */
 html.srs-on,html.srs-on body{overflow-anchor:none}
+/* 12/12/2026: xem nhanh trang từ trong lượt ôn — khung hẹp (≤ 720px) nên xếp một cột (Word form, Từ liên quan xuống dưới), không tràn ngang */
+.peek-word .wgrid{grid-template-columns:minmax(0,1fr)}
+.peek-word .wside,.peek-word .wmain{min-width:0}
+.peek-word .wft td{overflow-wrap:anywhere}
+.peek-in:has(.peek-word) .peek-sc{overflow-x:hidden}
+/* máy tính: khung chi tiết từ rộng ra, giữ 2 cột như trang từ (cột phải ≥ 340px cho Word form) */
+@media (min-width:1000px){.peek-in:has(.peek-word){width:min(1180px,94vw)}.peek-word .wgrid{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr)}}
+/* 12/12/2026: 💡 mẹo nhớ chi tiết (câu chốt + nghe giống / cấu tạo / hình dung / lưu ý) */
+.mnd{display:grid;gap:7px}
+.mnd .mhook{font-size:15.5px;line-height:1.45}
+.mrow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;font-size:14.5px;line-height:1.5}
+.mrow .ml{color:var(--muted);font-size:12.5px;font-weight:700;padding-top:2px;white-space:nowrap}
+.mrow .mt .hl{font-weight:700}
+.mbusy{font-size:12.5px;margin-left:6px}
+.mfoot{margin-top:8px}
+@media (max-width:640px){.mrow{grid-template-columns:1fr;gap:1px}}
+/* khung xem nhanh trong lượt ôn: bỏ các nút “Do AI viết · ↻ viết lại / tìm lại” — chỉ để ở trang từ trong Sổ của tôi */
+.peek-word .rfoot.rdone,.peek-word #enfoot .pill[data-en]{display:none}
+/* 12/12/2026: khung xem nhanh — khung ngoài bo góc + cắt (overflow:hidden), phần cuộn ở .peek-sc bên trong nên thanh cuộn không làm vuông 2 góc bên phải */
+.peek-in{overflow:hidden;padding:0;display:flex;flex-direction:column}
+.peek-sc{overflow:auto;min-height:0;padding:24px;scrollbar-width:thin;overscroll-behavior:contain}
+.peek-x{z-index:2}
+@media (max-width:640px){.peek-sc{padding:18px 16px}}
+/* 12/12/2026: 📚 nghĩa gợi ý (tối đa 4 nghĩa, nhãn từ loại + ví dụ) */
+.sugl{display:grid;gap:10px}
+.sgi{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.sgi:last-child{border-bottom:0;padding-bottom:0}
+.sgn{width:24px;height:24px;border-radius:8px;background:var(--acc-soft,var(--soft));color:var(--acc);font-size:12.5px;font-weight:800;display:grid;place-items:center}
+.sgh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:15.5px}
+.sgh .ipa{color:var(--muted);font-size:14px}
+.sgx{margin-top:4px;font-size:14.5px;line-height:1.5}
+.sgx .vi{color:var(--muted);font-size:13.5px}
+.sgv{font-size:16px;font-weight:700;color:var(--ink)}
+.sglv{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--acc-soft,var(--soft));color:var(--acc-ink,var(--acc))}
+.sgi .hl,.sgi b{display:inline;font-size:inherit;line-height:inherit;margin:0}
+.sgx .hl{font-weight:800;background:color-mix(in srgb,var(--acc2) 18%,transparent);border-radius:4px;padding:0 3px}
+.peek-word #sugsec .rfoot.rdone{display:none}
+/* 12/12/2026: 🕘 Lịch sử thẻ (khung xem nhanh) */
+.wsub .shist{color:var(--acc);font-weight:700;text-decoration:none;white-space:nowrap}
+.peek-word .shist{display:none}
+#shist .shr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+#shist .shr.now{background:var(--acc-soft,var(--soft));border-radius:12px;padding:10px 12px;border:0;margin:8px 0 4px}
+#shist .shr .muted{font-size:13.5px}
 </style>
 <!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
 <link rel="manifest" href="../manifest.webmanifest">
@@ -1121,7 +1164,7 @@ function viewWord(k) {   // làm lại 10/12/2026 theo frame “Chi tiết từ 
     <div class="wmeta"><button class="say sq" data-say="${esc(w.w)}" title="Nghe">${ico("vol")}</button>${ips.length ? `<span class="ipa">${ips.map(esc).join(" · ")}</span>` : ""}${pss.length ? `<span class="wpos">${pss.map(x => x.split("/").map(p => POSN[p] || p).join(" / ")).join(", ")}</span>` : ""}
       <span class="stb ${stb[0]}">${ico(stb[1])}${stb[2]}</span>
       <span class="wact">${main}</span></div>
-    <div class="wsub">${s && revN(s) ? `🔁 ${revInfo(s)} · ` : ""}${when}</div>
+    <div class="wsub">${s && revN(s) ? `🔁 ${revInfo(s)} · ` : ""}${when}${s && window.GTHCloud && GTHCloud.auth() ? ` · <a href="#" class="shist" data-shist="${esc(w.k)}" title="Các bản cũ của thẻ này trong 30 ngày (trên mây) — khôi phục được">🕘 Lịch sử thẻ</a>` : ""}</div>
   </section>
   <div class="wgrid"><div class="wmain">
     <div class="card wp"><h2 class="wh">Nghĩa tiếng Việt</h2>
@@ -1277,7 +1320,7 @@ function flip(given) {
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
     <div class="ameta"><span class="am-i">📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span class="am-b">${w.mine ? "" : `<a class="abtn" href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a>`}<a class="abtn pr" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}" title="Xem đủ: Word form, Từ liên quan, gốc từ… (không rời lượt ôn)">📄 Chi tiết từ ${ico("chev")}</a></span></div>${wrBox(w, false)}</div>`;
-  { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w);
+  { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w); if (memoNeed(w) && PREF.autoAI !== false) memoOne(w);
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
 // Nút chấm thẻ. Thẻ kiểu gõ: gõ sai chỉ còn Quên, gần đúng Quên / Khó, đúng Khó / Nhớ / Dễ. Enter = nút gợi ý (viền đậm).
@@ -1338,7 +1381,7 @@ function memoBlock(w) {   // hình / emoji + mẹo nhớ + tách gốc từ
   const m = w.x || {}, a = m.ai || {};
   const pic = m.img ? picTag(w.k, "pic sm") : m.emoji ? `<div class="emo">${esc(m.emoji)}</div>` : "";
   const pz = w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:15px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
-  const body = (a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)} <span class="aibadge">AI</span></div>` : "") + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
+  const body = memoHTML(w, true) + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
   return pic || body ? `<div class="blk memo">${pic ? `<div class="mv">${pic}</div>` : ""}<div class="mb">${body}</div></div>` : "";
 }
 function enCard(w) {   // mặt sau thẻ: chưa có định nghĩa Anh – Anh mà có key → viết luôn cho từ này (lặng lẽ, lỗi thì thôi)
@@ -1408,7 +1451,7 @@ function route() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   const [, a, b, c] = (location.hash || "#/").split("/"); const app = $("#app");
   if (a === "day") app.innerHTML = viewDay(+b);
-  else if (a === "w") { app.innerHTML = viewWord(b || ""); const ww = KEY[decodeURIComponent(b || "")]; enAuto(ww); relAuto(ww); }
+  else if (a === "w") { app.innerHTML = viewWord(b || ""); const ww = KEY[decodeURIComponent(b || "")]; enAuto(ww); relAuto(ww); memoAuto(ww); sugAuto(ww); }
   else if (a === "lienquan") { app.innerHTML = viewRel(b || "all", c); drawRJob(); }
   else if (a === "anhanh") { app.innerHTML = viewEn(b || "all", c); drawEJob(); }
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
@@ -1416,7 +1459,7 @@ function route() {
   else if (a === "lich") { app.innerHTML = viewLich(); }
   else if (a === "noi") { app.innerHTML = viewNoi(b || "", c); }
   else if (a === "luyen") { app.innerHTML = viewLuyen(b || "", c); if (PS.go) { PS.go = false; prStart(); } }
-  else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
+  else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); memoJit(SES.q.map(x => x.w)); }
   else if (a === "batdau") { if (!SETUP_FORCE && (PREF.skipSetup || loadSes(b || "all", c))) { location.replace(b ? "#/srs/" + b + (c ? "/" + c : "") : "#/srs"); return; } SETUP_FORCE = false; app.innerHTML = viewSetup(b || "all", c); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }
@@ -2902,12 +2945,17 @@ async function enAsk(ws) {
   return ok;
 }
 function enPaint(w) {   // vẽ lại riêng các dòng Anh – Anh + chân trang ở trang từ đang mở (không vẽ lại cả trang: giữ ô đang gõ, nút đang xác nhận, vị trí cuộn)
-  const card = $(".card.wp"); if (!card) return;
+  const root = $("#peek .peek-word") || document, card = root.querySelector(".card.wp"); if (!card) return;
   $$(".sense", card).forEach((el, i) => { const o = el.querySelector(":scope > .en"); if (o) o.remove(); const vi = el.querySelector(":scope > .vi"), h = enLine(w, i); if (vi && h) vi.insertAdjacentHTML("afterend", h); });
-  const f = $("#enfoot"); if (f) f.outerHTML = enFoot(w);
+  const f = root.querySelector("#enfoot"); if (f) f.outerHTML = enFoot(w);
 }
-const enCur = () => { const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
-function enRefresh(w) { if (enCur() === w) enPaint(w); }
+// 12/12/2026: trang từ đang mở có thể là khung xem nhanh (#peek) trong lượt ôn — khi đó địa chỉ vẫn là #/srs (trước đây ↻ Viết lại trong khung này quay mãi vì không vẽ lại)
+const enCur = () => { const pk = $("#peek .peek-word[data-k]"); if (pk) return KEY[pk.dataset.k] || null; const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
+function enRefresh(w) {
+  if (enCur() === w) enPaint(w);
+  const c = typeof SES !== "undefined" && SES && SES.q[SES.pos], m = $("#ansm");   // mặt sau thẻ đang lật cũng là từ này → cập nhật dòng Anh – Anh
+  if (c && c.w === w && SES.flipped && m) m.innerHTML = ansSenses(w);
+}
 function enRedraw() {   // dữ liệu mới (nạp từ IndexedDB / kéo từ mây): trang từ thì vẽ tại chỗ, trang danh sách thì vẽ lại
   const a = location.hash.split("/")[1] || "", w = enCur();
   if (w) enPaint(w); else if (["", "day", "mine", "anhanh"].includes(a) && !(EJOB && EJOB.running)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
@@ -3065,7 +3113,7 @@ function relBlock(w, fb) {   // khối 4 tab — dùng ở trang từ và xem tr
   const r = relOf(w, fb), n = ++RELN, tabs = [["syn", "Đồng nghĩa"], ["ant", "Trái nghĩa"], ["col", "Collocation"], ["idi", "Thành ngữ"], ["fam", "Họ từ"]];
   const first = (tabs.find(([t]) => t === RTAB && r[t].length) || tabs.find(([t]) => r[t].length) || tabs[0])[0];
   const busy = REL_BUSY[w.k], k = typeof aiKey === "function" && aiKey();
-  const foot = w.preview ? "" : `<div class="rfoot" id="relfoot">${busy ? `<span class="spin"></span> Đang tìm từ liên quan…` : !relCount(r) ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔗 Tìm từ liên quan bằng AI</a>` : `Chưa có từ liên quan · <a href="#/ai">cài key AI</a> để AI tìm`) : `${REL[w.k] ? "Do AI tìm" : "Từ phần Bổ sung AI"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ tìm lại${relRich(r) ? "" : " (thêm nghĩa tiếng Việt)"}</a>` : ""}`}</div>`;
+  const foot = w.preview ? "" : `<div class="rfoot${!busy && relCount(r) ? " rdone" : ""}" id="relfoot">${busy ? `<span class="spin"></span> Đang tìm từ liên quan…` : !relCount(r) ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔗 Tìm từ liên quan bằng AI</a>` : `Chưa có từ liên quan · <a href="#/ai">cài key AI</a> để AI tìm`) : `${REL[w.k] ? "Do AI tìm" : "Từ phần Bổ sung AI"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ tìm lại${relRich(r) ? "" : " (thêm nghĩa tiếng Việt)"}</a>` : ""}`}</div>`;
   if (!relCount(r)) return w.preview ? "" : `<div class="relb" id="relw"><h3>🔗 Từ liên quan</h3>${foot}</div>`;
   return `<div class="relb" id="relw"><h3>🔗 Từ liên quan</h3>
     ${tabs.map(([t]) => `<input type="radio" name="rt${n}" id="rt${n}${t}" class="rti rti-${t}" ${t === first ? "checked" : ""}${r[t].length ? "" : " disabled"}>`).join("")}
@@ -3110,8 +3158,9 @@ async function relAsk(ws) {
   let ok = 0; ws.forEach((w, i) => { const it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null); if (relSave(w, it)) ok++; });
   return ok;
 }
-const relCur = () => { const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
-function relPaint(w) { if (relCur() !== w) return; const el = $("#relw"); if (el) el.outerHTML = relBlock(w); const f = $("#wfw"); if (f) f.outerHTML = wfBlock(w); }
+// 12/12/2026: trang từ có thể đang mở trong khung xem nhanh (#peek) của lượt ôn (địa chỉ vẫn #/srs)
+const relCur = () => { const pk = $("#peek .peek-word[data-k]"); if (pk) return KEY[pk.dataset.k] || null; const [, a, b] = location.hash.split("/"); return a === "w" ? KEY[decodeURIComponent(b || "")] : null; };
+function relPaint(w) { if (relCur() !== w) return; const r = $("#peek .peek-word") || document, el = r.querySelector("#relw"); if (el) el.outerHTML = relBlock(w); const f = r.querySelector("#wfw"); if (f) f.outerHTML = wfBlock(w); }
 async function relOne(w, force) {
   if (!w || REL_BUSY[w.k] || !aiKey() || (!force && relOk(w))) return;
   REL_BUSY[w.k] = 1; const f = $("#relfoot"); if (f) f.innerHTML = `<span class="spin"></span> Đang tìm từ liên quan…`; const g = $("#wffoot"); if (g) g.innerHTML = `<span class="spin"></span> Đang viết word form…`;
@@ -3134,7 +3183,7 @@ function wfCur(w) {   // họ từ của khoá Word form: thử chính từ, kho
 }
 function wfBlock(w) {
   const f = relOf(w).wf, cur = wfCur(w), busy = REL_BUSY[w.k], k = typeof aiKey === "function" && aiKey(), n = ++WFN;
-  const foot = `<div class="rfoot" id="wffoot">${busy ? `<span class="spin"></span> Đang viết word form…` : !f ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔤 Viết nghĩa, câu ví dụ, biến thể bằng AI</a>` : `<a href="#/ai">Cài key AI</a> để AI viết nghĩa, câu ví dụ và biến thể`) : `${cur ? "Dạng từ theo khoá Word form · nghĩa, câu ví dụ, biến thể do AI viết" : "Do AI viết"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ viết lại</a>` : ""}`}</div>`;
+  const foot = `<div class="rfoot${!busy && f ? " rdone" : ""}" id="wffoot">${busy ? `<span class="spin"></span> Đang viết word form…` : !f ? (k ? `<a href="#" data-rel="one" data-k="${esc(w.k)}">🔤 Viết nghĩa, câu ví dụ, biến thể bằng AI</a>` : `<a href="#/ai">Cài key AI</a> để AI viết nghĩa, câu ví dụ và biến thể`) : `${cur ? "Dạng từ theo khoá Word form · nghĩa, câu ví dụ, biến thể do AI viết" : "Do AI viết"}${k ? ` · <a href="#" data-rel="one" data-k="${esc(w.k)}">↻ viết lại</a>` : ""}`}</div>`;
   if (!f && !cur) return `<div class="relb wfb" id="wfw"><h3>🔤 Word form</h3>${foot}</div>`;
   const same = x => x.toLowerCase() === w.k;
   const rows = ["n", "p", "v", "a", "r", "neg"].map(c => {
@@ -3392,19 +3441,19 @@ function partsHTML(parts) {
 function wordChip(x) { const k = String(x).toLowerCase(); return KEY[k] ? `<a class="chip" href="#/w/${encodeURIComponent(k)}">${esc(x)}</a>` : `<span class="chip">${esc(x)}</span>`; }
 function xInfo(w) {
   const m = w.x, links = xiLinks(w.k, m && m.lemma);
-  if (!m) return links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : "";
+  if (!m) return `<div id="sugsec">${sugHTML(w)}</div>` + (links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : "");
   const a = m.ai || {}, d = m.dict || {}, sec = (t, h, ai) => h ? `<div class="sec" style="margin-top:12px"><h3>${t}${ai ? ` <span class="aibadge">AI</span>` : ""}</h3>${h}</div>` : "";
   const pic = m.img ? `<div class="picbox" style="margin-top:12px">${picTag(w.k)}${credit(m.img)}</div>` : m.emoji ? `<div class="emo" style="margin-top:12px">${esc(m.emoji)}</div>` : "";
   // 10/12/2026 (người dùng): bỏ các dòng cảnh báo “do AI tự bổ sung / chưa kiểm” — phần nào AI viết chỉ gắn nhãn AI ở tiêu đề mục
   return `${pic}
-    ${w.mine ? "" : a.senses && a.senses.length ? sec("Nghĩa AI gợi ý", a.senses.map(s => `<div>${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}${esc(s.vi)}${s.cefr ? ` <span class="pos">${esc(s.cefr)}</span>` : ""}</div>`).join(""), 1) : ""}
+    <div id="sugsec">${sugHTML(w)}</div>
     ${m.ctx ? sec("📌 Gặp trong câu", `<div class="ex"><i>“${esc(m.ctx)}”</i> ${sayBtn(m.ctx)}${m.ref ? `<div class="muted" style="font-size:13px">Nguồn: ${/^https?:\/\//.test(m.ref) ? `<a href="${esc(m.ref)}" target="_blank" rel="noopener">${esc(m.ref)}</a>` : esc(m.ref)}</div>` : ""}</div>${a.context_vi ? `<div><b>Nghĩa trong câu này:</b> ${esc(a.context_vi)}</div>` : ""}`) : ""}
     ${sec("Câu ví dụ", (a.examples || []).map(e => `<div class="ex">${esc(e.en)} ${sayBtn(e.en)}<div class="vi">${esc(e.vi || "")}</div></div>`).join(""), 1)}
     ${sec("Cấu tạo từ", partsHTML(a.parts), 1)}
     ${w.preview ? relBlock(w, a) : ""}
     ${sec("Dễ nhầm với", (a.confusables || []).map(c => `<div style="margin:3px 0"><b>${esc(c.w)}</b> — ${esc(c.diff)}</div>`).join(""), 1)}
     ${sec("Lưu ý cách dùng", a.note ? esc(a.note) : "", 1)}
-    ${sec("💡 Mẹo nhớ", a.mnemonic ? esc(a.mnemonic) : "", 1)}
+    <div id="memosec">${memoSec(w)}</div>
     ${d.means && d.means.length ? `<details class="sec" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">📗 Định nghĩa tiếng Anh (Free Dictionary)${d.audio ? "" : ""}</summary>${d.means.map(x => `<div style="margin:6px 0">${posTag(x.pos)}${x.defs.map(f => `<div>• ${esc(f.d)}${f.ex ? `<div class="vi muted" style="font-size:14px">“${esc(f.ex)}”</div>` : ""}</div>`).join("")}</div>`).join("")}</details>` : ""}
     ${(m.tags || []).length ? `<div class="chips" style="margin-top:10px">${m.tags.map(t => `<a class="chip" href="#/mine" data-tag="${esc(t)}">#${esc(t)}</a>`).join("")}</div>` : ""}
     ${links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : ""}`;
@@ -3600,7 +3649,7 @@ const AISCHEMA = {
   type: "object",
   properties: {
     word: { type: "string" }, lemma: { type: "string" }, found: { type: "boolean" }, suggestion: { type: "string" },
-    senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
+    senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" }, ex: { type: "string" }, ex_vi: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
     context_vi: { type: "string" },
     examples: { type: "array", items: { type: "object", properties: { en: { type: "string" }, vi: { type: "string" } }, required: ["en", "vi"] } },
     collocations: { type: "array", items: { type: "object", properties: { c: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["c", "vi", "ex"] } },
@@ -3622,7 +3671,7 @@ const AISCHEMA = {
 function aiPrompt(word, ctx, manual) {
   return `Bạn là từ điển Anh – Việt cho người Việt đang học tiếng Anh (khoảng B1–B2). Phân tích từ / cụm từ tiếng Anh: "${word}".
 ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TRONG CÂU NÀY vào context_vi.\n` : ""}Yêu cầu:
-- senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc.
+- senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc. ex = một câu ví dụ ngắn (≤ 14 từ) dùng ĐÚNG nghĩa đó, ex_vi = dịch câu đó.
 - examples: 3 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), mỗi câu kèm bản dịch tiếng Việt.
 - collocations: 3–6 collocation hay dùng nhất có chứa từ này, mỗi cụm {"c": cụm, "vi": nghĩa tiếng Việt ngắn, "ex": một câu ví dụ ngắn (≤ 14 từ)}.
 - family: các dạng khác cùng họ từ (không lặp lại chính từ này), kèm mã loại từ và nghĩa ngắn.
@@ -3637,14 +3686,14 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
 - lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
-{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
+{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":"","ex":"","ex_vi":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
 }
 function normAI(j) {
   const arr = x => Array.isArray(x) ? x : [], str = x => typeof x === "string" ? x.trim() : "";
   const pos = p => { p = str(p).toLowerCase(); return POSC.includes(p) ? p : POSMAP[p] || ""; };
   return {
     word: str(j.word), lemma: str(j.lemma), found: j.found !== false, suggestion: str(j.suggestion),
-    senses: arr(j.senses).slice(0, 5).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2) })).filter(s => s.vi),
+    senses: arr(j.senses).slice(0, 4).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2), ex: str(s.ex), exvi: str(s.ex_vi || s.exvi) })).filter(s => s.vi),   // 12/12/2026: tối đa 4 nghĩa, mỗi nghĩa có câu ví dụ
     context_vi: str(j.context_vi),
     examples: arr(j.examples).slice(0, 4).map(e => ({ en: str(e.en), vi: str(e.vi) })).filter(e => e.en),
     collocations: arr(j.collocations).map(c => typeof c === "string" ? { c: c.trim(), vi: "", ex: "" } : { c: str(c && (c.c || c.w)), vi: str(c && c.vi), ex: str(c && c.ex) }).filter(c => c.c).slice(0, 8),   // 07/12/2026: cụm + nghĩa + ví dụ (bản cũ chỉ là chuỗi)
@@ -4095,7 +4144,7 @@ function enrPrompt(ws) {
 ${ws.map((w, i) => `${i + 1}. ${w.w} — ${numMeans(w, 160)}${thinW(w) ? ` [+nghĩa]${w.ej && w.ej.c ? ` (gặp trong câu: "${w.ej.c.slice(0, 160)}")` : ""}` : ""}`).join("\n")}
 Mỗi mục gồm:
 - check: soát các nghĩa đã ghi (đánh số 1), 2)…): {"ok", "bad": số thứ tự nghĩa sai, "fix": nghĩa đúng tương ứng (≤ 12 chữ), "why": lý do ngắn}. ${CHK_RULE}
-- senses: CHỈ với mục có đánh dấu [+nghĩa] (sổ chưa ghi loại từ / phiên âm): tối đa 3 nghĩa phổ biến, nghĩa ĐẦU khớp nghĩa đã ghi (và câu gặp nếu có), dạng {"pos","ipa","vi","cefr"} — pos theo mã n/v/adj/adv/phr/phrv/idiom/…, ipa giọng Mỹ trong /…/, vi tối đa 12 chữ. Mục không đánh dấu: senses = [].
+- senses: tối đa 4 nghĩa phổ biến nhất (sắp theo độ phổ biến, nghĩa đã ghi nếu đúng phải có; mục đánh dấu [+nghĩa] thì nghĩa ĐẦU khớp nghĩa đã ghi và câu gặp nếu có), dạng {"pos","ipa","vi","cefr","ex","ex_vi"} — pos theo mã n/v/adj/adv/phr/phrv/idiom/…, ipa giọng Mỹ trong /…/, vi tối đa 12 chữ, ex = câu ví dụ ≤ 14 từ dùng ĐÚNG nghĩa đó, ex_vi = dịch.
 - word: viết y nguyên như danh sách; lemma: dạng gốc; cefr: A1…C2 hoặc "".
 - examples: 2 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), kèm bản dịch tiếng Việt.
 - collocations: tối đa 4 collocation hay dùng, mỗi cụm {"c", "vi": nghĩa ngắn, "ex": câu ví dụ ≤ 12 từ}.
@@ -4103,25 +4152,25 @@ Mỗi mục gồm:
 - parts: tách tiền tố / gốc / hậu tố kèm nghĩa tiếng Việt CHỈ khi chắc chắn đúng từ nguyên; không chắc thì []. Không bịa.
 - synonyms, antonyms: tối đa 4 / 3, mỗi mục {"w", "vi": nghĩa ngắn, "note": sắc thái khác (≤ 8 chữ hoặc "")}, đúng với nghĩa đã ghi. confusables: tối đa 1 từ dễ nhầm (w, diff tiếng Việt), không có thì [].
 - note: lưu ý cách dùng, tối đa 1 câu tiếng Việt, không có gì đặc biệt thì "".
-- mnemonic: mẹo nhớ tiếng Việt thật ngắn. emoji: đúng 1 emoji.
+- memo: mẹo nhớ chi tiết tiếng Việt {"hook": câu chốt ≤ 18 chữ, "sound": liên tưởng âm với chữ tiếng Việt / từ quen rồi nối sang nghĩa (gượng ép thì ""), "parts": tách tiền tố / gốc / hậu tố → nghĩa (chỉ khi đúng từ nguyên, không thì ""), "story": cảnh hình dung 1–2 câu có chính từ tiếng Anh đó, "tip": phân biệt / lưu ý (không có thì "")}. mnemonic: chép lại hook. emoji: đúng 1 emoji.
 - picturable: true nếu nghĩa là đồ vật / con vật / hành động / cảnh cụ thể chụp ảnh được; false nếu trừu tượng.
 - image_query: 1–3 từ tiếng Anh mô tả ảnh minh hoạ nghĩa đó.
 Trả về JSON dạng {"items": [ … ]} đúng thứ tự và đủ ${ws.length} mục, ví dụ một mục:
-{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[],"examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[],"confusables":[],"note":"","mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
+{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[{"pos":"n","ipa":"/…/","vi":"","cefr":"","ex":"","ex_vi":""}],"examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[],"confusables":[],"note":"","memo":{"hook":"","sound":"","parts":"","story":"","tip":""},"mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
 }
-const EITEM = { type: "object", properties: Object.assign({}, ...["word", "lemma", "cefr", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" }, check: CHKP }),
+const EITEM = { type: "object", properties: Object.assign({ memo: { type: "object", properties: Object.assign({}, ...["hook", "sound", "parts", "story", "tip"].map(k => ({ [k]: { type: "string" } }))) } }, ...["word", "lemma", "cefr", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" }, check: CHKP }),
   required: ["word", "lemma", "cefr", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "picturable", "image_query"] };
 const ESCHEMA = { type: "object", properties: { items: { type: "array", items: EITEM } }, required: ["items"] };
 async function enrBatch(ws, withImg) {
   const p = enrPrompt(ws);
-  const j = prov() === "deepseek" ? await dsJSON(p, (ws.some(thinW) ? 900 : 760) * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
+  const j = prov() === "deepseek" ? await dsJSON(p, 1300 * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
   const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
   let n = 0;
   await Promise.all(ws.map(async (w, i) => {
     const it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null);
     if (!it || needAI(w) === false) return;
     if (!w.mine) recordChk(w, it.check);   // 🔎 soát nghĩa luôn (stv_fix.js)
-    const a = normAI(Object.assign({}, it, { found: true, senses: thinW(w) && Array.isArray(it.senses) ? it.senses.slice(0, 3) : [] })); a.cefr = String(it.cefr || "").toUpperCase().slice(0, 2);
+    const a = normAI(Object.assign({}, it, { found: true, senses: Array.isArray(it.senses) ? it.senses.slice(0, 4) : [] })); a.cefr = String(it.cefr || "").toUpperCase().slice(0, 2); { const mm = normMemo(it.memo); if (mm) { a.memo = mm; if (!a.mnemonic) a.mnemonic = mm.hook; } }
     const rec = { w: w.w, at: Date.now(), auto: 1, ai: a, emoji: a.emoji, lemma: a.lemma, ok: false };
     if (withImg && it.picturable && a.image_query) { try { const r = (await imgCommons(a.image_query))[0]; if (r) rec.img = r; } catch (e) {} }
     try { await IDB.xput(w.k, rec); } catch (e) { return; }
@@ -4208,6 +4257,8 @@ function viewEnrich(scope, id) {
     <div id="ecloud"></div>
     ${(n => `<div style="font-size:14px">🔎 Bổ sung AI cũng soát luôn nghĩa đã ghi${n ? ` — <a href="#/soat"><b>⚠️ ${n} nghĩa AI nghi sai, bấm để xem lại</b></a>` : ` · <a href="#/soat">mở trang Soát nghĩa</a>`}</div>`)(chkOpen().length)}
   </div>
+  ${sugEnrichCard(S)}
+  ${memoEnrichCard(S)}
   ${need.length && need.length < S.ws.length ? "" : ""}
   <p class="muted" style="font-size:13px;margin-top:14px">Mẹo: không cần bổ sung cả sổ một lúc — bật “🤖 Tự bổ sung AI cho thẻ khi ôn” ở trang Tổng quan, mỗi phiên ôn sẽ tự bổ sung đúng những thẻ bạn sắp học. Phần AI tự đồng bộ lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng.</p></div>`;
 }
@@ -4368,14 +4419,229 @@ function inboxApply(its) {
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudInbox);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && window.GTHCloud && GTHCloud.auth()) cloudInbox(GTHCloud, "vis").catch(() => {}); });
 
+/* ================= 💡 MẸO NHỚ CHI TIẾT (12/12/2026, người dùng yêu cầu) =================
+   ai.memo = {v: 2, hook: câu chốt, sound: liên tưởng âm, parts: cấu tạo từ, story: cảnh hình dung, tip: lưu ý / phân biệt}; ai.mnemonic = hook (giữ cho extension, bản cũ).
+   Từ đã có phần AI mà chưa có memo v2 → DeepSeek / Gemini viết lại: tự động khi ôn (cả lượt, gộp 8 từ / lần), khi lật thẻ, khi mở trang từ; hàng loạt ở 🤖 Bổ sung AI. */
+const MEMO_V = 2, MEMO_BUSY = {};
+function normMemo(o) {
+  if (!o || typeof o !== "object") return null;
+  const s = x => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 280);
+  const m = { v: MEMO_V, hook: s(o.hook), sound: s(o.sound), parts: s(o.parts), story: s(o.story), tip: s(o.tip) };
+  return m.hook || m.story ? m : null;
+}
+const memoOf = w => { const a = w && w.x && w.x.ai; return a && a.memo && a.memo.v === MEMO_V ? a.memo : null; };
+const memoNeed = w => !!(w && w.x && w.x.ai) && !w.preview && !memoOf(w);
+function memoHTML(w, badge) {   // phần thân mẹo nhớ (dùng ở mặt sau thẻ ôn + trang từ)
+  const m = memoOf(w), a = (w.x && w.x.ai) || {}, b = badge ? ` <span class="aibadge">AI</span>` : "";
+  if (!m) return a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)}${b}${MEMO_BUSY[w.k] ? ` <span class="muted mbusy"><span class="spin"></span> đang viết bản chi tiết…</span>` : ""}</div>` : "";
+  const rows = [["🔊", "Nghe giống", m.sound], ["🧩", "Cấu tạo", m.parts], ["🎬", "Hình dung", m.story], ["⚠️", "Lưu ý", m.tip]].filter(r => r[2]);
+  return `<div class="mnd">${m.hook ? `<div class="mn mhook">💡 <b>${esc(m.hook)}</b>${b}</div>` : ""}${rows.map(([ic, l, t]) => `<div class="mrow"><span class="ml">${ic} ${l}</span><span class="mt">${l === "Hình dung" ? hlWord(t, w) : esc(t)}</span></div>`).join("")}</div>`;
+}
+function memoSec(w) {   // khối 💡 Mẹo nhớ ở trang từ (có nút viết lại — khung xem nhanh trong lượt ôn ẩn nút này)
+  const body = memoHTML(w, false), k = aiKey() && w.x && w.x.ai && !w.preview;
+  if (!body && !k) return "";
+  const foot = k ? `<div class="rfoot mfoot rdone">${MEMO_BUSY[w.k] ? `<span class="spin"></span> Đang viết mẹo nhớ…` : `Do AI viết · <a href="#" data-memo="one" data-k="${esc(w.k)}">↻ viết lại${memoOf(w) ? "" : " (chi tiết hơn)"}</a>`}</div>` : "";
+  return `<div class="sec" style="margin-top:12px"><h3>💡 Mẹo nhớ <span class="aibadge">AI</span></h3>${body || `<div class="muted">Chưa có mẹo nhớ.</div>`}${foot}</div>`;
+}
+function memoPrompt(ws) {
+  return `Bạn giúp người Việt (trình độ khoảng B1) nhớ từ vựng tiếng Anh lâu. Viết MẸO NHỚ CHI TIẾT cho từng từ dưới đây, bám đúng nghĩa đã ghi (nghĩa đầu là chính).
+${ws.map((w, i) => `${i + 1}. ${w.w} — ${w.s.map((x, j) => `${j + 1}) ${x[0] ? "[" + x[0] + "] " : ""}${x[2]}`).join(" ").slice(0, 200)}`).join("\n")}
+Mỗi mục gồm (viết tiếng Việt, tự nhiên, cụ thể, không sáo rỗng):
+- hook: một câu chốt ngắn (≤ 18 chữ) gói gọn cách nhớ, đọc là nhớ nghĩa.
+- sound: liên tưởng âm — cách đọc gần giống chữ / cụm tiếng Việt hoặc một từ tiếng Anh quen, rồi nối sang nghĩa (vd crest đọc gần “cờ rét” → lá cờ cắm trên đỉnh núi rét buốt). Chỉ viết khi liên tưởng tự nhiên; gượng ép thì "".
+- parts: tách tiền tố / gốc / hậu tố và nghĩa từng phần, rồi ghép ra nghĩa (vd "un (ngược lại) + wind (cuộn) → tháo cuộn → thả lỏng"). CHỈ khi đúng từ nguyên, không chắc thì "". Không bịa.
+- story: một cảnh / câu chuyện ngắn 1–2 câu, giàu hình ảnh, có chính từ tiếng Anh đó (viết nguyên dạng tiếng Anh) để gắn nghĩa.
+- tip: phân biệt với từ dễ nhầm hoặc một lưu ý dùng (1 câu); không có thì "".
+Trả về JSON {"items": [ … ]} đủ ${ws.length} mục đúng thứ tự, mỗi mục dạng {"word":"","hook":"","sound":"","parts":"","story":"","tip":""}.`;
+}
+const MSCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: Object.assign({ word: { type: "string" } }, ...["hook", "sound", "parts", "story", "tip"].map(k => ({ [k]: { type: "string" } }))), required: ["word", "hook", "sound", "parts", "story", "tip"] } } }, required: ["items"] };
+async function memoSave(w, memo) {
+  const k = w.k, hook = memo.hook || memo.story;
+  if (MINE[k] && MINE[k].ai) { MINE[k].ai = Object.assign({}, MINE[k].ai, { memo, mnemonic: hook }); MINE[k].up = Date.now(); saveMine(); w.x = MINE[k]; return true; }
+  const o = AUTO[k]; if (!o || !o.ai) return false;
+  const rec = Object.assign({}, o, { ai: Object.assign({}, o.ai, { memo, mnemonic: hook }), at: Date.now() });
+  try { await IDB.xput(k, rec); } catch (e) { return false; }
+  AUTO[k] = rec; markX(k); if (!MINE[k]) w.x = rec; return true;
+}
+async function memoAsk(ws) {
+  const p = memoPrompt(ws), ds = prov() === "deepseek";
+  const j = ds ? await dsJSON(p, 340 * ws.length + 300, ws.length) : await gemJSON(p, MSCHEMA, ws.length);
+  const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
+  let ok = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i], it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null), m = normMemo(it);
+    if (m && await memoSave(w, m)) ok++;
+  }
+  return ok;
+}
+function memoPaint(w) {   // vẽ lại tại chỗ: mặt sau thẻ đang lật + trang từ / khung xem nhanh
+  const c = typeof SES !== "undefined" && SES && SES.q[SES.pos], b = $(".ans .blk.memo");
+  if (c && c.w === w && SES.flipped && b) { b.outerHTML = memoBlock(w); hydrateImgs(); }
+  const r = $("#peek .peek-word[data-k]"), cur = r ? KEY[r.dataset.k] : enCur();
+  if (cur === w) { const s = (r || document).querySelector("#memosec"); if (s) s.innerHTML = memoSec(w); }
+}
+async function memoOne(w, force) {
+  if (!w || MEMO_BUSY[w.k] || !aiKey() || !(w.x && w.x.ai) || (!force && memoOf(w))) return;
+  MEMO_BUSY[w.k] = 1; memoPaint(w);
+  try { await memoAsk([w]); } catch (e) { if (force) toast("⚠️ Không viết được mẹo nhớ: " + aiErr(e)); }
+  delete MEMO_BUSY[w.k]; memoPaint(w);
+}
+const memoAuto = w => { if (PREF.autoAI !== false && memoNeed(w)) (AUTO_READY || Promise.resolve()).then(() => { if (memoNeed(w)) memoOne(w); }); };
+let MJOB = null;
+async function memoRun(job, K) {   // K: loại việc (mặc định mẹo nhớ; SUGK = nghĩa gợi ý)
+  K = K || { ask: memoAsk, has: memoOf, busy: MEMO_BUSY, paint: memoPaint };   // nhiều từ: gộp 8 từ / lần gọi, DeepSeek 3 luồng
+  job.running = true; job.done = job.done || 0; job.fail = 0; job.err = "";
+  job.words.forEach(w => K.busy[w.k] = 1);   // giữ chỗ: lật thẻ / mở trang từ không gọi trùng
+  const ds = prov() === "deepseek", q = [];
+  for (let i = 0; i < job.words.length; i += 8) q.push({ ws: job.words.slice(i, i + 8), tries: 0 });
+  job.total = job.words.length; job.onTick && job.onTick();
+  async function worker() {
+    while (q.length && !job.stop) {
+      const b = q.shift(), ws = b.ws.filter(w => !K.has(w) || job.force);
+      b.ws.forEach(w => { if (!ws.includes(w)) delete K.busy[w.k]; });
+      if (!ws.length) continue;
+      try { const n = await K.ask(ws); job.done += n; job.fail += ws.length - n; }
+      catch (e) {
+        job.err = aiErr(e);
+        if (fatalAI(e)) { job.stop = true; job.fatal = true; }
+        else if (e.status === 429 && b.tries < 3) { b.tries++; q.unshift(b); await sleep(ds ? 15000 : 60000); }
+        else job.fail += ws.length;
+      }
+      ws.forEach(w => { delete K.busy[w.k]; K.paint(w); });
+      job.onTick && job.onTick();
+      if (!ds && q.length && !job.stop) await sleep(4500);
+    }
+  }
+  await Promise.all(Array.from({ length: ds ? 3 : 1 }, worker));
+  job.words.forEach(w => { if (K.busy[w.k]) { delete K.busy[w.k]; K.paint(w); } });
+  job.running = false; job.onTick && job.onTick(); job.onEnd && job.onEnd();
+}
+async function memoJit(words) {   // đầu lượt ôn: viết sẵn mẹo nhớ chi tiết cho các thẻ của lượt (tối đa 40)
+  if (AUTO_READY) await AUTO_READY;
+  if (PREF.autoAI === false || !aiKey() || (MJOB && MJOB.running)) return;
+  const ws = [...new Set(words)].filter(w => memoNeed(w) && !MEMO_BUSY[w.k]).slice(0, 40); if (!ws.length) return;
+  memoRun({ words: ws });
+}
+function memoEnrichCard(S) {   // khối trên trang 🤖 Bổ sung AI
+  const has = S.ws.filter(w => w.x && w.x.ai), need = has.filter(memoNeed), run = MJOB && MJOB.running, k = aiKey();
+  const out = 330, inn = 70, c1 = need.length * (inn * DSPRICE.inO + out * DSPRICE.outO) / 1e6, c2 = need.length * (inn * DSPRICE.inP + out * DSPRICE.outP) / 1e6;
+  return `<div class="card addbox" id="mcard"><h3 style="margin:0">💡 Mẹo nhớ chi tiết</h3>
+    <div class="muted" style="font-size:14px">Mỗi mẹo nhớ gồm: câu chốt, liên tưởng âm, cấu tạo từ, một cảnh để hình dung và lưu ý dễ nhầm. <b>${fmt(has.length - need.length)}</b> / ${fmt(has.length)} từ đã có phần AI đã có bản chi tiết.${prov() === "deepseek" && need.length ? ` Ước tính cho ${fmt(need.length)} từ còn lại: <b>$${c1.toFixed(2)}–$${c2.toFixed(2)}</b>.` : ""}</div>
+    ${k ? `<div class="row"><button class="btn acc" data-mj="start" ${run || !need.length ? "disabled" : ""}>▶ Viết lại mẹo nhớ cho ${fmt(need.length)} từ</button><button class="btn ghost" data-mj="stop" ${run ? "" : "disabled"}>⏸ Dừng</button></div>` : ""}
+    <div id="mprog">${memoProg()}</div></div>`;
+}
+function memoProg() {
+  const j = MJOB; if (!j || !j.total) return "";
+  const pct = Math.round((j.done + j.fail) / j.total * 100);
+  return `<div class="qbar" style="margin:6px 0"><i style="width:${pct}%"></i></div><div style="font-size:14px">${j.running ? `<span class="spin"></span> ` : ""}${fmt(j.done)} / ${fmt(j.total)} từ đã có mẹo nhớ mới${j.fail ? ` · ${j.fail} từ lỗi` : ""}${j.err ? ` · ${esc(j.err)}` : ""}${!j.running ? " · xong" : ""}</div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-memo],[data-mj]"); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.memo) { const w = KEY[t.dataset.k]; if (w) memoOne(w, true); return; }
+  if (t.dataset.mj === "start") {
+    const [, , b, c] = location.hash.split("/"), S = scopeList(b || "all", c);
+    MJOB = { words: S.ws.filter(w => memoNeed(w) && !MEMO_BUSY[w.k]), onTick() { const p = $("#mprog"); if (p) p.innerHTML = memoProg(); }, onEnd() { const m = $("#mcard"); if (m && (location.hash.split("/")[1] || "") === "enrich") m.outerHTML = memoEnrichCard(scopeList(b || "all", c)); } };
+    t.disabled = true; const s = $("[data-mj=stop]"); if (s) s.disabled = false; memoRun(MJOB);
+  }
+  if (t.dataset.mj === "stop" && MJOB) { MJOB.stop = true; MJOB.err = "Đang dừng sau lượt gọi hiện tại…"; t.disabled = true; const p = $("#mprog"); if (p) p.innerHTML = memoProg(); }
+}, true);
+
+/* ================= 📚 NGHĨA GỢI Ý (12/12/2026, người dùng yêu cầu) =================
+   ai.senses = tối đa 4 nghĩa phổ biến {pos, ipa, vi, en?, cefr, ex: câu ví dụ đúng nghĩa đó, exvi: dịch}. Mọi từ có phần AI đều hiện khối này ở trang từ.
+   Từ có phần AI mà nghĩa gợi ý chưa có câu ví dụ → AI viết lại (gộp 8 từ / lần): khi mở trang từ / khung xem nhanh, hàng loạt ở 🤖 Bổ sung AI. Giữ “en” của nghĩa cũ trùng chữ (định nghĩa Anh – Anh của từ tự thêm). */
+const SUG_BUSY = {};
+const sugOf = w => { const a = w && w.x && w.x.ai; return !!(a && Array.isArray(a.senses) && a.senses.length && a.senses.some(s => s.ex)); };
+const sugNeed = w => !!(w && w.x && w.x.ai) && !w.preview && !sugOf(w);
+function normSenses(list) {
+  const str = x => typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "";
+  const pos = p => { p = str(p).toLowerCase(); return POSC.includes(p) ? p : POSMAP[p] || ""; };
+  return (Array.isArray(list) ? list : []).slice(0, 4).map(s => s && ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi).slice(0, 80), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2), ex: str(s.ex).slice(0, 200), exvi: str(s.ex_vi || s.exvi).slice(0, 200) })).filter(s => s && s.vi);
+}
+function sugHTML(w) {
+  const a = (w.x && w.x.ai) || {}, ss = (a.senses || []).slice(0, 4);
+  const busy = SUG_BUSY[w.k] ? `<div class="muted" style="font-size:13px"><span class="spin"></span> AI đang viết nghĩa gợi ý kèm ví dụ…</div>` : "";
+  if (!ss.length) return busy ? `<div class="sec" style="margin-top:12px"><h3>📚 Nghĩa gợi ý <span class="aibadge">AI</span></h3>${busy}</div>` : "";
+  const k = aiKey() && !w.preview;
+  return `<div class="sec" style="margin-top:12px"><h3>📚 Nghĩa gợi ý <span class="aibadge">AI</span></h3><div class="sugl">${ss.map((s, i) => `<div class="sgi"><span class="sgn">${i + 1}</span><div class="sgb"><div class="sgh">${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}<span class="sgv">${esc(s.vi)}</span>${s.cefr ? ` <span class="sglv">${esc(s.cefr)}</span>` : ""}</div>${s.ex ? `<div class="sgx">${hlWord(s.ex, w)} ${sayBtn(s.ex)}${s.exvi ? `<div class="vi">${esc(s.exvi)}</div>` : ""}</div>` : ""}</div></div>`).join("")}</div>${busy}${k && !SUG_BUSY[w.k] ? `<div class="rfoot rdone">Do AI viết · <a href="#" data-sug="one" data-k="${esc(w.k)}">↻ viết lại${sugOf(w) ? "" : " (thêm ví dụ)"}</a></div>` : ""}</div>`;
+}
+function sugPrompt(ws) {
+  return `Bạn là từ điển Anh – Việt cho người Việt học tiếng Anh (khoảng B1–B2). Viết NGHĨA GỢI Ý cho từng từ dưới đây (sau dấu — là nghĩa người học đã ghi trong sổ).
+${ws.map((w, i) => `${i + 1}. ${w.w} — ${w.s.map((x, j) => `${j + 1}) ${x[0] ? "[" + x[0] + "] " : ""}${x[2]}`).join(" ").slice(0, 200)}`).join("\n")}
+Mỗi từ: senses = tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến; nghĩa đã ghi trong sổ (nếu đúng) phải có trong danh sách; từ ít nghĩa thì ít mục, không bịa nghĩa hiếm. Mỗi nghĩa:
+- pos: mã loại từ n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl.
+- ipa: phiên âm giọng Mỹ trong /…/ (nghĩa khác cách đọc thì ghi đúng cách đọc của nghĩa đó).
+- vi: nghĩa tiếng Việt ngắn gọn (≤ 12 chữ). cefr: A1…C2, không chắc thì "".
+- ex: một câu ví dụ tiếng Anh tự nhiên, ngắn (≤ 14 từ), dùng ĐÚNG nghĩa này; ex_vi: dịch câu đó.
+Trả về JSON {"items": [ … ]} đủ ${ws.length} mục đúng thứ tự, mỗi mục dạng {"word":"","senses":[{"pos":"n","ipa":"/…/","vi":"","cefr":"","ex":"","ex_vi":""}]}.`;
+}
+const SSCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: { word: { type: "string" }, senses: { type: "array", items: { type: "object", properties: Object.assign({ pos: { type: "string", enum: POSC } }, ...["ipa", "vi", "cefr", "ex", "ex_vi"].map(k => ({ [k]: { type: "string" } }))), required: ["pos", "ipa", "vi", "cefr", "ex", "ex_vi"] } } }, required: ["word", "senses"] } } }, required: ["items"] };
+async function sugSave(w, ss) {
+  const k = w.k, low = x => String(x || "").trim().toLowerCase(), keep = old => ss.map(s => { const o = (old || []).find(x => x.en && low(x.vi) === low(s.vi)); return o && !s.en ? Object.assign({}, s, { en: o.en }) : s; });
+  if (MINE[k] && MINE[k].ai) { MINE[k].ai = Object.assign({}, MINE[k].ai, { senses: keep(MINE[k].ai.senses) }); MINE[k].up = Date.now(); saveMine(); w.x = MINE[k]; aiFill(w); return true; }
+  const o = AUTO[k]; if (!o || !o.ai) return false;
+  const rec = Object.assign({}, o, { ai: Object.assign({}, o.ai, { senses: keep(o.ai.senses) }), at: Date.now() });
+  try { await IDB.xput(k, rec); } catch (e) { return false; }
+  AUTO[k] = rec; markX(k); if (!MINE[k]) { w.x = rec; aiFill(w); } return true;
+}
+async function sugAsk(ws) {
+  const p = sugPrompt(ws), ds = prov() === "deepseek";
+  const j = ds ? await dsJSON(p, 420 * ws.length + 300, ws.length) : await gemJSON(p, SSCHEMA, ws.length);
+  const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
+  let ok = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i], it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null), ss = normSenses(it && it.senses);
+    if (ss.length && await sugSave(w, ss)) ok++;
+  }
+  return ok;
+}
+function sugPaint(w) {
+  const r = $("#peek .peek-word[data-k]"), cur = r ? KEY[r.dataset.k] : enCur();
+  if (cur === w) { const s = (r || document).querySelector("#sugsec"); if (s) s.innerHTML = sugHTML(w); }
+}
+async function sugOne(w, force) {
+  if (!w || SUG_BUSY[w.k] || !aiKey() || !(w.x && w.x.ai) || (!force && sugOf(w))) return;
+  SUG_BUSY[w.k] = 1; sugPaint(w);
+  try { await sugAsk([w]); } catch (e) { if (force) toast("⚠️ Không viết được nghĩa gợi ý: " + aiErr(e)); }
+  delete SUG_BUSY[w.k]; sugPaint(w);
+}
+const sugAuto = w => { if (PREF.autoAI !== false && sugNeed(w)) (AUTO_READY || Promise.resolve()).then(() => { if (sugNeed(w)) sugOne(w); }); };
+const SUGK = { ask: sugAsk, has: sugOf, busy: SUG_BUSY, paint: sugPaint };
+let SJOB = null;
+function sugEnrichCard(S) {
+  const has = S.ws.filter(w => w.x && w.x.ai), need = has.filter(sugNeed), run = SJOB && SJOB.running, k = aiKey();
+  const c1 = need.length * (70 * DSPRICE.inO + 400 * DSPRICE.outO) / 1e6, c2 = need.length * (70 * DSPRICE.inP + 400 * DSPRICE.outP) / 1e6;
+  return `<div class="card addbox" id="scard"><h3 style="margin:0">📚 Nghĩa gợi ý kèm ví dụ</h3>
+    <div class="muted" style="font-size:14px">Tối đa 4 nghĩa phổ biến, mỗi nghĩa có nhãn từ loại, phiên âm và một câu ví dụ. <b>${fmt(has.length - need.length)}</b> / ${fmt(has.length)} từ đã có phần AI đã có bản mới.${prov() === "deepseek" && need.length ? ` Ước tính cho ${fmt(need.length)} từ còn lại: <b>$${c1.toFixed(2)}–$${c2.toFixed(2)}</b>.` : ""}</div>
+    ${k ? `<div class="row"><button class="btn acc" data-sj="start" ${run || !need.length ? "disabled" : ""}>▶ Viết nghĩa gợi ý cho ${fmt(need.length)} từ</button><button class="btn ghost" data-sj="stop" ${run ? "" : "disabled"}>⏸ Dừng</button></div>` : ""}
+    <div id="sprog">${sugProg()}</div></div>`;
+}
+function sugProg() {
+  const j = SJOB; if (!j || !j.total) return "";
+  const pct = Math.round((j.done + j.fail) / j.total * 100);
+  return `<div class="qbar" style="margin:6px 0"><i style="width:${pct}%"></i></div><div style="font-size:14px">${j.running ? `<span class="spin"></span> ` : ""}${fmt(j.done)} / ${fmt(j.total)} từ đã có nghĩa gợi ý mới${j.fail ? ` · ${j.fail} từ lỗi` : ""}${j.err ? ` · ${esc(j.err)}` : ""}${!j.running ? " · xong" : ""}</div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-sug],[data-sj]"); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.sug) { const w = KEY[t.dataset.k]; if (w) sugOne(w, true); return; }
+  if (t.dataset.sj === "start") {
+    const [, , b, c] = location.hash.split("/"), S = scopeList(b || "all", c);
+    SJOB = { words: S.ws.filter(w => sugNeed(w) && !SUG_BUSY[w.k]), onTick() { const p = $("#sprog"); if (p) p.innerHTML = sugProg(); }, onEnd() { const m = $("#scard"); if (m && (location.hash.split("/")[1] || "") === "enrich") m.outerHTML = sugEnrichCard(scopeList(b || "all", c)); } };
+    t.disabled = true; const s = $("[data-sj=stop]"); if (s) s.disabled = false; memoRun(SJOB, SUGK);
+  }
+  if (t.dataset.sj === "stop" && SJOB) { SJOB.stop = true; SJOB.err = "Đang dừng sau lượt gọi hiện tại…"; t.disabled = true; const p = $("#sprog"); if (p) p.innerHTML = sugProg(); }
+}, true);
+
 /* ================= XEM NHANH (không rời lượt ôn) ================= */
 function peek(html) {
   closePeek();
   const d = document.createElement("div"); d.id = "peek"; d.className = "peek";
-  d.innerHTML = `<div class="peek-in card" role="dialog" aria-modal="true"><button class="x peek-x" data-peekclose title="Đóng (Esc)">✕</button>${html}</div>`;
+  d.innerHTML = `<div class="peek-in card" role="dialog" aria-modal="true"><button class="x peek-x" data-peekclose title="Đóng (Esc)">✕</button><div class="peek-sc">${html}</div></div>`;   // 12/12/2026: cuộn ở lớp trong → thanh cuộn không làm vuông 2 góc phải
   document.body.appendChild(d); document.body.classList.add("peeking"); hydrateImgs();
 }
 function closePeek() { const d = $("#peek"); if (d) d.remove(); document.body.classList.remove("peeking"); }
+window.addEventListener("hashchange", closePeek);   // 12/12/2026: bấm link trong khung xem nhanh sang trang khác (vd ✏️ Sửa / kiểm tra phần AI) → đóng khung
 function peekRoot(m, i) {
   const it = D.items[m + "-" + i]; if (!it) return;
   const ws = WORDS.filter(w => w.t.some(([a, b]) => a == m && b == i));
@@ -4391,7 +4657,7 @@ document.addEventListener("click", e => {
   const rt = e.target.closest("a.rt");
   if (rt) { const m = (rt.getAttribute("href") || "").match(/#\/m\/(\d+)\/(\d+)/); if (m) { e.preventDefault(); e.stopPropagation(); peekRoot(+m[1], +m[2]); } return; }
   const pw = e.target.closest("[data-peekw]");
-  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view([^"]*)">/, '<div class="peek-word$1">')); }
+  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view([^"]*)">/, (m, c) => `<div class="peek-word${c}" data-k="${esc(pw.dataset.peekw)}">`)); sugAuto(KEY[pw.dataset.peekw]); }
 }, true);   // capture: thẻ gốc từ có onclick stopPropagation
 
 /* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */
@@ -4460,6 +4726,156 @@ document.addEventListener("click", e => { const t = e.target.closest("a[data-tag
 
 /* ================= khởi động ================= */
 AUTO_READY = loadAuto(); EN_READY = loadEn(); REL_READY = loadRel(); saveSRS(); route();
+
+/* ================= ☁️ THẺ ÔN + TỪ TỰ THÊM: MỖI TỪ MỘT DÒNG TRÊN MÂY (12/12/2026) =================
+   Kế hoạch: Claude Doc “Tách tiến độ ôn (stv:srs) theo từng từ: kế hoạch”. Giai đoạn 2 = GHI SONG SONG: khối kv cũ (stv:srs, stv:mine) vẫn đồng bộ
+   như trước (cloud.js); hook này thêm bản từng dòng ở bảng docs:
+     stvs/{từ} = thẻ ôn {r, i, e, l, d, t?, h?, n?} · stvm/{từ} = mục từ tự thêm (cả phần AI) · del = true khi máy này xoá.
+   Mỗi lần sửa / xoá một dòng, trigger docs_hist (schema.sql 5b) giữ bản cũ — một bản / dòng / ngày, 30 ngày → “🕘 Lịch sử thẻ” ở trang từ.
+   Trên máy: cloud:pullh:<coll> = băm từng dòng lần khớp với mây gần nhất (biết dòng nào cần gửi / bị xoá); cloud:pull2:<coll> = mốc kéo.
+   Cả hai mang tiền tố cloud:pull nên tự quên khi đổi tài khoản (clearPull của cloud.js).
+   Gộp khi hai máy cùng sửa một từ: thẻ ôn nhiều lần hơn thắng (giống cloud.js); từ tự thêm: bản có up / at mới hơn thắng.
+   🛡️ Không gửi xoá hàng loạt: xoá > 20 dòng, hoặc số dòng tụt > 5% → băng đỏ của cloud.js (GTHCloud.guard), chờ bạn xác nhận. */
+const RSYNC = [
+  { coll: "stvs", k: "stv:srs", hk: "cloud:pullh:stvs", pk: "cloud:pull2:stvs", get: () => SRS,
+    pick: (l, r) => (typeof l.r === "number" && typeof r.r === "number" && (r.r > l.r || (r.r === l.r && (r.d || 0) > (l.d || 0)))) ? r : l, save: () => saveSRS() },
+  { coll: "stvm", k: "stv:mine", hk: "cloud:pullh:stvm", pk: "cloud:pull2:stvm", get: () => MINE,
+    pick: (l, r) => ((r.up || r.at || 0) > (l.up || l.at || 0)) ? r : l, save: () => { saveMine(); syncMine(); } }
+];
+const rowH = s => (window.GTHCloud ? GTHCloud.hash(s) : String(s.length));
+function rowHashes(S) { try { return JSON.parse(lget(S.hk, "{}")) || {}; } catch (e) { return {}; } }
+function rowDiff(S) {   // dòng cần gửi (đổi / mới) và dòng cần xoá so với lần khớp với mây gần nhất
+  const L = S.get() || {}, H = rowHashes(S), up = [], del = [];
+  for (const k of Object.keys(L)) if (L[k] && rowH(JSON.stringify(L[k])) !== H[k]) up.push(k);
+  for (const k of Object.keys(H)) if (!(k in L)) del.push(k);
+  return { L, H, up, del };
+}
+function rowPending() {   // cloud.js cộng vào “chờ gửi” (nhãn ☁️) và chạy hook “quick” khi > 0
+  if (!window.GTHCloud || !GTHCloud.auth()) return 0;
+  let n = 0;
+  for (const S of RSYNC) { extMerge(S); if (lget(S.pk, null) === null) { n++; continue; } const d = rowDiff(S); n += d.up.length + d.del.length; }   // chưa kéo lần đầu → coi như còn việc
+  return n;
+}
+(window.GTH_CLOUD_PENDING = window.GTH_CLOUD_PENDING || []).push(rowPending);
+
+function memMerge(S) {   // localStorage có thể vừa được ghi từ ngoài trang (cloud.js kéo khối kv của máy khác, tab khác) → gộp vào bộ nhớ trước, để lần lưu sau không ghi đè mất
+  let o = null; try { o = JSON.parse(localStorage.getItem(S.k) || "{}"); } catch (e) { return 0; }
+  if (!o || typeof o !== "object") return 0;
+  const L = S.get(); let n = 0;
+  for (const k of Object.keys(o)) {
+    const a = L[k], b = o[k]; if (!b || typeof b !== "object") continue;
+    if (!a) { L[k] = b; n++; } else if (JSON.stringify(a) !== JSON.stringify(b)) { const m = S.pick(a, b); if (m !== a) { L[k] = m; n++; } }
+  }
+  return n;
+}
+/* Bộ nhớ trang (SRS, MINE) là nguồn ghi vào localStorage. Nếu localStorage bị ghi từ NGOÀI trang (cloud.js kéo khối kv của máy khác mà chưa
+   mở lại trang, tab khác…) thì lần lưu sau của trang sẽ ghi đè mất phần đó → trước mỗi lần lưu / đồng bộ, thấy khác bản trang ghi lần cuối thì gộp
+   vào bộ nhớ trước. Chỉ gộp khi đúng là có thay đổi từ ngoài, để ↶ Hoàn tác / khôi phục (làm thẻ “ít lần ôn hơn”) không bị gộp ngược lại. */
+const LASTRAW = {};
+RSYNC.forEach(S => { try { LASTRAW[S.k] = localStorage.getItem(S.k); } catch (e) {} });
+function extMerge(S) { let raw = null; try { raw = localStorage.getItem(S.k); } catch (e) {} if (raw === LASTRAW[S.k] || raw === null) return 0; return memMerge(S); }
+const saveSRS0 = saveSRS, saveMine0 = saveMine;
+saveSRS = function () { const n = extMerge(RSYNC[0]); saveSRS0(); try { LASTRAW["stv:srs"] = localStorage.getItem("stv:srs"); } catch (e) {} return n; };
+saveMine = function () { extMerge(RSYNC[1]); const r = saveMine0.apply(this, arguments); try { LASTRAW["stv:mine"] = localStorage.getItem("stv:mine"); } catch (e) {} return r; };
+async function rowSync(C, S, mode) {
+  let H = rowHashes(S), changed = extMerge(S);
+  if (mode !== "quick" || lget(S.pk, null) === null) {
+    let mark = null; try { mark = JSON.parse(lget(S.pk, "null")); } catch (e) {}
+    const full = !mark, seen = new Set();
+    const apply = docs => {
+      const L = S.get();
+      for (const d of docs) {
+        const k = d.id; seen.add(k);
+        const l = L[k], lh = l ? rowH(JSON.stringify(l)) : null, mine = lh === H[k];   // mine: máy này chưa sửa từ lần khớp với mây
+        if (d.del) { if (l && mine) { delete L[k]; changed++; } delete H[k]; continue; }
+        let c = null; try { c = JSON.parse(d.v); } catch (e) {}
+        if (!c || typeof c !== "object") continue;
+        const ch = rowH(d.v);
+        if (ch === H[k]) continue;   // mây không đổi so với lần khớp (vd. chính máy này vừa gửi) → giữ thay đổi của máy này
+        if (!l || mine) { if (lh !== ch) { L[k] = c; changed++; } }   // chỉ mây đổi (hoặc máy này chưa có) → lấy bản trên mây
+        else if (lh !== ch) { const m = S.pick(l, c); if (m !== l) { L[k] = m; changed++; } }   // cả hai cùng đổi → gộp
+        H[k] = ch;
+      }
+      lput(S.hk, JSON.stringify(H));
+    };
+    if (full) {
+      const res = await C.docs.pull(S.coll, null); apply(res.docs);
+      for (const k of Object.keys(H)) if (!seen.has(k)) delete H[k];   // mây không có dòng này → gửi lại
+      lput(S.hk, JSON.stringify(H));
+      if (res.mark) lput(S.pk, JSON.stringify(res.mark)); else lput(S.pk, JSON.stringify({ t: "", id: "" }));
+    } else { const r = await C.docs.pull(S.coll, mark, async (docs, cur) => { apply(docs); lput(S.pk, JSON.stringify(cur)); }); if (r.mark) lput(S.pk, JSON.stringify(r.mark)); }
+  }
+  if (changed) {
+    S.save();
+    const a = location.hash.split("/")[1] || "";
+    if (["", "w", "day", "mine", "lich", "thongke"].includes(a)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
+  }
+  // gửi: dòng đổi / mới, và dòng đã xoá (trừ khi xoá hàng loạt chưa được xác nhận)
+  const d = rowDiff(S), hc = Object.keys(d.H).length, lc = Object.keys(d.L).length;
+  let dels = d.del;
+  if (dels.length && (dels.length > 20 || C.tooFew(hc, lc)) && !C.guardOk(S.k, lc)) { C.guard(S.k, hc, lc, "out"); dels = []; }
+  const items = d.up.map(k => ({ id: k, v: JSON.stringify(d.L[k]) })).concat(dels.map(k => ({ id: k, v: null })));
+  H = d.H;
+  for (let i = 0; i < items.length;) {
+    const part = []; let bytes = 0;
+    while (i < items.length && part.length < 100) { const n = (items[i].v ? items[i].v.length : 0) + 200; if (part.length && bytes + n > 2e6) break; part.push(items[i]); bytes += n; i++; }
+    await C.docs.push(S.coll, part);
+    const cur = rowHashes(S);   // đọc lại: lần kéo khác có thể vừa ghi
+    part.forEach(it => { if (it.v == null) delete cur[it.id]; else cur[it.id] = rowH(it.v); });
+    lput(S.hk, JSON.stringify(cur));
+  }
+}
+const ROWRUN = {};
+async function cloudRows(C, mode) {
+  if (!C.auth() || !C.cfg() || !C.guard) return;
+  for (const S of RSYNC) {   // tuần tự, mỗi nhóm một khoá chạy: không để hai lần đồng bộ cùng nhóm chồng nhau (băm dòng ghi đè nhau)
+    while (ROWRUN[S.coll]) { try { await ROWRUN[S.coll]; } catch (e) {} if (mode === "quick") break; }
+    if (ROWRUN[S.coll]) continue;
+    ROWRUN[S.coll] = rowSync(C, S, mode);
+    try { await ROWRUN[S.coll]; } finally { delete ROWRUN[S.coll]; }
+  }
+}
+(window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudRows);
+
+/* ---------- 🕘 Lịch sử thẻ (trang từ): các bản cũ của thẻ ôn trong 30 ngày (docs_history), khôi phục một bản ---------- */
+let SHIST = null;   // { k, rows: [{day, v, del}], undo: thẻ trước khi khôi phục }
+function srsBrief(c) {
+  if (!c) return "chưa vào lịch ôn";
+  const st = c.i >= 21 ? "đã thuộc" : c.r ? "đang học" : "mới / vừa quên";
+  return `${st} · đã ôn ${revN(c) || 0} lần · khoảng ôn ${c.h ? c.h + " giờ" : (c.i || 0) + " ngày"} · hạn ${dayDate(c.d)}`;
+}
+function shistDraw() {
+  const box = $("#shist"); if (!box || !SHIST) return;
+  const cur = SRS[SHIST.k], rows = SHIST.rows;
+  box.innerHTML = `<div class="kicker">🕘 Lịch sử thẻ · ${esc(KEY[SHIST.k] ? KEY[SHIST.k].w : SHIST.k)}</div>
+    <div class="shr now"><div><b>Hiện tại</b><div class="muted">${esc(srsBrief(cur))}</div></div></div>
+    ${SHIST.err ? `<div class="note warn">${esc(SHIST.err)}</div>` : rows == null ? `<div class="muted"><span class="spin"></span> Đang đọc lịch sử trên mây…</div>`
+      : !rows.length ? `<div class="muted" style="font-size:14px">Chưa có bản cũ. Mỗi ngày thẻ đổi, máy chủ giữ lại bản đầu ngày trong 30 ngày.</div>`
+      : rows.map((r, i) => { let c = null; try { c = r.del ? null : JSON.parse(r.v); } catch (e) {} const same = JSON.stringify(c) === JSON.stringify(cur || null);
+          return `<div class="shr"><div><b>Trước lần sửa ngày ${esc(r.day.split("-").reverse().slice(0, 2).join("/"))}</b><div class="muted">${r.del ? "thẻ đã bị bỏ khỏi lịch" : esc(srsBrief(c))}</div></div>${same ? `<span class="muted" style="font-size:13px">giống hiện tại</span>` : `<button class="btn ghost sm" data-shr="${i}">Khôi phục bản này</button>`}</div>`; }).join("")}
+    ${SHIST.undo !== undefined ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-shr="undo">↶ Hoàn tác lần khôi phục</button></div>` : ""}
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0">Khôi phục ghi bản đó thành thẻ hiện tại (và gửi lên mây như một lần sửa bình thường). Từ tự thêm và thẻ ôn đều được giữ lịch sử.</p>`;
+}
+async function shistOpen(k) {
+  if (!window.GTHCloud || !GTHCloud.auth()) { toast("☁️ Đăng nhập để xem lịch sử thẻ trên mây"); return; }
+  SHIST = { k, rows: null }; peek(`<div id="shist"></div>`); shistDraw();
+  try { SHIST.rows = await GTHCloud.docs.hist("stvs", k); } catch (e) { SHIST.err = "Không đọc được lịch sử: " + GTHCloud.vnErr(e); }
+  shistDraw();
+}
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-shist]"); if (o) { e.preventDefault(); e.stopPropagation(); shistOpen(o.dataset.shist); return; }
+  const b = e.target.closest("#shist [data-shr]"); if (!b || !SHIST) return;
+  e.preventDefault(); const k = SHIST.k;
+  if (b.dataset.shr === "undo") { if (SHIST.undo) SRS[k] = SHIST.undo; else delete SRS[k]; delete SHIST.undo; saveSRS(); toast("↶ Đã hoàn tác"); }
+  else {
+    const r = SHIST.rows[+b.dataset.shr]; let c = null; try { c = r.del ? null : JSON.parse(r.v); } catch (er) { return; }
+    SHIST.undo = SRS[k] ? JSON.parse(JSON.stringify(SRS[k])) : null;
+    if (c) SRS[k] = c; else delete SRS[k];
+    saveSRS(); toast("🕘 Đã khôi phục thẻ về bản ngày " + r.day.split("-").reverse().slice(0, 2).join("/"));
+  }
+  shistDraw();
+  if ((location.hash.split("/")[1] || "") === "w") { const y = window.scrollY; route(); window.scrollTo(0, y); }
+}, true);
 
 </script>
 <!-- HUB-BACK START · nút về trang tổng Góc tự học (tạo bởi _src/finalize.py) -->
@@ -4749,6 +5165,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     /* 🕘 lịch sử tiến độ (bảng kv_history, trigger tự ghi một bản cũ / khoá / ngày, 30 ngày) — chỉ đọc */
     async function histList() { return (await rest("/rest/v1/kv_history?select=k,day,ver_at,rev&order=k.asc,day.desc&limit=3000")) || []; }
     async function histGet(k, day) { var r = (await rest("/rest/v1/kv_history?select=v&k=eq." + enc(k) + "&day=eq." + enc(day) + "&limit=1")) || []; return r[0] ? r[0].v : null; }
+    /* 🕘 lịch sử từng dòng docs nhóm stvs / stvm (12/12/2026, bảng docs_history: một bản cũ / dòng / ngày, 30 ngày) — chỉ đọc */
+    async function docsHist(coll, id) { return (await rest("/rest/v1/docs_history?select=day,v,del,ver_at&coll=eq." + enc(coll) + "&id=eq." + enc(id) + "&order=day.desc&limit=40")) || []; }
     async function kvDel(items) { await kvRpc(items.map(function (it) { return { k: it.k, del: true, rev: +it.u }; })); return items.length; }
     /* ----- docs ----- */
     /* Kéo theo con trỏ (updated_at, id). Một ghi đang chạy dở lúc ta đọc có thể hiện ra muộn với updated_at SỚM hơn mốc → lần sau quét lại từ
@@ -4831,7 +5249,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       name: "supabase",
       auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel, history: { list: histList, get: histGet } },
-      docs: { pull: docsPull, push: docsPush, count: docsCount },
+      docs: { pull: docsPull, push: docsPush, count: docsCount, hist: docsHist },
       inbox: { list: inboxList, del: inboxDel, put: inboxPut },
       realtime: { url: function () { var c = C(); return c.url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + enc(c.key) + "&vsn=1.0.0"; }, table: "sync_ping" },
       dump: dump,
@@ -4841,6 +5259,22 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var STORE = SUPABASE;
   function SN() { return "Supabase"; }
   var DIRTYK = ["cloud:xdirty", "cloud:idirty", "cloud:edirty", "cloud:rdirty"];
+  /* 🛡️ Chống mất tiến độ (12/12/2026): thẻ ôn / từ tự thêm trên máy tụt > 5% so với lần khớp với mây gần nhất (meta[k].c) → KHÔNG gửi lên,
+     hiện băng đỏ #cloudGuard (Lấy lại từ mây · Đúng, tôi đã xoá — vẫn lưu). Chiều ngược lại: bản trên mây ít hơn máy này > 5% → gộp (giữ thẻ máy này)
+     thay vì thay thế, báo băng vàng. Hook từng dòng (Sổ, stv_sync.js) dùng chung qua GTHCloud.guard / guardOk. */
+  var GUARDK = ["stv:srs", "stv:mine"];
+  function cntOf(v) { try { var o = JSON.parse(v); return isObj(o) ? Object.keys(o).length : null; } catch (e) { return null; } }
+  function tooFew(from, to) { return from != null && to != null && (from >= 20 && to < from * 0.95 || from - to >= 50); }
+  function guards() { return J("cloud:guard", {}) || {}; }
+  function guardSet(k, from, to, dir) { var g = guards(), o = g[k]; if (o && o.from === from && o.to === to && o.dir === (dir || "out")) return; g[k] = { from: from, to: to, dir: dir || "out", t: Date.now() }; LS.s("cloud:guard", JSON.stringify(g)); guardBar(); }
+  function guardClear(k) { var g = guards(); if (g[k]) { delete g[k]; LS.s("cloud:guard", JSON.stringify(g)); guardBar(); } }
+  function guardOk(k, to) { var o = J("cloud:guardok", {}) || {}; return o[k] != null && to === o[k]; }
+  /* hub:okdrop (ĐỒNG BỘ, 12/12/2026) = {khoá: băm bản đã cố ý giảm} — máy này khôi phục / xác nhận xoá → máy khác thấy bản trên mây ít mục hơn
+     mà băm khớp thì nhận như bình thường, không gộp lại (không “hồi sinh” mục đã cố ý bỏ). */
+  function okDrop(k, v) { var o = J("hub:okdrop", {}) || {}; o[k] = hash(v); Object.keys(o).forEach(function (x) { if (GUARDK.indexOf(x) < 0) delete o[x]; }); LS.s("hub:okdrop", JSON.stringify(o)); }
+  function isOkDrop(k, v) { var o = J("hub:okdrop", {}) || {}; return !!o[k] && o[k] === hash(v); }
+  function guardUsed(k) { var o = J("cloud:guardok", {}) || {}; if (k in o) { delete o[k]; LS.s("cloud:guardok", JSON.stringify(o)); } }
+  function agreeC(meta) { GUARDK.forEach(function (k) { var m = meta[k], lv = LS.g(k); if (m && lv !== null && hash(lv) === m.h) { var c = cntOf(lv); if (c != null) m.c = c; } }); }   // số mục lúc máy này khớp với mây
   (function dropFirebase() {   // 10/12/2026 (giai đoạn 6b): máy còn phiên Firebase → bỏ phiên đó (dữ liệu trên máy giữ nguyên); có ngăn Supabase đã cất thì lấy ra dùng
     try {
       var a = J("cloud:auth", null), pv = LS.g("cloud:provider"), pl = null;
@@ -4862,7 +5296,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var DOCS = {
     pull: function (coll, mark, onPage) { return STORE.docs.pull(coll, mark, onPage); },
     push: function (coll, items) { return items.length ? STORE.docs.push(coll, items) : Promise.resolve(0); },
-    count: function (coll, onlyDel) { return STORE.docs.count(coll, onlyDel); }
+    count: function (coll, onlyDel) { return STORE.docs.count(coll, onlyDel); },
+    hist: function (coll, id) { return STORE.docs.hist(coll, id); }
   };
   var INBOX = {
     list: function () { return STORE.inbox.list(); },
@@ -4899,17 +5334,21 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     keys.forEach(function (k) {
       var v = LS.g(k); if (v === null) return;
       var m = meta[k], r = remote ? remote[k] : null;
+      if (GUARDK.indexOf(k) >= 0) { var c = cntOf(v), was = r && r.c != null ? r.c : m && m.c; if (tooFew(was, c) && !guardOk(k, c)) { guardSet(k, was, c, "out"); return; } }
       var pre = remote ? (r ? r.u : null) : (m && m.u ? m.u : null);
       items.push({ k: k, v: v, h: hash(v), pre: pre, oldN: (r || m || {}).n });
     });
     if (!items.length) return 0;
     await STORE.kv.put(items, function (k, x) { meta[k] = x; });
+    items.forEach(function (it) { if (GUARDK.indexOf(it.k) >= 0) { var g = guards()[it.k]; if (g && g.dir === "out") guardClear(it.k); } });   // guardok giữ nguyên: chỉ có tác dụng khi số mục đúng bằng số đã xác nhận
+    agreeC(meta);
     return items.length;
   }
   async function forcePut(k) {   // 🕘 khôi phục / hoàn tác: ghi ĐÈ đúng khoá này lên mây (không gộp với bản trên mây), điều kiện = rev vừa đọc
     var meta = J("cloud:meta", {});
     for (var tries = 0; tries < 3; tries++) {
       var hd = await STORE.kv.head([k]), r = hd[k], v = LS.g(k);
+      if (v !== null && GUARDK.indexOf(k) >= 0) { var go = J("cloud:guardok", {}) || {}; go[k] = cntOf(v); LS.s("cloud:guardok", JSON.stringify(go)); okDrop(k, v); try { var hdo = await STORE.kv.head(["hub:okdrop"]); await pushKeys(["hub:okdrop"], meta, hdo); } catch (eo) {} }   // khôi phục / hoàn tác là cố ý → không chặn, máy khác cũng nhận (gửi dấu trước)
       try {
         if (v === null) { if (r) await STORE.kv.del([{ k: k, u: r.u, n: r.n }]); delete meta[k]; }
         else await pushKeys([k], meta, hd);
@@ -4920,6 +5359,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   async function reconcile(list, meta, remote, first) {   // so từng khoá trên máy với bản trên mây → kéo về / cần đẩy / cần xoá (gộp khi cả hai cùng đổi)
     var pulled = [], push = [], dels = [];
+    list = list.slice().sort(function (a, b) { return (b === "hub:okdrop") - (a === "hub:okdrop"); });   // hub:okdrop trước khoá thẻ ôn (xem guard)
     for (var ix = 0; ix < list.length; ix++) {
       var k = list[ix];
         var lv = LS.g(k), lh = lv === null ? null : hash(lv), m = meta[k], r = remote[k];
@@ -4927,6 +5367,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (!r) { if (lv !== null) push.push(k); else delete meta[k]; continue; }
       if (lv === null) { if (m && m.h === r.h) dels.push(k); else { LS.s(k, await STORE.kv.get(k, r)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); } continue; }
       var lc = !m || m.h !== lh, rc = !m || m.h !== r.h;
+      if (!lc && GUARDK.indexOf(k) >= 0) {   // 🛡️ bản trên mây ít mục hơn máy này quá nhiều → gộp (giữ mục của máy này), không thay thế
+        var gv = await STORE.kv.get(k, r), gl = cntOf(lv), gr = cntOf(gv);
+        if (tooFew(gl, gr) && !isOkDrop(k, gv)) { var gm = merge(lv, gv, false); if (gm !== lv) { LS.s(k, gm); pulled.push(k); } push.push(k); guardSet(k, gl, gr, "in"); continue; }
+        LS.s(k, gv); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); continue;
+      }
       if (!lc) { LS.s(k, await STORE.kv.get(k, r)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); }
       else if (!rc) push.push(k);
       else {   // cả hai cùng đổi → gộp
@@ -4935,6 +5380,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n }; else push.push(k);
       }
     }
+    agreeC(meta);
     return { pulled: pulled, push: push, dels: dels };
   }
   async function resolveKeys(ch, meta) {   // xung đột khi gửi nhanh (09/12/2026): chỉ đọc lại các khoá vừa định gửi thay vì liệt kê toàn bộ
@@ -5110,7 +5556,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var d = q ? 30 * 60000 : [30, 60, 120, 300, 600][Math.min(FAILS - 1, 4)] * 1000;
     HOLD = Date.now() + d; clearTimeout(pTimer); pTimer = setTimeout(saveNow, d);
   }
-  function dirtyIDB() { var n = 0; DIRTYK.forEach(function (k) { n += (J(k, []) || []).length; }); return n; }
+  function dirtyIDB() { var n = 0; DIRTYK.forEach(function (k) { n += (J(k, []) || []).length; }); (window.GTH_CLOUD_PENDING || []).forEach(function (f) { try { n += +f() || 0; } catch (e) {} }); return n; }   // + số dòng chờ gửi của hook trang (Sổ: thẻ ôn / từ tự thêm từng dòng)
   function pending() {   // số mục chưa lên mây
     if (!auth()) return 0;
     var meta = J("cloud:meta", {}); if (!Object.keys(meta).length) return 1;
@@ -5178,6 +5624,38 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     "body.dark #cloudPop .cp-e,:root[data-theme=dark] #cloudPop .cp-e{background:#3a1515;color:#fecaca}" +
     "@media (max-width:640px){#cloudBadge{height:40px;padding:0 12px 0 7px}#cloudBadge.ok .tx{display:none}#cloudBadge.ok{padding:0 7px}}" +
     "@media print{#cloudBadge,#cloudPop{display:none}}";
+  var GLAB = { "stv:srs": "thẻ ôn của Sổ từ vựng", "stv:mine": "từ tự thêm của Sổ từ vựng" };
+  function guardBar() {
+    var g = guards(), fix = 0;
+    Object.keys(g).forEach(function (k) { var o = g[k]; if (o.dir === "out" && !tooFew(o.from, cntOf(LS.g(k)))) { delete g[k]; fix++; } });   // số mục đã trở lại (lấy lại từ mây, khôi phục…) → bỏ cảnh báo
+    if (fix) LS.s("cloud:guard", JSON.stringify(g));
+    var ks = Object.keys(g).filter(function (k) { return GLAB[k]; }), el = document.getElementById("cloudGuard");
+    if (!ks.length || !auth()) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("div"); el.id = "cloudGuard"; el.setAttribute("role", "alert"); (document.body || document.documentElement).appendChild(el); }
+    var n = function (x) { return (+x || 0).toLocaleString("vi-VN"); };
+    el.innerHTML = '<style>#cloudGuard{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10001;width:min(640px,calc(100vw - 20px));display:grid;gap:8px;font:14px/1.45 "Be Vietnam Pro",system-ui,sans-serif}#cloudGuard .cg{border-radius:14px;padding:12px 14px;box-shadow:0 14px 34px -14px rgba(0,0,0,.5);border:1.5px solid}#cloudGuard .cg.out{background:#fef2f2;border-color:#f87171;color:#7f1d1d}#cloudGuard .cg.in{background:#fffbeb;border-color:#fbbf24;color:#78350f}#cloudGuard .cgb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#cloudGuard button{font:700 13px/1 inherit;font-family:inherit;padding:9px 13px;border-radius:999px;border:1px solid currentColor;background:#fff;color:inherit;cursor:pointer}#cloudGuard button.pr{background:#b91c1c;border-color:#b91c1c;color:#fff}</style>' +
+      ks.map(function (k) { var o = g[k];
+        return o.dir === "in"
+          ? '<div class="cg in"><b>⚠️ Bản ' + GLAB[k] + ' trên mây có ít mục hơn máy này</b> (' + n(o.to) + ' so với ' + n(o.from) + '). Để không mất tiến độ, máy này đã <b>gộp</b> (giữ mục của máy này) thay vì thay bằng bản trên mây.<div class="cgb"><button data-cg="x" data-k="' + k + '">Đã hiểu</button></div></div>'
+          : '<div class="cg out"><b>🛡️ Đã tạm dừng lưu ' + GLAB[k] + ' lên mây.</b> Số mục trên máy này giảm từ ' + n(o.from) + ' xuống ' + n(o.to) + ' — nếu bạn không cố ý xoá, có thể đã có lỗi.<div class="cgb"><button class="pr" data-cg="pull" data-k="' + k + '">↩ Lấy lại từ mây (gộp)</button><button data-cg="ok" data-k="' + k + '">Đúng, tôi đã xoá — vẫn lưu</button></div></div>';
+      }).join("");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#cloudGuard [data-cg]"); if (!b) return;
+    var k = b.getAttribute("data-k"), a = b.getAttribute("data-cg"), g = guards()[k];
+    if (a === "x") { guardClear(k); return; }
+    if (a === "ok" && g) { var o = J("cloud:guardok", {}) || {}; o[k] = g.to; LS.s("cloud:guardok", JSON.stringify(o)); var lv0 = LS.g(k); if (lv0 !== null) okDrop(k, lv0); guardClear(k); saveNow(); return; }
+    if (a === "pull") {
+      b.disabled = true; b.textContent = "Đang lấy lại…";
+      (async function () {
+        var hd = await STORE.kv.head([k]), r = hd[k]; if (!r) throw E("Trên mây không có bản " + GLAB[k]);
+        var rv = await STORE.kv.get(k, r), lv = LS.g(k), mv = lv === null ? rv : merge(lv, rv, false);
+        LS.s(k, mv); var meta = J("cloud:meta", {}); if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n, c: cntOf(rv) }; LS.s("cloud:meta", JSON.stringify(meta));
+        guardClear(k); toast("☁️ Đã lấy lại " + GLAB[k] + " từ mây (" + (cntOf(mv) || 0).toLocaleString("vi-VN") + " mục) — đang mở lại trang…");
+        setTimeout(function () { location.reload(); }, 900);
+      })().catch(function (er) { b.disabled = false; b.textContent = "↩ Lấy lại từ mây (gộp)"; toast("⚠️ " + vnErr(er)); });
+    }
+  });
   function hubHref() { var h = document.getElementById("hubBack"); return h ? h.getAttribute("href") + "#cloud" : "#cloud"; }
   function hubAbs() { try { var h = document.getElementById("hubBack"); return new URL(h ? h.getAttribute("href") : location.pathname, location.href).href.replace(/#.*$/, ""); } catch (e) { return location.href.replace(/#.*$/, ""); } }   // link trong thư Supabase (xác nhận, đặt lại mật khẩu) quay về trang tổng
   function hm(t) { var d = new Date(t); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
@@ -5358,7 +5836,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
 
   var hiddenAt = 0;
   function start() {
-    draw(); badge();
+    draw(); badge(); guardBar();
     if (!cfg() || !auth()) return;
     loadBar(true);
     setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); rtStart(); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
@@ -5478,7 +5956,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi. Nhãn ☁️ ở góc dưới trái mọi trang cho biết trạng thái: <b style="color:#16a34a">✓ xanh</b> đã lưu · <b style="color:#d97706">số cam</b> số thay đổi chưa lên mây · <b style="color:#d97706">📴</b> offline · <b style="color:#dc2626">! đỏ</b> lỗi — bấm vào nhãn để xem chi tiết. Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
     }
     if (er && a) h += '<p class="msg err">⚠️ ' + esc(er.m) + '</p>';
-    h += usageRow();
+    h += usageRow() + rowsRow();
     if (UI.msg) h += '<p class="msg ' + UI.cls + '">' + esc(UI.msg) + '</p>';
     box.innerHTML = h;
     Object.keys(keep).forEach(function (id) { var el = document.getElementById(id); if (el && keep[id]) el.value = keep[id]; });
@@ -5546,6 +6024,18 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     STORE.kv.history.list().then(function (rows) { UI.hist.rows = rows; UI.hist.t = Date.now(); draw(); }, function (e) { UI.hist.err = vnErr(e); draw(); });
   }
   document.addEventListener("change", function (e) { if (e.target && e.target.id === "clHk") { UI.hist.sel = e.target.value; UI.hist.pick = null; draw(); } });
+  function rowsRow() {   // 🗂️ đối chiếu thẻ ôn (12/12/2026, giai đoạn ghi song song): trên máy · khối kv · từng dòng stvs
+    var a = auth(), lc = cntOf(LS.g("stv:srs")); if (!a || lc == null) return "";
+    if (!UI.rows || Date.now() - UI.rows.t > 300000) {
+      UI.rows = { t: Date.now() };
+      Promise.all([DOCS.count("stvs"), DOCS.count("stvs", true), STORE.kv.head(["stv:srs"]).then(function (hd) { return hd["stv:srs"] ? STORE.kv.get("stv:srs", hd["stv:srs"]) : null; })])
+        .then(function (x) { UI.rows = { t: Date.now(), live: x[0] - x[1], kv: cntOf(x[2]) }; draw(); }, function () { UI.rows = { t: Date.now() - 240000 }; });
+    }
+    var r = UI.rows, f = function (x) { return (+x || 0).toLocaleString("vi-VN"); };
+    if (r.live == null) return "";
+    var good = r.live === lc && r.kv === lc;
+    return '<div class="cl-rows" style="margin-top:6px;font-size:13.5px">🗂️ Thẻ ôn Sổ từ vựng: trên máy <b>' + f(lc) + '</b> · trên mây (khối cũ) <b>' + f(r.kv) + '</b> · từng dòng <b>' + f(r.live) + '</b> ' + (good ? "✓ khớp" : r.live === 0 ? "· mở Sổ từ vựng để tạo bản từng dòng" : "· lệch " + f(Math.abs(lc - r.live)) + " (mở Sổ từ vựng để đồng bộ)") + "</div>";
+  }
   function usageRow() {   // 📦 dung lượng database (gói Free tối đa 500 MB)
     var a = auth(); if (!a || !STORE.usage) return "";
     if (!UI.use || Date.now() - UI.use.t > 300000) { UI.use = { t: Date.now() }; STORE.usage().then(function (u) { UI.use = { t: Date.now(), u: u }; draw(); }, function () { UI.use = { t: Date.now() - 240000 }; }); }   // lỗi → thử lại sau 1 phút
@@ -5855,7 +6345,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     } catch (er) { toast("❌ " + vnErr(er)); }
   }
 
-  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, rt: function () { return { up: RT.up, n: RT.n, dev: "gth/" + RTDEV }; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
+  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, rt: function () { return { up: RT.up, n: RT.n, dev: "gth/" + RTDEV }; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw, guard: guardSet, guardOk: guardOk, guardClear: guardClear, guardUsed: guardUsed, tooFew: tooFew };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
 })();
 

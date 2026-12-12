@@ -140,22 +140,29 @@ with sync_playwright() as p:
 
     # ---------- tiến độ (kv) từ máy A khi máy B đang thao tác → thanh nhắc, chưa tải lại ----------
     pb.mouse.click(5, 300)   # vừa thao tác
-    pa.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:srs') || '{}'); s.zeta = {r: 2, i: 3, e: 2.5, l: 0, d: 99999}; localStorage.setItem('stv:srs', JSON.stringify(s)); GTHCloud.save(); }")
+    # 12/12/2026: thẻ ôn đi theo từng dòng (docs stvs) → máy B nhận NGAY vào bộ nhớ dù đang thao tác, không cần thanh nhắc / mở lại trang
+    pa.evaluate("() => { SRS.theta = {r: 2, i: 3, e: 2.5, l: 0, d: 99999}; saveSRS(); GTHCloud.save(); }")
+    got = wait(pb, 10000, lambda: pb.evaluate("!!(SRS.theta && SRS.theta.r === 2)"))
+    ok(got and pb.evaluate("window.__keep === 1"), "thẻ ôn của máy A tới máy B ngay (từng dòng), máy B đang thao tác không bị mở lại trang")
+    # khoá tiến độ khác (chưa tách dòng) → vẫn thanh nhắc như cũ
+    pa.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:fix') || '{}'); s.zeta = {v: {0: 'nghĩa sửa'}, at: Date.now()}; localStorage.setItem('stv:fix', JSON.stringify(s)); GTHCloud.save(); }")
     got = wait(pb, 8000, lambda: pb.locator("#cloudRT").count() > 0)
-    ok(got and pb.evaluate("window.__keep === 1") and "zeta" not in (pb.evaluate("localStorage.getItem('stv:srs')") or ""), "máy B đang thao tác: hiện thanh “Máy khác vừa lưu tiến độ mới”, chưa tải lại / chưa kéo")
+    ok(got and pb.evaluate("window.__keep === 1") and "zeta" not in (pb.evaluate("localStorage.getItem('stv:fix')") or ""), "máy B đang thao tác: hiện thanh “Máy khác vừa lưu tiến độ mới”, chưa tải lại / chưa kéo")
     pb.click("#cloudRT button")
     got = wait(pb, 8000, lambda: pb.evaluate("typeof window.__keep === 'undefined' && document.readyState === 'complete'"))
     wait(pb, 1500)
-    ok(got and "zeta" in (pb.evaluate("localStorage.getItem('stv:srs')") or ""), "bấm “Cập nhật ngay” → kéo tiến độ mới + mở lại trang")
+    ok(got and "zeta" in (pb.evaluate("localStorage.getItem('stv:fix')") or ""), "bấm “Cập nhật ngay” → kéo tiến độ mới + mở lại trang")
     wait(pb, 3000, lambda: pb.evaluate("typeof GTHCloud !== 'undefined' && GTHCloud.rt().up"))
     ok(pb.evaluate("GTHCloud.rt().up"), "sau khi mở lại, máy B nối Realtime lại")
 
     # ---------- máy B rảnh 30 giây → tự cập nhật; token hết hạn → gửi access_token mới ở heartbeat ----------
     pb.evaluate("window.__keep = 2; const a = JSON.parse(localStorage.getItem('cloud:auth')); a.exp = 0; localStorage.setItem('cloud:auth', JSON.stringify(a))")
     pa.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:srs') || '{}'); s.eta = {r: 2, i: 3, e: 2.5, l: 0, d: 99999}; localStorage.setItem('stv:srs', JSON.stringify(s)); GTHCloud.save(); }")
-    got = wait(pb, 45000, lambda: pb.evaluate("typeof window.__keep === 'undefined'"))
+    got = wait(pb, 45000, lambda: "eta" in (pb.evaluate("localStorage.getItem('stv:srs')") or ""))
     wait(pb, 2000)
-    ok(got and "eta" in (pb.evaluate("localStorage.getItem('stv:srs')") or ""), "máy B không thao tác 30 giây → tự kéo tiến độ mới + mở lại trang")
+    # 12/12/2026: thẻ ôn giờ còn đi theo từng dòng (docs stvs, stv_sync.js) → máy B nhận ngay qua tín hiệu docs, gộp vào bộ nhớ, KHÔNG cần mở lại trang
+    ok(got and pb.evaluate("SRS.eta && SRS.eta.r === 2"), "máy B nhận tiến độ mới của máy A (thẻ ôn từng dòng: ngay trong bộ nhớ, không cần mở lại trang)")
+    wait(pb, 40000, lambda: sum(s["beats"] for s in rt.socks if s["uid"] == uid) >= 1 and len([t for s in rt.socks if s["uid"] == uid for t in s["tokens"]]) >= 1)   # heartbeat 25 giây
     toks = [t for s in rt.socks if s["uid"] == uid for t in s["tokens"]]
     beats = sum(s["beats"] for s in rt.socks if s["uid"] == uid)
     ok(beats >= 1, "heartbeat 25 giây (%d lần)" % beats)

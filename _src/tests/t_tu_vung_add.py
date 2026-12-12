@@ -31,11 +31,12 @@ def handle_gem(route):
         return route.fulfill(status=200, headers=h, body=json.dumps({"models": [{"name": "models/gemini-3.5-flash", "supportedGenerationMethods": ["generateContent"]}, {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent"]}, {"name": "models/gemini-3.1-flash-image", "supportedGenerationMethods": ["generateContent"]}, {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]}]}))
     m = re.search(r"models/([^:]+):generateContent", url).group(1)
     body = json.loads(req.post_data); txt = body["contents"][0]["parts"][0]["text"]
-    if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt: return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{\"items\": []}"}]}}]}))   # định nghĩa Anh – Anh (stv_en.js) tự chạy khi mở trang từ — không thuộc phần test này
+    if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt or "MẸO NHỚ CHI TIẾT" in txt or "NGHĨA GỢI Ý" in txt: return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{\"items\": []}"}]}}]}))   # định nghĩa Anh – Anh (stv_en.js) tự chạy khi mở trang từ — không thuộc phần test này
     calls["gen"].append((m, "responseJsonSchema" in body.get("generationConfig", {})))
     if req.headers.get("x-goog-api-key") != "AIzaTESTKEY": return route.fulfill(status=400, headers=h, body=json.dumps({"error": {"message": "API key not valid. Please pass a valid API key."}}))
     if m == "gemini-flash-latest": return route.fulfill(status=429, headers=h, body=json.dumps({"error": {"message": "Resource exhausted"}}))
     if "Reply with exactly" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"candidates": [{"content": {"parts": [{"text": "OK"}]}}]}))
+    if "MẸO NHỚ CHI TIẾT" in txt or "NGHĨA GỢI Ý" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps({"items": []})}]}}]}))
     if "Dưới đây là các từ" in txt:
         ws = re.findall(r"^\d+\. (.+?) — ", txt, re.M)
         items = [{"word": w, "lemma": w, "cefr": "B2", "examples": [{"en": f"Gem {w}.", "vi": "ví dụ"}], "collocations": [], "family": [], "parts": [], "synonyms": [], "antonyms": [], "confusables": [], "note": "", "mnemonic": "mẹo", "emoji": "✨", "picturable": False, "image_query": w} for w in ws]
@@ -144,7 +145,7 @@ with sync_playwright() as p:
     # 5. bổ sung từ đã có (step)
     pg.goto(BASE + "#/add/step"); pg.wait_for_selector("#ed .note.ok", timeout=5000); pg.wait_for_timeout(600)
     ok(pg.locator("#srows").count() == 0, "từ đã có: không có ô sửa nghĩa")
-    ok("Nghĩa AI gợi ý" in pg.inner_text("#ed"), "từ đã có: hiện nghĩa AI dạng tham khảo")
+    ok("Nghĩa gợi ý" in pg.inner_text("#ed"), "từ đã có: hiện nghĩa AI dạng tham khảo")
     pg.click("[data-aa=save]"); pg.wait_for_function("location.hash==='#/w/step'", timeout=8000); pg.wait_for_timeout(300)
     ok(pg.evaluate("WORDS.filter(w=>w.k==='step').length") == 1 and pg.evaluate("!!KEY.step.x && !KEY.step.mine"), "gắn vào thẻ cũ, không tạo trùng")
     ok("Xoá phần bổ sung" in pg.inner_text("#app"), "nút xoá phần bổ sung")
@@ -312,7 +313,7 @@ with sync_playwright() as p:
         if req.method == "OPTIONS": return route.fulfill(status=204, headers=h)
         if req.url.endswith("/models"): return route.fulfill(status=200, headers=h, body=json.dumps({"data": [{"id": "deepseek-flash"}]}))
         body = json.loads(req.post_data); txt = body["messages"][-1]["content"]
-        if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": "{\"items\": []}"}}]}))
+        if "Anh – Anh" in txt or "liệt kê các từ liên quan" in txt or "MẸO NHỚ CHI TIẾT" in txt or "NGHĨA GỢI Ý" in txt: return route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": "{\"items\": []}"}}]}))
         if EM["mode"] == "poor": return route.fulfill(status=402, headers=h, body=json.dumps({"error": {"message": "Insufficient Balance"}}))
         words = re.findall(r"^\d+\. (.+?) — ", txt, re.M)
         ereq.append({"words": words, "thinking": body.get("thinking"), "max": body.get("max_tokens")})

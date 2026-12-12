@@ -84,6 +84,22 @@ with sync_playwright() as p:
         ok(pg.evaluate("SES.flipped") and pg.locator("#ansm").count() == 1 and pg.locator(".fc.tap").count() == 0 and pg.locator("#rates .r3").count() == 1, name + ": chạm vào thẻ → lật, hiện đáp án + 4 nút chấm")
         pg.click(".fc", position={"x": 60, "y": 60}); pg.wait_for_timeout(200)
         ok(pg.evaluate("SES.flipped") and pg.locator("#rates .r3").count() == 1, name + ": chạm lần nữa vào mặt sau không làm gì (không chấm nhầm)")
+        # 12/12/2026: khung xem nhanh “Chi tiết từ” trong lượt ôn
+        if pg.evaluate("SES.flipped") and pg.locator("#ans [data-peekw]").count():
+            pg.click("#ans [data-peekw]"); pg.wait_for_timeout(400)
+            ov = pg.evaluate("(() => { const p = document.querySelector('#peek .peek-sc'); return [p.scrollWidth, p.clientWidth]; })()")
+            ok(pg.evaluate("(() => { const p = document.querySelector('#peek .peek-in'), cs = getComputedStyle(p); return cs.overflow === 'hidden' && parseFloat(cs.borderTopRightRadius) > 0 && document.querySelector('#peek .peek-sc').scrollHeight > document.querySelector('#peek .peek-sc').clientHeight; })()"), name + ": xem nhanh: khung ngoài bo góc + cắt, cuộn ở lớp trong")
+            ok(ov[0] <= ov[1] + 1, name + ": xem nhanh: Word form / cột phải không tràn ngang (%d / %d)" % tuple(ov))
+            kk = pg.evaluate("document.querySelector('#peek .peek-word').dataset.k")
+            pg.evaluate("k => { EN[k] = {h: 'old', d: KEY[k].s.map(() => ['G', 'stale def', 'B1']), at: 1}; }", kk)
+            ok(not pg.locator("#peek [data-en=redo]").is_visible() if pg.locator("#peek [data-en=redo]").count() else True, name + ": xem nhanh: ẩn nút ↻ Viết lại (chỉ có ở trang từ)")
+            if True:
+                pg.evaluate("k => enOne(KEY[k], true)", kk); pg.wait_for_timeout(1500)
+                ft = pg.inner_text("#peek #enfoot")
+                ok("Đang viết" not in ft and "card definition" in pg.inner_text("#peek .card.wp"), name + ": xem nhanh: ↻ Viết lại xong thì vẽ lại, không quay mãi (" + ft.strip()[:40] + ")")
+            pg.evaluate("k => { const a = document.createElement('a'); a.href = '#/add/' + encodeURIComponent(k) + '/edit'; a.textContent = 'x'; document.querySelector('#peek .peek-sc').appendChild(a); a.click(); }", kk); pg.wait_for_timeout(500)
+            ok(pg.locator("#peek").count() == 0, name + ": xem nhanh: bấm link sang trang khác (Sửa / kiểm tra phần AI) → đóng khung")
+            pg.goto(BASE + "#/srs"); pg.wait_for_timeout(400)
         if not mob:
             ks = pg.evaluate("() => { const ws = WORDS.filter(w => w.s.length >= 3 && !w.mine).slice(0, 3); ws.forEach(w => { SRS[w.k] = {r: 3, i: 6, e: 2.4, l: 1, d: 0, n: 5}; }); return ws.map(w => w.k); }")
             if SES_ok := pg.evaluate("!!SES"):

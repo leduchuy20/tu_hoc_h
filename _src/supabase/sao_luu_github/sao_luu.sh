@@ -2,7 +2,7 @@
 # Sao lưu Góc tự học từ Supabase — mỗi tài khoản một file .json.gz, ĐÚNG định dạng của nút “💾 Tải bản sao lưu toàn bộ”
 # trên trang tổng → khôi phục bằng “⬆ Khôi phục từ file” (chỉ gộp, không xoá gì). Chỉ dùng psql (không cần pg_dump cùng phiên bản máy chủ).
 # Gồm: tiến độ mọi khoá (bảng kv, kể cả API key AI), dữ liệu Sổ từ vựng (bảng docs: phần AI, ảnh, Từ liên quan, Anh – Anh), hộp thư.
-# KHÔNG gồm bảng tài khoản (mật khẩu đã băm) và lịch sử tiến độ (kv_history).
+# KHÔNG gồm bảng tài khoản (mật khẩu đã băm) và lịch sử tiến độ (kv_history, docs_history).
 #   SUPABASE_DB_URL="postgresql://postgres.<mã project>:<mật khẩu>@<vùng>.pooler.supabase.com:5432/postgres" bash sao_luu.sh out
 set -euo pipefail
 : "${SUPABASE_DB_URL:?Thiếu biến SUPABASE_DB_URL (chuỗi kết nối Session pooler)}"
@@ -47,4 +47,23 @@ done < <(Q -c "select id || '|' || coalesce(email, '') from auth.users order by 
 if [ "$n" -eq 0 ]; then echo "❌ Không thấy tài khoản nào — kiểm tra SUPABASE_DB_URL (phải là chuỗi của project Góc tự học)." >&2; exit 1; fi
 tot=$(Q -c "select count(*) from public.kv")
 if [ "$tot" -eq 0 ]; then echo "❌ Bảng kv trống — có thể nhầm project / database. Không coi là sao lưu thành công." >&2; exit 1; fi
+# 🛡️ 12/12/2026: thẻ ôn của Sổ từ vựng (stv:srs) tụt > 5% so với bản lớn nhất trong 2 ngày qua (kv_history) → báo lỗi (GitHub gửi email),
+# file sao lưu hôm nay VẪN được lưu như thường. Bản lịch sử chỉ có từ khi thẻ đổi trong ngày → so được khi có hoạt động.
+bad=0
+while IFS='|' read -r email now prev rows; do
+  [ -n "$email" ] || continue
+  if [ "$prev" -ge 20 ] && [ $((now * 100)) -lt $((prev * 95)) ]; then
+    bad=1
+    echo "::error::Thẻ ôn của $email giảm từ $prev xuống $now (từng dòng stvs: $rows) — kiểm tra trước khi tin bản sao lưu hôm nay"
+    echo "| ⚠️ $email | thẻ ôn giảm từ $prev xuống $now | từng dòng: $rows | | |" >> "$SUM"
+  else
+    echo "• $email: $now thẻ ôn (2 ngày qua nhiều nhất $prev, từng dòng $rows)"
+  fi
+done < <(Q -c "select coalesce(u.email, u.id::text) || '|' ||
+  coalesce((select count(*) from json_object_keys((select v from public.kv where user_id = u.id and k = 'stv:srs')::json)), 0) || '|' ||
+  coalesce((select max(c) from (select (select count(*) from json_object_keys(h.v::json)) c from public.kv_history h
+            where h.user_id = u.id and h.k = 'stv:srs' and h.day >= (now() at time zone 'Asia/Ho_Chi_Minh')::date - 2) x), 0) || '|' ||
+  (select count(*) from public.docs d where d.user_id = u.id and d.coll = 'stvs' and not d.del)
+  from auth.users u order by u.email")
 echo "✅ Xong: $n tài khoản → $OUT"
+if [ "$bad" -eq 1 ]; then echo "❌ Số thẻ ôn tụt bất thường (xem dòng ::error:: ở trên)." >&2; exit 1; fi

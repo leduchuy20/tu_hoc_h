@@ -34,7 +34,7 @@ const AISCHEMA = {
   type: "object",
   properties: {
     word: { type: "string" }, lemma: { type: "string" }, found: { type: "boolean" }, suggestion: { type: "string" },
-    senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
+    senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" }, ex: { type: "string" }, ex_vi: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
     context_vi: { type: "string" },
     examples: { type: "array", items: { type: "object", properties: { en: { type: "string" }, vi: { type: "string" } }, required: ["en", "vi"] } },
     collocations: { type: "array", items: { type: "object", properties: { c: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["c", "vi", "ex"] } },
@@ -56,7 +56,7 @@ const AISCHEMA = {
 function aiPrompt(word, ctx, manual) {
   return `Bạn là từ điển Anh – Việt cho người Việt đang học tiếng Anh (khoảng B1–B2). Phân tích từ / cụm từ tiếng Anh: "${word}".
 ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TRONG CÂU NÀY vào context_vi.\n` : ""}Yêu cầu:
-- senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc.
+- senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc. ex = một câu ví dụ ngắn (≤ 14 từ) dùng ĐÚNG nghĩa đó, ex_vi = dịch câu đó.
 - examples: 3 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), mỗi câu kèm bản dịch tiếng Việt.
 - collocations: 3–6 collocation hay dùng nhất có chứa từ này, mỗi cụm {"c": cụm, "vi": nghĩa tiếng Việt ngắn, "ex": một câu ví dụ ngắn (≤ 14 từ)}.
 - family: các dạng khác cùng họ từ (không lặp lại chính từ này), kèm mã loại từ và nghĩa ngắn.
@@ -71,14 +71,14 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
 - lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
-{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
+{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":"","ex":"","ex_vi":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
 }
 function normAI(j) {
   const arr = x => Array.isArray(x) ? x : [], str = x => typeof x === "string" ? x.trim() : "";
   const pos = p => { p = str(p).toLowerCase(); return POSC.includes(p) ? p : POSMAP[p] || ""; };
   return {
     word: str(j.word), lemma: str(j.lemma), found: j.found !== false, suggestion: str(j.suggestion),
-    senses: arr(j.senses).slice(0, 5).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2) })).filter(s => s.vi),
+    senses: arr(j.senses).slice(0, 4).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2), ex: str(s.ex), exvi: str(s.ex_vi || s.exvi) })).filter(s => s.vi),   // 12/12/2026: tối đa 4 nghĩa, mỗi nghĩa có câu ví dụ
     context_vi: str(j.context_vi),
     examples: arr(j.examples).slice(0, 4).map(e => ({ en: str(e.en), vi: str(e.vi) })).filter(e => e.en),
     collocations: arr(j.collocations).map(c => typeof c === "string" ? { c: c.trim(), vi: "", ex: "" } : { c: str(c && (c.c || c.w)), vi: str(c && c.vi), ex: str(c && c.ex) }).filter(c => c.c).slice(0, 8),   // 07/12/2026: cụm + nghĩa + ví dụ (bản cũ chỉ là chuỗi)

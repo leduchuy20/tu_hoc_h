@@ -147,19 +147,19 @@ function partsHTML(parts) {
 function wordChip(x) { const k = String(x).toLowerCase(); return KEY[k] ? `<a class="chip" href="#/w/${encodeURIComponent(k)}">${esc(x)}</a>` : `<span class="chip">${esc(x)}</span>`; }
 function xInfo(w) {
   const m = w.x, links = xiLinks(w.k, m && m.lemma);
-  if (!m) return links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : "";
+  if (!m) return `<div id="sugsec">${sugHTML(w)}</div>` + (links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : "");
   const a = m.ai || {}, d = m.dict || {}, sec = (t, h, ai) => h ? `<div class="sec" style="margin-top:12px"><h3>${t}${ai ? ` <span class="aibadge">AI</span>` : ""}</h3>${h}</div>` : "";
   const pic = m.img ? `<div class="picbox" style="margin-top:12px">${picTag(w.k)}${credit(m.img)}</div>` : m.emoji ? `<div class="emo" style="margin-top:12px">${esc(m.emoji)}</div>` : "";
   // 10/12/2026 (người dùng): bỏ các dòng cảnh báo “do AI tự bổ sung / chưa kiểm” — phần nào AI viết chỉ gắn nhãn AI ở tiêu đề mục
   return `${pic}
-    ${w.mine ? "" : a.senses && a.senses.length ? sec("Nghĩa AI gợi ý", a.senses.map(s => `<div>${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}${esc(s.vi)}${s.cefr ? ` <span class="pos">${esc(s.cefr)}</span>` : ""}</div>`).join(""), 1) : ""}
+    <div id="sugsec">${sugHTML(w)}</div>
     ${m.ctx ? sec("📌 Gặp trong câu", `<div class="ex"><i>“${esc(m.ctx)}”</i> ${sayBtn(m.ctx)}${m.ref ? `<div class="muted" style="font-size:13px">Nguồn: ${/^https?:\/\//.test(m.ref) ? `<a href="${esc(m.ref)}" target="_blank" rel="noopener">${esc(m.ref)}</a>` : esc(m.ref)}</div>` : ""}</div>${a.context_vi ? `<div><b>Nghĩa trong câu này:</b> ${esc(a.context_vi)}</div>` : ""}`) : ""}
     ${sec("Câu ví dụ", (a.examples || []).map(e => `<div class="ex">${esc(e.en)} ${sayBtn(e.en)}<div class="vi">${esc(e.vi || "")}</div></div>`).join(""), 1)}
     ${sec("Cấu tạo từ", partsHTML(a.parts), 1)}
     ${w.preview ? relBlock(w, a) : ""}
     ${sec("Dễ nhầm với", (a.confusables || []).map(c => `<div style="margin:3px 0"><b>${esc(c.w)}</b> — ${esc(c.diff)}</div>`).join(""), 1)}
     ${sec("Lưu ý cách dùng", a.note ? esc(a.note) : "", 1)}
-    ${sec("💡 Mẹo nhớ", a.mnemonic ? esc(a.mnemonic) : "", 1)}
+    <div id="memosec">${memoSec(w)}</div>
     ${d.means && d.means.length ? `<details class="sec" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">📗 Định nghĩa tiếng Anh (Free Dictionary)${d.audio ? "" : ""}</summary>${d.means.map(x => `<div style="margin:6px 0">${posTag(x.pos)}${x.defs.map(f => `<div>• ${esc(f.d)}${f.ex ? `<div class="vi muted" style="font-size:14px">“${esc(f.ex)}”</div>` : ""}</div>`).join("")}</div>`).join("")}</details>` : ""}
     ${(m.tags || []).length ? `<div class="chips" style="margin-top:10px">${m.tags.map(t => `<a class="chip" href="#/mine" data-tag="${esc(t)}">#${esc(t)}</a>`).join("")}</div>` : ""}
     ${links ? `<div class="kicker" style="margin-top:14px">Ở các khoá khác</div>${links}` : ""}`;
@@ -355,7 +355,7 @@ const AISCHEMA = {
   type: "object",
   properties: {
     word: { type: "string" }, lemma: { type: "string" }, found: { type: "boolean" }, suggestion: { type: "string" },
-    senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
+    senses: { type: "array", items: { type: "object", properties: { pos: { type: "string", enum: POSC }, ipa: { type: "string" }, vi: { type: "string" }, en: { type: "string" }, cefr: { type: "string" }, ex: { type: "string" }, ex_vi: { type: "string" } }, required: ["pos", "ipa", "vi", "en", "cefr"] } },
     context_vi: { type: "string" },
     examples: { type: "array", items: { type: "object", properties: { en: { type: "string" }, vi: { type: "string" } }, required: ["en", "vi"] } },
     collocations: { type: "array", items: { type: "object", properties: { c: { type: "string" }, vi: { type: "string" }, ex: { type: "string" } }, required: ["c", "vi", "ex"] } },
@@ -377,7 +377,7 @@ const AISCHEMA = {
 function aiPrompt(word, ctx, manual) {
   return `Bạn là từ điển Anh – Việt cho người Việt đang học tiếng Anh (khoảng B1–B2). Phân tích từ / cụm từ tiếng Anh: "${word}".
 ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TRONG CÂU NÀY vào context_vi.\n` : ""}Yêu cầu:
-- senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc.
+- senses: tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến. pos dùng mã: n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl. ipa theo giọng Mỹ, đặt trong /…/. vi = nghĩa tiếng Việt ngắn gọn (tối đa 12 chữ). en = định nghĩa tiếng Anh đơn giản. cefr = A1…C2, để "" nếu không chắc. ex = một câu ví dụ ngắn (≤ 14 từ) dùng ĐÚNG nghĩa đó, ex_vi = dịch câu đó.
 - examples: 3 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), mỗi câu kèm bản dịch tiếng Việt.
 - collocations: 3–6 collocation hay dùng nhất có chứa từ này, mỗi cụm {"c": cụm, "vi": nghĩa tiếng Việt ngắn, "ex": một câu ví dụ ngắn (≤ 14 từ)}.
 - family: các dạng khác cùng họ từ (không lặp lại chính từ này), kèm mã loại từ và nghĩa ngắn.
@@ -392,14 +392,14 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
 - lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
-{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
+{"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":"","ex":"","ex_vi":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
 }
 function normAI(j) {
   const arr = x => Array.isArray(x) ? x : [], str = x => typeof x === "string" ? x.trim() : "";
   const pos = p => { p = str(p).toLowerCase(); return POSC.includes(p) ? p : POSMAP[p] || ""; };
   return {
     word: str(j.word), lemma: str(j.lemma), found: j.found !== false, suggestion: str(j.suggestion),
-    senses: arr(j.senses).slice(0, 5).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2) })).filter(s => s.vi),
+    senses: arr(j.senses).slice(0, 4).map(s => ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2), ex: str(s.ex), exvi: str(s.ex_vi || s.exvi) })).filter(s => s.vi),   // 12/12/2026: tối đa 4 nghĩa, mỗi nghĩa có câu ví dụ
     context_vi: str(j.context_vi),
     examples: arr(j.examples).slice(0, 4).map(e => ({ en: str(e.en), vi: str(e.vi) })).filter(e => e.en),
     collocations: arr(j.collocations).map(c => typeof c === "string" ? { c: c.trim(), vi: "", ex: "" } : { c: str(c && (c.c || c.w)), vi: str(c && c.vi), ex: str(c && c.ex) }).filter(c => c.c).slice(0, 8),   // 07/12/2026: cụm + nghĩa + ví dụ (bản cũ chỉ là chuỗi)
@@ -850,7 +850,7 @@ function enrPrompt(ws) {
 ${ws.map((w, i) => `${i + 1}. ${w.w} — ${numMeans(w, 160)}${thinW(w) ? ` [+nghĩa]${w.ej && w.ej.c ? ` (gặp trong câu: "${w.ej.c.slice(0, 160)}")` : ""}` : ""}`).join("\n")}
 Mỗi mục gồm:
 - check: soát các nghĩa đã ghi (đánh số 1), 2)…): {"ok", "bad": số thứ tự nghĩa sai, "fix": nghĩa đúng tương ứng (≤ 12 chữ), "why": lý do ngắn}. ${CHK_RULE}
-- senses: CHỈ với mục có đánh dấu [+nghĩa] (sổ chưa ghi loại từ / phiên âm): tối đa 3 nghĩa phổ biến, nghĩa ĐẦU khớp nghĩa đã ghi (và câu gặp nếu có), dạng {"pos","ipa","vi","cefr"} — pos theo mã n/v/adj/adv/phr/phrv/idiom/…, ipa giọng Mỹ trong /…/, vi tối đa 12 chữ. Mục không đánh dấu: senses = [].
+- senses: tối đa 4 nghĩa phổ biến nhất (sắp theo độ phổ biến, nghĩa đã ghi nếu đúng phải có; mục đánh dấu [+nghĩa] thì nghĩa ĐẦU khớp nghĩa đã ghi và câu gặp nếu có), dạng {"pos","ipa","vi","cefr","ex","ex_vi"} — pos theo mã n/v/adj/adv/phr/phrv/idiom/…, ipa giọng Mỹ trong /…/, vi tối đa 12 chữ, ex = câu ví dụ ≤ 14 từ dùng ĐÚNG nghĩa đó, ex_vi = dịch.
 - word: viết y nguyên như danh sách; lemma: dạng gốc; cefr: A1…C2 hoặc "".
 - examples: 2 câu ví dụ tự nhiên, ngắn (tối đa 15 từ), kèm bản dịch tiếng Việt.
 - collocations: tối đa 4 collocation hay dùng, mỗi cụm {"c", "vi": nghĩa ngắn, "ex": câu ví dụ ≤ 12 từ}.
@@ -858,25 +858,25 @@ Mỗi mục gồm:
 - parts: tách tiền tố / gốc / hậu tố kèm nghĩa tiếng Việt CHỈ khi chắc chắn đúng từ nguyên; không chắc thì []. Không bịa.
 - synonyms, antonyms: tối đa 4 / 3, mỗi mục {"w", "vi": nghĩa ngắn, "note": sắc thái khác (≤ 8 chữ hoặc "")}, đúng với nghĩa đã ghi. confusables: tối đa 1 từ dễ nhầm (w, diff tiếng Việt), không có thì [].
 - note: lưu ý cách dùng, tối đa 1 câu tiếng Việt, không có gì đặc biệt thì "".
-- mnemonic: mẹo nhớ tiếng Việt thật ngắn. emoji: đúng 1 emoji.
+- memo: mẹo nhớ chi tiết tiếng Việt {"hook": câu chốt ≤ 18 chữ, "sound": liên tưởng âm với chữ tiếng Việt / từ quen rồi nối sang nghĩa (gượng ép thì ""), "parts": tách tiền tố / gốc / hậu tố → nghĩa (chỉ khi đúng từ nguyên, không thì ""), "story": cảnh hình dung 1–2 câu có chính từ tiếng Anh đó, "tip": phân biệt / lưu ý (không có thì "")}. mnemonic: chép lại hook. emoji: đúng 1 emoji.
 - picturable: true nếu nghĩa là đồ vật / con vật / hành động / cảnh cụ thể chụp ảnh được; false nếu trừu tượng.
 - image_query: 1–3 từ tiếng Anh mô tả ảnh minh hoạ nghĩa đó.
 Trả về JSON dạng {"items": [ … ]} đúng thứ tự và đủ ${ws.length} mục, ví dụ một mục:
-{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[],"examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[],"confusables":[],"note":"","mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
+{"word":"","lemma":"","cefr":"","check":{"ok":true,"bad":[],"fix":[],"why":""},"senses":[{"pos":"n","ipa":"/…/","vi":"","cefr":"","ex":"","ex_vi":""}],"examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"n","vi":""}],"parts":[],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[],"confusables":[],"note":"","memo":{"hook":"","sound":"","parts":"","story":"","tip":""},"mnemonic":"","emoji":"","picturable":true,"image_query":""}`;
 }
-const EITEM = { type: "object", properties: Object.assign({}, ...["word", "lemma", "cefr", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" }, check: CHKP }),
+const EITEM = { type: "object", properties: Object.assign({ memo: { type: "object", properties: Object.assign({}, ...["hook", "sound", "parts", "story", "tip"].map(k => ({ [k]: { type: "string" } }))) } }, ...["word", "lemma", "cefr", "senses", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "image_query"].map(k => ({ [k]: AISCHEMA.properties[k] || { type: "string" } })), { picturable: { type: "boolean" }, check: CHKP }),
   required: ["word", "lemma", "cefr", "examples", "collocations", "family", "parts", "synonyms", "antonyms", "confusables", "note", "mnemonic", "emoji", "picturable", "image_query"] };
 const ESCHEMA = { type: "object", properties: { items: { type: "array", items: EITEM } }, required: ["items"] };
 async function enrBatch(ws, withImg) {
   const p = enrPrompt(ws);
-  const j = prov() === "deepseek" ? await dsJSON(p, (ws.some(thinW) ? 900 : 760) * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
+  const j = prov() === "deepseek" ? await dsJSON(p, 1300 * ws.length + 400, ws.length) : await gemJSON(p, ESCHEMA, ws.length);
   const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
   let n = 0;
   await Promise.all(ws.map(async (w, i) => {
     const it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null);
     if (!it || needAI(w) === false) return;
     if (!w.mine) recordChk(w, it.check);   // 🔎 soát nghĩa luôn (stv_fix.js)
-    const a = normAI(Object.assign({}, it, { found: true, senses: thinW(w) && Array.isArray(it.senses) ? it.senses.slice(0, 3) : [] })); a.cefr = String(it.cefr || "").toUpperCase().slice(0, 2);
+    const a = normAI(Object.assign({}, it, { found: true, senses: Array.isArray(it.senses) ? it.senses.slice(0, 4) : [] })); a.cefr = String(it.cefr || "").toUpperCase().slice(0, 2); { const mm = normMemo(it.memo); if (mm) { a.memo = mm; if (!a.mnemonic) a.mnemonic = mm.hook; } }
     const rec = { w: w.w, at: Date.now(), auto: 1, ai: a, emoji: a.emoji, lemma: a.lemma, ok: false };
     if (withImg && it.picturable && a.image_query) { try { const r = (await imgCommons(a.image_query))[0]; if (r) rec.img = r; } catch (e) {} }
     try { await IDB.xput(w.k, rec); } catch (e) { return; }
@@ -963,6 +963,8 @@ function viewEnrich(scope, id) {
     <div id="ecloud"></div>
     ${(n => `<div style="font-size:14px">🔎 Bổ sung AI cũng soát luôn nghĩa đã ghi${n ? ` — <a href="#/soat"><b>⚠️ ${n} nghĩa AI nghi sai, bấm để xem lại</b></a>` : ` · <a href="#/soat">mở trang Soát nghĩa</a>`}</div>`)(chkOpen().length)}
   </div>
+  ${sugEnrichCard(S)}
+  ${memoEnrichCard(S)}
   ${need.length && need.length < S.ws.length ? "" : ""}
   <p class="muted" style="font-size:13px;margin-top:14px">Mẹo: không cần bổ sung cả sổ một lúc — bật “🤖 Tự bổ sung AI cho thẻ khi ôn” ở trang Tổng quan, mỗi phiên ôn sẽ tự bổ sung đúng những thẻ bạn sắp học. Phần AI tự đồng bộ lên mây nếu bạn đã đăng nhập ☁️ ở trang tổng.</p></div>`;
 }
@@ -1123,14 +1125,229 @@ function inboxApply(its) {
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudInbox);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && window.GTHCloud && GTHCloud.auth()) cloudInbox(GTHCloud, "vis").catch(() => {}); });
 
+/* ================= 💡 MẸO NHỚ CHI TIẾT (12/12/2026, người dùng yêu cầu) =================
+   ai.memo = {v: 2, hook: câu chốt, sound: liên tưởng âm, parts: cấu tạo từ, story: cảnh hình dung, tip: lưu ý / phân biệt}; ai.mnemonic = hook (giữ cho extension, bản cũ).
+   Từ đã có phần AI mà chưa có memo v2 → DeepSeek / Gemini viết lại: tự động khi ôn (cả lượt, gộp 8 từ / lần), khi lật thẻ, khi mở trang từ; hàng loạt ở 🤖 Bổ sung AI. */
+const MEMO_V = 2, MEMO_BUSY = {};
+function normMemo(o) {
+  if (!o || typeof o !== "object") return null;
+  const s = x => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 280);
+  const m = { v: MEMO_V, hook: s(o.hook), sound: s(o.sound), parts: s(o.parts), story: s(o.story), tip: s(o.tip) };
+  return m.hook || m.story ? m : null;
+}
+const memoOf = w => { const a = w && w.x && w.x.ai; return a && a.memo && a.memo.v === MEMO_V ? a.memo : null; };
+const memoNeed = w => !!(w && w.x && w.x.ai) && !w.preview && !memoOf(w);
+function memoHTML(w, badge) {   // phần thân mẹo nhớ (dùng ở mặt sau thẻ ôn + trang từ)
+  const m = memoOf(w), a = (w.x && w.x.ai) || {}, b = badge ? ` <span class="aibadge">AI</span>` : "";
+  if (!m) return a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)}${b}${MEMO_BUSY[w.k] ? ` <span class="muted mbusy"><span class="spin"></span> đang viết bản chi tiết…</span>` : ""}</div>` : "";
+  const rows = [["🔊", "Nghe giống", m.sound], ["🧩", "Cấu tạo", m.parts], ["🎬", "Hình dung", m.story], ["⚠️", "Lưu ý", m.tip]].filter(r => r[2]);
+  return `<div class="mnd">${m.hook ? `<div class="mn mhook">💡 <b>${esc(m.hook)}</b>${b}</div>` : ""}${rows.map(([ic, l, t]) => `<div class="mrow"><span class="ml">${ic} ${l}</span><span class="mt">${l === "Hình dung" ? hlWord(t, w) : esc(t)}</span></div>`).join("")}</div>`;
+}
+function memoSec(w) {   // khối 💡 Mẹo nhớ ở trang từ (có nút viết lại — khung xem nhanh trong lượt ôn ẩn nút này)
+  const body = memoHTML(w, false), k = aiKey() && w.x && w.x.ai && !w.preview;
+  if (!body && !k) return "";
+  const foot = k ? `<div class="rfoot mfoot rdone">${MEMO_BUSY[w.k] ? `<span class="spin"></span> Đang viết mẹo nhớ…` : `Do AI viết · <a href="#" data-memo="one" data-k="${esc(w.k)}">↻ viết lại${memoOf(w) ? "" : " (chi tiết hơn)"}</a>`}</div>` : "";
+  return `<div class="sec" style="margin-top:12px"><h3>💡 Mẹo nhớ <span class="aibadge">AI</span></h3>${body || `<div class="muted">Chưa có mẹo nhớ.</div>`}${foot}</div>`;
+}
+function memoPrompt(ws) {
+  return `Bạn giúp người Việt (trình độ khoảng B1) nhớ từ vựng tiếng Anh lâu. Viết MẸO NHỚ CHI TIẾT cho từng từ dưới đây, bám đúng nghĩa đã ghi (nghĩa đầu là chính).
+${ws.map((w, i) => `${i + 1}. ${w.w} — ${w.s.map((x, j) => `${j + 1}) ${x[0] ? "[" + x[0] + "] " : ""}${x[2]}`).join(" ").slice(0, 200)}`).join("\n")}
+Mỗi mục gồm (viết tiếng Việt, tự nhiên, cụ thể, không sáo rỗng):
+- hook: một câu chốt ngắn (≤ 18 chữ) gói gọn cách nhớ, đọc là nhớ nghĩa.
+- sound: liên tưởng âm — cách đọc gần giống chữ / cụm tiếng Việt hoặc một từ tiếng Anh quen, rồi nối sang nghĩa (vd crest đọc gần “cờ rét” → lá cờ cắm trên đỉnh núi rét buốt). Chỉ viết khi liên tưởng tự nhiên; gượng ép thì "".
+- parts: tách tiền tố / gốc / hậu tố và nghĩa từng phần, rồi ghép ra nghĩa (vd "un (ngược lại) + wind (cuộn) → tháo cuộn → thả lỏng"). CHỈ khi đúng từ nguyên, không chắc thì "". Không bịa.
+- story: một cảnh / câu chuyện ngắn 1–2 câu, giàu hình ảnh, có chính từ tiếng Anh đó (viết nguyên dạng tiếng Anh) để gắn nghĩa.
+- tip: phân biệt với từ dễ nhầm hoặc một lưu ý dùng (1 câu); không có thì "".
+Trả về JSON {"items": [ … ]} đủ ${ws.length} mục đúng thứ tự, mỗi mục dạng {"word":"","hook":"","sound":"","parts":"","story":"","tip":""}.`;
+}
+const MSCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: Object.assign({ word: { type: "string" } }, ...["hook", "sound", "parts", "story", "tip"].map(k => ({ [k]: { type: "string" } }))), required: ["word", "hook", "sound", "parts", "story", "tip"] } } }, required: ["items"] };
+async function memoSave(w, memo) {
+  const k = w.k, hook = memo.hook || memo.story;
+  if (MINE[k] && MINE[k].ai) { MINE[k].ai = Object.assign({}, MINE[k].ai, { memo, mnemonic: hook }); MINE[k].up = Date.now(); saveMine(); w.x = MINE[k]; return true; }
+  const o = AUTO[k]; if (!o || !o.ai) return false;
+  const rec = Object.assign({}, o, { ai: Object.assign({}, o.ai, { memo, mnemonic: hook }), at: Date.now() });
+  try { await IDB.xput(k, rec); } catch (e) { return false; }
+  AUTO[k] = rec; markX(k); if (!MINE[k]) w.x = rec; return true;
+}
+async function memoAsk(ws) {
+  const p = memoPrompt(ws), ds = prov() === "deepseek";
+  const j = ds ? await dsJSON(p, 340 * ws.length + 300, ws.length) : await gemJSON(p, MSCHEMA, ws.length);
+  const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
+  let ok = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i], it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null), m = normMemo(it);
+    if (m && await memoSave(w, m)) ok++;
+  }
+  return ok;
+}
+function memoPaint(w) {   // vẽ lại tại chỗ: mặt sau thẻ đang lật + trang từ / khung xem nhanh
+  const c = typeof SES !== "undefined" && SES && SES.q[SES.pos], b = $(".ans .blk.memo");
+  if (c && c.w === w && SES.flipped && b) { b.outerHTML = memoBlock(w); hydrateImgs(); }
+  const r = $("#peek .peek-word[data-k]"), cur = r ? KEY[r.dataset.k] : enCur();
+  if (cur === w) { const s = (r || document).querySelector("#memosec"); if (s) s.innerHTML = memoSec(w); }
+}
+async function memoOne(w, force) {
+  if (!w || MEMO_BUSY[w.k] || !aiKey() || !(w.x && w.x.ai) || (!force && memoOf(w))) return;
+  MEMO_BUSY[w.k] = 1; memoPaint(w);
+  try { await memoAsk([w]); } catch (e) { if (force) toast("⚠️ Không viết được mẹo nhớ: " + aiErr(e)); }
+  delete MEMO_BUSY[w.k]; memoPaint(w);
+}
+const memoAuto = w => { if (PREF.autoAI !== false && memoNeed(w)) (AUTO_READY || Promise.resolve()).then(() => { if (memoNeed(w)) memoOne(w); }); };
+let MJOB = null;
+async function memoRun(job, K) {   // K: loại việc (mặc định mẹo nhớ; SUGK = nghĩa gợi ý)
+  K = K || { ask: memoAsk, has: memoOf, busy: MEMO_BUSY, paint: memoPaint };   // nhiều từ: gộp 8 từ / lần gọi, DeepSeek 3 luồng
+  job.running = true; job.done = job.done || 0; job.fail = 0; job.err = "";
+  job.words.forEach(w => K.busy[w.k] = 1);   // giữ chỗ: lật thẻ / mở trang từ không gọi trùng
+  const ds = prov() === "deepseek", q = [];
+  for (let i = 0; i < job.words.length; i += 8) q.push({ ws: job.words.slice(i, i + 8), tries: 0 });
+  job.total = job.words.length; job.onTick && job.onTick();
+  async function worker() {
+    while (q.length && !job.stop) {
+      const b = q.shift(), ws = b.ws.filter(w => !K.has(w) || job.force);
+      b.ws.forEach(w => { if (!ws.includes(w)) delete K.busy[w.k]; });
+      if (!ws.length) continue;
+      try { const n = await K.ask(ws); job.done += n; job.fail += ws.length - n; }
+      catch (e) {
+        job.err = aiErr(e);
+        if (fatalAI(e)) { job.stop = true; job.fatal = true; }
+        else if (e.status === 429 && b.tries < 3) { b.tries++; q.unshift(b); await sleep(ds ? 15000 : 60000); }
+        else job.fail += ws.length;
+      }
+      ws.forEach(w => { delete K.busy[w.k]; K.paint(w); });
+      job.onTick && job.onTick();
+      if (!ds && q.length && !job.stop) await sleep(4500);
+    }
+  }
+  await Promise.all(Array.from({ length: ds ? 3 : 1 }, worker));
+  job.words.forEach(w => { if (K.busy[w.k]) { delete K.busy[w.k]; K.paint(w); } });
+  job.running = false; job.onTick && job.onTick(); job.onEnd && job.onEnd();
+}
+async function memoJit(words) {   // đầu lượt ôn: viết sẵn mẹo nhớ chi tiết cho các thẻ của lượt (tối đa 40)
+  if (AUTO_READY) await AUTO_READY;
+  if (PREF.autoAI === false || !aiKey() || (MJOB && MJOB.running)) return;
+  const ws = [...new Set(words)].filter(w => memoNeed(w) && !MEMO_BUSY[w.k]).slice(0, 40); if (!ws.length) return;
+  memoRun({ words: ws });
+}
+function memoEnrichCard(S) {   // khối trên trang 🤖 Bổ sung AI
+  const has = S.ws.filter(w => w.x && w.x.ai), need = has.filter(memoNeed), run = MJOB && MJOB.running, k = aiKey();
+  const out = 330, inn = 70, c1 = need.length * (inn * DSPRICE.inO + out * DSPRICE.outO) / 1e6, c2 = need.length * (inn * DSPRICE.inP + out * DSPRICE.outP) / 1e6;
+  return `<div class="card addbox" id="mcard"><h3 style="margin:0">💡 Mẹo nhớ chi tiết</h3>
+    <div class="muted" style="font-size:14px">Mỗi mẹo nhớ gồm: câu chốt, liên tưởng âm, cấu tạo từ, một cảnh để hình dung và lưu ý dễ nhầm. <b>${fmt(has.length - need.length)}</b> / ${fmt(has.length)} từ đã có phần AI đã có bản chi tiết.${prov() === "deepseek" && need.length ? ` Ước tính cho ${fmt(need.length)} từ còn lại: <b>$${c1.toFixed(2)}–$${c2.toFixed(2)}</b>.` : ""}</div>
+    ${k ? `<div class="row"><button class="btn acc" data-mj="start" ${run || !need.length ? "disabled" : ""}>▶ Viết lại mẹo nhớ cho ${fmt(need.length)} từ</button><button class="btn ghost" data-mj="stop" ${run ? "" : "disabled"}>⏸ Dừng</button></div>` : ""}
+    <div id="mprog">${memoProg()}</div></div>`;
+}
+function memoProg() {
+  const j = MJOB; if (!j || !j.total) return "";
+  const pct = Math.round((j.done + j.fail) / j.total * 100);
+  return `<div class="qbar" style="margin:6px 0"><i style="width:${pct}%"></i></div><div style="font-size:14px">${j.running ? `<span class="spin"></span> ` : ""}${fmt(j.done)} / ${fmt(j.total)} từ đã có mẹo nhớ mới${j.fail ? ` · ${j.fail} từ lỗi` : ""}${j.err ? ` · ${esc(j.err)}` : ""}${!j.running ? " · xong" : ""}</div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-memo],[data-mj]"); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.memo) { const w = KEY[t.dataset.k]; if (w) memoOne(w, true); return; }
+  if (t.dataset.mj === "start") {
+    const [, , b, c] = location.hash.split("/"), S = scopeList(b || "all", c);
+    MJOB = { words: S.ws.filter(w => memoNeed(w) && !MEMO_BUSY[w.k]), onTick() { const p = $("#mprog"); if (p) p.innerHTML = memoProg(); }, onEnd() { const m = $("#mcard"); if (m && (location.hash.split("/")[1] || "") === "enrich") m.outerHTML = memoEnrichCard(scopeList(b || "all", c)); } };
+    t.disabled = true; const s = $("[data-mj=stop]"); if (s) s.disabled = false; memoRun(MJOB);
+  }
+  if (t.dataset.mj === "stop" && MJOB) { MJOB.stop = true; MJOB.err = "Đang dừng sau lượt gọi hiện tại…"; t.disabled = true; const p = $("#mprog"); if (p) p.innerHTML = memoProg(); }
+}, true);
+
+/* ================= 📚 NGHĨA GỢI Ý (12/12/2026, người dùng yêu cầu) =================
+   ai.senses = tối đa 4 nghĩa phổ biến {pos, ipa, vi, en?, cefr, ex: câu ví dụ đúng nghĩa đó, exvi: dịch}. Mọi từ có phần AI đều hiện khối này ở trang từ.
+   Từ có phần AI mà nghĩa gợi ý chưa có câu ví dụ → AI viết lại (gộp 8 từ / lần): khi mở trang từ / khung xem nhanh, hàng loạt ở 🤖 Bổ sung AI. Giữ “en” của nghĩa cũ trùng chữ (định nghĩa Anh – Anh của từ tự thêm). */
+const SUG_BUSY = {};
+const sugOf = w => { const a = w && w.x && w.x.ai; return !!(a && Array.isArray(a.senses) && a.senses.length && a.senses.some(s => s.ex)); };
+const sugNeed = w => !!(w && w.x && w.x.ai) && !w.preview && !sugOf(w);
+function normSenses(list) {
+  const str = x => typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "";
+  const pos = p => { p = str(p).toLowerCase(); return POSC.includes(p) ? p : POSMAP[p] || ""; };
+  return (Array.isArray(list) ? list : []).slice(0, 4).map(s => s && ({ pos: pos(s.pos), ipa: str(s.ipa), vi: str(s.vi).slice(0, 80), en: str(s.en), cefr: str(s.cefr).toUpperCase().slice(0, 2), ex: str(s.ex).slice(0, 200), exvi: str(s.ex_vi || s.exvi).slice(0, 200) })).filter(s => s && s.vi);
+}
+function sugHTML(w) {
+  const a = (w.x && w.x.ai) || {}, ss = (a.senses || []).slice(0, 4);
+  const busy = SUG_BUSY[w.k] ? `<div class="muted" style="font-size:13px"><span class="spin"></span> AI đang viết nghĩa gợi ý kèm ví dụ…</div>` : "";
+  if (!ss.length) return busy ? `<div class="sec" style="margin-top:12px"><h3>📚 Nghĩa gợi ý <span class="aibadge">AI</span></h3>${busy}</div>` : "";
+  const k = aiKey() && !w.preview;
+  return `<div class="sec" style="margin-top:12px"><h3>📚 Nghĩa gợi ý <span class="aibadge">AI</span></h3><div class="sugl">${ss.map((s, i) => `<div class="sgi"><span class="sgn">${i + 1}</span><div class="sgb"><div class="sgh">${posTag(s.pos)}${s.ipa ? `<span class="ipa">${esc(s.ipa)}</span> ` : ""}<span class="sgv">${esc(s.vi)}</span>${s.cefr ? ` <span class="sglv">${esc(s.cefr)}</span>` : ""}</div>${s.ex ? `<div class="sgx">${hlWord(s.ex, w)} ${sayBtn(s.ex)}${s.exvi ? `<div class="vi">${esc(s.exvi)}</div>` : ""}</div>` : ""}</div></div>`).join("")}</div>${busy}${k && !SUG_BUSY[w.k] ? `<div class="rfoot rdone">Do AI viết · <a href="#" data-sug="one" data-k="${esc(w.k)}">↻ viết lại${sugOf(w) ? "" : " (thêm ví dụ)"}</a></div>` : ""}</div>`;
+}
+function sugPrompt(ws) {
+  return `Bạn là từ điển Anh – Việt cho người Việt học tiếng Anh (khoảng B1–B2). Viết NGHĨA GỢI Ý cho từng từ dưới đây (sau dấu — là nghĩa người học đã ghi trong sổ).
+${ws.map((w, i) => `${i + 1}. ${w.w} — ${w.s.map((x, j) => `${j + 1}) ${x[0] ? "[" + x[0] + "] " : ""}${x[2]}`).join(" ").slice(0, 200)}`).join("\n")}
+Mỗi từ: senses = tối đa 4 nghĩa phổ biến nhất, sắp theo độ phổ biến; nghĩa đã ghi trong sổ (nếu đúng) phải có trong danh sách; từ ít nghĩa thì ít mục, không bịa nghĩa hiếm. Mỗi nghĩa:
+- pos: mã loại từ n, v, adj, adv, phr (cụm từ), phrv (cụm động từ), idiom, prep, conj, pron, det, excl.
+- ipa: phiên âm giọng Mỹ trong /…/ (nghĩa khác cách đọc thì ghi đúng cách đọc của nghĩa đó).
+- vi: nghĩa tiếng Việt ngắn gọn (≤ 12 chữ). cefr: A1…C2, không chắc thì "".
+- ex: một câu ví dụ tiếng Anh tự nhiên, ngắn (≤ 14 từ), dùng ĐÚNG nghĩa này; ex_vi: dịch câu đó.
+Trả về JSON {"items": [ … ]} đủ ${ws.length} mục đúng thứ tự, mỗi mục dạng {"word":"","senses":[{"pos":"n","ipa":"/…/","vi":"","cefr":"","ex":"","ex_vi":""}]}.`;
+}
+const SSCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: { word: { type: "string" }, senses: { type: "array", items: { type: "object", properties: Object.assign({ pos: { type: "string", enum: POSC } }, ...["ipa", "vi", "cefr", "ex", "ex_vi"].map(k => ({ [k]: { type: "string" } }))), required: ["pos", "ipa", "vi", "cefr", "ex", "ex_vi"] } } }, required: ["word", "senses"] } } }, required: ["items"] };
+async function sugSave(w, ss) {
+  const k = w.k, low = x => String(x || "").trim().toLowerCase(), keep = old => ss.map(s => { const o = (old || []).find(x => x.en && low(x.vi) === low(s.vi)); return o && !s.en ? Object.assign({}, s, { en: o.en }) : s; });
+  if (MINE[k] && MINE[k].ai) { MINE[k].ai = Object.assign({}, MINE[k].ai, { senses: keep(MINE[k].ai.senses) }); MINE[k].up = Date.now(); saveMine(); w.x = MINE[k]; aiFill(w); return true; }
+  const o = AUTO[k]; if (!o || !o.ai) return false;
+  const rec = Object.assign({}, o, { ai: Object.assign({}, o.ai, { senses: keep(o.ai.senses) }), at: Date.now() });
+  try { await IDB.xput(k, rec); } catch (e) { return false; }
+  AUTO[k] = rec; markX(k); if (!MINE[k]) { w.x = rec; aiFill(w); } return true;
+}
+async function sugAsk(ws) {
+  const p = sugPrompt(ws), ds = prov() === "deepseek";
+  const j = ds ? await dsJSON(p, 420 * ws.length + 300, ws.length) : await gemJSON(p, SSCHEMA, ws.length);
+  const items = Array.isArray(j.items) ? j.items : Array.isArray(j) ? j : [];
+  let ok = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i], it = items.find(x => x && String(x.word || "").toLowerCase().trim() === w.k) || (items.length === ws.length ? items[i] : null), ss = normSenses(it && it.senses);
+    if (ss.length && await sugSave(w, ss)) ok++;
+  }
+  return ok;
+}
+function sugPaint(w) {
+  const r = $("#peek .peek-word[data-k]"), cur = r ? KEY[r.dataset.k] : enCur();
+  if (cur === w) { const s = (r || document).querySelector("#sugsec"); if (s) s.innerHTML = sugHTML(w); }
+}
+async function sugOne(w, force) {
+  if (!w || SUG_BUSY[w.k] || !aiKey() || !(w.x && w.x.ai) || (!force && sugOf(w))) return;
+  SUG_BUSY[w.k] = 1; sugPaint(w);
+  try { await sugAsk([w]); } catch (e) { if (force) toast("⚠️ Không viết được nghĩa gợi ý: " + aiErr(e)); }
+  delete SUG_BUSY[w.k]; sugPaint(w);
+}
+const sugAuto = w => { if (PREF.autoAI !== false && sugNeed(w)) (AUTO_READY || Promise.resolve()).then(() => { if (sugNeed(w)) sugOne(w); }); };
+const SUGK = { ask: sugAsk, has: sugOf, busy: SUG_BUSY, paint: sugPaint };
+let SJOB = null;
+function sugEnrichCard(S) {
+  const has = S.ws.filter(w => w.x && w.x.ai), need = has.filter(sugNeed), run = SJOB && SJOB.running, k = aiKey();
+  const c1 = need.length * (70 * DSPRICE.inO + 400 * DSPRICE.outO) / 1e6, c2 = need.length * (70 * DSPRICE.inP + 400 * DSPRICE.outP) / 1e6;
+  return `<div class="card addbox" id="scard"><h3 style="margin:0">📚 Nghĩa gợi ý kèm ví dụ</h3>
+    <div class="muted" style="font-size:14px">Tối đa 4 nghĩa phổ biến, mỗi nghĩa có nhãn từ loại, phiên âm và một câu ví dụ. <b>${fmt(has.length - need.length)}</b> / ${fmt(has.length)} từ đã có phần AI đã có bản mới.${prov() === "deepseek" && need.length ? ` Ước tính cho ${fmt(need.length)} từ còn lại: <b>$${c1.toFixed(2)}–$${c2.toFixed(2)}</b>.` : ""}</div>
+    ${k ? `<div class="row"><button class="btn acc" data-sj="start" ${run || !need.length ? "disabled" : ""}>▶ Viết nghĩa gợi ý cho ${fmt(need.length)} từ</button><button class="btn ghost" data-sj="stop" ${run ? "" : "disabled"}>⏸ Dừng</button></div>` : ""}
+    <div id="sprog">${sugProg()}</div></div>`;
+}
+function sugProg() {
+  const j = SJOB; if (!j || !j.total) return "";
+  const pct = Math.round((j.done + j.fail) / j.total * 100);
+  return `<div class="qbar" style="margin:6px 0"><i style="width:${pct}%"></i></div><div style="font-size:14px">${j.running ? `<span class="spin"></span> ` : ""}${fmt(j.done)} / ${fmt(j.total)} từ đã có nghĩa gợi ý mới${j.fail ? ` · ${j.fail} từ lỗi` : ""}${j.err ? ` · ${esc(j.err)}` : ""}${!j.running ? " · xong" : ""}</div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-sug],[data-sj]"); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.sug) { const w = KEY[t.dataset.k]; if (w) sugOne(w, true); return; }
+  if (t.dataset.sj === "start") {
+    const [, , b, c] = location.hash.split("/"), S = scopeList(b || "all", c);
+    SJOB = { words: S.ws.filter(w => sugNeed(w) && !SUG_BUSY[w.k]), onTick() { const p = $("#sprog"); if (p) p.innerHTML = sugProg(); }, onEnd() { const m = $("#scard"); if (m && (location.hash.split("/")[1] || "") === "enrich") m.outerHTML = sugEnrichCard(scopeList(b || "all", c)); } };
+    t.disabled = true; const s = $("[data-sj=stop]"); if (s) s.disabled = false; memoRun(SJOB, SUGK);
+  }
+  if (t.dataset.sj === "stop" && SJOB) { SJOB.stop = true; SJOB.err = "Đang dừng sau lượt gọi hiện tại…"; t.disabled = true; const p = $("#sprog"); if (p) p.innerHTML = sugProg(); }
+}, true);
+
 /* ================= XEM NHANH (không rời lượt ôn) ================= */
 function peek(html) {
   closePeek();
   const d = document.createElement("div"); d.id = "peek"; d.className = "peek";
-  d.innerHTML = `<div class="peek-in card" role="dialog" aria-modal="true"><button class="x peek-x" data-peekclose title="Đóng (Esc)">✕</button>${html}</div>`;
+  d.innerHTML = `<div class="peek-in card" role="dialog" aria-modal="true"><button class="x peek-x" data-peekclose title="Đóng (Esc)">✕</button><div class="peek-sc">${html}</div></div>`;   // 12/12/2026: cuộn ở lớp trong → thanh cuộn không làm vuông 2 góc phải
   document.body.appendChild(d); document.body.classList.add("peeking"); hydrateImgs();
 }
 function closePeek() { const d = $("#peek"); if (d) d.remove(); document.body.classList.remove("peeking"); }
+window.addEventListener("hashchange", closePeek);   // 12/12/2026: bấm link trong khung xem nhanh sang trang khác (vd ✏️ Sửa / kiểm tra phần AI) → đóng khung
 function peekRoot(m, i) {
   const it = D.items[m + "-" + i]; if (!it) return;
   const ws = WORDS.filter(w => w.t.some(([a, b]) => a == m && b == i));
@@ -1146,7 +1363,7 @@ document.addEventListener("click", e => {
   const rt = e.target.closest("a.rt");
   if (rt) { const m = (rt.getAttribute("href") || "").match(/#\/m\/(\d+)\/(\d+)/); if (m) { e.preventDefault(); e.stopPropagation(); peekRoot(+m[1], +m[2]); } return; }
   const pw = e.target.closest("[data-peekw]");
-  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view([^"]*)">/, '<div class="peek-word$1">')); }
+  if (pw && KEY[pw.dataset.peekw]) { e.preventDefault(); e.stopPropagation(); peek(viewWord(pw.dataset.peekw).replace(/^<div class="view([^"]*)">/, (m, c) => `<div class="peek-word${c}" data-k="${esc(pw.dataset.peekw)}">`)); sugAuto(KEY[pw.dataset.peekw]); }
 }, true);   // capture: thẻ gốc từ có onclick stopPropagation
 
 /* ================= 📅 LỊCH ÔN — từ đã học + còn bao lâu tới lần ôn ================= */

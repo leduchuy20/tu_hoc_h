@@ -2196,6 +2196,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     /* 🕘 lịch sử tiến độ (bảng kv_history, trigger tự ghi một bản cũ / khoá / ngày, 30 ngày) — chỉ đọc */
     async function histList() { return (await rest("/rest/v1/kv_history?select=k,day,ver_at,rev&order=k.asc,day.desc&limit=3000")) || []; }
     async function histGet(k, day) { var r = (await rest("/rest/v1/kv_history?select=v&k=eq." + enc(k) + "&day=eq." + enc(day) + "&limit=1")) || []; return r[0] ? r[0].v : null; }
+    /* 🕘 lịch sử từng dòng docs nhóm stvs / stvm (12/12/2026, bảng docs_history: một bản cũ / dòng / ngày, 30 ngày) — chỉ đọc */
+    async function docsHist(coll, id) { return (await rest("/rest/v1/docs_history?select=day,v,del,ver_at&coll=eq." + enc(coll) + "&id=eq." + enc(id) + "&order=day.desc&limit=40")) || []; }
     async function kvDel(items) { await kvRpc(items.map(function (it) { return { k: it.k, del: true, rev: +it.u }; })); return items.length; }
     /* ----- docs ----- */
     /* Kéo theo con trỏ (updated_at, id). Một ghi đang chạy dở lúc ta đọc có thể hiện ra muộn với updated_at SỚM hơn mốc → lần sau quét lại từ
@@ -2278,7 +2280,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       name: "supabase",
       auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel, history: { list: histList, get: histGet } },
-      docs: { pull: docsPull, push: docsPush, count: docsCount },
+      docs: { pull: docsPull, push: docsPush, count: docsCount, hist: docsHist },
       inbox: { list: inboxList, del: inboxDel, put: inboxPut },
       realtime: { url: function () { var c = C(); return c.url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + enc(c.key) + "&vsn=1.0.0"; }, table: "sync_ping" },
       dump: dump,
@@ -2288,6 +2290,22 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var STORE = SUPABASE;
   function SN() { return "Supabase"; }
   var DIRTYK = ["cloud:xdirty", "cloud:idirty", "cloud:edirty", "cloud:rdirty"];
+  /* 🛡️ Chống mất tiến độ (12/12/2026): thẻ ôn / từ tự thêm trên máy tụt > 5% so với lần khớp với mây gần nhất (meta[k].c) → KHÔNG gửi lên,
+     hiện băng đỏ #cloudGuard (Lấy lại từ mây · Đúng, tôi đã xoá — vẫn lưu). Chiều ngược lại: bản trên mây ít hơn máy này > 5% → gộp (giữ thẻ máy này)
+     thay vì thay thế, báo băng vàng. Hook từng dòng (Sổ, stv_sync.js) dùng chung qua GTHCloud.guard / guardOk. */
+  var GUARDK = ["stv:srs", "stv:mine"];
+  function cntOf(v) { try { var o = JSON.parse(v); return isObj(o) ? Object.keys(o).length : null; } catch (e) { return null; } }
+  function tooFew(from, to) { return from != null && to != null && (from >= 20 && to < from * 0.95 || from - to >= 50); }
+  function guards() { return J("cloud:guard", {}) || {}; }
+  function guardSet(k, from, to, dir) { var g = guards(), o = g[k]; if (o && o.from === from && o.to === to && o.dir === (dir || "out")) return; g[k] = { from: from, to: to, dir: dir || "out", t: Date.now() }; LS.s("cloud:guard", JSON.stringify(g)); guardBar(); }
+  function guardClear(k) { var g = guards(); if (g[k]) { delete g[k]; LS.s("cloud:guard", JSON.stringify(g)); guardBar(); } }
+  function guardOk(k, to) { var o = J("cloud:guardok", {}) || {}; return o[k] != null && to === o[k]; }
+  /* hub:okdrop (ĐỒNG BỘ, 12/12/2026) = {khoá: băm bản đã cố ý giảm} — máy này khôi phục / xác nhận xoá → máy khác thấy bản trên mây ít mục hơn
+     mà băm khớp thì nhận như bình thường, không gộp lại (không “hồi sinh” mục đã cố ý bỏ). */
+  function okDrop(k, v) { var o = J("hub:okdrop", {}) || {}; o[k] = hash(v); Object.keys(o).forEach(function (x) { if (GUARDK.indexOf(x) < 0) delete o[x]; }); LS.s("hub:okdrop", JSON.stringify(o)); }
+  function isOkDrop(k, v) { var o = J("hub:okdrop", {}) || {}; return !!o[k] && o[k] === hash(v); }
+  function guardUsed(k) { var o = J("cloud:guardok", {}) || {}; if (k in o) { delete o[k]; LS.s("cloud:guardok", JSON.stringify(o)); } }
+  function agreeC(meta) { GUARDK.forEach(function (k) { var m = meta[k], lv = LS.g(k); if (m && lv !== null && hash(lv) === m.h) { var c = cntOf(lv); if (c != null) m.c = c; } }); }   // số mục lúc máy này khớp với mây
   (function dropFirebase() {   // 10/12/2026 (giai đoạn 6b): máy còn phiên Firebase → bỏ phiên đó (dữ liệu trên máy giữ nguyên); có ngăn Supabase đã cất thì lấy ra dùng
     try {
       var a = J("cloud:auth", null), pv = LS.g("cloud:provider"), pl = null;
@@ -2309,7 +2327,8 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var DOCS = {
     pull: function (coll, mark, onPage) { return STORE.docs.pull(coll, mark, onPage); },
     push: function (coll, items) { return items.length ? STORE.docs.push(coll, items) : Promise.resolve(0); },
-    count: function (coll, onlyDel) { return STORE.docs.count(coll, onlyDel); }
+    count: function (coll, onlyDel) { return STORE.docs.count(coll, onlyDel); },
+    hist: function (coll, id) { return STORE.docs.hist(coll, id); }
   };
   var INBOX = {
     list: function () { return STORE.inbox.list(); },
@@ -2346,17 +2365,21 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     keys.forEach(function (k) {
       var v = LS.g(k); if (v === null) return;
       var m = meta[k], r = remote ? remote[k] : null;
+      if (GUARDK.indexOf(k) >= 0) { var c = cntOf(v), was = r && r.c != null ? r.c : m && m.c; if (tooFew(was, c) && !guardOk(k, c)) { guardSet(k, was, c, "out"); return; } }
       var pre = remote ? (r ? r.u : null) : (m && m.u ? m.u : null);
       items.push({ k: k, v: v, h: hash(v), pre: pre, oldN: (r || m || {}).n });
     });
     if (!items.length) return 0;
     await STORE.kv.put(items, function (k, x) { meta[k] = x; });
+    items.forEach(function (it) { if (GUARDK.indexOf(it.k) >= 0) { var g = guards()[it.k]; if (g && g.dir === "out") guardClear(it.k); } });   // guardok giữ nguyên: chỉ có tác dụng khi số mục đúng bằng số đã xác nhận
+    agreeC(meta);
     return items.length;
   }
   async function forcePut(k) {   // 🕘 khôi phục / hoàn tác: ghi ĐÈ đúng khoá này lên mây (không gộp với bản trên mây), điều kiện = rev vừa đọc
     var meta = J("cloud:meta", {});
     for (var tries = 0; tries < 3; tries++) {
       var hd = await STORE.kv.head([k]), r = hd[k], v = LS.g(k);
+      if (v !== null && GUARDK.indexOf(k) >= 0) { var go = J("cloud:guardok", {}) || {}; go[k] = cntOf(v); LS.s("cloud:guardok", JSON.stringify(go)); okDrop(k, v); try { var hdo = await STORE.kv.head(["hub:okdrop"]); await pushKeys(["hub:okdrop"], meta, hdo); } catch (eo) {} }   // khôi phục / hoàn tác là cố ý → không chặn, máy khác cũng nhận (gửi dấu trước)
       try {
         if (v === null) { if (r) await STORE.kv.del([{ k: k, u: r.u, n: r.n }]); delete meta[k]; }
         else await pushKeys([k], meta, hd);
@@ -2367,6 +2390,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   }
   async function reconcile(list, meta, remote, first) {   // so từng khoá trên máy với bản trên mây → kéo về / cần đẩy / cần xoá (gộp khi cả hai cùng đổi)
     var pulled = [], push = [], dels = [];
+    list = list.slice().sort(function (a, b) { return (b === "hub:okdrop") - (a === "hub:okdrop"); });   // hub:okdrop trước khoá thẻ ôn (xem guard)
     for (var ix = 0; ix < list.length; ix++) {
       var k = list[ix];
         var lv = LS.g(k), lh = lv === null ? null : hash(lv), m = meta[k], r = remote[k];
@@ -2374,6 +2398,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (!r) { if (lv !== null) push.push(k); else delete meta[k]; continue; }
       if (lv === null) { if (m && m.h === r.h) dels.push(k); else { LS.s(k, await STORE.kv.get(k, r)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); } continue; }
       var lc = !m || m.h !== lh, rc = !m || m.h !== r.h;
+      if (!lc && GUARDK.indexOf(k) >= 0) {   // 🛡️ bản trên mây ít mục hơn máy này quá nhiều → gộp (giữ mục của máy này), không thay thế
+        var gv = await STORE.kv.get(k, r), gl = cntOf(lv), gr = cntOf(gv);
+        if (tooFew(gl, gr) && !isOkDrop(k, gv)) { var gm = merge(lv, gv, false); if (gm !== lv) { LS.s(k, gm); pulled.push(k); } push.push(k); guardSet(k, gl, gr, "in"); continue; }
+        LS.s(k, gv); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); continue;
+      }
       if (!lc) { LS.s(k, await STORE.kv.get(k, r)); meta[k] = { h: r.h, u: r.u, n: r.n }; pulled.push(k); }
       else if (!rc) push.push(k);
       else {   // cả hai cùng đổi → gộp
@@ -2382,6 +2411,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n }; else push.push(k);
       }
     }
+    agreeC(meta);
     return { pulled: pulled, push: push, dels: dels };
   }
   async function resolveKeys(ch, meta) {   // xung đột khi gửi nhanh (09/12/2026): chỉ đọc lại các khoá vừa định gửi thay vì liệt kê toàn bộ
@@ -2557,7 +2587,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var d = q ? 30 * 60000 : [30, 60, 120, 300, 600][Math.min(FAILS - 1, 4)] * 1000;
     HOLD = Date.now() + d; clearTimeout(pTimer); pTimer = setTimeout(saveNow, d);
   }
-  function dirtyIDB() { var n = 0; DIRTYK.forEach(function (k) { n += (J(k, []) || []).length; }); return n; }
+  function dirtyIDB() { var n = 0; DIRTYK.forEach(function (k) { n += (J(k, []) || []).length; }); (window.GTH_CLOUD_PENDING || []).forEach(function (f) { try { n += +f() || 0; } catch (e) {} }); return n; }   // + số dòng chờ gửi của hook trang (Sổ: thẻ ôn / từ tự thêm từng dòng)
   function pending() {   // số mục chưa lên mây
     if (!auth()) return 0;
     var meta = J("cloud:meta", {}); if (!Object.keys(meta).length) return 1;
@@ -2625,6 +2655,38 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     "body.dark #cloudPop .cp-e,:root[data-theme=dark] #cloudPop .cp-e{background:#3a1515;color:#fecaca}" +
     "@media (max-width:640px){#cloudBadge{height:40px;padding:0 12px 0 7px}#cloudBadge.ok .tx{display:none}#cloudBadge.ok{padding:0 7px}}" +
     "@media print{#cloudBadge,#cloudPop{display:none}}";
+  var GLAB = { "stv:srs": "thẻ ôn của Sổ từ vựng", "stv:mine": "từ tự thêm của Sổ từ vựng" };
+  function guardBar() {
+    var g = guards(), fix = 0;
+    Object.keys(g).forEach(function (k) { var o = g[k]; if (o.dir === "out" && !tooFew(o.from, cntOf(LS.g(k)))) { delete g[k]; fix++; } });   // số mục đã trở lại (lấy lại từ mây, khôi phục…) → bỏ cảnh báo
+    if (fix) LS.s("cloud:guard", JSON.stringify(g));
+    var ks = Object.keys(g).filter(function (k) { return GLAB[k]; }), el = document.getElementById("cloudGuard");
+    if (!ks.length || !auth()) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("div"); el.id = "cloudGuard"; el.setAttribute("role", "alert"); (document.body || document.documentElement).appendChild(el); }
+    var n = function (x) { return (+x || 0).toLocaleString("vi-VN"); };
+    el.innerHTML = '<style>#cloudGuard{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10001;width:min(640px,calc(100vw - 20px));display:grid;gap:8px;font:14px/1.45 "Be Vietnam Pro",system-ui,sans-serif}#cloudGuard .cg{border-radius:14px;padding:12px 14px;box-shadow:0 14px 34px -14px rgba(0,0,0,.5);border:1.5px solid}#cloudGuard .cg.out{background:#fef2f2;border-color:#f87171;color:#7f1d1d}#cloudGuard .cg.in{background:#fffbeb;border-color:#fbbf24;color:#78350f}#cloudGuard .cgb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#cloudGuard button{font:700 13px/1 inherit;font-family:inherit;padding:9px 13px;border-radius:999px;border:1px solid currentColor;background:#fff;color:inherit;cursor:pointer}#cloudGuard button.pr{background:#b91c1c;border-color:#b91c1c;color:#fff}</style>' +
+      ks.map(function (k) { var o = g[k];
+        return o.dir === "in"
+          ? '<div class="cg in"><b>⚠️ Bản ' + GLAB[k] + ' trên mây có ít mục hơn máy này</b> (' + n(o.to) + ' so với ' + n(o.from) + '). Để không mất tiến độ, máy này đã <b>gộp</b> (giữ mục của máy này) thay vì thay bằng bản trên mây.<div class="cgb"><button data-cg="x" data-k="' + k + '">Đã hiểu</button></div></div>'
+          : '<div class="cg out"><b>🛡️ Đã tạm dừng lưu ' + GLAB[k] + ' lên mây.</b> Số mục trên máy này giảm từ ' + n(o.from) + ' xuống ' + n(o.to) + ' — nếu bạn không cố ý xoá, có thể đã có lỗi.<div class="cgb"><button class="pr" data-cg="pull" data-k="' + k + '">↩ Lấy lại từ mây (gộp)</button><button data-cg="ok" data-k="' + k + '">Đúng, tôi đã xoá — vẫn lưu</button></div></div>';
+      }).join("");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#cloudGuard [data-cg]"); if (!b) return;
+    var k = b.getAttribute("data-k"), a = b.getAttribute("data-cg"), g = guards()[k];
+    if (a === "x") { guardClear(k); return; }
+    if (a === "ok" && g) { var o = J("cloud:guardok", {}) || {}; o[k] = g.to; LS.s("cloud:guardok", JSON.stringify(o)); var lv0 = LS.g(k); if (lv0 !== null) okDrop(k, lv0); guardClear(k); saveNow(); return; }
+    if (a === "pull") {
+      b.disabled = true; b.textContent = "Đang lấy lại…";
+      (async function () {
+        var hd = await STORE.kv.head([k]), r = hd[k]; if (!r) throw E("Trên mây không có bản " + GLAB[k]);
+        var rv = await STORE.kv.get(k, r), lv = LS.g(k), mv = lv === null ? rv : merge(lv, rv, false);
+        LS.s(k, mv); var meta = J("cloud:meta", {}); if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n, c: cntOf(rv) }; LS.s("cloud:meta", JSON.stringify(meta));
+        guardClear(k); toast("☁️ Đã lấy lại " + GLAB[k] + " từ mây (" + (cntOf(mv) || 0).toLocaleString("vi-VN") + " mục) — đang mở lại trang…");
+        setTimeout(function () { location.reload(); }, 900);
+      })().catch(function (er) { b.disabled = false; b.textContent = "↩ Lấy lại từ mây (gộp)"; toast("⚠️ " + vnErr(er)); });
+    }
+  });
   function hubHref() { var h = document.getElementById("hubBack"); return h ? h.getAttribute("href") + "#cloud" : "#cloud"; }
   function hubAbs() { try { var h = document.getElementById("hubBack"); return new URL(h ? h.getAttribute("href") : location.pathname, location.href).href.replace(/#.*$/, ""); } catch (e) { return location.href.replace(/#.*$/, ""); } }   // link trong thư Supabase (xác nhận, đặt lại mật khẩu) quay về trang tổng
   function hm(t) { var d = new Date(t); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
@@ -2805,7 +2867,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
 
   var hiddenAt = 0;
   function start() {
-    draw(); badge();
+    draw(); badge(); guardBar();
     if (!cfg() || !auth()) return;
     loadBar(true);
     setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); rtStart(); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
@@ -2925,7 +2987,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         '<p class="cl-note">Tự lưu vài giây sau mỗi thay đổi. Nhãn ☁️ ở góc dưới trái mọi trang cho biết trạng thái: <b style="color:#16a34a">✓ xanh</b> đã lưu · <b style="color:#d97706">số cam</b> số thay đổi chưa lên mây · <b style="color:#d97706">📴</b> offline · <b style="color:#dc2626">! đỏ</b> lỗi — bấm vào nhãn để xem chi tiết. Còn thay đổi chưa lưu mà đóng trang thì trình duyệt sẽ hỏi lại. Mất mạng vẫn học được, có mạng lại tự lưu. Đăng xuất không xoá dữ liệu.</p>' + secHTML(a, c);
     }
     if (er && a) h += '<p class="msg err">⚠️ ' + esc(er.m) + '</p>';
-    h += usageRow();
+    h += usageRow() + rowsRow();
     if (UI.msg) h += '<p class="msg ' + UI.cls + '">' + esc(UI.msg) + '</p>';
     box.innerHTML = h;
     Object.keys(keep).forEach(function (id) { var el = document.getElementById(id); if (el && keep[id]) el.value = keep[id]; });
@@ -2993,6 +3055,18 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     STORE.kv.history.list().then(function (rows) { UI.hist.rows = rows; UI.hist.t = Date.now(); draw(); }, function (e) { UI.hist.err = vnErr(e); draw(); });
   }
   document.addEventListener("change", function (e) { if (e.target && e.target.id === "clHk") { UI.hist.sel = e.target.value; UI.hist.pick = null; draw(); } });
+  function rowsRow() {   // 🗂️ đối chiếu thẻ ôn (12/12/2026, giai đoạn ghi song song): trên máy · khối kv · từng dòng stvs
+    var a = auth(), lc = cntOf(LS.g("stv:srs")); if (!a || lc == null) return "";
+    if (!UI.rows || Date.now() - UI.rows.t > 300000) {
+      UI.rows = { t: Date.now() };
+      Promise.all([DOCS.count("stvs"), DOCS.count("stvs", true), STORE.kv.head(["stv:srs"]).then(function (hd) { return hd["stv:srs"] ? STORE.kv.get("stv:srs", hd["stv:srs"]) : null; })])
+        .then(function (x) { UI.rows = { t: Date.now(), live: x[0] - x[1], kv: cntOf(x[2]) }; draw(); }, function () { UI.rows = { t: Date.now() - 240000 }; });
+    }
+    var r = UI.rows, f = function (x) { return (+x || 0).toLocaleString("vi-VN"); };
+    if (r.live == null) return "";
+    var good = r.live === lc && r.kv === lc;
+    return '<div class="cl-rows" style="margin-top:6px;font-size:13.5px">🗂️ Thẻ ôn Sổ từ vựng: trên máy <b>' + f(lc) + '</b> · trên mây (khối cũ) <b>' + f(r.kv) + '</b> · từng dòng <b>' + f(r.live) + '</b> ' + (good ? "✓ khớp" : r.live === 0 ? "· mở Sổ từ vựng để tạo bản từng dòng" : "· lệch " + f(Math.abs(lc - r.live)) + " (mở Sổ từ vựng để đồng bộ)") + "</div>";
+  }
   function usageRow() {   // 📦 dung lượng database (gói Free tối đa 500 MB)
     var a = auth(); if (!a || !STORE.usage) return "";
     if (!UI.use || Date.now() - UI.use.t > 300000) { UI.use = { t: Date.now() }; STORE.usage().then(function (u) { UI.use = { t: Date.now(), u: u }; draw(); }, function () { UI.use = { t: Date.now() - 240000 }; }); }   // lỗi → thử lại sau 1 phút
@@ -3302,7 +3376,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     } catch (er) { toast("❌ " + vnErr(er)); }
   }
 
-  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, rt: function () { return { up: RT.up, n: RT.n, dev: "gth/" + RTDEV }; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw };
+  var API_OBJ = window.GTHCloud = { cfg: cfg, auth: auth, store: function () { return STORE.name; }, rt: function () { return { up: RT.up, n: RT.n, dev: "gth/" + RTDEV }; }, docs: DOCS, inbox: INBOX, resync: resync, backup: backup, restore: restoreBackup, sync: syncNow, push: quickPush, save: saveNow, pending: pending, QR: QR, login: openLogin, state: function () { return ST.s; }, vnErr: vnErr, merge: merge, hash: hash, draw: draw, guard: guardSet, guardOk: guardOk, guardClear: guardClear, guardUsed: guardUsed, tooFew: tooFew };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start2); else start2();
 })();
 

@@ -246,7 +246,7 @@ function viewWord(k) {   // làm lại 10/12/2026 theo frame “Chi tiết từ 
     <div class="wmeta"><button class="say sq" data-say="${esc(w.w)}" title="Nghe">${ico("vol")}</button>${ips.length ? `<span class="ipa">${ips.map(esc).join(" · ")}</span>` : ""}${pss.length ? `<span class="wpos">${pss.map(x => x.split("/").map(p => POSN[p] || p).join(" / ")).join(", ")}</span>` : ""}
       <span class="stb ${stb[0]}">${ico(stb[1])}${stb[2]}</span>
       <span class="wact">${main}</span></div>
-    <div class="wsub">${s && revN(s) ? `🔁 ${revInfo(s)} · ` : ""}${when}</div>
+    <div class="wsub">${s && revN(s) ? `🔁 ${revInfo(s)} · ` : ""}${when}${s && window.GTHCloud && GTHCloud.auth() ? ` · <a href="#" class="shist" data-shist="${esc(w.k)}" title="Các bản cũ của thẻ này trong 30 ngày (trên mây) — khôi phục được">🕘 Lịch sử thẻ</a>` : ""}</div>
   </section>
   <div class="wgrid"><div class="wmain">
     <div class="card wp"><h2 class="wh">Nghĩa tiếng Việt</h2>
@@ -402,7 +402,7 @@ function flip(given) {
   const ban = typed ? srsCheck(given) : ""; SES.allow = typed ? srsAllow(c.res) : null;
   $("#ans").innerHTML = `${ban}<div class="ans">${c.dir !== "en" ? backHead(w) : ""}<div class="blk" id="ansm">${ansSenses(w)}</div>${chkBanner(w)}${exBlock(w)}${memoBlock(w)}
     <div class="ameta"><span class="am-i">📅 Ghi ${w.days.map(dayLabel).join(", ")}${revN(SRS[w.k]) ? " · 🔁 " + revInfo(SRS[w.k]) : ""}</span><span class="am-b">${w.mine ? "" : `<a class="abtn" href="#" data-fx="open" data-k="${esc(w.k)}">✏️ Sửa nghĩa</a>`}<a class="abtn pr" href="#/w/${encodeURIComponent(w.k)}" data-peekw="${esc(w.k)}" title="Xem đủ: Word form, Từ liên quan, gốc từ… (không rời lượt ôn)">📄 Chi tiết từ ${ico("chev")}</a></span></div>${wrBox(w, false)}</div>`;
-  { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w);
+  { const f = $(".fc"); if (f) { f.classList.add("back"); f.classList.remove("tap"); f.removeAttribute("title"); } } hydrateImgs(); drawRates(); enCard(w); if (memoNeed(w) && PREF.autoAI !== false) memoOne(w);
   if ((c.dir === "vi" || (typed && c.dir !== "listen")) && PREF.auto) speak(w.w);
 }
 // Nút chấm thẻ. Thẻ kiểu gõ: gõ sai chỉ còn Quên, gần đúng Quên / Khó, đúng Khó / Nhớ / Dễ. Enter = nút gợi ý (viền đậm).
@@ -463,7 +463,7 @@ function memoBlock(w) {   // hình / emoji + mẹo nhớ + tách gốc từ
   const m = w.x || {}, a = m.ai || {};
   const pic = m.img ? picTag(w.k, "pic sm") : m.emoji ? `<div class="emo">${esc(m.emoji)}</div>` : "";
   const pz = w.bd ? `<div class="pieces">${w.bd.map((p, i) => `<span class="pz ${p[1]}" style="animation-delay:${i * .1}s;font-size:15px">${esc(p[0])}<small>${esc(p[2])}</small></span>`).join("")}</div>` : "";
-  const body = (a.mnemonic ? `<div class="mn">💡 ${esc(a.mnemonic)} <span class="aibadge">AI</span></div>` : "") + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
+  const body = memoHTML(w, true) + pz + (w.t.length ? `<div class="rts">${rootTags(w)}</div>` : "");
   return pic || body ? `<div class="blk memo">${pic ? `<div class="mv">${pic}</div>` : ""}<div class="mb">${body}</div></div>` : "";
 }
 function enCard(w) {   // mặt sau thẻ: chưa có định nghĩa Anh – Anh mà có key → viết luôn cho từ này (lặng lẽ, lỗi thì thôi)
@@ -533,7 +533,7 @@ function route() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   const [, a, b, c] = (location.hash || "#/").split("/"); const app = $("#app");
   if (a === "day") app.innerHTML = viewDay(+b);
-  else if (a === "w") { app.innerHTML = viewWord(b || ""); const ww = KEY[decodeURIComponent(b || "")]; enAuto(ww); relAuto(ww); }
+  else if (a === "w") { app.innerHTML = viewWord(b || ""); const ww = KEY[decodeURIComponent(b || "")]; enAuto(ww); relAuto(ww); memoAuto(ww); sugAuto(ww); }
   else if (a === "lienquan") { app.innerHTML = viewRel(b || "all", c); drawRJob(); }
   else if (a === "anhanh") { app.innerHTML = viewEn(b || "all", c); drawEJob(); }
   else if (a === "browse") { location.replace("#/mine" + (BR.q ? "/" + encodeURIComponent(BR.q) : "")); return; }
@@ -541,7 +541,7 @@ function route() {
   else if (a === "lich") { app.innerHTML = viewLich(); }
   else if (a === "noi") { app.innerHTML = viewNoi(b || "", c); }
   else if (a === "luyen") { app.innerHTML = viewLuyen(b || "", c); if (PS.go) { PS.go = false; prStart(); } }
-  else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); }
+  else if (a === "srs") { app.innerHTML = viewSRS(b || "all", c); drawCard(); jitEnrich(SES.q.map(x => x.w)); memoJit(SES.q.map(x => x.w)); }
   else if (a === "batdau") { if (!SETUP_FORCE && (PREF.skipSetup || loadSes(b || "all", c))) { location.replace(b ? "#/srs/" + b + (c ? "/" + c : "") : "#/srs"); return; } SETUP_FORCE = false; app.innerHTML = viewSetup(b || "all", c); }
   else if (a === "quiz") { app.innerHTML = viewQuiz(b, c); }
   else if (a === "enrich") { app.innerHTML = viewEnrich(b || "all", c); bindEnrich(); }

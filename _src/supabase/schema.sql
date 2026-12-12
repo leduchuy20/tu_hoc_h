@@ -10,6 +10,7 @@
 --            stvr = Từ liên quan · stve = định nghĩa Anh – Anh  (thêm coll mới không cần sửa schema)
 --   inbox  hộp thư: extension “Thêm vào sổ” ghi vào, Sổ từ vựng đọc rồi xoá
 --   kv_history  bản cũ của kv (một bản / khoá / ngày, 30 ngày) — trigger tự ghi, người dùng chỉ đọc
+--   docs_history bản cũ của docs nhóm stvs / stvm (một bản / dòng / ngày, 30 ngày) — 12/12/2026
 --   sync_ping   tín hiệu “vừa đổi” cho Realtime (một dòng / tài khoản) — trigger tự ghi, người dùng chỉ đọc
 -- Kiểu dữ liệu cố ý giữ đơn giản (text, bigint, boolean, thời gian) để sau này
 -- dựng lại y hệt trên Cloudflare D1 (SQLite) nếu cần.
@@ -190,6 +191,51 @@ create policy kvh_own on public.kv_history for select to authenticated using (us
 create policy kvh_mfa on public.kv_history as restrictive for select to authenticated using ((select public.mfa_ok()));
 revoke all on public.kv_history from anon, public, authenticated;
 grant select on public.kv_history to authenticated;
+
+-- ---------- 5b. Lịch sử từng thẻ ôn / từ tự thêm (12/12/2026) ----------
+-- docs nhóm stvs (thẻ ôn của Sổ từ vựng, mỗi từ một dòng) và stvm (từ tự thêm): trước mỗi lần sửa / xoá, chép bản ĐANG CÓ
+-- vào docs_history — mỗi dòng giữ một bản / ngày (bản đầu ngày, giờ Việt Nam), 30 ngày. Trang từ “🕘 Lịch sử thẻ” đọc bảng này;
+-- khôi phục = trang ghi lại bản cũ như một lần sửa bình thường. Nhóm khác (stvx, stvr, stve, stvi) không ghi để bảng không phình.
+create table if not exists public.docs_history (
+  user_id  uuid        not null references auth.users (id) on delete cascade,
+  coll     text        not null,
+  id       text        not null,
+  day      date        not null,                     -- ngày (giờ Việt Nam) của lần sửa đã làm bản này bị thay
+  v        text,                                     -- giá trị TRƯỚC lần sửa đó
+  del      boolean     not null default false,
+  ver_at   timestamptz not null,                     -- lúc giá trị này được ghi lên mây
+  saved_at timestamptz not null default now(),
+  primary key (user_id, coll, id, day)
+);
+
+create or replace function public.gth_docs_hist() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare d date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+begin
+  if old.coll not in ('stvs', 'stvm') then return null; end if;
+  if tg_op = 'UPDATE' and new.v is not distinct from old.v and new.del = old.del then return null; end if;
+  if tg_op = 'DELETE' and not exists (select 1 from auth.users u where u.id = old.user_id) then return null; end if;   -- đang xoá cả tài khoản
+  insert into public.docs_history (user_id, coll, id, day, v, del, ver_at)
+    values (old.user_id, old.coll, old.id, d, old.v, old.del, old.updated_at)
+    on conflict (user_id, coll, id, day) do nothing;
+  if found then
+    delete from public.docs_history x where x.user_id = old.user_id and x.coll = old.coll and x.id = old.id and x.day < d - 30;
+  end if;
+  return null;
+end $$;
+revoke all on function public.gth_docs_hist() from public, anon, authenticated;
+
+drop trigger if exists docs_hist on public.docs;
+create trigger docs_hist after update or delete on public.docs for each row
+  when (old.coll in ('stvs', 'stvm')) execute function public.gth_docs_hist();
+
+alter table public.docs_history enable row level security;
+drop policy if exists dh_own on public.docs_history;
+drop policy if exists dh_mfa on public.docs_history;
+create policy dh_own on public.docs_history for select to authenticated using (user_id = (select auth.uid()));
+create policy dh_mfa on public.docs_history as restrictive for select to authenticated using ((select public.mfa_ok()));
+revoke all on public.docs_history from anon, public, authenticated;
+grant select on public.docs_history to authenticated;
 
 -- ---------- 6. Realtime: bảng tín hiệu sync_ping (10/12/2026) ----------
 -- Mỗi tài khoản một dòng: lần cuối kv / docs / inbox đổi, từ máy nào (dev = header x-client-info "gth/<mã tab>" của PostgREST).
