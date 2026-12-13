@@ -36,6 +36,11 @@ const H = {
   setopt: async m => { await ST.set("opt", Object.assign(await opt(), m.opt)); return info(); },
   setkey: async m => { if (!m.key) await ST.del("keys"); else await ST.set("keys", { from: "manual", provider: m.provider, deepseek: m.provider === "deepseek" ? m.key : "", gemini: m.provider === "gemini" ? m.key : "" }); if (!m.key) await refreshCloud(true).catch(() => {}); return info(); },
   openWf: async m => { const u = await pagesUrl(); if (!u) throw new Error("Chưa đặt địa chỉ Sổ từ vựng"); await chrome.tabs.create({ url: new URL("../word_form/word_form.html#/f/" + encodeURIComponent(m.k || ""), u).href }); return { ok: true }; },   // 🔤 họ từ trong khoá Word form
+  openCamb: async m => {   // 13/12/2026: Cambridge Dictionary — địa chỉ dựng ở đây (chỉ dictionary.cambridge.org), cùng cách chuẩn hoá với cambUrl của Sổ (stv_en.js)
+    const w = String(m.w || "").toLowerCase().replace(/\s*\/.*$/, "").replace(/\b(somebody|someone|something|sb|sth)\b/g, "").replace(/[^a-z0-9' -]+/g, " ").trim().replace(/\s+/g, "-");
+    if (!w) throw new Error("Không có từ để tra");
+    await chrome.tabs.create({ url: "https://dictionary.cambridge.org/dictionary/english/" + encodeURIComponent(w) }); return { ok: true };
+  },
   openNb: async m => { const u = await pagesUrl(); if (!u) throw new Error("Chưa đặt địa chỉ Sổ từ vựng"); await chrome.tabs.create({ url: u + (m.hash || "") }); return { ok: true }; }
 };
 // 📤 hàng chờ: thử gửi lại mỗi phút khi còn mục (alarm), và mỗi lần service worker khởi động

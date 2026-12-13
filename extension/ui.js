@@ -104,6 +104,7 @@ var GTHUI = (function () {
     ".gth .cd,.gth .ex,.gth .nb,.gth .rel,.gth .wfb,.gth details.more,.gth .ld{border-radius:12px;padding:10px 12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}",
     ".gth .main{border-left:0;padding:0}.gth .mv{font-size:18px;letter-spacing:-.01em}.gth .ml{color:var(--acc-i);font-weight:600;font-size:11.5px;margin-top:2px}",
     ".gth .pos{color:var(--acc-i);background:var(--acc-s);border-radius:6px;padding:0 6px;min-width:0;text-align:center}",
+    ".gth .camb{margin-left:4px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;text-decoration:none;color:var(--acc);white-space:nowrap}.gth .camb:hover{background:var(--acc-s);border-color:var(--acc)}",
     ".gth .ex{background:var(--bg)}.gth .ex .en{font-style:normal;font-weight:500}.gth .nb{background:var(--soft)}",
     ".gth .rel .rh,.gth .wfb .rh,.gth .wh{color:var(--ink);font-size:12.5px;text-transform:none;letter-spacing:0}",
     ".gth .rtabs{background:var(--soft);border-radius:10px}.gth .rtl{border-radius:8px;font-weight:600}",
@@ -191,7 +192,9 @@ var GTHUI = (function () {
   }
   function word(r, st) {   // st: { sent: "add"|"due"|"", busy, msg, info }
     var a = r.ai || {}, ss = a.senses || [], s0 = ss[0] || {}, h = r.have, info = st.info || {};
-    var sub = [s0.ipa ? esc(s0.ipa) + " " + say(r.text) : say(r.text), a.lemma && a.lemma.toLowerCase() !== r.text.toLowerCase() ? "gốc: <b>" + esc(a.lemma) + "</b>" : "", have(h)].filter(Boolean).join('<span class="dot">·</span>');
+    var cw = a.found === false ? "" : (a.lemma || r.text);   // 13/12/2026: nút mở từ trên Cambridge Dictionary (giống link “Cambridge ↗” trong Sổ)
+    var sub = [s0.ipa ? esc(s0.ipa) + " " + say(r.text) : say(r.text), a.lemma && a.lemma.toLowerCase() !== r.text.toLowerCase() ? "gốc: <b>" + esc(a.lemma) + "</b>" : "", have(h)].filter(Boolean).join('<span class="dot">·</span>') +
+      (cw ? '<a class="camb" href="#" data-act="camb" data-w="' + esc(cw) + '" title="Xem “' + esc(cw) + '” trên Cambridge Dictionary (mở tab mới)">Cambridge ↗</a>' : "");
     var body = head(r.text, sub);
     if (!a.found && a.suggestion) body += '<p class="msg bad" style="margin-top:10px">Không thấy từ này. Có phải <a href="#" data-act="look" data-w="' + esc(a.suggestion) + '">' + esc(a.suggestion) + "</a>?</p>";
     // nghĩa chính: nghĩa trong câu đang đọc; không có câu thì nghĩa phổ biến nhất

@@ -68,6 +68,7 @@ function GTHCtl(box, o) {
     else if (a === "wfopen") send({ type: "openWf", k: b.getAttribute("data-k") });
     else if (a === "nb") send({ type: "openNb", hash: "#/mine" });
     else if (a === "nbw") send({ type: "openNb", hash: "#/w/" + encodeURIComponent(b.getAttribute("data-w")) });
+    else if (a === "camb") send({ type: "openCamb", w: b.getAttribute("data-w") });
     else if (a === "sense") {   // nghĩa trong câu khác nghĩa sổ đã ghi → gắn nghĩa mới vào thẻ cũ
       S.st.busy = true; S.st.msg = ""; draw();
       var y = await send({ type: "add", item: { act: "sense", w: S.r.have.k, ctx: S.ctx, url: o.url || "", title: o.title || "", sense: S.r.csense } });
