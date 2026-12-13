@@ -1917,7 +1917,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     function enc(s) { return encodeURIComponent(s); }
     async function sreq(path, opt, raw) {   // gọi Supabase; lỗi → E(“mã: thông báo”, status, mã) — GoTrue trả {error_code, msg}, PostgREST trả {code, message}
       var c = C(), h = Object.assign({ apikey: c.key, "Content-Type": "application/json", "x-client-info": "gth/" + RTDEV }, (opt && opt.headers) || {}), r;
-      try { r = await fetch(c.url + path, Object.assign({}, opt || {}, { headers: h })); } catch (e) { throw E("NET", 0, "NET"); }
+      try { r = await fetch(c.url + path, Object.assign({}, opt || {}, { headers: h })); }
+      catch (e) {   // 13/12/2026: mạng chập chờn (yêu cầu đứt giữa chừng, máy vẫn báo có mạng) → gửi lại MỘT lần sau 1,5 giây. Chỉ với /rest/v1/ (kv_put có điều kiện rev: lần đầu đã ghi thì lần sau báo xung đột → resolveKeys; upsert docs ghi lại cùng nội dung); không lặp với đăng nhập / mã 2 bước
+        if (path.indexOf("/rest/v1/") !== 0 || navigator.onLine === false) throw E("NET", 0, "NET");
+        await new Promise(function (ok) { setTimeout(ok, 1500); });
+        try { r = await fetch(c.url + path, Object.assign({}, opt || {}, { headers: h })); } catch (e2) { throw E("NET", 0, "NET"); }
+      }
       var txt = ""; try { txt = await r.text(); } catch (e) {}
       var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
       if (!r.ok) {
@@ -2466,9 +2471,11 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var FAILS = 0, HOLD = 0, STUCK = 0, LASTN = -1, LASTE = null;
   function okSync() { FAILS = 0; HOLD = 0; LASTE = null; }
   function kick() { if (Date.now() >= HOLD) saveNow(); }   // các lần tự lưu “nền” (mỗi 30 giây, rời tab, có mạng lại) tôn trọng thời gian chờ sau lỗi
+  function isNet(e) { return !!e && (e.status === 0 || e.code === "NET"); }
+  function netST(e) { return isNet(e) ? (navigator.onLine === false ? "offline" : "flaky") : "error"; }   // 13/12/2026: máy vẫn báo có mạng mà gửi đứt → “Mạng chập chờn”, chỉ mất mạng thật mới “Offline”
   function failSync(e) {
-    FAILS++; LASTE = e; var q = e && e.status === 429;
-    var d = q ? 30 * 60000 : [30, 60, 120, 300, 600][Math.min(FAILS - 1, 4)] * 1000;
+    FAILS++; LASTE = e; var q = e && e.status === 429, net = isNet(e);
+    var d = q ? 30 * 60000 : (net ? [5, 10, 20, 40, 60] : [30, 60, 120, 300, 600])[Math.min(FAILS - 1, 4)] * 1000;   // 13/12/2026: lỗi mạng thử lại sau 5 → 60 giây (trước đây 30 giây → 10 phút, thay đổi dồn thành “43 chưa lưu”)
     HOLD = Date.now() + d; clearTimeout(pTimer); pTimer = setTimeout(saveNow, d);
   }
   function dirtyIDB() { var n = 0; DIRTYK.forEach(function (k) { n += (J(k, []) || []).length; }); (window.GTH_CLOUD_PENDING || []).forEach(function (f) { try { n += +f() || 0; } catch (e) {} }); return n; }   // + số dòng chờ gửi của hook trang (Sổ: thẻ ôn / từ tự thêm từng dòng)
@@ -2495,7 +2502,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       okSync(); var n = pending(); setST(n ? "pending" : "saved");
       // còn mục chưa lên dù không lỗi: thử lại sau 5 giây, nhưng nếu số mục không giảm thì giãn dần (tối đa 10 phút) — không lặp mãi mỗi 5 giây
       if (n) { STUCK = n >= LASTN && LASTN >= 0 ? STUCK + 1 : 0; LASTN = n; pTimer = setTimeout(saveNow, Math.min(600000, 5000 * Math.pow(2, STUCK))); } else { STUCK = 0; LASTN = -1; }
-    } catch (e) { setErr(e); setST(e.status === 0 || e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }
+    } catch (e) { setErr(e); setST(netST(e), vnErr(e)); failSync(e); }
   }
   (function hookStorage() {   // bắt mọi lần trang ghi localStorage của các khoá cần đồng bộ
     try {
@@ -2580,6 +2587,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (!a) return { cls: "off", ic: "–", tx: "Chưa đăng nhập · chỉ lưu trên máy", h: "Chỉ lưu trên máy này", sub: "Chưa đăng nhập ☁️ nên tiến độ chỉ nằm trong trình duyệt này. Đăng nhập để có bản trên mây và dùng chung giữa máy tính và điện thoại.", n: 0 };
     if (s === "saving") return { cls: "busy", ic: '<i class="sp"></i>', tx: "Đang lưu…", h: "Đang lưu lên mây…", sub: "Đang gửi các thay đổi lên " + SN() + ".", n: n };
     if (s === "offline") return { cls: "warn", ic: "📴", tx: "Offline" + (n ? " · " + n + " chưa lưu" : ""), h: "Đang offline", sub: "Không có mạng. Mọi thứ vẫn lưu trên máy này — có mạng lại sẽ tự gửi lên mây.", n: n };
+    if (s === "flaky") return { cls: "warn", ic: "📶", tx: "Mạng chập chờn · đang thử lại" + (n ? " · " + n + " chưa lưu" : ""), h: "Mạng chập chờn", sub: "Kết nối tới " + SN() + " bị đứt giữa chừng (máy vẫn báo có mạng). Mọi thứ vẫn lưu trên máy này — trang tự gửi lại" + (HOLD > Date.now() ? " lúc " + new Date(HOLD).toLocaleTimeString("vi-VN") : " sau vài giây") + ", hoặc bấm Đồng bộ ngay.", n: n };
     if (s === "error") return { cls: "bad", ic: "!", tx: "Lỗi lưu" + (n ? " · " + n + " chưa lưu" : ""), h: "Chưa lưu được lên mây", sub: SN() + " đang lỗi hoặc từ chối. Dữ liệu vẫn an toàn trên máy này và nằm trong hàng chờ — trang tự thử lại sau ít phút" + (HOLD > Date.now() ? " (lần tới lúc " + hm(HOLD) + ")" : "") + ", hoặc bấm Đồng bộ ngay.", n: n };
     var idb = n ? dirtyIDB() : 0;
     if (n && n === idb && !(window.GTH_CLOUD_HOOKS || []).length) return { cls: "warn", ic: String(n > 99 ? "99+" : n), tx: n + " mục Sổ từ vựng chờ gửi", h: n + " mục của Sổ từ vựng chờ gửi", sub: "Từ liên quan, Anh – Anh, phần AI, ảnh của Sổ từ vựng chỉ được gửi khi mở Sổ từ vựng — mở Sổ trên máy này và để trang mở tới khi số này về 0 (gửi dần mỗi lần 100 mục).", n: n };
@@ -2590,7 +2598,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (!POP) return;
     var b = bState(), a = auth(), er = J("cloud:err", null), t = lastT();
     var node = function (cls, big, lab) { return '<div class="cp-n ' + cls + '"><b>' + big + "</b>" + lab + "</div>"; };
-    POP.innerHTML = '<div class="cp-h"><span>' + (b.cls === "ok" ? "✅" : b.cls === "bad" ? "⚠️" : b.cls === "off" ? "💻" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : "🟠") + "</span>" + esc(b.h) + '<button class="cp-x" data-cp="x" aria-label="Đóng">×</button></div>' +
+    POP.innerHTML = '<div class="cp-h"><span>' + (b.cls === "ok" ? "✅" : b.cls === "bad" ? "⚠️" : b.cls === "off" ? "💻" : b.cls === "busy" ? "⏳" : b.ic === "📴" ? "📴" : b.ic === "📶" ? "📶" : "🟠") + "</span>" + esc(b.h) + '<button class="cp-x" data-cp="x" aria-label="Đóng">×</button></div>' +
       '<p class="cp-s">' + esc(b.sub) + "</p>" +
       '<div class="cp-f">' + node("ok", "✓", "Trên máy") + '<span class="cp-a">→</span>' + node(!a ? "" : b.n ? (b.cls === "bad" ? "bad" : "warn") : "ok", a ? String(b.n) : "–", "Chờ gửi") + '<span class="cp-a">→</span>' +
       node(!a ? "" : b.cls === "ok" ? "ok" : b.cls === "bad" ? "bad" : "warn", !a ? "–" : t ? hm(t) : "?", !a ? "Chưa có" : "Lên mây lúc") + "</div>" +
@@ -2608,7 +2616,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (k === "x") popToggle(false);
       else if (k === "save") {   // đồng bộ đầy đủ: gửi lên + kéo về (kể cả Từ liên quan, Anh–Anh, ảnh… của máy khác), bỏ qua thời gian chờ sau lỗi
         e.preventDefault(); if (busy) return; okSync(); clearTimeout(pTimer); setST("saving");
-        syncNow("manual").then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (er) { setST(er.code === "NET" ? "offline" : "error", vnErr(er)); failSync(er); });
+        syncNow("manual").then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (er) { setST(netST(er), vnErr(er)); failSync(er); });
       }
       else if (k === "login") { e.preventDefault(); popToggle(false); openLogin("in"); }
       else if (k === "hub") popToggle(false);
@@ -2755,12 +2763,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     draw(); badge(); guardBar();
     if (!cfg() || !auth()) return;
     loadBar(true);
-    setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); rtStart(); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); }); }, 600);
+    setTimeout(function () { setST("saving"); syncNow("load").finally(function () { loadBar(false); rtStart(); }).then(function () { var n = pending(); setST(n ? "pending" : "saved"); if (n) changed(); }).catch(function (e) { setST(netST(e), vnErr(e)); failSync(e); }); }, 600);
     setInterval(function () { if (!document.hidden && pending()) kick(); }, 30000);
     document.addEventListener("visibilitychange", function () {
       if (!auth()) return;
       if (document.hidden) { hiddenAt = Date.now(); if (pending()) kick(); }
-      else if (hiddenAt && Date.now() - hiddenAt > 120000 && Date.now() >= HOLD) syncNow("visible").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function (e) { setST(e.code === "NET" ? "offline" : "error", vnErr(e)); failSync(e); });
+      else if (hiddenAt && Date.now() - hiddenAt > 120000 && Date.now() >= HOLD) syncNow("visible").then(function () { setST(pending() ? "pending" : "saved"); }).catch(function (e) { setST(netST(e), vnErr(e)); failSync(e); });
     });
   }
   var hq = 0; function hooksQuick() { if (Date.now() - hq < 25000) return; hq = Date.now(); return hooks("quick"); }   // “quick”: trang chỉ đẩy phần đã đổi, không kéo về
