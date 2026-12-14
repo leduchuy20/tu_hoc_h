@@ -31,6 +31,9 @@ LEM = {"mediating": dict(WORD, word="mediating", lemma="mediate", senses=[{"pos"
        "savings": dict(WORD, word="savings", lemma="saving", senses=[{"pos": "n", "ipa": "/ˈseɪvɪŋz/", "vi": "tiền tiết kiệm", "en": "money saved", "cefr": "B1"}], context_vi="tiền tiết kiệm", examples=[{"en": "She spent all her savings on a car.", "vi": "Cô ấy tiêu hết tiền tiết kiệm vào chiếc xe."}]),
        "building": dict(WORD, word="building", lemma="build", senses=[{"pos": "n", "ipa": "/ˈbɪldɪŋ/", "vi": "toà nhà", "en": "a structure with walls and a roof", "cefr": "A1"}], context_vi="toà nhà", examples=[{"en": "The building has ten floors.", "vi": "Toà nhà có mười tầng."}]),
        "build": dict(WORD, word="build", lemma="build", senses=[{"pos": "v", "ipa": "/bɪld/", "vi": "xây dựng", "en": "to make by putting parts together", "cefr": "A2"}], context_vi="", examples=[{"en": "They plan to build a bridge.", "vi": "Họ định xây một cây cầu."}]),
+       # DeepSeek trả phần đầy đủ sai cấu trúc (không theo mẫu) → 0 nghĩa: không lưu, thẻ dùng nghĩa bản nhanh
+       "suggests": dict(WORD, word="suggests", lemma="suggest", senses=[{"pos": "v", "ipa": "/səɡˈdʒests/", "vi": "gợi ý, đề nghị", "en": "", "cefr": ""}, {"pos": "v", "ipa": "", "vi": "cho thấy, ngụ ý", "en": "", "cefr": ""}], context_vi="cho thấy, gợi ý rằng", examples=[{"en": "The data suggests a link.", "vi": "Dữ liệu cho thấy có mối liên hệ."}]),
+       "suggest": {"entry": {"headword": "suggest", "meanings": [{"type": "verb", "meaning_vi": "gợi ý"}]}},
        "formality": dict(WORD, word="formality", lemma="formality", senses=[{"pos": "n", "ipa": "/fɔːrˈmæləti/", "vi": "thủ tục", "en": "a thing done only for form", "cefr": "C1"}], context_vi="", examples=[{"en": "The interview is just a formality.", "vi": "Buổi phỏng vấn chỉ là thủ tục."}])}
 prompts = []
 def ds(route):
@@ -183,6 +186,14 @@ with sync_playwright() as p:
     it = [v for v in inbox().values() if v["w"] == "building"]; ai = json.loads(it[0]["ai"]) if it else {}
     ok(it and ai.get("word") == "building" and ai.get("lemma") == "building" and ai["senses"][0]["vi"] == "toà nhà", "hộp thư: thẻ “building” đúng chữ, lemma giữ nguyên (Sổ không coi là thẻ lệch dạng)")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    # 14/12/2026 (3): phần đầy đủ hỏng (DeepSeek trả sai cấu trúc → 0 nghĩa) — người dùng gặp với “suggests” → thẻ “suggest” trống
+    ok(sw.evaluate("!fullOk({ found: true, senses: [], forms: null }) && fullOk({ found: true, senses: [{ vi: 'x' }], forms: null })"), "bản phần đầy đủ không có nghĩa bị coi là hỏng (kể cả bản đã lưu từ trước → tra lại)")
+    n0 = len(prompts); select("#p11", "suggests"); pg.click("gth-tra .fab"); pg.wait_for_timeout(1800)
+    t = pg.evaluate("document.querySelector('gth-tra').shadowRoot.querySelector('.gth').textContent")
+    ok(any(x.startswith("Bạn là từ điển") and '"suggest"' in x and "Chỉ trả về đúng một khối JSON" in x for x in prompts[n0:]), "phần đầy đủ gửi kèm mẫu JSON (như trang Thêm từ)")
+    ok("cho thấy, gợi ý rằng" in t and "gợi ý, đề nghị" in t and "The data suggests a link." in t, "AI trả sai cấu trúc → thẻ vẫn có nghĩa + ví dụ của bản tra nhanh (không trống)")
+    ok(not sw.evaluate("cget('f:suggest').then(c => !!c)"), "bản hỏng không được lưu vào bộ nhớ (lần sau tra lại)")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     # từ đã có trong sổ (đang học) → Ôn hôm nay
     select("#p2", "stream"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
     t = pg.inner_text("gth-tra .gth")
@@ -213,7 +224,10 @@ with sync_playwright() as p:
     ok("dịch đoạn" in t.lower() and "Uỷ ban hoãn" in t and "postpone" in t and "có trong sổ" in t, "đoạn dài → bản dịch + từ đáng học (đánh dấu từ đã có)")
     ok(pg.locator("gth-tra .gth .hd").count() == 0 and pg.locator("gth-tra .gth .tsrc .ts").count() == 1 and "committee" in pg.inner_text("gth-tra .gth .tsrc").lower() and "bản dịch" in pg.inner_text("gth-tra .gth .tr").lower(), "thẻ dịch: hiện bản gốc + bản dịch (không còn tiêu đề to “Dịch đoạn”)")
     ok(pg.locator("gth-tra .wl [data-act=qadd][data-w=quorum]").count() == 1 and pg.locator("gth-tra .wl [data-act=qadd][data-w=stream]").count() == 0, "bản dịch: từ chưa có trong sổ có nút ➕, từ đã có thì không")
-    n_in = len(inbox()); pg.click("gth-tra .wl [data-act=qadd][data-w=quorum]"); pg.wait_for_timeout(1200)
+    n_in = len(inbox()); nq = len(prompts); pg.click("gth-tra .wl [data-act=qadd][data-w=quorum]"); pg.wait_for_timeout(1500)
+    qa = [json.loads(v["ai"]) for v in inbox().values() if v["w"] == "quorum" and v.get("ai")]
+    ok(any(x.startswith("Bạn là từ điển") and '"quorum"' in x for x in prompts[nq:]) and qa and qa[0].get("collocations") and qa[0].get("forms") is not None,
+       "➕ trong bản dịch: chờ phần đầy đủ rồi mới gửi (có collocation, word form — không chỉ bản tra nhanh)")
     q = [v for v in inbox().values() if v["w"] == "quorum"]
     ok(len(inbox()) == n_in + 1 and q and json.loads(q[0]["ai"])["senses"][0]["vi"] == "nghĩa của quorum" and pg.locator("gth-tra .wl .msg.ok").count() == 1 and "Uỷ ban hoãn" in pg.inner_text("gth-tra .gth"),
        "➕ trong bản dịch: tra đủ phần AI rồi gửi vào sổ, vẫn ở lại bản dịch")

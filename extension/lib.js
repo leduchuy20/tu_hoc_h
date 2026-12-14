@@ -212,6 +212,7 @@ function fromQuick(t, q) {   // bản tra nhanh → cùng dạng normAI để th
 }
 function mergeFull(f, q, t, b) {   // phần đầy đủ (của dạng gốc b) + nghĩa trong câu (từ bản tra nhanh của chữ bôi đen t)
   const a = JSON.parse(JSON.stringify(f)); a.word = b || t; a.context_vi = (q && q.context_vi) || "";
+  if (q && !(a.senses || []).length) { const k = fromQuick(t, q); a.senses = k.senses; if (!(a.examples || []).length) a.examples = k.examples; }   // phòng hờ: thiếu nghĩa thì dùng bản nhanh
   if (!a.lemma && q && q.lemma) a.lemma = q.lemma; return a;
 }
 // 14/12/2026: bôi đen dạng chia (mediating, awaits, formalities…) → thẻ thêm vào sổ mang tên dạng gốc, nên phần đầy đủ
@@ -237,12 +238,16 @@ function setLemma(a, t, q, b, keep) {   // tên thẻ = quyết định của b�
 function addForm(t, a) { return a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && nWords(a.lemma) <= 8 ? a.lemma : (a.found ? t : (a.suggestion || t)); }
 // phần đầy đủ đã lưu có word form dạng mới (mỗi dạng có câu ví dụ “ex”); AI không trả forms (null) cũng tính là xong
 function wfFresh(c) { return !!c && "forms" in c && (!c.forms || ["n", "p", "v", "a", "r", "neg"].every(function (k) { return (c.forms[k] || []).every(function (x) { return x && "ex" in x; }); })); }
+// 14/12/2026 (3): phần đầy đủ HỎNG (DeepSeek trả sai cấu trúc → 0 nghĩa) không được coi là xong: trước đây vẫn lưu vào bộ nhớ → lần nào tra cũng ra thẻ rỗng
+const fullOk = c => wfFresh(c) && !(c.found !== false && !(c.senses || []).length);
 function fullOf(t) {   // phần đầy đủ của một từ: bộ nhớ → đang chạy → gọi AI (câu lệnh của trang Thêm từ, không kèm câu để dùng lại được)
   const fk = "f:" + t.toLowerCase();
   if (PEND.has(fk)) return PEND.get(fk);
   const p = (async () => {
-    const c = await cget(fk); if (wfFresh(c)) return c;   // bản lưu trước 08/12/2026 chưa có word form (hoặc word form chưa có câu ví dụ) → tra lại
-    const a = normAI(await ai(aiPrompt(t, "") + (nWords(t) >= 3 ? PHRASE_NOTE : ""), AISCHEMA, 2800)); a.context_vi = "";
+    const c = await cget(fk); if (fullOk(c)) return c;   // bản lưu trước 08/12/2026 chưa có word form (hoặc word form chưa có câu ví dụ) → tra lại
+    // kèm mẫu JSON (manual = true) như trang Thêm từ: DeepSeek không có schema, thiếu mẫu thì đôi khi tự đặt tên trường khác → mất hết nghĩa / ví dụ
+    const a = normAI(await ai(aiPrompt(t, "", true) + (nWords(t) >= 3 ? PHRASE_NOTE : ""), AISCHEMA, 2800)); a.context_vi = "";
+    if (a.found && !a.senses.length) throw E("AI trả về thiếu nghĩa — thử lại", 0);   // không lưu bản hỏng
     await cput(fk, a); return a;
   })().finally(() => PEND.delete(fk));
   PEND.set(fk, p); return p;
@@ -267,7 +272,7 @@ async function lookup(text, ctx, mode, keep) {   // keep: người dùng bấm �
     await cput("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200), q);   // bản nhanh mới nhất của (từ, câu) — lookupFull ghép nghĩa trong câu từ đây
     if (!mode && multi && !q.found) return lookup(text, ctx, "t");   // không phải cụm cố định → dịch như câu
     const kp = !!keep || keepW(t), b = baseOf(t, q, kp), tipa = b !== t ? q.ipa : "";   // b: dạng gốc dùng cho phần đầy đủ · tipa: phiên âm của chữ bôi đen
-    let f = await cget("f:" + b.toLowerCase()); if (!wfFresh(f)) f = null;
+    let f = await cget("f:" + b.toLowerCase()); if (!fullOk(f)) f = null;
     const a = setLemma(f ? mergeFull(f, q, t, b) : fromQuick(t, q), t, q, b, kp);
     if (!f) fullOf(b).catch(() => {});
     const have = await status(t, a.lemma, kp);

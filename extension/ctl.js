@@ -60,6 +60,10 @@ function GTHCtl(box, o) {
       if (!(S.st.info && S.st.info.email)) { send({ type: "openNb", hash: nbHash(w, ctx) }); return; }
       S.st.q = S.st.q || {}; S.st.q[key] = "busy"; draw();
       var lk = await send({ type: "lookup", text: w, ctx: ctx }), res;
+      if (lk.ok && !lk.r.have && !lk.r.full) {   // 14/12/2026: chờ phần đầy đủ như nút Thêm chính (trước đây gửi luôn bản tra nhanh nếu từ chưa từng tra đủ)
+        var y = await send({ type: "full", text: lk.r.text, ctx: lk.r.ctx, keep: !!lk.r.keep });
+        if (y.ok) { lk.r.ai = y.r.ai; lk.r.add = y.r.add; lk.r.have = y.r.have || lk.r.have; }   // lỗi → vẫn thêm bản tra nhanh (Sổ tự bổ sung sau)
+      }
       if (lk.ok && lk.r.have) res = { ok: true };   // hoá ra đã có (dạng gốc) → không thêm trùng
       else if (lk.ok) res = await send({ type: "add", item: { act: "add", w: lk.r.add, ctx: ctx, url: o.url || "", title: o.title || "", ai: lk.r.ai } });
       else res = lk;
