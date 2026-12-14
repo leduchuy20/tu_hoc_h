@@ -21,8 +21,8 @@ chrome.commands.onCommand.addListener(async cmd => {
 });
 
 const H = {
-  lookup: m => { ST.get("outbox").then(q => { if (q && q.length) flushOutbox().catch(() => {}); }); return lookup(m.text, m.ctx, m.mode); },
-  full: m => lookupFull(m.text, m.ctx),
+  lookup: m => { ST.get("outbox").then(q => { if (q && q.length) flushOutbox().catch(() => {}); }); return lookup(m.text, m.ctx, m.mode, m.keep); },
+  full: m => lookupFull(m.text, m.ctx, m.keep),
   have: m => status(clean(m.text).replace(/[.!?]+$/, "")),   // tức thì (không gọi mạng): từ có trong sổ chưa, sổ ghi nghĩa gì
   cache: async m => m.clear ? { n: await cacheClear() } : { n: await cacheCount() },
   status: async m => { await refreshCloud(false).catch(() => {}); return { have: await status(m.text), info: await info() }; },

@@ -390,7 +390,7 @@ ${ctx ? `Người học gặp nó trong câu: "${ctx}". Ghi nghĩa của từ TR
 - mnemonic: một mẹo nhớ ngắn bằng tiếng Việt, dễ hình dung.
 - emoji: đúng 1 emoji gần nghĩa chính nhất.
 - image_query: 1–3 từ tiếng Anh mô tả một hình ảnh cụ thể minh hoạ nghĩa chính (dùng để tìm ảnh trên Wikimedia Commons).
-- lemma: dạng gốc (ví dụ "running" → "run"). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
+- lemma: mục từ trong từ điển: chỉ đưa về dạng gốc khi đây đơn thuần là dạng chia của CÙNG một từ, cùng nghĩa ("running" → "run", "studies" → "study"); nếu là một từ riêng có nghĩa riêng thì giữ nguyên (goods = hàng hoá ≠ good, glasses = kính mắt, savings = tiền tiết kiệm, building = toà nhà). found = false nếu đây không phải từ tiếng Anh có thật hoặc bị viết sai; khi đó điền suggestion là từ đúng gần nhất.
 ${manual ? `Chỉ trả về đúng một khối JSON (không giải thích thêm) theo mẫu:
 {"word":"","lemma":"","found":true,"suggestion":"","senses":[{"pos":"n","ipa":"/…/","vi":"","en":"","cefr":"","ex":"","ex_vi":""}],"context_vi":"","examples":[{"en":"","vi":""}],"collocations":[{"c":"","vi":"","ex":""}],"family":[{"w":"","pos":"adj","vi":""}],"parts":[{"part":"","meaning":""}],"synonyms":[{"w":"","vi":"","note":""}],"antonyms":[{"w":"","vi":"","note":""}],"idioms":[{"i":"","vi":"","ex":""}],"confusables":[{"w":"","diff":""}],"note":"","mnemonic":"","emoji":"","image_query":"","forms":{"n":[{"w":"","vi":"","ex":""}],"p":[],"v":[],"a":[],"r":[],"neg":[],"inf":[{"k":"v2","f":""}]}}` : "Chỉ trả về JSON."}`;
 }
@@ -1120,6 +1120,7 @@ function inboxApply(its) {
   if (sense) put("xs", XS);
   saveMine(); syncMine(); saveSRS();
   if (need.length) { const q = getQ(); need.forEach(x => { if (!q.some(y => y.w.toLowerCase() === x.w.toLowerCase())) q.push(x); }); setQ(q); }
+  if (add) lfSoon();   // từ gửi từ extension cũ (≤ 1.5.4) có thể lệch dạng
   return { add, due, sense, need: need.length };
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudInbox);
@@ -1441,5 +1442,49 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => { if (ED && e.target.closest && e.target.closest("#srows") && e.target.dataset.f === "2") { const b = $("[data-aa=save]"); if (b && !ED.base) { readForm(); b.disabled = !ED.s.some(s => (s[2] || "").trim()); } } });
 document.addEventListener("click", e => { const t = e.target.closest("a[data-tag]"); if (t) { MF.tag = t.dataset.tag; } }, true);
 
+/* ================= 14/12/2026: thẻ lệch dạng từ extension ≤ 1.5.4 =================
+   Bôi đen DẠNG CHIA (mediating, awaits, formalities…) → thẻ mang tên dạng gốc (mediate) nhưng phần AI là của dạng chia
+   (ví dụ, collocation, nghĩa, IPA theo -ing). lfNeed nhận ra: ai.word khác tên thẻ mà lemma = tên thẻ. lfRun nhờ AI viết lại
+   phần AI theo tên thẻ — giữ câu gặp + nghĩa trong câu (context_vi), mẹo nhớ, tiến độ ôn, nghĩa / emoji người dùng đã sửa.
+   Chạy khi mở Sổ và sau khi nhận hộp thư (máy còn extension cũ vẫn gửi kiểu cũ); tôn trọng “tự bổ sung AI” (PREF.autoAI). */
+const LF_BUSY = {};
+function lfNeed(k) {
+  const m = MINE[k], a = m && m.ai; if (!a || !a.word) return false;
+  const aw = String(a.word).toLowerCase().trim(), lm = String(a.lemma || m.lemma || "").toLowerCase().trim();
+  return aw !== k && lm === k;
+}
+const lfS = a => (a && Array.isArray(a.senses) ? a.senses : []).map(x => [x.pos || "", x.ipa || "", x.vi || ""]);
+async function lfFix(k) {
+  const m0 = MINE[k]; if (!m0 || LF_BUSY[k]) return false;
+  LF_BUSY[k] = 1;
+  try {
+    const r = normAI(await aiJSON(aiPrompt(m0.w, ""), AISCHEMA, m0.w, ""));
+    const m = MINE[k]; if (!m || !lfNeed(k) || !r.found || !r.senses.length) return false;   // trong lúc chờ AI: thẻ bị xoá / máy khác đã sửa
+    const old = m.ai, nv = x => norm(String(x || "")).trim(), oldV = new Set(lfS(old).map(x => nv(x[2]))), oldI = new Set(lfS(old).map(x => x[1]).filter(Boolean));
+    const a = Object.assign({}, r, { word: m.w, context_vi: old.context_vi || "", lf: Date.now() });
+    if (old.memo) { a.memo = old.memo; a.mnemonic = old.mnemonic || a.mnemonic; }   // mẹo nhớ do Sổ viết theo tên thẻ → giữ
+    const ns = lfS(a), ipa0 = (ns[0] || [])[1] || "";
+    const ai_ = (m.s || []).every(x => oldV.has(nv(x[2])));   // mọi nghĩa trong thẻ đều là nghĩa AI cũ → người dùng chưa sửa → thay bằng nghĩa mới
+    m.s = ai_ ? ns : (m.s || []).map(x => oldI.has(x[1]) ? [x[0], ipa0, ...x.slice(2)] : x);   // đã sửa → giữ nghĩa, chỉ thay IPA của dạng chia
+    if (!m.emoji || m.emoji === old.emoji) m.emoji = a.emoji || m.emoji;
+    m.ai = a; m.lemma = a.lemma || k; m.t = rootsFor(m.w, m.lemma, a.parts); m.up = Date.now();
+    saveMine(); syncMine();
+    return true;
+  } catch (e) { console.warn("lfFix", k, e); return false; }
+  finally { delete LF_BUSY[k]; }
+}
+let LF_T = 0, LF_RUN = false;
+function lfSoon(ms) { clearTimeout(LF_T); LF_T = setTimeout(lfRun, ms == null ? 1500 : ms); }
+async function lfRun() {
+  if (LF_RUN || !aiKey() || PREF.autoAI === false) return;
+  const ks = Object.keys(MINE).filter(lfNeed); if (!ks.length) return;
+  LF_RUN = true; let n = 0;
+  try { for (const k of ks) if (await lfFix(k)) n++; } finally { LF_RUN = false; }
+  if (!n) return;
+  toast(`🔧 Đã viết lại phần AI theo dạng gốc cho ${n} từ (${ks.slice(0, 3).join(", ")}${ks.length > 3 ? "…" : ""})`);
+  if (typeof liveRedraw === "function") liveRedraw(); else route();
+}
+
 /* ================= khởi động ================= */
 AUTO_READY = loadAuto(); EN_READY = loadEn(); REL_READY = loadRel(); saveSRS(); route();
+lfSoon(4000);   // sau lần kéo dữ liệu đầu tiên của đồng bộ mây

@@ -23,6 +23,15 @@ WORD = {"word": "serendipity", "lemma": "serendipity", "found": True, "suggestio
             "inf": []}}
 STREAM = dict(WORD, word="stream", lemma="stream", senses=[{"pos": "n", "ipa": "/striːm/", "vi": "dòng suối", "en": "a small river", "cefr": "B1"}], context_vi="dòng suối")
 TR = {"vi": "Uỷ ban hoãn quyết định vì vài thành viên vắng mặt. Họ sẽ họp lại vào tuần sau.", "words": [{"w": "postpone", "pos": "v", "vi": "hoãn lại"}, {"w": "committee", "pos": "n", "vi": "uỷ ban"}, {"w": "stream", "pos": "n", "vi": "dòng"}, {"w": "quorum", "pos": "n", "vi": "số đại biểu tối thiểu"}]}
+# 14/12/2026: bôi đen dạng chia → phần đầy đủ theo dạng gốc; Sổ tự viết lại thẻ cũ bị lệch dạng (await ← awaits, formality ← formalities)
+LEM = {"mediating": dict(WORD, word="mediating", lemma="mediate", senses=[{"pos": "v", "ipa": "/ˈmiːdieɪtɪŋ/", "vi": "đang làm trung gian", "en": "", "cefr": ""}], context_vi="làm trung gian (kết nối)", examples=[{"en": "He is mediating the talks.", "vi": "Anh ấy đang làm trung gian cho cuộc đàm phán."}]),
+       "mediate": dict(WORD, word="mediate", lemma="mediate", senses=[{"pos": "v", "ipa": "/ˈmiːdieɪt/", "vi": "làm trung gian, hòa giải", "en": "to try to end a disagreement", "cefr": "C1"}], context_vi="", examples=[{"en": "The UN agreed to mediate between the two sides.", "vi": "Liên Hợp Quốc đồng ý làm trung gian giữa hai bên."}], collocations=[{"c": "mediate a dispute", "vi": "hòa giải tranh chấp", "ex": "She was asked to mediate the dispute."}], emoji="🤝"),
+       "await": dict(WORD, word="await", lemma="await", senses=[{"pos": "v", "ipa": "/əˈweɪt/", "vi": "chờ đợi", "en": "to wait for", "cefr": "B2"}], context_vi="", examples=[{"en": "We await your reply.", "vi": "Chúng tôi chờ hồi âm của bạn."}], emoji="⏳"),
+       # AI đoán sai dạng gốc: savings → saving (từ trong danh sách cố định), building → build (nút “tra đúng chữ”)
+       "savings": dict(WORD, word="savings", lemma="saving", senses=[{"pos": "n", "ipa": "/ˈseɪvɪŋz/", "vi": "tiền tiết kiệm", "en": "money saved", "cefr": "B1"}], context_vi="tiền tiết kiệm", examples=[{"en": "She spent all her savings on a car.", "vi": "Cô ấy tiêu hết tiền tiết kiệm vào chiếc xe."}]),
+       "building": dict(WORD, word="building", lemma="build", senses=[{"pos": "n", "ipa": "/ˈbɪldɪŋ/", "vi": "toà nhà", "en": "a structure with walls and a roof", "cefr": "A1"}], context_vi="toà nhà", examples=[{"en": "The building has ten floors.", "vi": "Toà nhà có mười tầng."}]),
+       "build": dict(WORD, word="build", lemma="build", senses=[{"pos": "v", "ipa": "/bɪld/", "vi": "xây dựng", "en": "to make by putting parts together", "cefr": "A2"}], context_vi="", examples=[{"en": "They plan to build a bridge.", "vi": "Họ định xây một cây cầu."}]),
+       "formality": dict(WORD, word="formality", lemma="formality", senses=[{"pos": "n", "ipa": "/fɔːrˈmæləti/", "vi": "thủ tục", "en": "a thing done only for form", "cefr": "C1"}], context_vi="", examples=[{"en": "The interview is just a formality.", "vi": "Buổi phỏng vấn chỉ là thủ tục."}])}
 prompts = []
 def ds(route):
     if route.request.method == "OPTIONS": return route.fulfill(status=204, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"})
@@ -31,6 +40,7 @@ def ds(route):
     IDI = dict(WORD, word="kill two birds with one stone", lemma="kill two birds with one stone", senses=[{"pos": "idiom", "ipa": "", "vi": "một mũi tên trúng hai đích", "en": "achieve two things with one action", "cefr": "B2"}], context_vi="một công đôi việc")
     if "Lưu ý: đây là một nhóm nhiều chữ" in p and w.lower() == "we sat by the river": res = dict(WORD, word=w, lemma=w, found=False, suggestion="", senses=[])
     elif w == "kill two birds with one stone": res = IDI
+    elif w in LEM: res = LEM[w]
     else: res = TR if p.startswith("Dịch đoạn") else STREAM if w == "stream" else WORD if w in ("serendipity", "") else dict(WORD, word=w, lemma=w, context_vi="", senses=[{"pos": "n", "ipa": "", "vi": "nghĩa của " + w, "en": "", "cefr": ""}])
     if p.startswith("Tra nhanh") and "senses" in res:   # câu lệnh ngắn: trả bản rút gọn
         if "mệnh đề bình thường" in p and w.lower() == "we sat by the river": res = dict(res, found=False)
@@ -50,7 +60,12 @@ cur = sb.db.cursor(); cur.execute("insert into auth.users (id, email) values (%s
 def kvput(uid, k, v): cur.execute("insert into public.kv (user_id, k, v, h) values (%s, %s, %s, 'x')", (uid, k, v))
 kvput(UID, "aikey:provider", "deepseek"); kvput(UID, "aikey:deepseek", "sk-test-123")
 kvput(UID, "stv:srs", json.dumps({"stream": {"r": 2, "i": 6, "e": 2.5, "l": 0, "d": 99999}}))
-kvput(UID, "stv:mine", json.dumps({"brainstorm": {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}}))
+LEGACY = {"await": {"w": "await", "at": 2, "up": 2, "s": [["v", "/əˈweɪts/", "chờ đợi, đang chờ"]], "ctx": "Danger awaits them.", "lemma": "await", "src": "ext", "emoji": "⏳",
+             "ai": {"word": "awaits", "lemma": "await", "found": True, "senses": [{"pos": "v", "ipa": "/əˈweɪts/", "vi": "chờ đợi, đang chờ"}], "examples": [{"en": "A surprise awaits you.", "vi": "Một bất ngờ đang chờ bạn."}],
+                    "context_vi": "đang chờ phía trước", "memo": {"v": 2, "hook": "A-wait: cứ chờ mãi"}, "mnemonic": "A-wait", "emoji": "⏳"}},
+          "formality": {"w": "formality", "at": 3, "up": 3, "s": [["n", "/fɔːrˈmælətiz/", "thủ tục (tôi tự sửa)"]], "ctx": "Not just formalities.", "lemma": "formality", "src": "ext",
+             "ai": {"word": "formalities", "lemma": "formality", "found": True, "senses": [{"pos": "n", "ipa": "/fɔːrˈmælətiz/", "vi": "thủ tục hình thức"}], "examples": [{"en": "Skip the formalities.", "vi": "Bỏ qua thủ tục."}], "context_vi": "thủ tục cho có"}}}
+kvput(UID, "stv:mine", json.dumps(dict({"brainstorm": {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}}, **LEGACY)))
 def inbox():
     c = sb.db.cursor(); c.execute("select id, data from public.inbox where user_id = %s", (UID,)); return {r[0]: r[1] for r in c.fetchall()}
 kvreads = lambda: len([x for x in sb.calls if x[1] == "/rest/v1/kv"])
@@ -73,7 +88,7 @@ with sync_playwright() as p:
     ok("Sai email hoặc mật khẩu" in pp.inner_text("#acc"), "đăng nhập sai → báo lỗi tiếng Việt")
     pp.fill("#pw", "matkhau1"); pp.click("#in"); pp.wait_for_timeout(1200)
     t = pp.inner_text("#acc")
-    ok("me@test.vn" in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "1 từ của tôi" in t, "đăng nhập → lấy key DeepSeek + từ của tôi từ Supabase")
+    ok("me@test.vn" in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "3 từ của tôi" in t, "đăng nhập → lấy key DeepSeek + từ của tôi từ Supabase")
     ok(sw.evaluate("ST.get('keys').then(k => k.deepseek)") == "sk-test-123", "key lưu trong chrome.storage (không cần nhập lại)")
     # --- trang web: bôi đen → nút 📒 → khung tra
     pg = c.new_page(); pg.on("pageerror", lambda e: cons.append(str(e)))
@@ -133,6 +148,41 @@ with sync_playwright() as p:
     ok(it["w"] == "serendipity" and it["act"] == "add" and it["ctx"].startswith("Finding that old book") and it["url"].endswith("_src/tests/ext_test.html") and json.loads(it["ai"])["senses"][0]["vi"] == "sự tình cờ may mắn", "hộp thư: từ, câu gặp, nguồn, phần AI")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     ok(pg.locator("gth-tra .gth").count() == 0, "Esc đóng khung")
+    # 14/12/2026: bôi đen dạng chia “mediating” → thẻ “mediate”, phần đầy đủ (ví dụ, collocation…) tra theo dạng gốc
+    n0 = len(prompts); select("#p8", "mediating"); pg.click("gth-tra .fab"); pg.wait_for_timeout(1500)
+    pr = prompts[n0:]
+    ok(any(x.startswith("Tra nhanh") and '"mediating"' in x for x in pr) and any(x.startswith("Bạn là từ điển") and '"mediate"' in x for x in pr) and not any(x.startswith("Bạn là từ điển") and '"mediating"' in x for x in pr),
+       "dạng chia: bản nhanh tra “mediating”, phần đầy đủ tra dạng gốc “mediate” (không gọi AI cho “mediating”)")
+    t = pg.evaluate("document.querySelector('gth-tra').shadowRoot.querySelector('.gth').textContent")
+    ok("gốc: mediate" in t and "/ˈmiːdieɪtɪŋ/" in t and "làm trung gian (kết nối)" in t and "The UN agreed to mediate" in t and "mediate a dispute" in t and "He is mediating the talks" not in t,
+       "thẻ tra: phiên âm của chữ bôi đen, nghĩa trong câu, ví dụ + collocation của dạng gốc")
+    ok("Thêm “mediate” vào sổ" in pg.inner_text("gth-tra .gth"), "nút Thêm dùng dạng gốc")
+    pg.click("gth-tra [data-act=add]"); pg.wait_for_timeout(700)
+    it = [v for v in inbox().values() if v["w"] == "mediate"]; ai = json.loads(it[0]["ai"]) if it else {}
+    ok(it and ai.get("word") == "mediate" and ai["senses"][0]["ipa"] == "/ˈmiːdieɪt/" and ai["examples"][0]["en"].startswith("The UN agreed to mediate") and ai.get("context_vi") == "làm trung gian (kết nối)" and "mediating relationships" in it[0]["ctx"],
+       "hộp thư: thẻ “mediate”, phần AI của dạng gốc, nghĩa trong câu + câu gặp giữ nguyên")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    # 14/12/2026 (2): từ có đuôi nhưng là mục từ riêng — quy tắc lemma trong câu lệnh, danh sách cố định, nút “tra đúng chữ”
+    ok(any(x.startswith("Tra nhanh") and "mục từ trong từ điển ứng với nghĩa TRONG CÂU" in x and "goods (hàng hoá, không phải good)" in x for x in prompts), "câu lệnh tra nhanh có quy tắc lemma (chỉ đưa về dạng gốc khi là dạng chia cùng nghĩa)")
+    ok(sw.evaluate("keepW('Goods') && keepW('savings') && !keepW('building') && !keepW('studies')"), "danh sách cố định: goods, savings… (không gồm từ hai mặt như building)")
+    ok(sw.evaluate("status('goods').then(s => s && s.k)") == "goods" and sw.evaluate("status('savings').then(s => s && s.k)") is None, "từ riêng: chỉ tìm đúng chữ trong sổ (không tìm “saving”, “good”)")
+    n0 = len(prompts); select("#p9", "savings"); pg.click("gth-tra .fab"); pg.wait_for_timeout(1500)
+    pr = prompts[n0:]; t = pg.evaluate("document.querySelector('gth-tra').shadowRoot.querySelector('.gth').textContent")
+    ok(any(x.startswith("Bạn là từ điển") and '"savings"' in x for x in pr) and not any('"saving"' in x for x in pr) and "gốc:" not in t and "Thêm “savings” vào sổ" in t and "tiền tiết kiệm" in t,
+       "“savings” (danh sách cố định): AI bảo gốc “saving” vẫn giữ nguyên, phần đầy đủ + thẻ = “savings”")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    n0 = len(prompts); select("#p10", "building"); pg.click("gth-tra .fab"); pg.wait_for_timeout(1500)
+    t = pg.evaluate("document.querySelector('gth-tra').shadowRoot.querySelector('.gth').textContent")
+    ok("gốc: build" in t and "tra đúng chữ “building”" in t and any(x.startswith("Bạn là từ điển") and '"build"' in x for x in prompts[n0:]), "AI đoán sai (building → build): đầu thẻ hiện “gốc: build” + nút “tra đúng chữ “building””")
+    pg.screenshot(path="/tmp/ext_keepw.png")
+    n0 = len(prompts); pg.click("gth-tra [data-act=keepw]"); pg.wait_for_timeout(1500)
+    t = pg.evaluate("document.querySelector('gth-tra').shadowRoot.querySelector('.gth').textContent")
+    ok("gốc:" not in t and "toà nhà" in t and "The building has ten floors" in t and "Thêm “building” vào sổ" in t and any(x.startswith("Bạn là từ điển") and '"building"' in x for x in prompts[n0:]) and not any(x.startswith("Tra nhanh") for x in prompts[n0:]),
+       "bấm “tra đúng chữ”: thẻ + phần đầy đủ của “building”, không còn báo có trong sổ (build), dùng lại bản tra nhanh đã có")
+    pg.click("gth-tra [data-act=add]"); pg.wait_for_timeout(700)
+    it = [v for v in inbox().values() if v["w"] == "building"]; ai = json.loads(it[0]["ai"]) if it else {}
+    ok(it and ai.get("word") == "building" and ai.get("lemma") == "building" and ai["senses"][0]["vi"] == "toà nhà", "hộp thư: thẻ “building” đúng chữ, lemma giữ nguyên (Sổ không coi là thẻ lệch dạng)")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     # từ đã có trong sổ (đang học) → Ôn hôm nay
     select("#p2", "stream"); pg.click("gth-tra .fab"); pg.wait_for_timeout(800)
     t = pg.inner_text("gth-tra .gth")
@@ -260,6 +310,28 @@ with sync_playwright() as p:
     ok("brainstorm" in m, "giữ nguyên từ của tôi đã có trên mây")
     ok(nb.evaluate("today()") == nb.evaluate("JSON.parse(localStorage.getItem('stv:srs')).stream.d"), "“Ôn hôm nay” → từ stream đến hạn hôm nay")
     ok(not inbox(), "đã nhận thì xoá khỏi hộp thư")
+    md = m.get("mediate") or {}
+    ok(md.get("s") == [["v", "/ˈmiːdieɪt/", "làm trung gian, hòa giải"]] and (md.get("ai") or {}).get("word") == "mediate", "Sổ nhận “mediate” từ extension mới: nghĩa + IPA của dạng gốc")
+    # thẻ cũ lệch dạng (extension ≤ 1.5.4) → Sổ tự nhờ AI viết lại theo tên thẻ
+    for _ in range(30):
+        mm = nb.evaluate("JSON.parse(localStorage.getItem('stv:mine') || '{}')")
+        if (mm.get("await", {}).get("ai") or {}).get("word") == "await" and (mm.get("formality", {}).get("ai") or {}).get("word") == "formality": break
+        nb.wait_for_timeout(500)
+    aw, fo = mm.get("await") or {}, mm.get("formality") or {}
+    a1 = aw.get("ai") or {}
+    ok(a1.get("word") == "await" and a1["examples"][0]["en"] == "We await your reply." and aw.get("s") == [["v", "/əˈweɪt/", "chờ đợi"]] and aw.get("up", 0) > 1e12 and a1.get("lf"),
+       "thẻ “await” (phần AI của “awaits”) → viết lại theo dạng gốc: ví dụ, nghĩa, IPA mới")
+    ok(aw.get("ctx") == "Danger awaits them." and a1.get("context_vi") == "đang chờ phía trước" and (a1.get("memo") or {}).get("hook") == "A-wait: cứ chờ mãi", "giữ câu gặp, nghĩa trong câu, mẹo nhớ")
+    ok(fo.get("s") == [["n", "/fɔːrˈmæləti/", "thủ tục (tôi tự sửa)"]] and (fo.get("ai") or {}).get("word") == "formality", "thẻ có nghĩa người dùng đã sửa → giữ nghĩa, chỉ thay IPA của dạng chia")
+    ok("brainstorm" in mm and not (mm["brainstorm"].get("ai")), "thẻ không lệch dạng không bị đụng")
+    ok((mm.get("building", {}).get("ai") or {}).get("word") == "building" and not (mm["building"]["ai"].get("lf")), "thẻ “building” (tra đúng chữ) không bị Sổ viết lại")
+    nb.wait_for_timeout(3500)
+    c2 = sb.db.cursor(); c2.execute("select id, v from public.docs where user_id = %s and coll = 'stvm' and id in ('await', 'formality')", (UID,))
+    rows = {r[0]: json.loads(r[1]) for r in c2.fetchall()}
+    ok(rows.get("await", {}).get("ai", {}).get("word") == "await" and rows.get("formality", {}).get("ai", {}).get("word") == "formality", "bản sửa lên mây (dòng stvm)")
+    nfix = len([x for x in prompts if '"await"' in x and x.startswith("Bạn là từ điển")])
+    nb.reload(); nb.wait_for_timeout(6000)
+    ok(len([x for x in prompts if '"await"' in x and x.startswith("Bạn là từ điển")]) == nfix, "mở lại Sổ → không gọi AI lại cho thẻ đã sửa")
     xs = nb.evaluate("JSON.parse(localStorage.getItem('stv:xs') || '{}')")
     ok(xs.get("stream") and xs["stream"][0]["v"] == "phát trực tuyến" and xs["stream"][0]["c"].startswith("You can stream"), "Sổ từ vựng nhận nghĩa mới vào thẻ “stream” (stv:xs)")
     ok(nb.evaluate("KEY.stream.s.length") == 3 and nb.evaluate("WORDS.filter(w => w.k === 'stream').length") == 1, "thẻ stream có 3 nghĩa, không tạo thẻ trùng")

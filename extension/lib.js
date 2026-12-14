@@ -105,7 +105,7 @@ function aliasOf(nb) {
   [...Object.keys(GTH_WORDS), ...Object.keys(nb.mine || {})].forEach(k => { const c = canonKey(k); if (c && !ALIAS.has(c)) ALIAS.set(c, k); });
   return ALIAS;
 }
-async function status(w, lemma) {
+async function status(w, lemma, exact) {   // exact (từ riêng / “Tra đúng chữ”): không tìm dạng bỏ đuôi (goods ≠ good, building ≠ build)
   const nb = (await ST.get("nb")) || { mine: {}, srs: {}, xs: {}, at: 0 }, al = aliasOf(nb);
   const found = k => {
     const base = GTH_WORDS[k], mi = (nb.mine || {})[k];
@@ -113,7 +113,7 @@ async function status(w, lemma) {
     const s = (nb.srs || {})[k], xs = (nb.xs || {})[k];
     return { k, vi: [mi || base || "", xs || ""].filter(Boolean).join("; "), mine: mi !== undefined, st: !s ? "n" : s[0] >= 21 ? "k" : "l", l: s ? s[1] : 0, synced: !!nb.at };
   };
-  const fs_ = [...(lemma ? forms(lemma) : []), ...forms(w)];
+  const ex = exact || keepW(w), fs_ = ex ? [String(w).toLowerCase().trim()] : [...(lemma ? forms(lemma) : []), ...forms(w)];
   for (const k of fs_) { const r = found(k); if (r) return r; }
   for (const k of fs_) for (const v of spellVars(canonKey(k))) if (al.has(v)) return found(al.get(v));
   return null;
@@ -200,7 +200,8 @@ function quickPrompt(t, ctx, multi, nbvi) {
 Trả về MỘT đối tượng JSON: {"found": true, "suggestion": "", "lemma": "", "ipa": "/…/", "context_vi": "", "senses": [{"pos": "n", "vi": ""}], "example": {"en": "", "vi": ""}}
 - context_vi: nghĩa tiếng Việt của nó TRONG CÂU trên, ngắn gọn${ctx ? "" : " (không có câu thì để \"\")"}.
 - senses: tối đa 3 nghĩa phổ biến nhất, sắp theo độ phổ biến; pos dùng mã n, v, adj, adv, phr, phrv, idiom, prep, conj, pron, det, excl; vi ngắn (tối đa 10 chữ).
-- example: 1 câu ví dụ tự nhiên, ngắn, kèm bản dịch. lemma: dạng gốc (running → run). ipa theo giọng Mỹ.
+- example: 1 câu ví dụ tự nhiên, ngắn, kèm bản dịch. ipa theo giọng Mỹ.
+- lemma: mục từ trong từ điển ứng với nghĩa${ctx ? " TRONG CÂU trên" : " phổ biến nhất"}. Chỉ đưa về dạng gốc khi đây đơn thuần là dạng chia của CÙNG một từ, cùng nghĩa (running → run, mediating → mediate, studies → study, went → go). Nếu dạng này là một từ riêng có mục từ và nghĩa riêng thì lemma GIỮ NGUYÊN, ví dụ: goods (hàng hoá, không phải good), glasses (kính mắt), savings (tiền tiết kiệm), belongings (đồ đạc), manners (phép lịch sự), building (toà nhà; nhưng "are building a house" → build), concerned (lo lắng), interesting (thú vị).
 - found = false nếu không phải từ tiếng Anh có thật hoặc bị viết sai (điền suggestion là từ đúng gần nhất)${multi ? ", hoặc nếu đây chỉ là một câu / mệnh đề bình thường chứ không phải thành ngữ, cụm động từ, cụm từ cố định hay collocation" : ""}.${ctx && nbvi ? `
 - Sổ của người học đã ghi nghĩa: "${nbvi}". Thêm vào JSON: "same": true nếu nghĩa trong câu trên TRÙNG hoặc rất gần với một nghĩa đã ghi (chỉ khác cách diễn đạt), false nếu là một nghĩa KHÁC hẳn; "context_pos": mã loại từ của nghĩa trong câu.` : ""}`;
 }
@@ -209,9 +210,29 @@ function fromQuick(t, q) {   // bản tra nhanh → cùng dạng normAI để th
   return normAI({ word: t, lemma: q.lemma || "", found: q.found !== false, suggestion: q.suggestion || "", context_vi: q.context_vi || "",
     senses: ss.map((s, i) => ({ pos: s.pos, vi: s.vi, ipa: i === 0 ? q.ipa || "" : "", en: "", cefr: "" })), examples: q.example && q.example.en ? [q.example] : [] });
 }
-function mergeFull(f, q, t) {   // phần đầy đủ + nghĩa trong câu (từ bản tra nhanh)
-  const a = JSON.parse(JSON.stringify(f)); a.word = t; a.context_vi = (q && q.context_vi) || "";
+function mergeFull(f, q, t, b) {   // phần đầy đủ (của dạng gốc b) + nghĩa trong câu (từ bản tra nhanh của chữ bôi đen t)
+  const a = JSON.parse(JSON.stringify(f)); a.word = b || t; a.context_vi = (q && q.context_vi) || "";
   if (!a.lemma && q && q.lemma) a.lemma = q.lemma; return a;
+}
+// 14/12/2026: bôi đen dạng chia (mediating, awaits, formalities…) → thẻ thêm vào sổ mang tên dạng gốc, nên phần đầy đủ
+// (nghĩa, ví dụ, collocation, word form…) cũng phải tra theo DẠNG GỐC; chỉ nghĩa trong câu + phiên âm ở đầu thẻ theo chữ bôi đen.
+// 14/12/2026 (2): từ có đuôi nhưng là MỤC TỪ RIÊNG → luôn giữ nguyên chữ bôi đen, không đưa về dạng gốc, không tìm dạng bỏ đuôi trong sổ.
+// Chỉ ghi từ gần như không bao giờ là dạng chia (tính từ không thêm -s, danh từ luôn số nhiều…); từ hai mặt (building, arms, customs, proceeds…)
+// để AI xét theo câu đang đọc (quy tắc lemma trong quickPrompt), sai thì người dùng bấm “Tra đúng chữ …” (data-act=keepw).
+const KEEPW = new Set(("goods glasses savings belongings clothes news earnings surroundings outskirts whereabouts congratulations odds riches valuables sweets " +
+  "scissors trousers jeans pants shorts pyjamas pajamas binoculars pliers tongs manners series species headquarters " +
+  "economics physics politics mathematics statistics ethics athletics linguistics electronics genetics gymnastics logistics " +
+  "interesting amazing fascinating outstanding").split(" "));
+const keepW = t => KEEPW.has(String(t || "").toLowerCase().trim());
+const INFL = t => nWords(t) === 1 && t.length > 4 && /(s|ed|ing|er|est)$/i.test(t) && !keepW(t);   // có thể là dạng chia → chờ bản nhanh cho biết dạng gốc
+function baseOf(t, q, keep) {
+  if (keep || keepW(t)) return t;
+  const L = q && q.found !== false ? String(q.lemma || "").trim() : "";
+  return L && L.toLowerCase() !== t.toLowerCase() && nWords(L) <= 8 && !/[.!?;]/.test(L) ? L : t;
+}
+function setLemma(a, t, q, b, keep) {   // tên thẻ = quyết định của bản nhanh / danh sách / nút “Tra đúng chữ”, không để phần đầy đủ (tra theo b) đổi lại
+  if (keep || keepW(t)) a.lemma = t; else if (q && q.lemma) a.lemma = b === t ? (String(q.lemma).toLowerCase() === t.toLowerCase() ? t : a.lemma) : b;
+  return a;
 }
 function addForm(t, a) { return a.found && a.lemma && a.lemma.toLowerCase() !== t.toLowerCase() && nWords(a.lemma) <= 8 ? a.lemma : (a.found ? t : (a.suggestion || t)); }
 // phần đầy đủ đã lưu có word form dạng mới (mỗi dạng có câu ví dụ “ex”); AI không trả forms (null) cũng tính là xong
@@ -227,7 +248,7 @@ function fullOf(t) {   // phần đầy đủ của một từ: bộ nhớ → �
   PEND.set(fk, p); return p;
 }
 // mode: "w" tra như từ / cụm · "t" dịch đoạn · bỏ trống = tự đoán (cụm 3+ chữ mà AI bảo không phải cụm cố định → tự chuyển sang dịch)
-async function lookup(text, ctx, mode) {
+async function lookup(text, ctx, mode, keep) {   // keep: người dùng bấm “Tra đúng chữ …” → không đưa về dạng gốc
   const raw = clean(text); if (!raw) throw E("Chưa chọn chữ nào");
   const word = mode ? mode === "w" : isWord(raw), t = word ? raw.replace(/[.!?]+$/, "") : raw;
   ctx = ctx && ctx !== t ? ctx : "";
@@ -237,7 +258,7 @@ async function lookup(text, ctx, mode) {
     const qk = "q:" + t.toLowerCase() + "|" + ctx.slice(0, 200) + (nbvi ? "|" + nbvi : "");   // sổ ghi thêm nghĩa → so lại
     let q = await cget(qk);
     if (!q) {
-      const fp = fullOf(t).catch(() => null);   // chạy song song: phần đầy đủ bắt đầu ngay, không đợi bản nhanh
+      const fp = INFL(t) && !keep ? null : fullOf(t).catch(() => null);   // chạy song song: phần đầy đủ bắt đầu ngay, không đợi bản nhanh (trừ chữ có thể là dạng chia)
       q = await ai(quickPrompt(t, ctx, multi, nbvi), QSCHEMA, 500);
       q = { found: q.found !== false, suggestion: String(q.suggestion || ""), lemma: String(q.lemma || ""), ipa: String(q.ipa || ""), context_vi: ctx ? String(q.context_vi || "") : "", senses: Array.isArray(q.senses) ? q.senses.slice(0, 3) : [], example: q.example || null,
         same: ctx && nbvi && typeof q.same === "boolean" ? q.same : null, cpos: String(q.context_pos || "") };
@@ -245,13 +266,15 @@ async function lookup(text, ctx, mode) {
     }
     await cput("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200), q);   // bản nhanh mới nhất của (từ, câu) — lookupFull ghép nghĩa trong câu từ đây
     if (!mode && multi && !q.found) return lookup(text, ctx, "t");   // không phải cụm cố định → dịch như câu
-    let f = await cget("f:" + t.toLowerCase()); if (!wfFresh(f)) f = null;
-    const a = f ? mergeFull(f, q, t) : fromQuick(t, q);
-    if (!f) fullOf(t).catch(() => {});
-    const have = await status(t, a.lemma);
+    const kp = !!keep || keepW(t), b = baseOf(t, q, kp), tipa = b !== t ? q.ipa : "";   // b: dạng gốc dùng cho phần đầy đủ · tipa: phiên âm của chữ bôi đen
+    let f = await cget("f:" + b.toLowerCase()); if (!wfFresh(f)) f = null;
+    const a = setLemma(f ? mergeFull(f, q, t, b) : fromQuick(t, q), t, q, b, kp);
+    if (!f) fullOf(b).catch(() => {});
+    const have = await status(t, a.lemma, kp);
     // nghĩa trong câu khác nghĩa sổ đã ghi → đề nghị “➕ Thêm nghĩa này vào sổ” (gắn vào thẻ cũ, không tạo thẻ mới)
     const diff = !!(have && q.same === false && q.context_vi);
-    return { mode: "w", text: t, ctx, add: addForm(t, a), ai: a, full: !!f, have, wfam: wfFam(t, a.lemma, addForm(t, a)), multi: nWords(t) >= 2, diff, csense: diff ? { p: q.cpos || (q.senses[0] || {}).pos || "", v: q.context_vi, i: q.ipa || "" } : null };
+    return { mode: "w", text: t, ctx, add: addForm(t, a), ai: a, full: !!f, have, wfam: wfFam(t, a.lemma, addForm(t, a)), multi: nWords(t) >= 2, diff, tipa, keep: kp,
+      csense: diff ? { p: q.cpos || (q.senses[0] || {}).pos || "", v: q.context_vi, i: b !== t ? ((f && f.senses && f.senses[0]) || {}).ipa || "" : q.ipa || "" } : null };   // nghĩa thêm vào thẻ dạng gốc → không ghi IPA của dạng chia
   }
   const tk = "t:" + t.slice(0, 1500); let r = await cget(tk);
   if (!r) {
@@ -263,10 +286,10 @@ async function lookup(text, ctx, mode) {
   return r;
 }
 // Phần đầy đủ cho thẻ đang mở (ctl.js gọi sau khi đã vẽ bản nhanh)
-async function lookupFull(text, ctx) {
+async function lookupFull(text, ctx, keep) {
   const t = clean(text).replace(/[.!?]+$/, ""); ctx = ctx && ctx !== t ? ctx : "";
-  const f = await fullOf(t), q = await cget("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200));
-  const a = mergeFull(f, q, t); return { ai: a, add: addForm(t, a), have: await status(t, a.lemma), wfam: wfFam(t, a.lemma, addForm(t, a)) };
+  const kp = !!keep || keepW(t), q = await cget("qq:" + t.toLowerCase() + "|" + ctx.slice(0, 200)), b = baseOf(t, q, kp), f = await fullOf(b);
+  const a = setLemma(mergeFull(f, q, t, b), t, q, b, kp); return { ai: a, add: addForm(t, a), have: await status(t, a.lemma, kp), wfam: wfFam(t, a.lemma, addForm(t, a)) };
 }
 
 /* ---------- gửi vào Sổ từ vựng ---------- */

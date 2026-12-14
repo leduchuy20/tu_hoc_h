@@ -22,19 +22,19 @@ function GTHCtl(box, o) {
   }
   function loadFull() {   // bản nhanh đã hiện → lấy phần đầy đủ (ví dụ, cụm từ, mẹo nhớ… và dữ liệu để thêm vào sổ)
     var r0 = S.r; if (!r0 || r0.mode !== "w" || r0.full) return Promise.resolve();
-    return S.fullP = S.fullP || send({ type: "full", text: r0.text, ctx: r0.ctx }).then(function (y) {
+    return S.fullP = S.fullP || send({ type: "full", text: r0.text, ctx: r0.ctx, keep: !!r0.keep }).then(function (y) {
       if (S.r !== r0) return;
       if (y.ok) { r0.ai = y.r.ai; r0.add = y.r.add; r0.have = y.r.have || r0.have; r0.wfam = y.r.wfam || r0.wfam; r0.full = true; } else r0.full = "err";
       draw();
     });
   }
-  async function run(text, ctx, mode) {
-    S.text = text; S.ctx = ctx || ""; S.r = null; S.st = { sent: "", busy: false, msg: "", info: null };
+  async function run(text, ctx, mode, keep) {   // keep: “tra đúng chữ …” — không đưa về dạng gốc (goods ≠ good)
+    S.text = text; S.ctx = ctx || ""; S.keep = !!keep; S.r = null; S.st = { sent: "", busy: false, msg: "", info: null };
     box.innerHTML = GTHUI.loading(text); if (o.onDraw) o.onDraw();
     var i = await send({ type: "info" }); S.st.info = i.ok ? i.r : null;
     var hv = await send({ type: "have", text: text });   // từ đã có trong sổ → hiện ngay nghĩa đã ghi trong lúc chờ AI
     if (hv.ok && hv.r && S.text === text && !S.r) { box.innerHTML = GTHUI.pre(text, hv.r); if (o.onDraw) o.onDraw(); }
-    var x = await send({ type: "lookup", text: text, ctx: S.ctx, mode: mode || "" });
+    var x = await send({ type: "lookup", text: text, ctx: S.ctx, mode: mode || "", keep: !!keep });
     if (S.text !== text) return;   // đã tra từ khác trong lúc chờ
     if (!x.ok) { box.innerHTML = GTHUI.error(text, x.err, S.st.info); if (o.onDraw) o.onDraw(); return; }
     S.r = x.r; S.fullP = null; draw(); loadFull();
@@ -50,7 +50,8 @@ function GTHCtl(box, o) {
     if (a === "close") { if (o.onClose) o.onClose(); }
     else if (a === "say") GTHUI.speak(b.getAttribute("data-t"));
     else if (a === "srcmore") { var t = b.closest(".tsrc"); if (t) { var op = t.classList.toggle("open"); b.textContent = op ? "Thu gọn ▴" : "Xem hết ▾"; } }
-    else if (a === "retry") run(S.text, S.ctx);
+    else if (a === "retry") run(S.text, S.ctx, "", S.keep);
+    else if (a === "keepw") run(S.text, S.ctx, "w", true);   // 14/12/2026: AI đưa về dạng gốc sai (building → build) → tra đúng chữ bôi đen
     else if (a === "asT") run(S.text, S.ctx, "t");   // 🌐 Dịch cả câu
     else if (a === "asW") run(S.text, S.ctx, "w");   // 📖 Tra như cụm từ / thành ngữ
     else if (a === "look") run(b.getAttribute("data-w"), b.classList.contains("rw") ? "" : S.r && S.r.mode === "t" ? sentenceWith(S.r.text, b.getAttribute("data-w")) : S.ctx);   // từ trong 🔗 Từ liên quan: tra không kèm câu cũ
