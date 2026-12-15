@@ -225,3 +225,11 @@ async function cloudREL(C, mode) {
   if (changed) relRedraw();
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudREL);
+// 15/12/2026 (người dùng báo: khung xem nhanh “Chi tiết từ” trong lượt ôn, bấm tab Đồng nghĩa / Họ từ… → nội dung bị đẩy lên, nửa dưới trắng):
+// tab là <label for> của ô radio ẩn (.rti / .wti); bấm nhãn thì trình duyệt FOCUS ô radio rồi cuộn mọi khung chứa để thấy nó — kể cả .peek-in
+// (overflow:hidden, chỉ để bo góc) → lệch hẳn. Cùng lỗi extension 1.5.1 (10/12/2026): tự chọn tab, không để trình duyệt focus.
+document.addEventListener("click", e => {
+  const lb = e.target.closest && e.target.closest("label.rtl"); if (!lb) return;
+  e.preventDefault();
+  const ip = lb.htmlFor && document.getElementById(lb.htmlFor); if (ip && !ip.disabled) ip.checked = true;
+}, true);

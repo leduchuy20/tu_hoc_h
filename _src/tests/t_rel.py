@@ -57,6 +57,16 @@ with sync_playwright() as p:
     ok(pg.evaluate("k => { const r = REL[k], s = r.wf; delete r.wf; const o = relOk(KEY[k]); r.wf = {n: [{w: 'x', vi: 'y'}], inf: []}; const o2 = relOk(KEY[k]); r.wf = s; return o === false && o2 === false && relOk(KEY[k]); }", k), "bản REL cũ chưa có word form / word form chưa có câu ví dụ → coi như thiếu (tìm lại)")
     pg.reload(); pg.wait_for_timeout(1000)
     ok(len(reqs) == 1 and "thư giãn" in pg.inner_text("#relw") and "sự thư giãn" in pg.inner_text("#wfw"), "tải lại: lấy từ IndexedDB, không gọi AI nữa")
+    # 15/12/2026 (người dùng báo): khung xem nhanh “Chi tiết từ” (lượt ôn) — bấm tab Từ liên quan / Word form → trình duyệt focus ô radio ẩn,
+    # cuộn .peek-in (overflow:hidden) → nội dung bị đẩy lên, nửa dưới trắng. Phải: không focus, .peek-in không cuộn, đúng tab.
+    for tab in ["#relw .rtl-fam", "#relw .rtl-syn", "#wfw .rtl-inf"]:
+        pg.evaluate("""k => peek(viewWord(k).replace(/^<div class="view([^"]*)">/, (m, c) => '<div class="peek-word' + c + '" data-k="' + k + '">'))""", k); pg.wait_for_timeout(300)   # giống [data-peekw] trong lượt ôn
+        pg.evaluate("s => document.querySelector('#peek ' + s).scrollIntoView({ block: 'center' })", tab); pg.wait_for_timeout(100)
+        pg.click("#peek " + tab); pg.wait_for_timeout(250)
+        st = pg.evaluate("""s => { const pi = document.querySelector('#peek .peek-in'), lb = document.querySelector('#peek ' + s), ip = document.getElementById(lb.htmlFor);
+          return { top: pi.scrollTop, left: pi.scrollLeft, act: document.activeElement.tagName + '.' + document.activeElement.className, on: ip.checked }; }""", tab)
+        ok(st["top"] == 0 and st["left"] == 0 and not st["act"].startswith("INPUT") and st["on"], "xem nhanh: bấm tab %s → khung không bị đẩy lệch, không focus ô ẩn, đúng tab (%s)" % (tab, st))
+    pg.screenshot(path="/tmp/peek_tab.png"); pg.evaluate("closePeek()")
     pg.click("#relfoot [data-rel=one]"); pg.wait_for_timeout(1200)
     ok(len(reqs) == 2, "↻ tìm lại → gọi AI lại")
     # từ không có dữ liệu → tự tìm

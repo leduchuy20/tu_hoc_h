@@ -545,7 +545,8 @@ body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.
 /* ---- 🔗 từ liên quan (07/12/2026) ---- */
 .relb{margin-top:16px;padding:14px 16px 12px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
 .relb h3{margin:0 0 10px;font-size:16px}
-.relb .rti{position:absolute;opacity:0;pointer-events:none}
+.relb{position:relative}   /* 15/12/2026: ô radio ẩn nằm trong khối (focus bằng bàn phím cũng không kéo khung xem nhanh đi xa) */
+.relb .rti{position:absolute;opacity:0;pointer-events:none;top:0;left:0}
 .rtabs{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:12px;background:var(--soft);margin-bottom:10px}
 .rtl{flex:1 1 auto;text-align:center;padding:7px 10px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
 .rtl b{font-size:12px;padding:0 6px;border-radius:99px;background:var(--line);color:var(--ink);margin-left:2px}
@@ -564,7 +565,7 @@ body.dark #rates .r3{background:#1c3326;color:#9ee0b5;border-color:#2f5c40}body.
 .rr .rx{font-size:14px;color:var(--muted);margin-top:2px}.rr .rx .hl,.rr .rw .hl{background:none;padding:0;font-weight:800;color:inherit}
 .rfoot{margin-top:8px;font-size:12.5px;color:var(--muted)}.rfoot a{color:var(--acc);font-weight:700}
 /* 🔤 Word form (08/12/2026): 2 tab Dạng từ (kèm câu ví dụ) · Biến thể — dùng chung .rtabs / .rtl / .rp của khối Từ liên quan */
-.wti{position:absolute;opacity:0;pointer-events:none}
+.wti{position:absolute;opacity:0;pointer-events:none;top:0;left:0}
 .wti-tb:checked~.rtabs .rtl-tb,.wti-inf:checked~.rtabs .rtl-inf{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .wti-tb:checked~.rp-tb,.wti-inf:checked~.rp-inf{display:block}
 .wti:focus-visible~.rtabs{outline:2px solid var(--acc);outline-offset:2px}
