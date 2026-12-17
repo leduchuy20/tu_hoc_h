@@ -550,6 +550,7 @@ function route() {
   else if (a === "ai") { app.innerHTML = viewAI(); bindAI(); }
   else if (a === "thongke") app.innerHTML = viewStats();
   else if (a === "soat") { app.innerHTML = viewSoat(b || "all", c); drawCJob(); }
+  else if (a === "kiemtra") { app.innerHTML = viewKiemTra(); ktOpen(); }   // 🩺 Kiểm tra sổ (stv_check.js)
   else app.innerHTML = viewHome();
   hydrateImgs();
   drawNav(a || "");
@@ -597,10 +598,10 @@ document.addEventListener("keydown", e => {
    Điện thoại (≤ 640px): thanh tab đáy 🏠 Tổng quan · 🔁 Ôn · ➕ Thêm · ✍️ Luyện · 📚 Sổ; tìm bằng nút 🔍; nút 🏠 góc trái = về Góc tự học. */
 const NAVG = {
   luyen: { t: "Luyện", items: [["luyen", "#/luyen", "✍️", "Luyện", "Gõ từ, nghe – viết, điền câu"], ["quiz", "#/quiz", "📝", "Quiz", "Trắc nghiệm nhanh"], ["noi", "#/noi", "🗣️", "Nói", "Nghe – nhại, trò chuyện với AI"]] },
-  so: { t: "Sổ của tôi", items: [["mine", "#/mine", "📚", "Từ của tôi", "Tìm, lọc, sửa mọi từ"], ["add", "#/add", "➕", "Thêm từ", "Gõ, dán đoạn văn, extension"], ["roots", "#/roots", "🧬", "Gốc từ", "Từ nối với khoá Gốc từ"], ["soat", "#/soat", "🔎", "Soát nghĩa", "AI kiểm tra nghĩa đã ghi"], ["enrich", "#/enrich/all", "🤖", "Bổ sung AI", "Ví dụ, mẹo nhớ, hình"], ["anhanh", "#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh"], ["lienquan", "#/lienquan", "🔗", "Từ liên quan", "Đồng / trái nghĩa, collocation, thành ngữ"]] },
+  so: { t: "Sổ của tôi", items: [["mine", "#/mine", "📚", "Từ của tôi", "Tìm, lọc, sửa mọi từ"], ["add", "#/add", "➕", "Thêm từ", "Gõ, dán đoạn văn, extension"], ["roots", "#/roots", "🧬", "Gốc từ", "Từ nối với khoá Gốc từ"], ["soat", "#/soat", "🔎", "Soát nghĩa", "AI kiểm tra nghĩa đã ghi"], ["kiemtra", "#/kiemtra", "🩺", "Kiểm tra sổ", "So từng từ trên máy với mây"], ["enrich", "#/enrich/all", "🤖", "Bổ sung AI", "Ví dụ, mẹo nhớ, hình"], ["anhanh", "#/anhanh", "📖", "Anh – Anh", "Định nghĩa tiếng Anh"], ["lienquan", "#/lienquan", "🔗", "Từ liên quan", "Đồng / trái nghĩa, collocation, thành ngữ"]] },
   tien: { t: "Tiến độ", items: [["lich", "#/lich", "📅", "Lịch ôn", "Thẻ đến hạn theo ngày"], ["thongke", "#/thongke", "📊", "Thống kê", "Streak, biểu đồ, huy hiệu"]] }
 };
-const PAGEG = { luyen: "luyen", quiz: "luyen", noi: "luyen", mine: "so", add: "so", roots: "so", soat: "so", enrich: "so", anhanh: "so", lienquan: "so", ai: "so", w: "so", day: "so", lich: "tien", thongke: "tien", srs: "srs", batdau: "srs" };
+const PAGEG = { luyen: "luyen", quiz: "luyen", noi: "luyen", mine: "so", add: "so", roots: "so", soat: "so", kiemtra: "so", enrich: "so", anhanh: "so", lienquan: "so", ai: "so", w: "so", day: "so", lich: "tien", thongke: "tien", srs: "srs", batdau: "srs" };
 const pageKey = a => a === "ai" ? "enrich" : a;
 function navInit() {
   const dd = g => `<div class="dd" data-g="${g}"><button class="ddb" type="button" aria-haspopup="true" aria-expanded="false">${NAVG[g].t}<span class="car">▾</span></button><div class="ddm" role="menu">${NAVG[g].items.map(([k, h, i, t, d]) => `<a href="${h}" data-r="${k}" role="menuitem"><i>${i}</i><span><b>${t}</b><small>${d}</small></span></a>`).join("")}</div></div>`;
