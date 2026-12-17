@@ -1,6 +1,7 @@
 /* ================= ☁️ THẺ ÔN + TỪ TỰ THÊM: MỖI TỪ MỘT DÒNG TRÊN MÂY (12/12/2026) =================
-   Kế hoạch: Claude Doc “Tách tiến độ ôn (stv:srs) theo từng từ: kế hoạch”. Giai đoạn 2 = GHI SONG SONG: khối kv cũ (stv:srs, stv:mine) vẫn đồng bộ
-   như trước (cloud.js); hook này thêm bản từng dòng ở bảng docs:
+   Kế hoạch: Claude Doc “Tách tiến độ ôn (stv:srs) theo từng từ: kế hoạch”. Giai đoạn 2 (12/12/2026) ghi song song khối kv cũ + từng dòng;
+   GIAI ĐOẠN 3 (17/12/2026): CHỈ còn từng dòng — cloud.js không đồng bộ khối kv stv:srs / stv:mine nữa (ROWK), chỉ gộp một lần khối kv do bản trang
+   cũ ghi lại (legacyKv); Sổ ghi stv:srs / stv:mine vẫn hẹn lưu → hook này gửi. Trang tổng chỉ kéo (rowsRead của cloud.js). Bảng docs:
      stvs/{từ} = thẻ ôn {r, i, e, l, d, t?, h?, n?} · stvm/{từ} = mục từ tự thêm (cả phần AI) · del = true khi máy này xoá.
    Mỗi lần sửa / xoá một dòng, trigger docs_hist (schema.sql 5b) giữ bản cũ — một bản / dòng / ngày, 30 ngày → “🕘 Lịch sử thẻ” ở trang từ.
    Trên máy: cloud:pullh:<coll> = băm từng dòng lần khớp với mây gần nhất (biết dòng nào cần gửi / bị xoá); cloud:pull2:<coll> = mốc kéo.
@@ -97,7 +98,10 @@ window.addEventListener("hashchange", () => { LIVE_WAIT = false; });   // đổi
 });
 async function rowSync(C, S, mode) {
   let H = rowHashes(S), changed = extMerge(S);
-  if (mode !== "quick" || lget(S.pk, null) === null) {
+  /* 17/12/2026 (Giai đoạn 3): LUÔN kéo dòng mới trước khi gửi, kể cả lần lưu nhanh (chỉ dòng đổi sau mốc — thường rỗng). Trước đây lần lưu nhanh gửi
+     thẳng: máy B (đang mở bản cũ) ôn cùng thẻ với máy A rồi gửi → ghi đè lượt ôn của A trên mây, A kéo về thì mất lượt của mình. Giai đoạn 2 khối kv
+     gộp lại nên không lộ; giờ chỉ còn từng dòng → kéo + gộp (thẻ ôn nhiều lần hơn thắng) rồi mới gửi. */
+  if (mode !== "quick" || lget(S.pk, null) === null || rowDiff(S).up.length) {
     let mark = null; try { mark = JSON.parse(lget(S.pk, "null")); } catch (e) {}
     const full = !mark, seen = new Set();
     const apply = docs => {

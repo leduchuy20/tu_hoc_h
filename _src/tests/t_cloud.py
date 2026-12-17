@@ -33,6 +33,8 @@ def modal(pg, email, pw, create=False):
     if create: pg.fill("#glPw2", pw)
     pg.click("#gthLogin .gl-go")
 def ls(pg, k): return pg.evaluate("k => localStorage.getItem(k)", k)
+def cloud_srs():   # 17/12/2026 (Giai đoạn 3): thẻ ôn trên mây = các dòng stvs chưa xoá
+    return {k for k, v in sb.docs(uid("huy@test.vn"), "stvs").items() if not v.get("del")}
 with sync_playwright() as p:
     b = p.chromium.launch()
     # ---------- Máy A: đã có tiến độ ----------
@@ -56,7 +58,7 @@ with sync_playwright() as p:
     t = pa.inner_text("#cloudBox")
     pa.locator("#cloudBox .cl-st").screenshot(path="/tmp/cloud_card.png"); ok("Tài khoản huy@test.vn" in t and pa.locator("#cloudBox .cl-st .cl-flow .cl-node").count() == 3, "máy A tạo tài khoản + đồng bộ: thẻ trạng thái Trên máy → Chờ gửi → Trên mây")
     kv = sb.kv(uid("huy@test.vn"))
-    ok("stv:srs" in kv and "wf:quiz" in kv and "npaz-done" in kv and "stv:mine" in kv, "đã đẩy tiến độ lên mây (%d khoá)" % len(kv))
+    ok("wf:quiz" in kv and "npaz-done" in kv and "stv:srs" not in kv and "stv:mine" not in kv, "đã đẩy tiến độ lên mây (%d khoá); thẻ ôn / từ tự thêm của Sổ không lên kv (Giai đoạn 3: từng dòng)" % len(kv))
     ok("aikey:deepseek" in kv and not any(k.startswith("cloud:") for k in kv), "API key được lưu lên mây, khoá cloud: thì không")
     # mở Sổ từ vựng → đẩy IndexedDB
     pa.goto(STV); pa.wait_for_timeout(2500)
@@ -64,7 +66,9 @@ with sync_playwright() as p:
     # ---------- Máy B: điện thoại mới ----------
     B, pb = device(b, "B", (390, 844))
     pb.goto(STV); pb.wait_for_timeout(300)   # trang tạo dữ liệu mặc định (stv:summary…)
-    login(pb, "huy@test.vn", "sai-mat-khau", False); pb.wait_for_timeout(800)
+    login(pb, "huy@test.vn", "sai-mat-khau", False)
+    try: pb.wait_for_function("() => /Sai email/.test(document.getElementById('gthLogin').innerText)", timeout=5000)   # 17/12/2026: trước đây chờ cứng 800 ms → hỏng chập chờn
+    except Exception: pass
     ok("Sai email hoặc mật khẩu" in pb.inner_text("#gthLogin") and pb.input_value("#glEmail") == "huy@test.vn", "sai mật khẩu → báo lỗi, giữ email")
     pb.fill("#glPw", "matkhau123"); pb.click("#gthLogin .gl-go"); pb.wait_for_timeout(2500)
     ok(json.loads(ls(pb, "stv:srs") or "{}").get("step", {}).get("r") == 2, "máy B kéo tiến độ Sổ từ vựng về")
@@ -82,7 +86,7 @@ with sync_playwright() as p:
     pa.evaluate("GTHCloud.push()"); pa.wait_for_timeout(800)
     pb.evaluate("GTHCloud.push().catch(e => window.__e = String(e))"); pb.wait_for_timeout(2500)   # điều kiện rev hỏng → đồng bộ đủ + gộp → tải lại
     pb.wait_for_timeout(1500)
-    srs_b = json.loads(ls(pb, "stv:srs")); srs_cloud = json.loads(sb.kv(uid("huy@test.vn"))["stv:srs"]["v"])
+    srs_b = json.loads(ls(pb, "stv:srs")); srs_cloud = cloud_srs()
     ok("alpha" in srs_b and "beta" in srs_b and srs_b["word"]["r"] == 3, "máy B gộp: có thẻ của cả hai máy, thẻ 'word' lấy bản đã ôn nhiều hơn")
     ok("alpha" in srs_cloud and "beta" in srs_cloud, "trên mây đã là bản gộp")
     pa.goto(HUB); pa.click("[data-cl=sync]"); pa.wait_for_timeout(2500)
@@ -130,28 +134,28 @@ with sync_playwright() as p:
     ok(pd.locator("#cloudPop").is_visible() and "Chờ gửi" in pd.inner_text("#cloudPop") and "Lên mây lúc" in pd.inner_text("#cloudPop") and pd.locator("#cloudPop [data-cp=save]").count() == 1, "bấm nhãn → bảng nhỏ: Trên máy → Chờ gửi → Trên mây + nút Lưu ngay")
     pd.locator("#cloudPop").screenshot(path="/tmp/cloud_pop.png")
     pd.click("#cloudPop [data-cp=save]"); pd.wait_for_timeout(1500)
-    _c = ("gamma" in sb.kv(uid("huy@test.vn"))["stv:srs"]["v"], "Đã lưu lên mây" in pd.inner_text("#cloudPop"), pd.evaluate("document.getElementById('cloudBadge').className"), pd.evaluate("(() => { const m = JSON.parse(localStorage.getItem('cloud:meta') || '{}'), o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (m[k] && m[k].h !== GTHCloud.hash(localStorage.getItem(k))) o.push(k); else if (!m[k] && !k.startsWith('cloud:') && /^(stv:|wf:|hub:|aikey:)/.test(k)) o.push('new:' + k); } return o.concat(['x' + JSON.parse(localStorage.getItem('cloud:xdirty') || '[]').length, 'r' + JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length, 'e' + JSON.parse(localStorage.getItem('cloud:edirty') || '[]').length]); })()"))
+    _c = ("gamma" in cloud_srs(), "Đã lưu lên mây" in pd.inner_text("#cloudPop"), pd.evaluate("document.getElementById('cloudBadge').className"), pd.evaluate("(() => { const m = JSON.parse(localStorage.getItem('cloud:meta') || '{}'), o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (m[k] && m[k].h !== GTHCloud.hash(localStorage.getItem(k))) o.push(k); else if (!m[k] && !k.startsWith('cloud:') && /^(stv:|wf:|hub:|aikey:)/.test(k)) o.push('new:' + k); } return o.concat(['x' + JSON.parse(localStorage.getItem('cloud:xdirty') || '[]').length, 'r' + JSON.parse(localStorage.getItem('cloud:rdirty') || '[]').length, 'e' + JSON.parse(localStorage.getItem('cloud:edirty') || '[]').length]); })()"))
     ok(_c[0] and _c[1] and _c[2] == "ok", "Lưu ngay → lên mây, bảng nhỏ đổi sang ‘Đã lưu lên mây’, nhãn xanh %s" % (_c,))
     pd.keyboard.press("Escape"); pd.wait_for_timeout(100)
     ok(pd.locator("#cloudPop").count() == 0, "Esc đóng bảng nhỏ")
     pd.wait_for_timeout(4000)
-    ok("Đã lưu" in pd.inner_text("#cloudBadge") and "gamma" in sb.kv(uid("huy@test.vn"))["stv:srs"]["v"], "≈ 3 giây sau tự lưu lên mây → 'Đã lưu'")
+    ok("Đã lưu" in pd.inner_text("#cloudBadge") and "gamma" in cloud_srs(), "≈ 3 giây sau tự lưu lên mây → 'Đã lưu'")
     D.set_offline(True); pd.evaluate("() => { SRS.delta = {r:1,i:1,e:2.5,l:0,d:today()+1}; saveSRS(); }"); pd.wait_for_timeout(3500)
     ok("Offline" in pd.inner_text("#cloudBadge"), "mất mạng → 'Offline · chưa lưu'")
     D.set_offline(False); pd.evaluate("dispatchEvent(new Event('online'))"); pd.wait_for_timeout(2500)
-    ok("Đã lưu" in pd.inner_text("#cloudBadge") and "delta" in sb.kv(uid("huy@test.vn"))["stv:srs"]["v"], "có mạng lại → tự lưu")
+    ok("Đã lưu" in pd.inner_text("#cloudBadge") and "delta" in cloud_srs(), "có mạng lại → tự lưu")
     pd.evaluate("() => { SRS.eps = {r:1,i:1,e:2.5,l:0,d:today()+1}; saveSRS(); }")
     pd.click("#hubBack"); pd.wait_for_timeout(1500)
     ok(not pd.dialogs, "bấm link trong trang khi chưa lưu → không hỏi, trang sau tự lưu")
     pd.wait_for_timeout(3500)
-    ok("eps" in sb.kv(uid("huy@test.vn"))["stv:srs"]["v"], "trang sau đã lưu nốt thay đổi")
+    ok("eps" in cloud_srs(), "trang sau đã lưu nốt thay đổi")
     pd.goto(STV); pd.wait_for_timeout(6000)
     pd.evaluate("() => { SRS.zeta = {r:1,i:1,e:2.5,l:0,d:today()+1}; saveSRS(); }")
     pd.close(run_before_unload=True)
     pd2 = D.new_page(); pd2.dialogs = []; pd2.on("dialog", lambda d: (pd2.dialogs.append(d.type), d.accept())); pd2.wait_for_timeout(1000)
     ok("beforeunload" in pd.dialogs, "đóng tab khi còn thay đổi chưa lưu → trình duyệt hỏi lại")
     pd2.goto(STV); pd2.wait_for_timeout(7000)
-    ok("zeta" in sb.kv(uid("huy@test.vn"))["stv:srs"]["v"], "thay đổi lúc đóng được lưu (lúc đóng hoặc lần mở sau)")
+    ok("zeta" in cloud_srs(), "thay đổi lúc đóng được lưu (lúc đóng hoặc lần mở sau)")
     pd2.close(run_before_unload=True); sb.deny = True; pd3 = D.new_page(); pd3.wait_for_timeout(800)
     ok(not pd2.dialogs, "đã lưu hết → đóng tab không hỏi")
     pd3.goto(STV); pd3.wait_for_timeout(5000)

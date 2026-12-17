@@ -73,19 +73,28 @@ async function refreshCloud(force) {
 async function refreshCloud2(a, nb) {
   const keys = (await ST.get("keys")) || {};
   const AK = ["aikey:provider", "aikey:deepseek", "aikey:dsmodel", "aikey:gemini", "aikey:model"];
-  const V = await kvMany(a.uid, (keys.from !== "manual" ? AK : []).concat(["stv:mine", "stv:xs", "stv:srs"]));
+  const V = await kvMany(a.uid, (keys.from !== "manual" ? AK : []).concat(["stv:xs"]));
   if (keys.from !== "manual") {
     const [p, ds, dm, g, gm] = AK.map(k => V[k]);
     await ST.set("keys", { from: "cloud", provider: p === "deepseek" ? "deepseek" : g && !ds ? "gemini" : ds ? "deepseek" : "gemini", deepseek: ds || "", dsmodel: dm || "", gemini: g || "", gmodel: gm || "", at: Date.now() });
   }
-  let mine = {}, srs = {}, xs = {};
-  try { mine = JSON.parse(V["stv:mine"] || "{}"); } catch (e) {}
+  let xs = {};
   try { xs = JSON.parse(V["stv:xs"] || "{}"); } catch (e) {}
-  try { srs = JSON.parse(V["stv:srs"] || "{}"); } catch (e) {}
-  const out = { at: Date.now(), mine: {}, srs: {}, xs: {} };
+  // 17/12/2026 (Giai đoạn 3): thẻ ôn / từ tự thêm chỉ còn TỪNG DÒNG trên mây (docs stvs / stvm) → đọc các dòng đổi từ lần trước (mốc nb.rk), không đọc cả khối
+  const inc = !!(nb && nb.rk), out = { at: Date.now(), mine: inc ? nb.mine || {} : {}, srs: inc ? nb.srs || {} : {}, xs: {}, rk: inc ? nb.rk : {} };
   Object.keys(xs).forEach(k => { out.xs[k] = (xs[k] || []).map(e => e.v).filter(Boolean).join("; ").slice(0, 120); });
-  Object.keys(mine).forEach(k => { const m = mine[k] || {}; out.mine[k] = ((m.s || []).map(s => s[2]).filter(Boolean).join("; ") || (m.ai && m.ai.senses || []).map(s => s.vi).join("; ")).slice(0, 90); });
-  Object.keys(srs).forEach(k => { const s = srs[k]; if (s) out.srs[k] = [s.i || 0, s.l || 0]; });
+  const vi = m => ((m.s || []).map(s => s[2]).filter(Boolean).join("; ") || (m.ai && m.ai.senses || []).map(s => s.vi).join("; ")).slice(0, 90);
+  const S = await sbRows("stvs", out.rk.stvs), M = await sbRows("stvm", out.rk.stvm);
+  S.docs.forEach(d => { if (d.del) { delete out.srs[d.id]; return; } try { const c = JSON.parse(d.v); if (c) out.srs[d.id] = [c.i || 0, c.l || 0]; } catch (e) {} });
+  M.docs.forEach(d => { if (d.del) { delete out.mine[d.id]; return; } try { const m = JSON.parse(d.v); if (m) out.mine[d.id] = vi(m); } catch (e) {} });
+  out.rk = { stvs: S.mark || out.rk.stvs || null, stvm: M.mark || out.rk.stvm || null };
+  if (!inc && !Object.keys(out.srs).length && !Object.keys(out.mine).length) {   // tài khoản chưa có dòng nào (chưa mở Sổ bản từ 12/12) → khối kv cũ như trước
+    const O = await kvMany(a.uid, ["stv:srs", "stv:mine", "stv:srs.old", "stv:mine.old"]);
+    let srs = {}, mine = {}; try { srs = JSON.parse(O["stv:srs"] || O["stv:srs.old"] || "{}") || {}; } catch (e) {} try { mine = JSON.parse(O["stv:mine"] || O["stv:mine.old"] || "{}") || {}; } catch (e) {}
+    Object.keys(srs).forEach(k => { const c = srs[k]; if (c) out.srs[k] = [c.i || 0, c.l || 0]; });
+    Object.keys(mine).forEach(k => { out.mine[k] = vi(mine[k] || {}); });
+    out.rk = {};   // lần sau vẫn đọc đủ (chưa có dòng)
+  }
   await ST.set("nb", out); return out;
 }
 function forms(w) {   // các dạng có thể là gốc của từ đang bôi đen (để tìm trong sổ)
@@ -414,6 +423,19 @@ async function sbRest(path, o = {}, again) {   // PostgREST báo JWT hết hạn
 async function sbKv(ks) {
   const rows = (await sbRest("/rest/v1/kv?select=k,v&k=in." + encodeURIComponent("(" + ks.map(sql).join(",") + ")"))) || [], out = {};
   ks.forEach(k => { out[k] = null; }); rows.forEach(r => { out[r.k] = r.v; }); return out;
+}
+async function sbRows(coll, mark) {   // dòng của bảng docs (coll) đổi sau mốc (lùi 60 giây cho lần ghi đang chạy dở) → { docs: [{id, v, del}], mark: {t, id} }
+  let cur = mark && mark.t ? { t: new Date(Date.parse(mark.t) - 60000).toISOString(), id: "" } : null, last = mark && mark.t ? mark : null;
+  const out = [];
+  for (let page = 0; page < 200; page++) {
+    let q = "/rest/v1/docs?select=id,v,del,updated_at&coll=eq." + coll + "&order=updated_at.asc,id.asc&limit=1000";
+    if (cur) q += "&or=" + encodeURIComponent("(updated_at.gt." + sql(cur.t) + ",and(updated_at.eq." + sql(cur.t) + ",id.gt." + sql(cur.id) + "))");
+    const rows = (await sbRest(q)) || [];
+    rows.forEach(r => out.push({ id: r.id, v: r.v, del: !!r.del }));
+    if (rows.length) { cur = { t: rows[rows.length - 1].updated_at, id: rows[rows.length - 1].id }; last = cur; }
+    if (rows.length < 1000) break;
+  }
+  return { docs: out, mark: last };
 }
 async function sbInbox(it) {
   const a = await token();

@@ -47,23 +47,27 @@ done < <(Q -c "select id || '|' || coalesce(email, '') from auth.users order by 
 if [ "$n" -eq 0 ]; then echo "❌ Không thấy tài khoản nào — kiểm tra SUPABASE_DB_URL (phải là chuỗi của project Góc tự học)." >&2; exit 1; fi
 tot=$(Q -c "select count(*) from public.kv")
 if [ "$tot" -eq 0 ]; then echo "❌ Bảng kv trống — có thể nhầm project / database. Không coi là sao lưu thành công." >&2; exit 1; fi
-# 🛡️ 12/12/2026: thẻ ôn của Sổ từ vựng (stv:srs) tụt > 5% so với bản lớn nhất trong 2 ngày qua (kv_history) → báo lỗi (GitHub gửi email),
-# file sao lưu hôm nay VẪN được lưu như thường. Bản lịch sử chỉ có từ khi thẻ đổi trong ngày → so được khi có hoạt động.
+# 🛡️ thẻ ôn của Sổ từ vựng tụt bất thường → báo lỗi (GitHub gửi email), file sao lưu hôm nay VẪN được lưu như thường.
+# 17/12/2026 (Giai đoạn 3): thẻ ôn chỉ còn TỪNG DÒNG (docs coll stvs), khối kv stv:srs không còn được ghi → đếm dòng:
+#   trước = dòng còn + dòng bị xoá trong 2 ngày qua; tụt > 5% (≥ 20 thẻ) → lỗi. Không có dòng nào mà khối cũ (stv:srs / .old) có ≥ 20 thẻ → lỗi.
 bad=0
-while IFS='|' read -r email now prev rows; do
+while IFS='|' read -r email now prev old; do
   [ -n "$email" ] || continue
   if [ "$prev" -ge 20 ] && [ $((now * 100)) -lt $((prev * 95)) ]; then
     bad=1
-    echo "::error::Thẻ ôn của $email giảm từ $prev xuống $now (từng dòng stvs: $rows) — kiểm tra trước khi tin bản sao lưu hôm nay"
-    echo "| ⚠️ $email | thẻ ôn giảm từ $prev xuống $now | từng dòng: $rows | | |" >> "$SUM"
+    echo "::error::Thẻ ôn của $email giảm từ $prev xuống $now ($((prev - now)) dòng stvs bị xoá trong 2 ngày qua) — kiểm tra trước khi tin bản sao lưu hôm nay"
+    echo "| ⚠️ $email | thẻ ôn giảm từ $prev xuống $now | | | |" >> "$SUM"
+  elif [ "$now" -eq 0 ] && [ "$old" -ge 20 ]; then
+    bad=1
+    echo "::error::$email không có dòng thẻ ôn nào (stvs) trong khi khối cũ có $old thẻ — kiểm tra trước khi tin bản sao lưu hôm nay"
+    echo "| ⚠️ $email | không có dòng thẻ ôn (khối cũ $old) | | | |" >> "$SUM"
   else
-    echo "• $email: $now thẻ ôn (2 ngày qua nhiều nhất $prev, từng dòng $rows)"
+    echo "• $email: $now thẻ ôn (từng dòng; xoá trong 2 ngày qua: $((prev - now)))"
   fi
 done < <(Q -c "select coalesce(u.email, u.id::text) || '|' ||
-  coalesce((select count(*) from json_object_keys((select v from public.kv where user_id = u.id and k = 'stv:srs')::json)), 0) || '|' ||
-  coalesce((select max(c) from (select (select count(*) from json_object_keys(h.v::json)) c from public.kv_history h
-            where h.user_id = u.id and h.k = 'stv:srs' and h.day >= (now() at time zone 'Asia/Ho_Chi_Minh')::date - 2) x), 0) || '|' ||
-  (select count(*) from public.docs d where d.user_id = u.id and d.coll = 'stvs' and not d.del)
+  (select count(*) from public.docs d where d.user_id = u.id and d.coll = 'stvs' and not d.del) || '|' ||
+  (select count(*) from public.docs d where d.user_id = u.id and d.coll = 'stvs' and (not d.del or d.updated_at >= now() - interval '2 days')) || '|' ||
+  coalesce((select count(*) from json_object_keys((select v from public.kv where user_id = u.id and k in ('stv:srs', 'stv:srs.old') order by k limit 1)::json)), 0)
   from auth.users u order by u.email")
 echo "✅ Xong: $n tài khoản → $OUT"
 if [ "$bad" -eq 1 ]; then echo "❌ Số thẻ ôn tụt bất thường (xem dòng ::error:: ở trên)." >&2; exit 1; fi

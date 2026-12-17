@@ -621,6 +621,7 @@ render(true);
 // tự cập nhật khi quay lại từ tab khoá học
 document.addEventListener("visibilitychange", () => { if (!document.hidden) render(false); });
 window.addEventListener("storage", () => render(false));
+window.GTH_ROWS_READ = true;   // 17/12/2026 (Giai đoạn 3): thẻ ôn / từ tự thêm chỉ đồng bộ từng dòng → cloud.js kéo dòng mới về localStorage cho trang này (thẻ đến hạn, thẻ trọng tâm…)
 
 // ---- Sao lưu / nhập tiến độ (mọi key của các khoá, nhận diện bằng prefix) ----
 const PREFIXES = ["gocTu.", "npaz-", "jpN5:", "stv:", "wf:", "ox5k_", "mosw:", "mosx_", "mosppt-", "tlhh_", "thcs_", "lvc:", "ps:", "pdt:", "hca:", "agv:", "ncc:", "atd:", "trm:", "mlcb:", "tkm:", "iot:", "ic3:", "ttn:", "hub:"];

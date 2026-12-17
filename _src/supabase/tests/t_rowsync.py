@@ -1,4 +1,5 @@
-"""Test ☁️ thẻ ôn + từ tự thêm mỗi từ một dòng (12/12/2026, Giai đoạn 2: ghi song song). Hai máy (2 context) cùng một tài khoản,
+"""Test ☁️ thẻ ôn + từ tự thêm mỗi từ một dòng (12/12/2026 Giai đoạn 2; 17/12/2026 GIAI ĐOẠN 3: chỉ còn từng dòng, khối kv không đồng bộ nữa —
+khối kv do bản trang cũ ghi lại được gộp một lần, trang tổng chỉ kéo dòng). Hai máy (2 context) cùng một tài khoản,
 Supabase cục bộ (Postgres sbtest + PostgREST có schema.sql mới, có docs_history). Kiểm tra: lần đầu đẩy đủ dòng stvs + khối kv cũ vẫn ghi,
 chấm một thẻ chỉ gửi một dòng, máy kia nhận, hai máy sửa hai thẻ khác nhau / cùng một thẻ, xoá một thẻ, 🛡️ máy bị xoá sạch thẻ → không gửi
 (băng đỏ) + “Lấy lại từ mây”, bản trên mây bị thiếu → gộp (băng vàng), 🕘 Lịch sử thẻ + khôi phục + hoàn tác, từ tự thêm (stvm), lỗi máy chủ giữa chừng."""
@@ -38,6 +39,7 @@ def rows(uid, coll="stvs"):   # {id: (v | None nếu đã xoá)}
     cur = sb.db.cursor(); cur.execute("select id, v, del from public.docs where user_id = %s and coll = %s", (uid, coll))
     return {i: (None if d else json.loads(v)) for i, v, d in cur.fetchall()}
 def kvsrs(uid): return json.loads(sb.kv(uid)["stv:srs"]["v"])
+def live(uid, coll="stvs"): return sum(1 for v in rows(uid, coll).values() if v)
 card = lambda r, d=99999: {"r": r, "i": max(1, r * 3), "e": 2.5, "l": 0, "d": d, "n": r}
 
 with sync_playwright() as p:
@@ -49,8 +51,11 @@ with sync_playwright() as p:
     sync(A)
     R = rows(uid)
     ok(len(R) == 30 and all(R[k] == A.evaluate("k => SRS[k]", k) for k in ks[:5]), "lần đầu: đẩy đủ 30 dòng stvs, đúng từng thẻ (%d dòng)" % len(R))
-    ok(len(kvsrs(uid)) == 30, "ghi song song: khối kv stv:srs vẫn đủ 30 thẻ")
+    ok("stv:srs" not in sb.kv(uid) and "stv:mine" not in sb.kv(uid), "Giai đoạn 3: KHÔNG ghi khối kv stv:srs / stv:mine nữa")
     ok(A.evaluate("GTHCloud.pending()") == 0, "không còn gì chờ gửi")
+    # Sổ ghi thẻ → tự hẹn lưu (không bấm gì), gửi đúng dòng đó
+    A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 4, n: 4}); saveSRS(); }", ks[10]); A.wait_for_timeout(5000)
+    ok(rows(uid)[ks[10]]["r"] == 4 and A.evaluate("GTHCloud.pending()") == 0, "chấm thẻ trên Sổ: tự lưu lên mây sau vài giây (không cần bấm lưu)")
     # chấm một thẻ → chỉ một dòng
     A.posts.clear()
     A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 9, n: 9}); saveSRS(); }", ks[0]); A.evaluate("GTHCloud.save()"); A.wait_for_timeout(2500)
@@ -60,11 +65,10 @@ with sync_playwright() as p:
     cb, B = device(b); login(B, False); B.goto(STV); B.wait_for_timeout(2500); sync(B)
     ok(B.evaluate("Object.keys(SRS).length") == 30 and B.evaluate("k => SRS[k].r", ks[0]) == 9, "máy B: có đủ 30 thẻ, thẻ vừa chấm r = 9")
     ok(len(B.evaluate("JSON.parse(localStorage.getItem('cloud:pullh:stvs'))")) == 30, "máy B: đã kéo bản từng dòng (30 dòng)")
-    # máy B chỉ nhận (không sửa gì) → KHÔNG được gửi lại khối kv (trước đây thứ tự khoá khác → máy A thấy “Máy khác vừa lưu” / tự mở lại trang)
+    # máy B chỉ nhận (không sửa gì) → không gửi gì lên (không có khối kv)
     A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 10, n: 10}); saveSRS(); }", ks[0]); sync(A)
-    rev0 = sb.kv(uid)["stv:srs"]["rev"]
-    sync(B); B.wait_for_timeout(3500)
-    ok(B.evaluate("k => SRS[k].r", ks[0]) == 10 and sb.kv(uid)["stv:srs"]["rev"] == rev0, "máy B nhận lượt ôn mới mà không gửi lại khối kv (rev %s → %s)" % (rev0, sb.kv(uid)["stv:srs"]["rev"]))
+    B.posts.clear(); sync(B); B.wait_for_timeout(3500)
+    ok(B.evaluate("k => SRS[k].r", ks[0]) == 10 and "stv:srs" not in sb.kv(uid) and not [x for x in B.posts if "stvs" in x], "máy B nhận lượt ôn mới qua từng dòng, không gửi lại gì")
     ok(A.evaluate("localStorage.getItem('stv:srs')") == B.evaluate("localStorage.getItem('stv:srs')"), "hai máy cùng nội dung → cùng một chuỗi (thứ tự khoá cố định)")
     A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 9, n: 9}); saveSRS(); }", ks[0]); sync(A); sync(B)
     # hai máy sửa hai thẻ khác nhau
@@ -77,6 +81,10 @@ with sync_playwright() as p:
     B.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 3, n: 3}); saveSRS(); }", ks[3])
     sync(B); sync(A); sync(B)
     ok(A.evaluate("k => SRS[k].r", ks[3]) == 7 and B.evaluate("k => SRS[k].r", ks[3]) == 7 and rows(uid)[ks[3]]["r"] == 7, "cùng một thẻ: thẻ ôn nhiều lần hơn thắng trên cả hai máy và trên mây")
+    # Giai đoạn 3: máy B (đang mở bản cũ) ôn cùng thẻ SAU khi máy A đã gửi, chỉ để tự lưu (không bấm đồng bộ) → B kéo + gộp trước khi gửi, không ghi đè lượt của A
+    A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 20, n: 20}); saveSRS(); }", ks[12]); A.wait_for_timeout(5000)
+    B.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 12, n: 12}); saveSRS(); }", ks[12]); B.wait_for_timeout(5000)
+    ok(rows(uid)[ks[12]]["r"] == 20 and B.evaluate("k => SRS[k].r", ks[12]) == 20, "máy B tự lưu khi đang giữ bản cũ của cùng thẻ: kéo + gộp trước, trên mây vẫn giữ lượt ôn của máy A (r = %s)" % rows(uid)[ks[12]]["r"])
     # xoá một thẻ
     A.evaluate("k => { delete SRS[k]; saveSRS(); }", ks[29]); sync(A); sync(B)
     ok(rows(uid)[ks[29]] is None and B.evaluate("k => !(k in SRS)", ks[29]), "xoá một thẻ: dòng đánh dấu xoá, máy B cũng bỏ")
@@ -114,25 +122,33 @@ with sync_playwright() as p:
     A.goto(STV); A.wait_for_timeout(1500)
     A.evaluate("() => { SRS = {}; saveSRS(); }"); A.evaluate("GTHCloud.save()"); A.wait_for_timeout(3500)
     ok(A.locator("#cloudGuard .cg.out").count() == 1 and "Đã tạm dừng" in A.inner_text("#cloudGuard"), "xoá sạch thẻ: hiện băng đỏ “Đã tạm dừng lưu”")
-    ok(len(kvsrs(uid)) == 29 and sum(1 for v in rows(uid).values() if v) == 29, "trên mây vẫn đủ 29 thẻ (kv + từng dòng), không gửi xoá")
+    ok(live(uid) == 29, "trên mây vẫn đủ 29 thẻ (từng dòng), không gửi xoá")
     A.click("#cloudGuard [data-cg=pull]"); A.wait_for_timeout(3500); A.wait_for_load_state()
     A.wait_for_timeout(1500)
     ok(A.evaluate("Object.keys(SRS).length") == 29 and A.locator("#cloudGuard .cg").count() == 0, "↩ Lấy lại từ mây: máy A có lại 29 thẻ, hết băng đỏ")
-    # 🛡️ bản trên mây bị thiếu (máy hỏng gửi lên) → máy B gộp, không mất
-    cur = sb.db.cursor(); cur.execute("update public.kv set v = %s, h = 'x' where user_id = %s and k = 'stv:srs'", (json.dumps({ks[0]: card(1)}), uid))
-    B.goto(STV); B.wait_for_timeout(3000)
-    ok(B.evaluate("Object.keys(SRS).length") == 29 and B.locator("#cloudGuard .cg.in").count() == 1, "bản trên mây chỉ còn 1 thẻ: máy B giữ 29 thẻ (gộp) + băng vàng")
-    B.wait_for_timeout(2500)
-    ok(len(kvsrs(uid)) == 29, "máy B gửi bản đã gộp → trên mây lại đủ 29 thẻ")
-    B.click("#cloudGuard [data-cg=x]"); B.wait_for_timeout(200)
-    ok(B.locator("#cloudGuard .cg").count() == 0, "Đã hiểu → tắt băng vàng")
+    # Giai đoạn 3: một máy còn bản trang CŨ ghi lại khối kv stv:srs (chỉ 2 thẻ: một thẻ ôn thêm, một thẻ mới) → máy B gộp MỘT lần, gửi lên từng dòng, không mất gì
+    cur = sb.db.cursor(); cur.execute("insert into public.kv (user_id, k, v, h) values (%s, 'stv:srs', %s, 'x')", (uid, json.dumps({ks[1]: card(50), "zzlegacy": card(2)})))
+    B.goto(STV); B.wait_for_timeout(3500); sync(B)
+    ok(B.evaluate("Object.keys(SRS).length") == 30 and B.evaluate("k => SRS[k].r", ks[1]) == 50 and B.evaluate("!!SRS.zzlegacy") and B.locator("#cloudGuard .cg").count() == 0,
+       "khối kv do bản trang cũ ghi lại: máy B gộp vào (29 → 30 thẻ, thẻ ôn thêm giữ r = 50), không băng cảnh báo")
+    ok(live(uid) == 30 and rows(uid)[ks[1]]["r"] == 50 and rows(uid).get("zzlegacy", {}) and rows(uid)["zzlegacy"]["r"] == 2, "phần gộp được gửi lên từng dòng (30 dòng)")
+    B.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 51, n: 51}); saveSRS(); }", ks[1]); sync(B); sync(B)
+    ok(B.evaluate("k => SRS[k].r", ks[1]) == 51 and rows(uid)[ks[1]]["r"] == 51, "khối kv cũ chỉ gộp một lần: lần đồng bộ sau không kéo ngược bản cũ về")
+    ok(sb.kv(uid)["stv:srs"]["v"] == json.dumps({ks[1]: card(50), "zzlegacy": card(2)}), "máy mới không ghi đè / xoá khối kv cũ trên mây")
+    # 🏠 trang tổng trên máy CHƯA mở Sổ: kéo dòng về localStorage (thẻ đến hạn…), không gửi gì lên
+    cc, C = device(b); login(C, False); C.wait_for_timeout(3000)
+    ls = json.loads(C.evaluate("localStorage.getItem('stv:srs') || '{}'"))
+    ok(len(ls) == 30 and ls[ks[1]]["r"] == 51 and not [x for x in C.posts if "stvs" in x or "stvm" in x], "trang tổng (chưa mở Sổ): có đủ 30 thẻ từ từng dòng, không gửi gì lên (%d thẻ)" % len(ls))
+    A.goto(STV); A.wait_for_timeout(2500); sync(A)
+    A.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 60, n: 60}); saveSRS(); }", ks[2]); sync(A)
+    C.evaluate("GTHCloud.sync('test')"); C.wait_for_timeout(2000)
+    ok(json.loads(C.evaluate("localStorage.getItem('stv:srs')"))[ks[2]]["r"] == 60, "trang tổng nhận thẻ máy khác vừa chấm (kéo từng dòng)")
+    cc.close()
     # xoá có chủ ý nhiều thẻ → xác nhận → gửi
-    A.goto(STV); A.wait_for_timeout(2500); sync(A)   # máy A nhận bản máy B vừa gộp (thực tế: tín hiệu Realtime)
     A.evaluate("ks => { ks.slice(5, 28).forEach(k => delete SRS[k]); saveSRS(); }", ks); A.evaluate("GTHCloud.save()"); A.wait_for_timeout(3500)
     ok(A.locator("#cloudGuard .cg.out").count() == 1, "xoá 23 thẻ: băng đỏ hỏi lại")
     A.click("#cloudGuard [data-cg=ok]"); A.wait_for_timeout(1000); sync(A)
-    live = sum(1 for v in rows(uid).values() if v)
-    ok(len(kvsrs(uid)) == 6 and live == 6, "“Đúng, tôi đã xoá — vẫn lưu”: trên mây còn 6 thẻ (kv %d, từng dòng %d)" % (len(kvsrs(uid)), live))
+    ok(live(uid) == 7, "“Đúng, tôi đã xoá — vẫn lưu”: trên mây còn 7 thẻ (từng dòng %d)" % live(uid))
     # tóm tắt (stv:summary) hai máy cùng sửa → xung đột → gộp, KHÔNG mở lại trang (trước đây: vòng lặp tải lại giữa hai máy)
     sync(B); B.evaluate("window.__stay = 1")
     A.evaluate("() => { const s = JSON.parse(localStorage.getItem('stv:summary') || '{}'); s.zA = 1; localStorage.setItem('stv:summary', JSON.stringify(s)); }"); A.evaluate("GTHCloud.push()"); A.wait_for_timeout(1500)

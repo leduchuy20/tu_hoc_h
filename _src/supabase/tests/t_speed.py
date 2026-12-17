@@ -79,7 +79,7 @@ with sync_playwright() as p:
     import time as _t; _t.sleep(1.2)
     reopen()   # lần này có thể quét lại phần cuối (giờ đọc lần trước − 60 giây), một lần
     rr2 = reopen()
-    ok(len(rr2) <= 4, "mở lại lần nữa: chỉ %d lần đọc (không kéo lại 500 mục ghi dồn)" % len(rr2))
+    ok(len(rr2) <= 6, "mở lại lần nữa: chỉ %d lần đọc (không kéo lại 500 mục ghi dồn)" % len(rr2))   # 17/12/2026: 6 = mỗi nhóm một lần đọc rỗng (stvr, stve, stvx, stvi + stvs, stvm từ Giai đoạn 2)
     # mục “đến muộn”: ghi bắt đầu trước lúc ta đọc (updated_at sớm hơn mốc) nhưng hiện ra sau → lần kéo sau vẫn phải thấy
     mk = json.loads(pg.evaluate("localStorage.getItem('cloud:pull2:stvr')"))
     cur.execute("set session_replication_role = replica; insert into public.docs (user_id, coll, id, v, updated_at) values (%s, 'stvr', 'late1', %s, %s::timestamptz - interval '20 seconds'); set session_replication_role = origin", (uid, json.dumps(dict(REL, w="late1", at=3)), mk["r"]))

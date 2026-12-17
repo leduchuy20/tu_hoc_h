@@ -28,9 +28,11 @@ import uuid
 uid = str(uuid.uuid4()); EM, PW = "me@test.vn", "matkhau1"
 sb.users[EM] = {"id": uid, "email": EM, "pw": PW, "confirmed": True}
 cur = sb.db.cursor(); cur.execute("insert into auth.users (id, email) values (%s, %s)", (uid, EM))
-for k, v in {"aikey:provider": "deepseek", "aikey:deepseek": "sk-supa-123", "stv:srs": json.dumps({"stream": {"r": 2, "i": 6, "e": 2.5, "l": 0, "d": 99999}}),
-             "stv:mine": json.dumps({"brainstorm": {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}, "a,b \"q\"": {"w": "x", "at": 1, "s": []}})}.items():
+for k, v in {"aikey:provider": "deepseek", "aikey:deepseek": "sk-supa-123"}.items():
     cur.execute("insert into public.kv (user_id, k, v, h) values (%s, %s, %s, 'x')", (uid, k, v))
+# 17/12/2026 (Giai đoạn 3): thẻ ôn / từ tự thêm nằm TỪNG DÒNG (docs stvs / stvm), không còn khối kv
+for coll, i, v in [("stvs", "stream", {"r": 2, "i": 6, "e": 2.5, "l": 0, "d": 99999}), ("stvm", "brainstorm", {"w": "brainstorm", "at": 1, "s": [["v", "", "động não"]]}), ("stvm", "a,b \"q\"", {"w": "x", "at": 1, "s": []})]:
+    cur.execute("insert into public.docs (user_id, coll, id, v) values (%s, %s, %s, %s)", (uid, coll, i, json.dumps(v)))
 
 
 def inbox():
@@ -69,13 +71,25 @@ with sync_playwright() as p:
     ok("Sai email hoặc mật khẩu" in pp.inner_text("#acc"), "sai mật khẩu → báo lỗi tiếng Việt")
     pp.fill("#pw", PW); pp.click("#in"); pp.wait_for_timeout(1500)
     t = pp.inner_text("#acc")
-    ok(EM in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "2 từ của tôi" in t and "Supabase" in t, "đăng nhập → lấy key DeepSeek + 2 từ của tôi từ bảng kv (khoá có dấu phẩy / nháy) (%s)" % t[:120].replace("\n", " "))
+    ok(EM in t and "DeepSeek ✓" in t and "key lấy từ Sổ từ vựng" in t and "2 từ của tôi" in t and "Supabase" in t, "đăng nhập → lấy key DeepSeek (kv) + 2 từ của tôi từ từng dòng stvm (id có dấu phẩy / nháy) (%s)" % t[:120].replace("\n", " "))
     ok(sw.evaluate("ST.get('keys').then(k => k.deepseek)") == "sk-supa-123" and not FBHITS, "key lưu trong chrome.storage; không gọi Firebase (%s)" % FBHITS[:1])
     ok("Supabase" in pp.inner_text("#acc"), "popup đã đăng nhập: ghi nơi lưu Supabase")
     reads = [x for x in sb.calls if x[1] == "/rest/v1/kv"]
-    ok(len(reads) == 1 and "k=in." in reads[0][2], "đọc 8 khoá bằng MỘT request (k=in.(…))")
+    ok(len(reads) == 1 and "k=in." in reads[0][2] and "stv%3Asrs" not in reads[0][2] and "stv:srs" not in reads[0][2], "đọc các khoá kv bằng MỘT request (k=in.(…)), không đọc khối thẻ ôn cũ")
     st = sw.evaluate("status('stream')")
-    ok(st and st["st"] == "l", "trạng thái từ trong sổ (stv:srs) đọc từ Supabase: 'stream' đang học")
+    ok(st and st["st"] == "l", "trạng thái từ trong sổ đọc từ dòng stvs: 'stream' đang học")
+    # đọc lại sau đó chỉ lấy dòng ĐỔI (mốc updated_at), thẻ vừa ôn trên máy khác cập nhật trạng thái
+    cur.execute("update public.docs set v = %s where user_id = %s and coll = 'stvs' and id = 'stream'", (json.dumps({"r": 9, "i": 30, "e": 2.5, "l": 0, "d": 99999}), uid))
+    n0 = len(sb.calls); sw.evaluate("refreshCloud(true)")
+    dr = [x for x in sb.calls[n0:] if x[1] == "/rest/v1/docs"]
+    ok(sw.evaluate("status('stream').then(s => s && s.st)") == "k" and dr and all("updated_at.gt." in x[2] for x in dr), "đọc lại: chỉ dòng đổi sau mốc → 'stream' thành đã thuộc (%d lần đọc docs)" % len(dr))
+    # tài khoản chưa có dòng nào (chỉ có khối kv cũ) → vẫn đọc được như trước
+    cur.execute("update public.docs set coll = 'zz' || coll where user_id = %s and coll in ('stvs', 'stvm')", (uid,))
+    cur.execute("insert into public.kv (user_id, k, v, h) values (%s, 'stv:srs.old', %s, 'x')", (uid, json.dumps({"stream": {"r": 1, "i": 1, "e": 2.5, "l": 0, "d": 99999}})))
+    sw.evaluate("ST.del('nb')"); sw.evaluate("refreshCloud(true)")
+    ok(sw.evaluate("status('stream').then(s => s && s.st)") == "l", "chưa có dòng nào → đọc khối kv cũ (stv:srs.old) như trước ('stream' về đang học theo khối cũ)")
+    cur.execute("update public.docs set coll = substr(coll, 3) where user_id = %s and coll in ('zzstvs', 'zzstvm')", (uid,)); cur.execute("delete from public.kv where user_id = %s and k = 'stv:srs.old'", (uid,))
+    sw.evaluate("ST.del('nb')"); sw.evaluate("refreshCloud(true)")
 
     # ---------- gửi từ vào hộp thư ----------
     r = sw.evaluate("it => sendInbox(it)", {"w": "serendipity", "act": "add", "ctx": "What a serendipity!", "url": "https://x.vn/a", "title": "A", "ai": AI})

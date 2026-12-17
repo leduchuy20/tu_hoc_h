@@ -1,5 +1,6 @@
-"""Test 🛡️ kiểm tra tụt thẻ trong script sao lưu GitHub (12/12/2026): stv:srs hôm nay ít hơn 95% bản lớn nhất 2 ngày qua (kv_history)
-→ script vẫn ghi file sao lưu nhưng báo ::error:: và thoát mã 1 (GitHub gửi email). Bình thường → thoát 0. Postgres cục bộ sbtest."""
+"""Test 🛡️ kiểm tra tụt thẻ trong script sao lưu GitHub. 17/12/2026 (Giai đoạn 3): thẻ ôn chỉ còn từng dòng (docs coll stvs) →
+trước = dòng còn + dòng bị xoá trong 2 ngày qua; tụt > 5% → script vẫn ghi file sao lưu nhưng báo ::error:: và thoát mã 1 (GitHub gửi email).
+Dòng xoá từ lâu không tính; không có dòng nào mà khối kv cũ (stv:srs / .old) có ≥ 20 thẻ → lỗi. Bình thường → thoát 0. Postgres cục bộ sbtest."""
 import json, os, shutil, subprocess, sys
 import psycopg2
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,21 +15,32 @@ def ok(c, m):
 def run():
     out = "/tmp/bkdrop"; shutil.rmtree(out, ignore_errors=True)
     return subprocess.run(["bash", SCRIPT, out], env=dict(os.environ, SUPABASE_DB_URL=DBURL, GITHUB_STEP_SUMMARY=out + ".md"), capture_output=True, text=True, timeout=120), out
-srs = lambda n: json.dumps({"w%03d" % i: {"r": 1, "i": 1, "e": 2.5, "l": 0, "d": 1} for i in range(n)})
-# tài khoản khác trong db thử có thể đã tụt thẻ thật (test lịch sử) → dọn lịch sử stv:srs của mọi người để chỉ đo tài khoản này
-cur.execute("delete from public.kv_history where k = 'stv:srs'")
+card = json.dumps({"r": 1, "i": 1, "e": 2.5, "l": 0, "d": 1})
+def addrows(a, b):
+    for i in range(a, b): cur.execute("insert into public.docs (user_id, coll, id, v) values (%s, 'stvs', %s, %s)", (U, "w%03d" % i, card))
+# tài khoản khác trong db thử có thể đã xoá thẻ thật (t_rowsync) → bỏ dòng đã xoá + khối kv cũ của mọi người để chỉ đo tài khoản này
+cur.execute("delete from public.docs where coll = 'stvs' and del"); cur.execute("delete from public.kv where k in ('stv:srs', 'stv:srs.old')")
 cur.execute("insert into auth.users (id, email) values (%s, 'drop@test.vn') on conflict do nothing", (U,))
-cur.execute("delete from public.kv where user_id = %s", (U,))
-cur.execute("insert into public.kv (user_id, k, v) values (%s, 'stv:srs', %s)", (U, srs(40)))
+cur.execute("delete from public.kv where user_id = %s", (U,)); cur.execute("delete from public.docs where user_id = %s", (U,))
+addrows(0, 40)
 r, out = run()
-ok(r.returncode == 0 and "drop@test.vn: 40 thẻ ôn" in r.stdout, "bình thường (chưa có lịch sử): thoát 0, in số thẻ (%s)" % r.returncode)
-cur.execute("update public.kv set v = %s where user_id = %s and k = 'stv:srs'", (srs(41), U))   # trigger ghi bản 40 thẻ vào kv_history
+ok(r.returncode == 0 and "drop@test.vn: 40 thẻ ôn" in r.stdout, "bình thường: thoát 0, in số thẻ (%s)" % r.returncode)
+addrows(40, 41)
 r, out = run()
-ok(r.returncode == 0, "thêm thẻ: thoát 0")
-cur.execute("update public.kv set v = %s where user_id = %s and k = 'stv:srs'", (srs(10), U))
+ok(r.returncode == 0 and "drop@test.vn: 41 thẻ ôn" in r.stdout, "thêm thẻ: thoát 0")
+cur.execute("update public.docs set del = true, v = null where user_id = %s and coll = 'stvs' and id < 'w030'", (U,))
 r, out = run()
-ok(r.returncode == 1 and "::error::Thẻ ôn của drop@test.vn giảm từ 40 xuống 10" in r.stdout, "tụt 40 → 10: báo ::error:: và thoát 1")
+ok(r.returncode == 1 and "::error::Thẻ ôn của drop@test.vn giảm từ 41 xuống 11" in r.stdout, "30 dòng bị xoá trong 2 ngày qua (41 → 11): báo ::error:: và thoát 1")
 ok(any(f.startswith("goc-tu-hoc-sao-luu-") and "drop" in f for f in os.listdir(out)), "file sao lưu hôm nay vẫn được ghi")
 ok("⚠️ drop@test.vn" in open(out + ".md", encoding="utf-8").read(), "bảng tóm tắt có dòng cảnh báo")
+cur.execute("set session_replication_role = replica")   # không để trigger đặt lại updated_at
+cur.execute("update public.docs set updated_at = now() - interval '3 days' where user_id = %s and del", (U,))
+cur.execute("set session_replication_role = origin")
+r, out = run()
+ok(r.returncode == 0 and "drop@test.vn: 11 thẻ ôn" in r.stdout, "dòng xoá từ hơn 2 ngày trước không tính là tụt: thoát 0")
+cur.execute("delete from public.docs where user_id = %s", (U,))
+cur.execute("insert into public.kv (user_id, k, v) values (%s, 'stv:srs.old', %s)", (U, json.dumps({"w%03d" % i: json.loads(card) for i in range(40)})))
+r, out = run()
+ok(r.returncode == 1 and "::error::drop@test.vn không có dòng thẻ ôn nào" in r.stdout, "mất hết dòng mà khối cũ còn 40 thẻ: báo lỗi, thoát 1")
 cur.execute("delete from auth.users where id = %s", (U,))
 print("\n%d lỗi" % len(errs) if errs else "\nTẤT CẢ ĐẠT"); sys.exit(1 if errs else 0)

@@ -1323,7 +1323,12 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   var NOSYNC = ["aikey:usage"];   // 09/12/2026: bộ đếm lượt gọi AI đổi sau MỖI lần gọi → đồng bộ nó gây xung đột liên tục khi chạy lô (mỗi xung đột đọc lại toàn bộ) → mỗi máy tự đếm riêng
   // 10/12/2026: khoá chỉ là số liệu tính lại từ khoá khác hoặc trạng thái giao diện → máy khác ghi thì kéo về im lặng, không nhắc / không tải lại trang (Realtime)
   var QUIET = ["stv:summary", "hub:snap", "hub:others", "hub:plan", "hub:dark"];
-  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && NOSYNC.indexOf(k) < 0 && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
+  /* 🗂️ Giai đoạn 3 (17/12/2026): thẻ ôn + từ tự thêm của Sổ từ vựng CHỈ đồng bộ từng dòng (bảng docs, coll stvs / stvm) — hết gửi cả khối
+     (~100 KB) mỗi lần lưu. Sổ gửi + kéo (tu_vung/_tools/stv_sync.js); trang chỉ cần ĐỌC (trang tổng) khai báo window.GTH_ROWS_READ = true →
+     rowsRead() kéo dòng mới về localStorage (không gửi gì). Khối kv cũ không đồng bộ nữa; máy còn bản trang cũ ghi lại khối đó → legacyKv() gộp
+     vào máy này một lần mỗi bản (cloud:pullkv = {khoá: rev đã gộp}), rồi Sổ gửi phần mới lên từng dòng. Trong trình duyệt hai khoá giữ nguyên. */
+  var ROWK = { "stv:srs": "stvs", "stv:mine": "stvm" };
+  function own(k) { return !!k && k.indexOf("cloud:") !== 0 && NOSYNC.indexOf(k) < 0 && !ROWK.hasOwnProperty(k) && PREFIXES.concat(EXTRA).some(function (p) { return k.indexOf(p) === 0; }); }
   function hash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + "." + s.length; }
   function cfg() {   // cấu hình Supabase {url, key} (+ projectId = mã project để hiện trên giao diện)
     var s = J("cloud:sbcfg", null) || SBDEF; if (!s || !s.url || !s.key) return null;
@@ -1794,8 +1799,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (busy) return busy;
     busy = (async function () {
       var meta = J("cloud:meta", {}), first = !Object.keys(meta).length, remote = await STORE.kv.list();
+      var leg = await legacyKv(remote, meta);
       var keys = {}; localKeys().concat(Object.keys(remote), Object.keys(meta)).forEach(function (k) { if (own(k)) keys[k] = 1; });
-      var rc = await reconcile(Object.keys(keys), meta, remote, first), pulled = rc.pulled, push = rc.push, dels = rc.dels;
+      var rc = await reconcile(Object.keys(keys), meta, remote, first), pulled = leg.concat(rc.pulled), push = rc.push, dels = rc.dels;
       var n = await pushKeys(push, meta, remote);
       if (dels.length) { var items = dels.map(function (k) { return { k: k, u: remote[k].u, n: remote[k].n }; }); dels.forEach(function (k) { delete meta[k]; }); try { await STORE.kv.del(items); } catch (e) {} }
       LS.s("cloud:meta", JSON.stringify(meta)); lastFull = Date.now();
@@ -1804,6 +1810,63 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       return { pulled: pulled, pushed: n };
     })().finally(function () { busy = null; });
     return busy;
+  }
+  async function legacyKv(remote, meta) {   // khối kv cũ stv:srs / stv:mine (bản trang trước 17/12 vẫn ghi) → gộp vào máy này một lần mỗi bản
+    var seen = J("cloud:pullkv", {}) || {}, out = [];
+    for (var k in ROWK) {
+      delete meta[k];   // không theo dõi qua kv nữa
+      var r = remote[k]; if (!r || seen[k] === r.u) continue;
+      var v = await STORE.kv.get(k, r), lv = LS.g(k);
+      if (v != null) { var mv = lv === null ? v : merge(lv, v, false); if (mv !== lv) { LS.s(k, mv); out.push(k); } }
+      seen[k] = r.u;
+    }
+    LS.s("cloud:pullkv", JSON.stringify(seen));
+    return out;
+  }
+  function rowPick(coll, l, r) {   // như RSYNC[].pick của stv_sync.js: thẻ ôn nhiều lần hơn thắng · từ tự thêm bản mới hơn thắng
+    if (coll === "stvs") return (typeof l.r === "number" && typeof r.r === "number" && (r.r > l.r || (r.r === l.r && (r.d || 0) > (l.d || 0)))) ? r : l;
+    return ((r.up || r.at || 0) > (l.up || l.at || 0)) ? r : l;
+  }
+  function rowsHub() { return !!(auth() && window.GTH_ROWS_READ && !(window.GTH_CLOUD_PENDING || []).length); }
+  var RDC = { key: "", n: 0 };
+  function rowsDirty() {   // trang tổng: số thẻ / từ trong máy khác bản đã khớp với mây (vd. chấm thẻ trên Sổ rồi bấm 🏠 ngay, trước khi Sổ kịp gửi)
+    if (!rowsHub()) return 0;
+    var key = "", n = 0; for (var k in ROWK) key += (LS.g(k) || "").length + ":" + (LS.g("cloud:pullh:" + ROWK[k]) || "").length + ":" + (LS.g(k) || "").slice(-40) + "|";
+    if (key === RDC.key) return RDC.n;
+    for (var k2 in ROWK) {
+      var H = J("cloud:pullh:" + ROWK[k2], null), L = J(k2, {}) || {}; if (!H || !isObj(L) || !J("cloud:pull2:" + ROWK[k2], null)) continue;   // chưa kéo lần nào → chưa so được
+      Object.keys(L).forEach(function (id) { if (L[id] && hash(JSON.stringify(L[id])) !== H[id]) n++; });
+    }
+    RDC = { key: key, n: n }; return n;
+  }
+  async function rowsRead() {   // trang tổng (window.GTH_ROWS_READ): kéo dòng mới về localStorage (cùng mốc + băm dòng với Sổ), rồi gửi thẻ / từ đã đổi trên máy
+    if (!rowsHub()) return;
+    var got = [];
+    for (var k in ROWK) {
+      var coll = ROWK[k], hk = "cloud:pullh:" + coll, pk = "cloud:pull2:" + coll, H = J(hk, {}) || {}, mark = J(pk, null), L = J(k, {}) || {}, n = 0, seen = {};
+      if (!isObj(L)) L = {};
+      var res = await DOCS.pull(coll, mark && mark.t ? mark : null);
+      res.docs.forEach(function (d) {
+        var id = d.id, l = L[id], lh = l ? hash(JSON.stringify(l)) : null, mine = lh === H[id]; seen[id] = 1;   // mine: máy này chưa sửa từ lần khớp với mây
+        if (d.del) { if (l && mine) { delete L[id]; n++; } delete H[id]; return; }
+        var c = null; try { c = JSON.parse(d.v); } catch (e) {} if (!isObj(c)) return;
+        var ch = hash(d.v); if (ch === H[id]) return;
+        if (!l || mine) { if (lh !== ch) { L[id] = c; n++; } } else if (lh !== ch) { var m = rowPick(coll, l, c); if (m !== l) { L[id] = m; n++; } }
+        H[id] = ch;
+      });
+      if (!(mark && mark.t)) Object.keys(H).forEach(function (id) { if (!seen[id]) delete H[id]; });   // lần kéo đầu: mây không có dòng này → Sổ gửi lại
+      if (n) { var so = {}; Object.keys(L).sort().forEach(function (x) { so[x] = L[x]; }); LS.s(k, JSON.stringify(so)); got.push(k); }
+      LS.s(hk, JSON.stringify(H)); LS.s(pk, JSON.stringify(res.mark || { t: "", id: "" }));
+      // gửi: chỉ thẻ / từ đổi hoặc mới (xoá để Sổ làm — có lớp chặn xoá hàng loạt), gói ≤ 100
+      var up = Object.keys(L).filter(function (id) { return L[id] && hash(JSON.stringify(L[id])) !== H[id]; });
+      for (var i = 0; i < up.length; i += 100) {
+        var part = up.slice(i, i + 100).map(function (id) { return { id: id, v: JSON.stringify(L[id]) }; });
+        await DOCS.push(coll, part);
+        var cur = J(hk, {}) || {}; part.forEach(function (it) { cur[it.id] = hash(it.v); }); LS.s(hk, JSON.stringify(cur));
+      }
+    }
+    RDC.key = "";
+    got.forEach(function (k) { try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });   // trang tổng tự vẽ lại
   }
   async function quickPush() {
     if (busy || !auth() || !cfg()) return 0;
@@ -1827,7 +1890,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     return hooksRun(mode);
   }
   async function hooksRun(mode) {   // 10/12/2026: các hook chạy SONG SONG (Anh–Anh, Từ liên quan, phần AI + ảnh, hộp thư độc lập nhau); trả lỗi đầu tiên theo thứ tự hook
-    var hs = window.GTH_CLOUD_HOOKS || [];
+    var hs = (window.GTH_CLOUD_HOOKS || []).concat(rowsHub() && (mode !== "quick" || rowsDirty()) ? [rowsRead] : []);
     var res = await Promise.all(hs.map(function (h) { return Promise.resolve().then(function () { return h(API_OBJ, mode || "full"); }).then(function () { return null; }, function (e) { setErr(e); return e && e.code !== "NOAUTH" ? e : null; }); }));
     for (var i = 0; i < res.length; i++) if (res[i]) return res[i];
     return null;
@@ -1844,8 +1907,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
        (trước đây máy đang ôn bị tải lại liên tục khi máy kia lưu, máy kia lại lưu khi tải lại → vòng lặp). Còn khoá khác mới mở lại trang như cũ. */
     var live = (window.GTH_CLOUD_PULLED || []).length ? r.pulled.filter(isLive) : [];
     if (live.length) (window.GTH_CLOUD_PULLED || []).forEach(function (f) { try { f(live); } catch (e) {} });
-    var rest = r.pulled.filter(function (k) { return live.indexOf(k) < 0 && QUIET.indexOf(k) < 0; });
-    r.pulled.forEach(function (k) { if (QUIET.indexOf(k) >= 0) try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });   // khoá phụ (tóm tắt, ảnh chụp tiến độ…): trang tự vẽ lại, không mở lại trang
+    var quiet = function (k) { return QUIET.indexOf(k) >= 0 || (ROWK.hasOwnProperty(k) && live.indexOf(k) < 0); };
+    var rest = r.pulled.filter(function (k) { return live.indexOf(k) < 0 && !quiet(k); });
+    r.pulled.forEach(function (k) { if (quiet(k)) try { window.dispatchEvent(new StorageEvent("storage", { key: k })); } catch (e) {} });   // khoá phụ (tóm tắt, ảnh chụp tiến độ…): trang tự vẽ lại, không mở lại trang
     if (!rest.length) return false;
     r = { pulled: rest, pushed: r.pushed };
     var key = (why === "realtime" ? "cloud:rlrt:" : "cloud:rl:") + location.pathname, n = +(sessionStorage.getItem(key) || 0);
@@ -1914,7 +1978,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     var o = await readBackup(file), rep = { kv: 0, keys: 0, docs: 0, kept: 0, inbox: 0 };
     step("Đang gộp tiến độ vào máy này…");
     Object.keys(o.kv).forEach(function (k) {
-      if (!own(k) || typeof o.kv[k] !== "string") return;
+      if (!(own(k) || ROWK.hasOwnProperty(k)) || typeof o.kv[k] !== "string") return;   // thẻ ôn / từ tự thêm: gộp vào máy này, Sổ gửi lên từng dòng
       var lv = LS.g(k), mv = lv === null ? o.kv[k] : merge(lv, o.kv[k], false); rep.keys++;
       if (mv !== lv) { LS.s(k, mv); rep.kv++; }
     });
@@ -1973,7 +2037,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   function pending() {   // số mục chưa lên mây
     if (!auth()) return 0;
     var meta = J("cloud:meta", {}); if (!Object.keys(meta).length) return 1;
-    return localKeys().filter(function (k) { var m = meta[k]; return !m || m.h !== hash(LS.g(k)); }).length + dirtyIDB();
+    return localKeys().filter(function (k) { var m = meta[k]; return !m || m.h !== hash(LS.g(k)); }).length + dirtyIDB() + rowsDirty();
   }
   function setST(s, m) { ST.s = s; ST.m = m || ""; if (s === "saved") ST.t = Date.now(); if (document.getElementById("cloudBox")) draw(); else badge(); }   // trang tổng: vẽ lại cả thẻ ☁️ (trước đây chỉ nhãn góc dưới đổi, thẻ kẹt ở “Đang lưu…”)
   function changed() {   // trang vừa ghi dữ liệu → hẹn lưu sau 2,5 giây (gộp nhiều lần ghi liền nhau)
@@ -1989,7 +2053,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     setST("saving");
     try {
       if (!Object.keys(J("cloud:meta", {})).length) await syncNow("first"); else await quickPush();
-      if (dirtyIDB()) { var he = await hooks("quick"); if (he) throw he; }
+      if (dirtyIDB() || rowsDirty()) { var he = await hooks("quick"); if (he) throw he; }
       okSync(); var n = pending(); setST(n ? "pending" : "saved");
       // còn mục chưa lên dù không lỗi: thử lại sau 5 giây, nhưng nếu số mục không giảm thì giãn dần (tối đa 10 phút) — không lặp mãi mỗi 5 giây
       if (n) { STUCK = n >= LASTN && LASTN >= 0 ? STUCK + 1 : 0; LASTN = n; pTimer = setTimeout(saveNow, Math.min(600000, 5000 * Math.pow(2, STUCK))); } else { STUCK = 0; LASTN = -1; }
@@ -1998,7 +2062,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   (function hookStorage() {   // bắt mọi lần trang ghi localStorage của các khoá cần đồng bộ
     try {
       var P = Storage.prototype, set = P.setItem, rm = P.removeItem;
-      P.setItem = function (k) { set.apply(this, arguments); try { if (this === localStorage && (own(k) || DIRTYK.indexOf(k) >= 0)) changed(); } catch (e) {} };
+      P.setItem = function (k) { set.apply(this, arguments); try { if (this === localStorage && (own(k) || DIRTYK.indexOf(k) >= 0 || (ROWK.hasOwnProperty(k) && ((window.GTH_CLOUD_PENDING || []).length || rowsHub())))) changed(); } catch (e) {} };   // thẻ ôn / từ tự thêm: Sổ (hook từng dòng) và trang tổng gửi
       P.removeItem = function (k) { rm.apply(this, arguments); try { if (this === localStorage && own(k)) changed(); } catch (e) {} };
     } catch (e) {}
   })();
@@ -2061,6 +2125,15 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     if (a === "pull") {
       b.disabled = true; b.textContent = "Đang lấy lại…";
       (async function () {
+        if (ROWK.hasOwnProperty(k)) {   // Giai đoạn 3: thẻ ôn / từ tự thêm nằm từng dòng trên mây → lấy lại mọi dòng, gộp vào máy này (không bỏ mục nào của máy này)
+          var res = await DOCS.pull(ROWK[k], null), L = J(k, {}) || {}, nr = 0;
+          if (!isObj(L)) L = {};
+          res.docs.forEach(function (d) { if (d.del) return; var c = null; try { c = JSON.parse(d.v); } catch (e) {} if (!isObj(c)) return; nr++; var l = L[d.id], m = l ? rowPick(ROWK[k], l, c) : c; if (m !== l) L[d.id] = m; });
+          if (!nr) throw E("Trên mây không có bản " + GLAB[k]);
+          var so = {}; Object.keys(L).sort().forEach(function (x) { so[x] = L[x]; }); LS.s(k, JSON.stringify(so));
+          guardClear(k); toast("☁️ Đã lấy lại " + GLAB[k] + " từ mây (" + Object.keys(so).length.toLocaleString("vi-VN") + " mục) — đang mở lại trang…");
+          setTimeout(function () { location.reload(); }, 900); return;
+        }
         var hd = await STORE.kv.head([k]), r = hd[k]; if (!r) throw E("Trên mây không có bản " + GLAB[k]);
         var rv = await STORE.kv.get(k, r), lv = LS.g(k), mv = lv === null ? rv : merge(lv, rv, false);
         LS.s(k, mv); var meta = J("cloud:meta", {}); if (mv === rv) meta[k] = { h: r.h, u: r.u, n: r.n, c: cntOf(rv) }; LS.s("cloud:meta", JSON.stringify(meta));
@@ -2439,17 +2512,16 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     STORE.kv.history.list().then(function (rows) { UI.hist.rows = rows; UI.hist.t = Date.now(); draw(); }, function (e) { UI.hist.err = vnErr(e); draw(); });
   }
   document.addEventListener("change", function (e) { if (e.target && e.target.id === "clHk") { UI.hist.sel = e.target.value; UI.hist.pick = null; draw(); } });
-  function rowsRow() {   // 🗂️ đối chiếu thẻ ôn (12/12/2026, giai đoạn ghi song song): trên máy · khối kv · từng dòng stvs
+  function rowsRow() {   // 🗂️ đối chiếu thẻ ôn: trên máy · trên mây (từng dòng stvs) — Giai đoạn 3 (17/12/2026) không còn khối kv cũ
     var a = auth(), lc = cntOf(LS.g("stv:srs")); if (!a || lc == null) return "";
     if (!UI.rows || Date.now() - UI.rows.t > 300000) {
       UI.rows = { t: Date.now() };
-      Promise.all([DOCS.count("stvs"), DOCS.count("stvs", true), STORE.kv.head(["stv:srs"]).then(function (hd) { return hd["stv:srs"] ? STORE.kv.get("stv:srs", hd["stv:srs"]) : null; })])
-        .then(function (x) { UI.rows = { t: Date.now(), live: x[0] - x[1], kv: cntOf(x[2]) }; draw(); }, function () { UI.rows = { t: Date.now() - 240000 }; });
+      Promise.all([DOCS.count("stvs"), DOCS.count("stvs", true)])
+        .then(function (x) { UI.rows = { t: Date.now(), live: x[0] - x[1] }; draw(); }, function () { UI.rows = { t: Date.now() - 240000 }; });
     }
     var r = UI.rows, f = function (x) { return (+x || 0).toLocaleString("vi-VN"); };
     if (r.live == null) return "";
-    var good = r.live === lc && r.kv === lc;
-    return '<div class="cl-rows" style="margin-top:6px;font-size:13.5px">🗂️ Thẻ ôn Sổ từ vựng: trên máy <b>' + f(lc) + '</b> · trên mây (khối cũ) <b>' + f(r.kv) + '</b> · từng dòng <b>' + f(r.live) + '</b> ' + (good ? "✓ khớp" : r.live === 0 ? "· mở Sổ từ vựng để tạo bản từng dòng" : "· lệch " + f(Math.abs(lc - r.live)) + " (mở Sổ từ vựng để đồng bộ)") + "</div>";
+    return '<div class="cl-rows" style="margin-top:6px;font-size:13.5px">🗂️ Thẻ ôn Sổ từ vựng: trên máy <b>' + f(lc) + '</b> · trên mây <b>' + f(r.live) + '</b> ' + (r.live === lc ? "✓ khớp" : r.live === 0 ? "· mở Sổ từ vựng để gửi lên" : "· lệch " + f(Math.abs(lc - r.live)) + " (mở Sổ từ vựng để đồng bộ)") + "</div>";
   }
   function usageRow() {   // 📦 dung lượng database (gói Free tối đa 500 MB)
     var a = auth(); if (!a || !STORE.usage) return "";

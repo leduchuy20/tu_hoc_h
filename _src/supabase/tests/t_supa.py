@@ -65,7 +65,7 @@ with sync_playwright() as p:
     pa.fb = []; A.on("request", lambda r: pa.fb.append(r.url) if "googleapis.com" in r.url and "fonts" not in r.url else None)
     pa.goto(STV); pa.wait_for_timeout(300)
     pa.evaluate("""() => { const t = today();
-      localStorage.setItem('stv:srs', JSON.stringify({step:{r:2,i:3,e:2.5,l:0,d:t+3}, word:{r:1,i:1,e:2.5,l:0,d:t}}));
+      localStorage.setItem('ox5k_srs', JSON.stringify({step:{r:2,i:3,e:2.5,l:0,d:t+3}, word:{r:1,i:1,e:2.5,l:0,d:t}}));
       localStorage.setItem('wf:quiz', JSON.stringify({"0": 80, "1": 60}));
       localStorage.setItem('stv:mine', JSON.stringify({gizmo:{w:'gizmo',at:1000,s:[['n','','đồ chơi']],img:{src:'own',idb:true}}}));
       localStorage.setItem('aikey:deepseek','sk-SECRET'); localStorage.setItem('aikey:usage', '{"deepseek":{"in":5}}');
@@ -82,7 +82,8 @@ with sync_playwright() as p:
     ok(pa.locator("#gthLogin").is_hidden() and "Tài khoản huy@test.vn" in pa.inner_text("#cloudBox"), "tạo tài khoản Supabase → hộp tự đóng, đã đăng nhập")
     uid = sb.users["huy@test.vn"]["id"]
     kv = sb.kv(uid)
-    ok({"stv:srs", "wf:quiz", "npaz-done", "stv:mine", "aikey:deepseek", "hca:log"} <= set(kv), "đã đẩy tiến độ + API key lên Supabase (%d khoá)" % len(kv))
+    ok({"ox5k_srs", "wf:quiz", "npaz-done", "aikey:deepseek", "hca:log"} <= set(kv), "đã đẩy tiến độ + API key lên Supabase (%d khoá)" % len(kv))
+    ok("stv:mine" not in kv and "stv:srs" not in kv, "Giai đoạn 3: thẻ ôn / từ tự thêm của Sổ không lên kv (chỉ từng dòng)")
     ok(not any(k.startswith("cloud:") for k in kv) and "aikey:usage" not in kv, "không đẩy khoá cloud:* và aikey:usage")
     ok(all(v["rev"] == 1 for v in kv.values()) and json.loads(kv["wf:quiz"]["v"])["0"] == 80, "giá trị đúng, rev = 1")
     pa.goto(STV); settle(pa, 4000)
@@ -93,10 +94,12 @@ with sync_playwright() as p:
     # ---------- Máy B ----------
     B, pb = device(b, (390, 844))
     pb.goto(STV); pb.wait_for_timeout(300)
-    login(pb, "huy@test.vn", "sai-mat-khau", False); pb.wait_for_timeout(800)
+    login(pb, "huy@test.vn", "sai-mat-khau", False)
+    try: pb.wait_for_function("() => /Sai email/.test(document.getElementById('gthLogin').innerText)", timeout=5000)   # 17/12/2026: trước đây chờ cứng 800 ms → hỏng chập chờn
+    except Exception: pass
     ok("Sai email hoặc mật khẩu" in pb.inner_text("#gthLogin"), "sai mật khẩu → “Sai email hoặc mật khẩu.”")
     pb.fill("#glPw", "matkhau123"); pb.click("#gthLogin .gl-go"); pb.wait_for_timeout(3000); settle(pb)
-    ok(json.loads(ls(pb, "stv:srs") or "{}").get("step", {}).get("r") == 2, "máy B kéo tiến độ Sổ từ vựng về")
+    ok(json.loads(ls(pb, "ox5k_srs") or "{}").get("step", {}).get("r") == 2, "máy B kéo tiến độ Sổ từ vựng về")
     ok(json.loads(ls(pb, "wf:quiz") or "{}").get("0") == 80 and ls(pb, "aikey:deepseek") == "sk-SECRET" and json.loads(ls(pb, "hca:log")) == ['a,b "c" (d)'], "máy B có Word form, API key, khoá có dấu phẩy / ngoặc / nháy")
     pb.goto(STV); pb.wait_for_timeout(3500)
     ok(pb.evaluate("Object.keys(AUTO).length") == 3 and pb.evaluate("!!KEY.gizmo && KEY.gizmo.mine"), "máy B có phần AI + từ tự thêm")
@@ -104,19 +107,21 @@ with sync_playwright() as p:
 
     # ---------- hai máy cùng học → xung đột → gộp ----------
     pa.goto(STV); pa.wait_for_timeout(1500); pb.goto(STV); pb.wait_for_timeout(1500)
-    pa.evaluate("() => { SRS.alpha = {r:1,i:1,e:2.5,l:0,d:today()+1}; SRS.word = {r:3,i:7,e:2.6,l:0,d:today()+7}; saveSRS(); }")
-    pb.evaluate("() => { SRS.beta = {r:1,i:1,e:2.5,l:0,d:today()+1}; SRS.word = {r:2,i:3,e:2.5,l:0,d:today()+3}; saveSRS(); }")
+    # 17/12/2026: thẻ ôn Sổ không qua kv nữa (Giai đoạn 3) → thử xung đột kv bằng thẻ ôn Oxford 5000 (ox5k_srs, cùng luật gộp)
+    upd = "o => { const v = JSON.parse(localStorage.getItem('ox5k_srs') || '{}'); Object.assign(v, o); localStorage.setItem('ox5k_srs', JSON.stringify(v)); }"
+    pa.evaluate(upd, {"alpha": {"r": 1, "i": 1, "e": 2.5, "l": 0, "d": 99991}, "word": {"r": 3, "i": 7, "e": 2.6, "l": 0, "d": 99997}})
+    pb.evaluate(upd, {"beta": {"r": 1, "i": 1, "e": 2.5, "l": 0, "d": 99991}, "word": {"r": 2, "i": 3, "e": 2.5, "l": 0, "d": 99993}})
     pa.evaluate("GTHCloud.push()"); pa.wait_for_timeout(800)
-    rev_a = sb.kv(uid)["stv:srs"]["rev"]
+    rev_a = sb.kv(uid)["ox5k_srs"]["rev"]
     n0 = len(sb.calls)
     pb.evaluate("GTHCloud.push().catch(e => window.__e = String(e))"); pb.wait_for_timeout(3000); pb.wait_for_timeout(1500)
-    srs_b = json.loads(ls(pb, "stv:srs")); srs_cloud = json.loads(sb.kv(uid)["stv:srs"]["v"])
+    srs_b = json.loads(ls(pb, "ox5k_srs")); srs_cloud = json.loads(sb.kv(uid)["ox5k_srs"]["v"])
     ok("alpha" in srs_b and "beta" in srs_b and srs_b["word"]["r"] == 3, "máy B gộp: có thẻ của cả hai máy, thẻ 'word' lấy bản ôn nhiều hơn")
-    ok("alpha" in srs_cloud and "beta" in srs_cloud and sb.kv(uid)["stv:srs"]["rev"] == rev_a + 1, "trên Supabase là bản gộp (rev tăng 1)")
+    ok("alpha" in srs_cloud and "beta" in srs_cloud and sb.kv(uid)["ox5k_srs"]["rev"] == rev_a + 1, "trên Supabase là bản gộp (rev tăng 1)")
     heads = [c for c in sb.calls[n0:] if c[0] == "GET" and c[1] == "/rest/v1/kv" and "k=in." in c[2]]
     ok(len(heads) >= 1, "xung đột → chỉ đọc lại khoá bị xung đột (k=in.(…))")
     pa.goto(HUB); pa.click("[data-cl=sync]"); pa.wait_for_timeout(2500)
-    ok("beta" in json.loads(ls(pa, "stv:srs")), "máy A bấm Đồng bộ ngay → nhận thẻ của máy B")
+    ok("beta" in json.loads(ls(pa, "ox5k_srs")), "máy A bấm Đồng bộ ngay → nhận thẻ của máy B")
 
     # ---------- xoá phần AI ở A → B mất theo; kéo tiếp theo con trỏ ----------
     pa.goto(STV + "#/w/step"); pa.wait_for_timeout(1500)
@@ -170,7 +175,7 @@ with sync_playwright() as p:
         v[1] = True
     pa.evaluate("() => { const a = JSON.parse(localStorage.getItem('cloud:auth')); a.exp = 0; localStorage.setItem('cloud:auth', JSON.stringify(a)); }")
     pa.evaluate("GTHCloud.docs.count('stvx').catch(e => window.__err = e.code)"); pa.wait_for_timeout(1200)
-    ok(pa.evaluate("window.__err") == "NOAUTH" and ls(pa, "cloud:auth") is None and ls(pa, "stv:srs") and pa.locator("#gthLogin").is_visible(), "refresh token bị thu hồi → đăng xuất, mở hộp đăng nhập, dữ liệu trên máy còn nguyên")
+    ok(pa.evaluate("window.__err") == "NOAUTH" and ls(pa, "cloud:auth") is None and ls(pa, "ox5k_srs") and pa.locator("#gthLogin").is_visible(), "refresh token bị thu hồi → đăng xuất, mở hộp đăng nhập, dữ liệu trên máy còn nguyên")
     pa.keyboard.press("Escape")
 
     # ---------- tạo tài khoản khi project bật “Confirm email” ----------
@@ -204,7 +209,7 @@ with sync_playwright() as p:
        "máy còn phiên Firebase + ngăn Supabase: bỏ phiên Firebase, lấy lại phiên Supabase (kèm hàng chờ), dọn khoá cũ")
     pb.evaluate("() => { localStorage.setItem('cloud:auth', JSON.stringify({uid: 'fbuid', email: 'huy@test.vn', tok: 'tok:fbuid:1', ref: 'r', exp: Date.now() + 3e6})); localStorage.setItem('cloud:provider', 'firebase'); localStorage.removeItem('cloud:xdirty'); }")
     pb.reload(); pb.wait_for_timeout(1200)
-    ok(not pb.evaluate("GTHCloud.auth()") and ls(pb, "stv:srs") and pb.locator("#cloudBox [data-cl=login]").count() == 1, "chỉ có phiên Firebase cũ → đăng xuất, giữ dữ liệu, hiện nút đăng nhập Supabase")
+    ok(not pb.evaluate("GTHCloud.auth()") and ls(pb, "ox5k_srs") and pb.locator("#cloudBox [data-cl=login]").count() == 1, "chỉ có phiên Firebase cũ → đăng xuất, giữ dữ liệu, hiện nút đăng nhập Supabase")
 
     # ---------- trang khác cũng chạy ----------
     pa.goto(HUB)

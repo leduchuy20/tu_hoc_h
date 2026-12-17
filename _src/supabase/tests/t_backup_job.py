@@ -51,7 +51,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     A, pa = device(b)
     pa.goto(STV); pa.wait_for_timeout(500)
-    pa.evaluate("""async () => { localStorage.setItem('stv:srs', JSON.stringify({alpha: {r: 3, i: 8, e: 2.5, l: 0, d: 99999}})); localStorage.setItem('wf:quiz', '{"0": 80}');
+    pa.evaluate("""async () => { localStorage.setItem('ox5k_srs', JSON.stringify({alpha: {r: 3, i: 8, e: 2.5, l: 0, d: 99999}})); localStorage.setItem('wf:quiz', '{"0": 80}');
       for (const k of ['step', 'word']) await IDB.xput(k, {w: k, at: 7000, auto: 1, ai: {examples: [{en: 'Ví dụ ' + k, vi: 'x'}]}, emoji: '🧩'});
       await IDB.rput('r1', {syn: [{w: 'tiếng Việt có dấu', vi: 'ổn'}], ant: [], col: [], fam: [], idi: [], at: 100, m: 'gh'}); }""")
     login(pa, True); uid = sb.uid("gh@test.vn")
@@ -59,7 +59,7 @@ with sync_playwright() as p:
     c = sb.db.cursor()
     c.execute("insert into public.inbox (user_id, id, data) values (%s, 'ib9', %s)", (uid, json.dumps({"w": "kerfuffle", "act": "add", "ctx": "", "t": 1})))
     c.execute("update public.docs set del = true, v = null where user_id = %s and coll = 'stvx' and id = 'word'", (uid,))
-    ok(len(sb.docs(uid, "stvx")) == 2 and "stv:srs" in sb.kv(uid), "dữ liệu thử đã lên Supabase cục bộ")
+    ok(len(sb.docs(uid, "stvx")) == 2 and "ox5k_srs" in sb.kv(uid), "dữ liệu thử đã lên Supabase cục bộ")
 
     # ---------- chạy đúng script của GitHub Actions ----------
     r = job(DBURL, "/tmp/gth_ghout")
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     fs = glob.glob("/tmp/gth_ghout/goc-tu-hoc-sao-luu-*-gh_test.vn.json.gz")
     ok(r.returncode == 0 and len(fs) == 1, "script chạy xong, mỗi tài khoản một file .json.gz (tên có ngày + email)")
     o = json.loads(gzip.open(fs[0]).read().decode("utf-8")) if fs else {}
-    ok(o.get("app") == "goc-tu-hoc-backup" and o.get("email") == "gh@test.vn" and json.loads(o["kv"]["stv:srs"])["alpha"]["r"] == 3, "file đúng định dạng nút 💾 (app, email, tiến độ)")
+    ok(o.get("app") == "goc-tu-hoc-backup" and o.get("email") == "gh@test.vn" and json.loads(o["kv"]["ox5k_srs"])["alpha"]["r"] == 3, "file đúng định dạng nút 💾 (app, email, tiến độ)")
     ok(set(o["docs"]["stvx"]) == {"step", "word"} and o["docs"]["stvx"]["word"] is None and "tiếng Việt có dấu" in o["docs"]["stvr"]["r1"], "dữ liệu Sổ: mục đã xoá = null, tiếng Việt giữ nguyên")
     ok(o["inbox"][0]["id"] == "ib9" and o["inbox"][0]["data"]["w"] == "kerfuffle", "có hộp thư")
     summ = open("/tmp/gth_ghout.md", encoding="utf-8").read()
@@ -88,15 +88,15 @@ with sync_playwright() as p:
         pass
     ok("Đã khôi phục từ bản sao lưu" in pb.inner_text("#cloudBox"), "trang tổng nhận file của GitHub Actions")
     kv, dx = sb.kv(uid), sb.docs(uid, "stvx")
-    ok(json.loads(kv["stv:srs"]["v"])["alpha"]["r"] == 3 and "wf:quiz" in kv and "step" in dx and "word" not in dx and "r1" in sb.docs(uid, "stvr"), "tiến độ + dữ liệu Sổ trở lại (mục đã xoá không bị hồi sinh)")
+    ok(json.loads(kv["ox5k_srs"]["v"])["alpha"]["r"] == 3 and "wf:quiz" in kv and "step" in dx and "word" not in dx and "r1" in sb.docs(uid, "stvr"), "tiến độ + dữ liệu Sổ trở lại (mục đã xoá không bị hồi sinh)")
     c.execute("select count(*) from public.inbox where user_id = %s", (uid,)); ok(c.fetchone()[0] == 1, "hộp thư trở lại")
     # ---------- file .zip tải từ GitHub (artifact) chọn thẳng được: lấy đúng file của tài khoản đang đăng nhập ----------
     import zipfile
-    other = json.dumps({"app": "goc-tu-hoc-backup", "v": 1, "at": 1, "email": "khac@test.vn", "kv": {"stv:srs": json.dumps({"NHAM": {"r": 1}})}, "docs": {}, "inbox": []}).encode()
+    other = json.dumps({"app": "goc-tu-hoc-backup", "v": 1, "at": 1, "email": "khac@test.vn", "kv": {"ox5k_srs": json.dumps({"NHAM": {"r": 1}})}, "docs": {}, "inbox": []}).encode()
     for meth, nm in ((zipfile.ZIP_STORED, "lưu thẳng"), (zipfile.ZIP_DEFLATED, "nén deflate")):
         for t in ("kv", "docs", "inbox"):
             c.execute("delete from public.%s where user_id = %%s" % t, (uid,))
-        pb.evaluate("localStorage.removeItem('stv:srs')")
+        pb.evaluate("localStorage.removeItem('ox5k_srs')")
         zp = "/tmp/gth_artifact_%d.zip" % meth
         with open(zp, "wb") as fh:   # ghi kiểu luồng (data descriptor) như công cụ tạo artifact
             class W:
@@ -113,7 +113,7 @@ with sync_playwright() as p:
             pb.wait_for_function("() => /Đã khôi phục|❌/.test(document.getElementById('cloudBox').innerText)", timeout=30000)
         except Exception:
             pass
-        srs = json.loads(pb.evaluate("localStorage.getItem('stv:srs')") or "{}")
+        srs = json.loads(pb.evaluate("localStorage.getItem('ox5k_srs')") or "{}")
         ok("alpha" in srs and "NHAM" not in srs and "step" in sb.docs(uid, "stvx"), "file .zip (%s, 2 tài khoản) → lấy đúng file của tài khoản đang đăng nhập" % nm)
     for g, n in ((pa, "A"), (pb, "B")):
         ok(not g.errs, "máy %s không lỗi JS (%s)" % (n, g.errs[:2]))
