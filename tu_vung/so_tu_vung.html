@@ -4347,7 +4347,7 @@ async function loadAuto() {
 const XD = "cloud:xdirty", IDR = "cloud:idirty";
 // Đẩy hàng chờ dk (mảng khoá) lên bộ sưu tập coll theo GÓI NHỎ (≤ 100 mục, ≤ ~3 MB) và bỏ từng gói khỏi hàng chờ NGAY khi gói đó lên mây
 // (09/12/2026: trước đây gói 400 mục, chỉ dọn hàng chờ khi xong hết → lỗi giữa chừng thì lần thử sau ghi lại từ đầu, đốt hết hạn mức ghi của Firestore).
-// valOf(k) → chuỗi v để lưu, hoặc null = xoá trên mây.
+// valOf(k) → chuỗi v để lưu, null = xoá trên mây, undefined = bỏ qua (không gửi, bỏ khỏi hàng chờ).
 async function pushDirty(C, dk, coll, valOf) {
   let ks = []; try { ks = JSON.parse(lget(dk, "[]")); } catch (e) {}
   for (let i = 0; i < ks.length;) {
@@ -4355,7 +4355,7 @@ async function pushDirty(C, dk, coll, valOf) {
     while (i < ks.length && part.length < 100) {
       const k = ks[i], v = await valOf(k), n = (v ? v.length : 0) + 300;
       if (part.length && bytes + n > 3e6) break;
-      part.push(k); items.push({ id: k, v: v != null ? v : null }); bytes += n; i++;
+      part.push(k); if (v !== undefined) items.push({ id: k, v: v != null ? v : null }); bytes += n; i++;   // undefined = bỏ khỏi hàng chờ, không gửi gì (17/12/2026)
     }
     await C.docs.push(coll, items);   // lớp STORE của cloud.js (Supabase)
     const done = new Set(part); let now = []; try { now = JSON.parse(lget(dk, "[]")); } catch (e) {}
@@ -4396,7 +4396,8 @@ async function cloudIDB(C, mode) {
     }
   }
   await pushDirty(C, XD, "stvx", k => AUTO[k] ? JSON.stringify(AUTO[k]) : null);
-  await pushDirty(C, IDR, "stvi", async k => { let b = null; try { if (ownImg(k)) b = await IDB.get(k); } catch (e) {} return b ? await b2d(b) : null; });
+  // 17/12/2026 (🩺 Kiểm tra sổ): thẻ vẫn ghi là ảnh của bạn mà máy mất file → KHÔNG gửi lệnh xoá (trước đây gửi null = xoá luôn ảnh trên mây); lần kéo sau lấy lại
+  await pushDirty(C, IDR, "stvi", async k => { let b = null; try { if (ownImg(k)) b = await IDB.get(k); } catch (e) {} return b ? await b2d(b) : ownImg(k) ? undefined : null; });
   if (changed) { syncMine(); saveSRS(); const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "browse", "mine", "enrich"].includes(a)) route(); }
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudIDB);
@@ -5023,7 +5024,10 @@ document.addEventListener("click", e => {
      (cloud:xdirty / idirty / edirty / rdirty). Mục trên mây đổi SAU mốc kéo (cloud:pull2:<coll>, lùi 60 giây như docsPull) = máy chưa kéo tới. Nhóm KIG.
    ③ Đợt 2 · A5 — hộp thư extension (bảng inbox): còn mục là Sổ chưa nhận (bình thường Sổ nhận ngay khi mở / đồng bộ rồi xoá khỏi hộp thư).
    ④ Đợt 2 · A6 — lịch sử 30 ngày (docs_history = bản TRƯỚC lần sửa đầu tiên mỗi ngày): thẻ ôn có bản cũ ôn NHIỀU lần hơn hiện tại = mất lượt ôn
-     (hoặc bạn đã ↶ hoàn tác / 🕘 khôi phục); thẻ / từ tự thêm đã xoá trong 30 ngày. Từng từ: “↩ Lấy lại bản cũ” / “Bỏ qua” (stv:ktok, đồng bộ). */
+     (hoặc bạn đã ↶ hoàn tác / 🕘 khôi phục); thẻ / từ tự thêm đã xoá trong 30 ngày. Từng từ: “↩ Lấy lại bản cũ” / “Bỏ qua” (stv:ktok, đồng bộ).
+   ⑤ Đợt 3 — dữ liệu TRONG MÁY (ktData, không cần mạng): B1 thẻ mồ côi (tiến độ ôn của từ không còn trong sổ) · B2 số liệu ôn vô lý (hạn ôn / khoảng ôn /
+     độ dễ / số lần ôn sai luật next()) → Chuẩn hoá · C1 lệch dạng (lfNeed, viết lại bằng lfFix) · C2 phần AI hỏng (0 nghĩa / không ví dụ) → AI viết lại
+     · C3 từ tự thêm không có nghĩa → mở trang sửa · D1 thẻ trùng (canonKey + chính tả Anh – Mỹ, hoặc lemma AI trỏ tới thẻ khác) → chỉ báo. C7 nằm ở ②. */
 var KTG = [
   ["both", "⚠️", "Cả hai cùng đổi, khác nhau", "Máy này và máy khác cùng sửa từ này từ lần khớp trước. Sửa = gộp (thẻ ôn nhiều lần hơn thắng; từ tự thêm bản mới hơn thắng)."],
   ["gone", "⚠️", "Trên mây đã đánh dấu xoá", "Máy này có (và đã sửa) nhưng trên mây ghi là đã xoá. Sửa = giữ bản trên máy, gửi lại lên mây."],
@@ -5089,7 +5093,7 @@ function ktIdbClass(coll, local, blobs, list, q) {
     const d = C[id], live = d && !d.del;
     let l = L.has(id);
     if (coll === "stvi" && l && !blobs.has(id)) {   // ghi là ảnh của bạn mà máy không có ảnh
-      if (Q.has(id)) g.up.push(id); else if (live) (newer(d) ? g.down : g.miss).push(id); else g.imglost.push(id);
+      if (live) (newer(d) ? g.down : g.miss).push(id); else g.imglost.push(id);   // C7 · dù đang trong hàng chờ: gửi đi chỉ thành lệnh xoá (pushDirty đã chặn)
       continue;
     }
     if (Q.has(id)) { g.up.push(id); continue; }
@@ -5121,6 +5125,109 @@ function ktHist(rows, coll, cloudC) {
 }
 const ktDay = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ""); return m ? +m[3] + "/" + +m[2] : s; };
 
+/* ---------- ⑤ dữ liệu trong máy (đợt 3) ---------- */
+const ktNum = x => typeof x === "number" && isFinite(x);
+function ktCardBad(s) {   // B2: lý do thẻ ôn sai luật next() + bản đã chuẩn hoá
+  if (!s || typeof s !== "object" || Array.isArray(s)) return { why: ["thẻ không đúng dạng"], fix: { r: 0, i: 0, e: 2.5, l: 0, d: today() } };
+  const why = [], f = Object.assign({}, s), td = today();
+  if (!ktNum(s.d) || s.d < 10000 || s.d > td + 36500) { why.push("hạn ôn trống / sai"); f.d = td; }
+  if (s.i != null && (!ktNum(s.i) || s.i < 0)) { why.push("khoảng ôn âm / sai"); f.i = 0; }
+  if (s.e != null && (!ktNum(s.e) || s.e < 1.3 || s.e > 6)) { why.push("độ dễ ngoài 1,3–6"); f.e = ktNum(s.e) ? Math.min(6, Math.max(1.3, s.e)) : 2.5; }
+  ["r", "l"].forEach(k => { if (s[k] != null && (!ktNum(s[k]) || s[k] < 0)) { why.push(k === "r" ? "số lần nhớ liên tiếp âm / sai" : "số lần quên âm / sai"); f[k] = 0; } });
+  if (s.n != null && (!ktNum(s.n) || s.n < (f.r || 0) + (f.l || 0))) { why.push("số lần ôn nhỏ hơn nhớ + quên"); f.n = (f.r || 0) + (f.l || 0); }
+  if (s.h != null && (!ktNum(s.h) || !ktNum(s.t))) { why.push("bậc giờ thiếu mốc giờ"); delete f.h; delete f.t; }
+  else if (s.t != null && !ktNum(s.t)) { why.push("mốc giờ sai"); delete f.t; }
+  return why.length ? { why, fix: f } : null;
+}
+const ktNoEx = a => !(a.examples || []).length && !(a.senses || []).some(x => x.ex);
+function ktData() {
+  const ign = get("ktok", {}), D = { orph: [], bad: [], lf: [], aib: [], nom: [], dup: [] };
+  for (const k of Object.keys(SRS)) {
+    if (!KEY[k] && !ign["o:" + k]) D.orph.push(k);
+    const b = ktCardBad(SRS[k]); if (b) D.bad.push({ k, why: b.why, fix: b.fix });
+  }
+  for (const k of Object.keys(MINE)) {
+    const m = MINE[k], a = m && m.ai;
+    if (lfNeed(k)) { D.lf.push(k); continue; }
+    if (a && a.found !== false && (!(a.senses || []).length || ktNoEx(a))) { D.aib.push({ k, src: "mine", why: !(a.senses || []).length ? "0 nghĩa" : "không có câu ví dụ" }); continue; }   // sửa C2 điền luôn nghĩa → không đếm lại ở C3
+    if (KEY[k] && KEY[k].mine && !(m.s || []).some(x => x && String(x[2] || "").trim())) D.nom.push(k);
+  }
+  for (const k of Object.keys(AUTO)) { const a = AUTO[k] && AUTO[k].ai; if (!MINE[k] && KEY[k] && a && ktNoEx(a)) D.aib.push({ k, src: "auto", why: "không có câu ví dụ" }); }
+  // D1: cùng một từ (bỏ ngoặc, sb / sth, chính tả Anh – Mỹ) hoặc AI ghi dạng gốc là một thẻ khác
+  const pairs = new Map(), addP = (a, b, why) => { if (a === b) return; const [x, y] = [a, b].sort(), id = x + "|" + y; if (!pairs.has(id) && !ign["dup:" + id]) pairs.set(id, { a: x, b: y, why }); };
+  // put somebody down (chê bai) ≠ put something down (ghi lại): hai cụm cùng có chỗ trống mà khác loại (người / vật) → không tính là trùng
+  const obj = k => { const p = /\b(sb|somebody|someone|smb|someone's|somebody's|one's|oneself)\b/.test(k), t = /\b(sth|something|st|smt)\b/.test(k); return p && !t ? "p" : t && !p ? "t" : p ? "pt" : ""; };
+  const grp = new Map();
+  WORDS.forEach(w => { spellVars(canonKey(w.k)).forEach(v => { if (!v) return; const g = grp.get(v) || []; g.forEach(o => { const A = obj(o), B = obj(w.k); if (A && B && A !== B) return;
+    addP(o, w.k, canonKey(o) === canonKey(w.k) ? "cùng một từ (khác ngoặc / sb, sth)" : "chính tả Anh – Mỹ"); }); if (!g.includes(w.k)) g.push(w.k); grp.set(v, g); }); });
+  WORDS.forEach(w => { const x = w.x, lm = String((x && (x.lemma || (x.ai && x.ai.lemma))) || "").toLowerCase().trim(); if (!lm || lm === w.k || !ktInfl(w.k, lm)) return; const b = KEY[lm] ? lm : findKey(lm); if (b && b !== w.k) addP(w.k, b, `“${w.w}” là dạng chia của “${lm}” (theo phần AI)`); });
+  D.dup = [...pairs.values()];
+  return D;
+}
+function ktInfl(w, b) {   // w có phải dạng chia (-s, -ed, -ing, -er/-est…) của từ đơn b không — tránh bắt cụm (used to → use) hay từ ghép
+  if (/[^a-z]/.test(w) || /[^a-z]/.test(b) || w.length <= b.length) return false;
+  const st = b.replace(/e$/, ""), y = b.replace(/y$/, "i"), dd = b + b.slice(-1);
+  return [b + "s", b + "es", b + "ed", b + "d", b + "ing", st + "ing", y + "es", y + "ed", dd + "ed", dd + "ing", b + "er", b + "est", b + "r", b + "st", y + "er", y + "est", dd + "er", dd + "est"].includes(w);
+}
+const KD_WARN = ["bad", "lf", "aib", "nom"];
+const ktDataWarn = () => KT.data ? KD_WARN.reduce((n, k) => n + KT.data[k].length, 0) : 0;
+async function ktDataFix(act, btn) {   // nút của từng nhóm đợt 3 (bấm mới chạy)
+  const D = KT.data; if (!D || KT.dfix) return;
+  if ((act === "lf" || act === "aib") && !aiKey()) { toast("Cần API key AI — mở ⚙️ Cài đặt AI"); return; }
+  KT.dfix = act; ktDraw();
+  let ok = 0, tot = 0;
+  try {
+    if (act === "bad") { D.bad.forEach(x => { SRS[x.k] = x.fix; ok++; }); tot = D.bad.length; saveSRS(); }
+    else if (act === "lf") { tot = D.lf.length; for (const k of D.lf) if (await lfFix(k)) ok++; }
+    else if (act === "aib") {
+      const mine = D.aib.filter(x => x.src === "mine").map(x => x.k), auto = D.aib.filter(x => x.src === "auto").map(x => KEY[x.k]).filter(Boolean); tot = mine.length + auto.length;
+      for (const k of mine) if (await ktAiMine(k)) ok++;
+      for (let i = 0; i < auto.length; i += EB) {   // chạy lại đúng hàm Bổ sung AI: tạm coi như chưa có phần AI, lỗi thì giữ bản cũ
+        const ws = auto.slice(i, i + EB); ws.forEach(w => { w.x = null; });
+        try { ok += await enrBatch(ws, false); } catch (e) { toast("⚠️ " + aiErr(e)); if (fatalAI(e)) break; }
+        finally { ws.forEach(w => { if (!w.x) w.x = MINE[w.k] || AUTO[w.k] || null; }); }
+      }
+      saveSRS();
+    }
+    if (window.GTHCloud) GTHCloud.save();
+    toast(`🔧 Đã sửa ${ok} / ${tot} mục`);
+  } catch (e) { toast("⚠️ " + (typeof aiErr === "function" ? aiErr(e) : e)); }
+  KT.dfix = null; KT.data = ktData(); ktDraw();
+}
+async function ktAiMine(k) {   // C2 · từ tự thêm có phần AI hỏng → AI viết lại (giữ câu gặp, mẹo nhớ; nghĩa bạn đã sửa thì giữ)
+  const m0 = MINE[k]; if (!m0) return false;
+  try {
+    const r = normAI(await aiJSON(aiPrompt(m0.w, m0.ctx || ""), AISCHEMA, m0.w, m0.ctx || ""));
+    const m = MINE[k]; if (!m || !r.found || !r.senses.length || ktNoEx(r)) return false;
+    const old = m.ai || {}, nv = x => norm(String(x || "")).trim(), oldV = new Set(lfS(old).map(x => nv(x[2])));
+    const a = Object.assign({}, r, { word: m.w });
+    if (old.memo) { a.memo = old.memo; a.mnemonic = old.mnemonic || a.mnemonic; }
+    if (!(m.s || []).length || (m.s || []).every(x => oldV.has(nv(x[2])))) m.s = lfS(a);
+    if (!m.emoji) m.emoji = a.emoji || "";
+    m.ai = a; m.lemma = m.lemma || a.lemma; m.up = Date.now();
+    saveMine(); syncMine(); return true;
+  } catch (e) { console.warn("ktAiMine", k, e); return false; }
+}
+function ktDataHTML() {
+  const D = KT.data; if (!D) return "";
+  const busy = KT.dfix, key = aiKey(), btn = (act, t) => `<div class="row" style="padding:4px 16px 14px"><button class="btn acc sm" data-ktd="${act}" ${busy ? "disabled" : ""}>${busy === act ? '<span class="spin"></span> Đang sửa…' : t}</button>${(act === "lf" || act === "aib") && !key ? ' <a href="#/ai" class="muted" style="font-size:13px">Cần API key — ⚙️ Cài đặt AI</a>' : ""}</div>`;
+  const ign = (kind, id) => `<button class="btn ghost sm" data-kti="${kind}" data-id="${esc(id)}">Bỏ qua</button>`;
+  const lst = (ids, f) => ids.slice(0, 60).map(f).join("") + ktMore(ids.length);
+  let h = "";
+  if (D.bad.length) h += ktBox("d-bad", true, "⚠️", "B2 · Thẻ ôn có số liệu sai", D.bad.length, "Hạn ôn, khoảng ôn, độ dễ hoặc số lần ôn không đúng luật chấm thẻ — thẻ có thể không bao giờ đến hạn hoặc tính sai lịch. Chuẩn hoá = sửa đúng chỗ sai về giá trị an toàn, giữ nguyên phần còn lại.",
+    lst(D.bad, x => `<div class="ktr">${ktW(x.k)}<div class="ktv"><span>${esc(x.why.join(" · "))}</span></div></div>`) + btn("bad", `🔧 Chuẩn hoá ${D.bad.length} thẻ`));
+  if (D.lf.length) h += ktBox("d-lf", true, "⚠️", "C1 · Phần AI viết cho dạng chia, không phải từ gốc", D.lf.length, "Ví dụ thẻ “mediate” mà nghĩa, phiên âm, ví dụ lại của “mediating”. Sửa = AI viết lại theo dạng gốc (giữ câu gặp, mẹo nhớ; nghĩa bạn đã sửa thì giữ).",
+    `<div class="ktchips">${D.lf.slice(0, 60).map(k => ktW(k) + `<span class="muted"> ← ${esc(MINE[k].ai.word)}</span>`).join("")}</div>` + ktMore(D.lf.length) + btn("lf", `🤖 Viết lại ${D.lf.length} từ theo dạng gốc`));
+  if (D.aib.length) h += ktBox("d-aib", true, "⚠️", "C2 · Phần AI bị hỏng", D.aib.length, "Phần AI không có nghĩa nào hoặc không có câu ví dụ (lỗi lúc AI trả về). Sửa = AI viết lại phần đó (tốn một ít tiền AI).",
+    lst(D.aib, x => `<div class="ktr">${ktW(x.k)}<div class="ktv"><span>${x.src === "mine" ? "từ tự thêm" : "phần AI tự bổ sung"} · ${x.why}</span></div></div>`) + btn("aib", `🤖 Viết lại ${D.aib.length} phần AI`));
+  if (D.nom.length) h += ktBox("d-nom", true, "⚠️", "C3 · Từ tự thêm chưa có nghĩa", D.nom.length, "Khi ôn chỉ thấy “(chưa có nghĩa)”. Thường là từ gửi từ extension lúc AI lỗi. Mở trang sửa để tra lại bằng AI hoặc tự ghi nghĩa.",
+    lst(D.nom, k => `<div class="ktr">${ktW(k)}<div class="ktv"><span><a class="btn ghost sm" href="#/add/${encodeURIComponent(k)}/edit">✏️ Mở trang sửa</a></span></div></div>`));
+  if (D.orph.length) h += ktBox("d-orph", false, "ℹ️", "B1 · Thẻ mồ côi", D.orph.length, "Có tiến độ ôn nhưng từ không còn trong sổ (đã xoá từ). Thẻ này không bao giờ hiện khi ôn; giữ lại để thêm lại từ thì có tiến độ cũ.",
+    lst(D.orph, k => `<div class="ktr"><b class="ktw">${esc(k)}</b><div class="ktv"><span>${esc(srsBrief(SRS[k]))}</span><span>${ign("o", k)}</span></div></div>`));
+  if (D.dup.length) h += ktBox("d-dup", false, "ℹ️", "D1 · Có thể là thẻ trùng", D.dup.length, "Hai thẻ có vẻ là cùng một từ, ôn riêng nên tiến độ bị chia đôi. Chỉ báo — xem rồi tự quyết (xoá một thẻ ở trang từ) hoặc Bỏ qua.",
+    lst(D.dup, x => `<div class="ktr"><span class="ktw">${ktW(x.a)} ⇄ ${ktW(x.b)}</span><div class="ktv"><span>${esc(x.why)}</span><span>${esc(x.a)}: ${esc(srsBrief(SRS[x.a]))}</span><span>${esc(x.b)}: ${esc(srsBrief(SRS[x.b]))}</span><span>${ign("dup", x.a + "|" + x.b)}</span></div></div>`));
+  return h ? `<h2 style="margin-top:18px">🧪 Dữ liệu trong máy</h2>${h}` : "";
+}
 async function ktIdle() {   // mở thẳng #/kiemtra: chờ lượt đồng bộ lúc mở trang (bắt đầu sau 0,6 giây) chạy xong, để không so giữa lúc đang kéo dữ liệu
   if (performance.now() < 2500) await ktSleep(2500 - performance.now());
   for (let i = 0; i < 40 && GTHCloud.state() === "saving"; i++) await ktSleep(300);
@@ -5148,7 +5255,7 @@ async function ktRun() {
     KT.step = "hộp thư extension và lịch sử 30 ngày"; ktDraw();
     const inbox = (await GTHCloud.inbox.list()).sort((a, b) => a.t - b.t);
     const hs = ktHist(await D.histAll("stvs"), "stvs", res.stvs.C), hm = ktHist(await D.histAll("stvm"), "stvm", res.stvm.C);
-    KT = { t: Date.now(), res, idb, inbox, hist: { dec: hs.dec, gone: hs.gone.concat(hm.gone) }, st: GTHCloud.state() };
+    KT = { t: Date.now(), res, idb, inbox, hist: { dec: hs.dec, gone: hs.gone.concat(hm.gone) }, st: GTHCloud.state(), data: ktData() };
   } catch (e) { KT = { err: (window.GTHCloud && GTHCloud.vnErr ? GTHCloud.vnErr(e) : String(e)) }; }
   ktDraw();
 }
@@ -5157,7 +5264,7 @@ const INBOX_OLD = 5 * 60000;   // còn trong hộp thư quá 5 phút (lúc kiể
 function ktTotals() {
   const R = Object.values(KT.res), I = Object.values(KT.idb), old = KT.inbox.filter(x => Date.now() - x.t > INBOX_OLD).length;
   return {
-    warn: R.reduce((n, r) => n + ktCount(r, KTWARN), 0) + I.reduce((n, r) => n + ktCount(r, KIWARN), 0) + old + KT.hist.dec.length,
+    warn: R.reduce((n, r) => n + ktCount(r, KTWARN), 0) + I.reduce((n, r) => n + ktCount(r, KIWARN), 0) + old + KT.hist.dec.length + ktDataWarn(),
     other: R.reduce((n, r) => n + ktCount(r, ["up", "down", "del"]), 0) + I.reduce((n, r) => n + ktCount(r, ["up", "down"]), 0) + (KT.inbox.length - old),
     fix: R.reduce((n, r) => n + ktCount(r, ["both", "gone", "lost", "miss", "up", "down"]), 0) + I.reduce((n, r) => n + ktCount(r, ["lostq", "gone", "miss", "up", "down"]), 0) + KT.inbox.length
   };
@@ -5249,7 +5356,7 @@ function ktHistHTML() {
 }
 function viewKiemTra() {
   return `<div class="view kt" style="max-width:860px"><div class="kicker"><a href="#/" style="text-decoration:none">Tổng quan</a> › 🩺 Kiểm tra sổ</div><h1 style="font-size:32px">🩺 Kiểm tra sổ</h1>
-  <p class="muted" style="margin-top:0">So sổ trên máy này với bản trên mây: thẻ ôn và từ tự thêm (từng từ), phần AI, Anh – Anh, Từ liên quan, ảnh, hộp thư extension, và lịch sử 30 ngày. Chỉ đọc, không đổi gì — có lệch thì bấm <b>🔧 Đồng bộ lại</b> (gộp, không xoá dữ liệu của bạn).</p>
+  <p class="muted" style="margin-top:0">So sổ trên máy này với bản trên mây: thẻ ôn và từ tự thêm (từng từ), phần AI, Anh – Anh, Từ liên quan, ảnh, hộp thư extension, lịch sử 30 ngày; rồi soát lỗi dữ liệu ngay trong máy. Chỉ đọc, không đổi gì — có lệch thì bấm <b>🔧 Đồng bộ lại</b> (gộp, không xoá dữ liệu của bạn).</p>
   <div id="ktbox"></div></div>`;
 }
 function ktDraw() {
@@ -5268,7 +5375,7 @@ function ktDraw() {
     <p class="muted" style="font-size:13px">Kiểm tra lúc ${new Date(KT.t).toLocaleString("vi-VN")}. Phần AI, Anh – Anh, Từ liên quan, ảnh: chỉ so có / không có (bản nào mới hơn sẽ thắng khi đồng bộ).</p>
     ${Object.keys(R).map(c => ktCount(R[c], KTG.map(x => x[0])) ? `<h2 style="margin-top:18px">${KTN[c]}</h2>${ktGroups(c)}` : "").join("")}
     ${KIC.map(([c, n]) => ktCount(I[c], KIG.map(x => x[0])) ? `<h2 style="margin-top:18px">${n}</h2>${ktIdbGroups(c)}` : "").join("")}
-    ${ktInbox()}${ktHistHTML()}`;
+    ${ktInbox()}${ktHistHTML()}${ktDataHTML()}`;
 }
 function ktReport() {
   const L = [`Kiểm tra sổ — ${new Date(KT.t).toLocaleString("vi-VN")} — ${(GTHCloud.auth() || {}).email || ""}`, ""];
@@ -5286,6 +5393,13 @@ function ktReport() {
   L.push(`[Lịch sử 30 ngày] ${KT.hist.dec.length} thẻ giảm số lần ôn · ${KT.hist.gone.length} mục đã xoá`);
   KT.hist.dec.forEach(x => L.push(`  ⚠️ ${x.id}: ${x.from} lần (đầu ngày ${x.day}) → ${x.to} lần`));
   KT.hist.gone.forEach(x => L.push(`  ℹ️ ${KTN[x.coll]} đã xoá: ${x.id} (bản ${x.day})`));
+  const DD = KT.data; L.push("", `[Dữ liệu trong máy] B2 ${DD.bad.length} · C1 ${DD.lf.length} · C2 ${DD.aib.length} · C3 ${DD.nom.length} · B1 ${DD.orph.length} · D1 ${DD.dup.length}`);
+  DD.bad.forEach(x => L.push(`  ⚠️ B2 ${x.k}: ${x.why.join(", ")} · ${JSON.stringify(SRS[x.k])}`));
+  DD.lf.forEach(k => L.push(`  ⚠️ C1 ${k} ← ${MINE[k].ai.word}`));
+  DD.aib.forEach(x => L.push(`  ⚠️ C2 ${x.k} (${x.src}): ${x.why}`));
+  DD.nom.forEach(k => L.push(`  ⚠️ C3 ${k}: chưa có nghĩa`));
+  DD.orph.forEach(k => L.push(`  ℹ️ B1 ${k}: ${JSON.stringify(SRS[k])}`));
+  DD.dup.forEach(x => L.push(`  ℹ️ D1 ${x.a} ⇄ ${x.b}: ${x.why}`));
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([L.join("\n")], { type: "text/plain;charset=utf-8" }));
   a.download = "kiem-tra-so-" + new Date().toISOString().slice(0, 10) + ".txt"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
@@ -5294,6 +5408,8 @@ function ktOpen() {   // route() gọi; lần mở trang đầu tiên route() ch
   if (!window.GTHCloud || !rs) { if (!ktOpen.w) { ktOpen.w = 1; window.addEventListener("load", () => { if ((location.hash.split("/")[1] || "") === "kiemtra") ktOpen(); }, { once: true }); } return ktDraw(); }
   if (!KT || KT.err || (KT.t && Date.now() - KT.t > 30000)) { if (KT && KT.run) return ktDraw(); KT = null; ktRun(); } else ktDraw(); }
 document.addEventListener("click", e => {
+  const fd = e.target.closest("[data-ktd]"); if (fd) { e.preventDefault(); ktDataFix(fd.dataset.ktd); return; }
+  const ig = e.target.closest("[data-kti]"); if (ig) { e.preventDefault(); const o = get("ktok", {}); o[ig.dataset.kti + ":" + ig.dataset.id] = 1; put("ktok", o); if (KT && KT.res) { KT.data = ktData(); ktDraw(); } return; }
   const h = e.target.closest("[data-kth]"); if (h) { e.preventDefault(); ktHistAct(h.dataset.kth, h.dataset.c, h.dataset.id); return; }
   const b = e.target.closest("[data-kt]"); if (!b) return; e.preventDefault();
   const a = b.dataset.kt;

@@ -1,10 +1,10 @@
-"""Test 🩺 Kiểm tra sổ (#/kiemtra, stv_check.js — 17/12/2026, đợt 1: A1–A3; đợt 2: A4 phần AI / Anh – Anh / Từ liên quan / ảnh, A5 hộp thư, A6 lịch sử).
+"""Test 🩺 Kiểm tra sổ (#/kiemtra, stv_check.js — 17/12/2026, đợt 1: A1–A3; đợt 2: A4 phần AI / Anh – Anh / Từ liên quan / ảnh, A5 hộp thư, A6 lịch sử; đợt 3: B1, B2, C1–C3, C7, D1 dữ liệu trong máy, DeepSeek giả).
 Một tài khoản, 2 máy (2 context), Supabase cục bộ (Postgres sbtest + PostgREST). Máy A chặn gửi dòng lên mây (route POST /rest/v1/docs → lỗi)
 để tạo đủ các kiểu lệch, sửa thẳng bảng docs bằng SQL cho phía mây. Kiểm tra: chưa đăng nhập → nút đăng nhập; sổ khớp → “✓ Sổ khớp”;
 mỗi nhóm (⚠️ cả hai cùng đổi / mây đã xoá / mất trên mây / máy thiếu · ⏫ chưa gửi · ⏬ chưa nhận · ℹ️ xoá chưa gửi) đếm đúng từ;
 trang CHỈ ĐỌC (không đổi gì trên máy lẫn mây khi chỉ kiểm tra); 🔧 Đồng bộ lại → mọi thứ khớp, dữ liệu đúng (thẻ ôn nhiều hơn thắng, giữ bản
 máy khi mây xoá / mất, lấy về khi máy thiếu); máy B cũng khớp; mở thẳng #/kiemtra lúc tải trang; tải báo cáo; menu; màn hẹp + chế độ tối."""
-import json, os, sys, time
+import json, os, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from sbmock import SB, KEY
@@ -51,7 +51,7 @@ def check(pg):   # mở trang Kiểm tra sổ, đợi kết quả
     if pg.evaluate("location.hash") == "#/kiemtra": pg.evaluate("route()")
     pg.wait_for_function("KT && (KT.res || KT.err) && !KT.run", timeout=30000)
     return pg.evaluate("Object.fromEntries(Object.entries(KT.res || {}).map(([c, r]) => [c, Object.fromEntries(Object.entries(r.g).map(([k, v]) => [k, v.slice().sort()]))]))")
-card = lambda r, d=99999: {"r": r, "i": max(1, r * 3), "e": 2.5, "l": 0, "d": d, "n": r}
+card = lambda r, d=21000: {"r": r, "i": max(1, r * 3), "e": 2.5, "l": 0, "d": d, "n": r}
 
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -63,7 +63,7 @@ with sync_playwright() as p:
     ca, A = device(b); login(A, True); uid = sb.uid(EMAIL)
     A.goto(STV); A.wait_for_timeout(1500)
     ks = A.evaluate("WORDS.filter(w => !w.mine).slice(0, 20).map(w => w.k)")
-    A.evaluate("ks => { ks.forEach((k, i) => SRS[k] = {r: 2 + i % 3, i: 3, e: 2.5, l: 0, d: 99999, n: 2 + i % 3}); saveSRS(); }", ks)
+    A.evaluate("ks => { ks.forEach((k, i) => SRS[k] = {r: 2 + i % 3, i: 3, e: 2.5, l: 0, d: 21000, n: 2 + i % 3}); saveSRS(); }", ks)
     A.evaluate("""() => { const t = Date.now(); MINE['zorbit'] = {w: 'zorbit', at: t - 5000, up: t - 5000, s: [['n', '', 'thử một']]}; MINE['quaxel'] = {w: 'quaxel', at: t - 4000, up: t - 4000, s: [['v', '', 'thử hai']]}; saveMine(); syncMine(); }""")
     sync(A); sync(A)
     ok(len(rows(uid)) == 20 and len(rows(uid, "stvm")) == 2, "chuẩn bị: 20 thẻ ôn + 2 từ tự thêm lên mây")
@@ -146,7 +146,7 @@ with sync_playwright() as p:
     # ===== ĐỢT 2: A4 phần AI / Anh – Anh / Từ liên quan / ảnh · A5 hộp thư · A6 lịch sử =====
     ws = A.evaluate("WORDS.filter(w => !w.mine).slice(60, 72).map(w => w.k)")
     A.evaluate("""ws => { const t = Date.now();
-      const ax = {w: ws[0], at: t, auto: 1, ai: {senses: []}}; AUTO[ws[0]] = ax; IDB.batch('x', [[ws[0], ax]]); markX(ws[0]);
+      const ax = {w: ws[0], at: t, auto: 1, ai: {senses: [], examples: [{en: 'e', vi: 'v'}]}}; AUTO[ws[0]] = ax; IDB.batch('x', [[ws[0], ax]]); markX(ws[0]);
       const e1 = {h: 'x', d: [['G', 'def', 'B1']], at: t}; EN[ws[1]] = e1; IDB.batch('en', [[ws[1], e1]]); markMany('cloud:edirty', [ws[1]]);
       const r1 = {syn: [], ant: [], col: [], fam: [], at: t}; REL[ws[2]] = r1; IDB.batch('rel', [[ws[2], r1]]); markMany('cloud:rdirty', [ws[2]]); }""", ws)
     A.evaluate("""async () => { const b = await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')).blob();
@@ -160,12 +160,12 @@ with sync_playwright() as p:
     # tạo lệch
     ca.block = True
     A.evaluate("""ws => { const t = Date.now();
-      const lx = {w: ws[3], at: t, auto: 1, ai: {senses: []}}; AUTO[ws[3]] = lx; IDB.batch('x', [[ws[3], lx]]);      // lostq: máy có, không nằm trong hàng chờ
+      const lx = {w: ws[3], at: t, auto: 1, ai: {senses: [], examples: [{en: 'e', vi: 'v'}]}}; AUTO[ws[3]] = lx; IDB.batch('x', [[ws[3], lx]]);      // lostq: máy có, không nằm trong hàng chờ
       const e2 = {h: 'y', d: [['G', 'def2', 'B2']], at: t}; EN[ws[4]] = e2; IDB.batch('en', [[ws[4], e2]]); markMany('cloud:edirty', [ws[4]]); }""", ws)   # up
     def old(q, args):   # sửa bảng docs mà giữ updated_at cũ (bỏ qua trigger) → như đã xảy ra trước lần kéo gần nhất
         sql("set session_replication_role = replica"); sql(q, args); sql("set session_replication_role = origin")
     old("update public.docs set del = true, v = null, updated_at = '2026-01-02' where user_id = %s and coll = 'stvr' and id = %s", (uid, ws[2]))   # gone
-    old("insert into public.docs (user_id, coll, id, v, updated_at) values (%s, 'stvx', %s, %s, '2026-01-02')", (uid, ws[5], json.dumps({"w": ws[5], "at": 5, "auto": 1, "ai": {"senses": []}})))   # miss
+    old("insert into public.docs (user_id, coll, id, v, updated_at) values (%s, 'stvx', %s, %s, '2026-01-02')", (uid, ws[5], json.dumps({"w": ws[5], "at": 5, "auto": 1, "ai": {"senses": [], "examples": [{"en": "e", "vi": "v"}]}})))   # miss
     sql("insert into public.docs (user_id, coll, id, v) values (%s, 'stve', %s, %s)", (uid, ws[6], json.dumps({"h": "z", "d": [["G", "d3", "C1"]], "at": int(time.time() * 1000)})))   # down
     A.evaluate("() => { MINE.quaxel.img = {src: 'own', idb: 1}; saveMine(); syncMine(); }")   # imglost: ghi là ảnh của bạn mà không có ảnh ở đâu
     told = int(time.time() * 1000) - 3600000
@@ -223,11 +223,103 @@ with sync_playwright() as p:
     A.click("details[data-ktg=hist-gone] [data-kth=r][data-id='%s']" % gk); A.wait_for_timeout(4000)
     ok(A.evaluate("k => SRS[k] && SRS[k].n", gk) == 6 and rows(uid).get(gk, {}) and rows(uid)[gk]["n"] == 6, "↩ Lấy lại thẻ đã xoá: thẻ quay lại sổ và lên mây")
     ok(not A.errs, "đợt 2 không lỗi JS (%s)" % A.errs[:2])
+    # ===== ĐỢT 3: dữ liệu trong máy (B1, B2, C1–C3, C7, D1) =====
+    DSC = []
+    def ds(route):
+        h = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json"}
+        if route.request.method == "OPTIONS": return route.fulfill(status=204, headers=h)
+        if route.request.url.endswith("/models"): return route.fulfill(status=200, headers=h, body=json.dumps({"data": [{"id": "deepseek-flash"}]}))
+        txt = json.loads(route.request.post_data)["messages"][-1]["content"]
+        rows = re.findall(r"^\d+\. (.+?) — (.*)$", txt, re.M)
+        if rows:   # enrPrompt (Bổ sung AI hàng loạt)
+            DSC.append(["enr"] + [w for w, _ in rows])
+            body = {"items": [{"word": w, "senses": [], "examples": [{"en": "A fresh example with " + w + ".", "vi": "Ví dụ mới."}], "emoji": "✨", "lemma": w} for w, _ in rows]}
+        else:   # aiPrompt (một từ)
+            w = re.search(r'Phân tích từ / cụm từ tiếng Anh: "([^"]+)"', txt).group(1); DSC.append(["one", w])
+            body = {"word": w, "lemma": w, "found": True, "senses": [{"pos": "v", "ipa": "/" + w + "-goc/", "vi": "nghĩa gốc của " + w, "ex": "They " + w + " it.", "ex_vi": "Họ làm vậy."}],
+                    "examples": [{"en": "We " + w + " daily.", "vi": "Chúng tôi làm hằng ngày."}], "emoji": "🔧"}
+        route.fulfill(status=200, headers=h, body=json.dumps({"choices": [{"message": {"content": json.dumps(body)}}]}))
+    ca.route("https://api.deepseek.com/**", ds)
+    aw = A.evaluate("WORDS.filter(w => !w.mine)[95].k")
+    A.evaluate("""([ks, aw]) => { const t = Date.now();
+      SRS[ks[8]] = {r: 2, i: -3, e: 9, l: 1, d: null, n: 1};          // B2: hạn ôn trống, khoảng ôn âm, độ dễ 9, n < r + l
+      SRS[ks[9]] = Object.assign({}, SRS[ks[9]], {h: 6});              // B2: bậc giờ thiếu mốc giờ
+      SRS['zzorphanword'] = {r: 1, i: 1, e: 2.5, l: 0, d: 21000, n: 1}; // B1
+      MINE['zoomify'] = {w: 'zoomify', at: t, up: t, s: [['v', '/zoomifying-ing/', 'đang phóng to']], lemma: 'zoomify', ctx: 'They were zoomifying the map.', tags: [], t: [],
+        ai: {word: 'zoomifying', lemma: 'zoomify', found: true, senses: [{pos: 'v', ipa: '/zoomifying-ing/', vi: 'đang phóng to', ex: 'zoomifying it'}], examples: [{en: 'zoomifying now', vi: 'x'}], memo: {v: 2, hook: 'mẹo cũ'}}};   // C1
+      MINE['frobnic'] = {w: 'frobnic', at: t, up: t, s: [['n', '', 'đồ vật']], tags: [], t: [], ai: {word: 'frobnic', found: true, senses: [{pos: 'n', vi: 'đồ vật'}], examples: []}};   // C2 từ tự thêm
+      MINE['blankword'] = {w: 'blankword', at: t, up: t, s: [], ai: null, tags: [], t: []};   // C3
+      MINE['zap up'] = {w: 'zap up', at: t, up: t, s: [['phrv', '', 'làm nhanh']], tags: [], t: []};
+      MINE['zap up (sth)'] = {w: 'zap up (sth)', at: t, up: t, s: [['phrv', '', 'làm nhanh cái gì']], tags: [], t: []};     // D1 cùng từ
+      MINE['splendour'] = {w: 'splendour', at: t, up: t, s: [['n', '', 'sự lộng lẫy']], tags: [], t: []};
+      MINE['splendor'] = {w: 'splendor', at: t, up: t, s: [['n', '', 'sự lộng lẫy (Mỹ)']], tags: [], t: []};          // D1 chính tả
+      MINE['zing somebody off'] = {w: 'zing somebody off', at: t, up: t, s: [['phrv', '', 'đuổi ai đi']], tags: [], t: []};
+      MINE['zing something off'] = {w: 'zing something off', at: t, up: t, s: [['phrv', '', 'tắt cái gì']], tags: [], t: []};   // KHÔNG trùng (người ≠ vật)
+      MINE['zorbited'] = {w: 'zorbited', at: t, up: t, s: [['v', '', 'đã thử']], lemma: 'zorbit', tags: [], t: []};    // D1 dạng chia
+      saveSRS(); saveMine(); syncMine();
+      AUTO[aw] = {w: KEY[aw].w, at: t, auto: 1, ai: {examples: [], senses: []}}; KEY[aw].x = AUTO[aw]; }""", [ks, aw])   # C2 phần AI tự bổ sung
+    A.evaluate("async () => { await IDB.del('zorbit'); markI('zorbit'); }")   # C7: mất file ảnh trên máy + đang trong hàng chờ gửi
+    A.wait_for_timeout(500); sync(A, 1500)
+    cur = sb.db.cursor(); cur.execute("select del from public.docs where user_id = %s and coll = 'stvi' and id = 'zorbit'", (uid,)); zr = cur.fetchone()
+    ok(zr is not None and zr[0] is False, "C7: ảnh mất file mà nằm trong hàng chờ → KHÔNG gửi lệnh xoá, ảnh trên mây còn nguyên")
+    ok(A.evaluate("async () => !!(await IDB.get('zorbit'))"), "C7: lần đồng bộ sau tự kéo lại ảnh về máy (trước đây lần gửi đã xoá ảnh trên mây)")
+    A.evaluate("async () => { await IDB.del('zorbit'); }")
+    check(A); DD = A.evaluate("KT.data")
+    bad = {x["k"]: x["why"] for x in DD["bad"]}
+    ok(set(bad) == {ks[8], ks[9]}, "B2: đúng 2 thẻ số liệu sai (%s)" % list(bad))
+    ok(set(bad.get(ks[8], [])) == {"hạn ôn trống / sai", "khoảng ôn âm / sai", "độ dễ ngoài 1,3–6", "số lần ôn nhỏ hơn nhớ + quên"} and bad.get(ks[9]) == ["bậc giờ thiếu mốc giờ"], "B2: nêu đúng từng lý do (%s)" % bad)
+    ok(DD["orph"] == ["zzorphanword"], "B1: thẻ mồ côi (%s)" % DD["orph"])
+    ok(DD["lf"] == ["zoomify"], "C1: thẻ lệch dạng zoomify ← zoomifying (%s)" % DD["lf"])
+    ok(sorted((x["k"], x["src"]) for x in DD["aib"]) == sorted([("frobnic", "mine"), (aw, "auto")]), "C2: phần AI hỏng — 1 từ tự thêm + 1 phần AI tự bổ sung (%s)" % DD["aib"])
+    ok(sorted(DD["nom"]) == ["blankword", "plinth"], "C3: từ tự thêm chưa có nghĩa — blankword + plinth (nhận từ hộp thư khi chưa có phần AI) (%s)" % DD["nom"])
+    dps = {(x["a"], x["b"]) for x in DD["dup"]}
+    ok({("zap up", "zap up (sth)"), ("splendor", "splendour"), ("zorbit", "zorbited")} <= dps, "D1: thẻ trùng — cùng từ, chính tả Anh – Mỹ, dạng chia (%s)" % sorted(dps))
+    ok(not [p for p in dps if p[0] in ks or p[1] in ks], "D1: không bắt nhầm các thẻ ôn thường của test")
+    ok(("zing somebody off", "zing something off") not in dps and ("put somebody down", "put something down") not in dps, "D1: cụm khác nhau ở “ai / cái gì” không tính là trùng")
+    X3 = A.evaluate("KT.idb.stvi.g")
+    ok(X3["miss"] + X3["down"] == ["zorbit"] and X3["up"] == [] and X3["ok"] == [], "C7: ảnh mất file → máy thiếu / chưa kéo về (không tính là khớp hay chờ gửi) (%s)" % {k: v for k, v in X3.items() if v})
+    ok(A.is_visible("details[data-ktg=d-bad][open]") and A.is_visible("details[data-ktg=d-lf]") and not A.evaluate("document.querySelector('details[data-ktg=d-dup]').open"), "nhóm ⚠️ đợt 3 mở sẵn, nhóm ℹ️ (B1, D1) thu gọn")
+    ok("Cần API key" in A.inner_text("details[data-ktg=d-lf]"), "chưa có API key: nút C1 / C2 kèm nhắc cài key")
+    with A.expect_download() as dl: A.click("[data-kt=dl]")
+    rep = open(dl.value.path(), encoding="utf-8").read()
+    ok("[Dữ liệu trong máy] B2 2 · C1 1 · C2 2 · C3 2 · B1 1" in rep and "zoomify ← zoomifying" in rep and "splendor ⇄ splendour" in rep, "báo cáo có phần dữ liệu trong máy")
+    # Bỏ qua B1
+    A.click("details[data-ktg=d-orph] summary"); A.click("details[data-ktg=d-orph] [data-kti=o]"); A.wait_for_timeout(300)
+    ok(not A.evaluate("KT.data.orph.length") and A.evaluate("JSON.parse(localStorage.getItem('stv:ktok'))['o:zzorphanword']") == 1 and A.evaluate("!!SRS.zzorphanword"), "B1 Bỏ qua: ẩn, nhớ ở stv:ktok, KHÔNG xoá thẻ")
+    A.click("details[data-ktg=d-dup] summary"); A.click("details[data-ktg=d-dup] [data-kti=dup][data-id='zap up|zap up (sth)']"); A.wait_for_timeout(300)
+    ok(("zap up", "zap up (sth)") not in {(x["a"], x["b"]) for x in A.evaluate("KT.data.dup")}, "D1 Bỏ qua: cặp đó không hiện nữa")
+    # B2 chuẩn hoá
+    A.click("[data-ktd=bad]"); A.wait_for_function("!KT.dfix", timeout=15000)
+    c8, c9 = A.evaluate("ks => [SRS[ks[8]], SRS[ks[9]]]", ks)
+    ok(isinstance(c8["d"], int) and c8["i"] == 0 and c8["e"] == 6 and c8["n"] == 3 and c8["r"] == 2 and "h" not in c9, "B2 Chuẩn hoá: hạn ôn = hôm nay, khoảng 0, độ dễ 6, số lần ôn = nhớ + quên, bỏ bậc giờ lỗi (%s)" % c8)
+    ok(not A.evaluate("KT.data.bad.length"), "B2: hết thẻ sai sau khi chuẩn hoá")
+    # C1 + C2 bằng AI (DeepSeek giả)
+    A.evaluate("() => { localStorage.setItem('aikey:provider','deepseek'); localStorage.setItem('aikey:deepseek','sk-T'); localStorage.setItem('aikey:dsmodels','[\"deepseek-flash\"]'); }")
+    A.click("[data-ktd=lf]"); A.wait_for_function("!KT.dfix", timeout=20000)
+    z = A.evaluate("MINE.zoomify")
+    ok(z["ai"]["word"] == "zoomify" and z["ai"].get("lf") and z["s"][0][1] == "/zoomify-goc/" and z["ai"]["memo"]["hook"] == "mẹo cũ", "C1: AI viết lại theo dạng gốc (IPA gốc, giữ mẹo nhớ) (%s)" % z["s"])
+    A.click("[data-ktd=aib]"); A.wait_for_function("!KT.dfix", timeout=20000)
+    f = A.evaluate("MINE.frobnic.ai"); au = A.evaluate("k => AUTO[k].ai", aw)
+    ok(f["examples"] and f["senses"][0]["vi"] == "nghĩa gốc của frobnic", "C2: từ tự thêm có lại nghĩa + ví dụ")
+    ok(au["examples"] and "fresh example" in au["examples"][0]["en"] and A.evaluate("k => KEY[k].x === AUTO[k]", aw), "C2: phần AI tự bổ sung viết lại bằng Bổ sung AI")
+    ok(["one", "zoomify"] in DSC and ["one", "frobnic"] in DSC and any(c[0] == "enr" and aw in [x.lower() for x in c[1:]] for c in DSC), "gọi AI đúng từng từ cần sửa (%s)" % DSC)
+    D3 = A.evaluate("KT.data")
+    ok(not D3["lf"] and not D3["aib"] and sorted(D3["nom"]) == ["blankword", "plinth"], "sau sửa: chỉ còn C3 (cần bạn tự mở trang sửa)")
+    ok(A.is_visible("details[data-ktg=d-nom] a.btn[href='#/add/blankword/edit']"), "C3: nút ✏️ Mở trang sửa đúng từ")
+    # C7 sửa: kéo lại ảnh từ mây
+    A.click("[data-kt=fix]"); A.wait_for_function("KT && KT.res && !KT.run && !KT.fixing", timeout=60000)
+    ok(A.evaluate("async () => !!(await IDB.get('zorbit'))") and A.evaluate("KT.idb.stvi.g.miss.length") == 0, "C7 🔧: ảnh kéo lại từ mây về máy")
+    A.set_viewport_size({"width": 390, "height": 844}); A.wait_for_timeout(300)
+    A.screenshot(path=SHOT + "/dot3_hep.png", full_page=True)
+    ok(A.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "đợt 3 · màn hẹp 390px: không tràn ngang")
+    A.set_viewport_size({"width": 1200, "height": 900})
+    ok(not A.errs, "đợt 3 không lỗi JS (%s)" % A.errs[:2])
     # 3) máy B: đăng nhập, mở thẳng #/kiemtra lúc tải trang
+    nA = A.evaluate("Object.keys(SRS).length")
     cb, B = device(b); login(B, False)
     B.goto(STV + "#/kiemtra"); B.wait_for_function("KT && (KT.res || KT.err) && !KT.run", timeout=40000)
     ok(not B.evaluate("KT.err") and all(not v for k, v in B.evaluate("KT.res.stvs.g").items() if k != "ok"), "máy B mở thẳng #/kiemtra lúc tải trang: chờ đồng bộ xong rồi so → thẻ ôn khớp hết (%s)" % B.inner_text("#ktbox")[:80])
-    ok("21 / 21 khớp" in B.inner_text(".ktst"), "máy B: 21 / 21 thẻ ôn khớp (19 + thẻ lấy về + thẻ lấy lại từ lịch sử) (%s)" % B.inner_text(".ktst")[:60])
+    ok(("%d / %d khớp" % (nA, nA)) in B.inner_text(".ktst"), "máy B: %d / %d thẻ ôn khớp (%s)" % (nA, nA, B.inner_text(".ktst")[:60]))
     ok(not B.errs, "máy B không lỗi JS (%s)" % B.errs[:2])
     # ↻ Kiểm tra lại sau khi B ôn một thẻ (chưa tới A)
     B.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 20, n: 20}); saveSRS(); }", ks[6]); B.wait_for_timeout(4500)

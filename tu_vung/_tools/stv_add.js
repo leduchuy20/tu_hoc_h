@@ -1023,7 +1023,7 @@ async function loadAuto() {
 const XD = "cloud:xdirty", IDR = "cloud:idirty";
 // Đẩy hàng chờ dk (mảng khoá) lên bộ sưu tập coll theo GÓI NHỎ (≤ 100 mục, ≤ ~3 MB) và bỏ từng gói khỏi hàng chờ NGAY khi gói đó lên mây
 // (09/12/2026: trước đây gói 400 mục, chỉ dọn hàng chờ khi xong hết → lỗi giữa chừng thì lần thử sau ghi lại từ đầu, đốt hết hạn mức ghi của Firestore).
-// valOf(k) → chuỗi v để lưu, hoặc null = xoá trên mây.
+// valOf(k) → chuỗi v để lưu, null = xoá trên mây, undefined = bỏ qua (không gửi, bỏ khỏi hàng chờ).
 async function pushDirty(C, dk, coll, valOf) {
   let ks = []; try { ks = JSON.parse(lget(dk, "[]")); } catch (e) {}
   for (let i = 0; i < ks.length;) {
@@ -1031,7 +1031,7 @@ async function pushDirty(C, dk, coll, valOf) {
     while (i < ks.length && part.length < 100) {
       const k = ks[i], v = await valOf(k), n = (v ? v.length : 0) + 300;
       if (part.length && bytes + n > 3e6) break;
-      part.push(k); items.push({ id: k, v: v != null ? v : null }); bytes += n; i++;
+      part.push(k); if (v !== undefined) items.push({ id: k, v: v != null ? v : null }); bytes += n; i++;   // undefined = bỏ khỏi hàng chờ, không gửi gì (17/12/2026)
     }
     await C.docs.push(coll, items);   // lớp STORE của cloud.js (Supabase)
     const done = new Set(part); let now = []; try { now = JSON.parse(lget(dk, "[]")); } catch (e) {}
@@ -1072,7 +1072,8 @@ async function cloudIDB(C, mode) {
     }
   }
   await pushDirty(C, XD, "stvx", k => AUTO[k] ? JSON.stringify(AUTO[k]) : null);
-  await pushDirty(C, IDR, "stvi", async k => { let b = null; try { if (ownImg(k)) b = await IDB.get(k); } catch (e) {} return b ? await b2d(b) : null; });
+  // 17/12/2026 (🩺 Kiểm tra sổ): thẻ vẫn ghi là ảnh của bạn mà máy mất file → KHÔNG gửi lệnh xoá (trước đây gửi null = xoá luôn ảnh trên mây); lần kéo sau lấy lại
+  await pushDirty(C, IDR, "stvi", async k => { let b = null; try { if (ownImg(k)) b = await IDB.get(k); } catch (e) {} return b ? await b2d(b) : ownImg(k) ? undefined : null; });
   if (changed) { syncMine(); saveSRS(); const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "browse", "mine", "enrich"].includes(a)) route(); }
 }
 (window.GTH_CLOUD_HOOKS = window.GTH_CLOUD_HOOKS || []).push(cloudIDB);
