@@ -1,4 +1,4 @@
-"""Test 🩺 Kiểm tra sổ (#/kiemtra, stv_check.js — 17/12/2026, đợt 1: A1–A3).
+"""Test 🩺 Kiểm tra sổ (#/kiemtra, stv_check.js — 17/12/2026, đợt 1: A1–A3; đợt 2: A4 phần AI / Anh – Anh / Từ liên quan / ảnh, A5 hộp thư, A6 lịch sử).
 Một tài khoản, 2 máy (2 context), Supabase cục bộ (Postgres sbtest + PostgREST). Máy A chặn gửi dòng lên mây (route POST /rest/v1/docs → lỗi)
 để tạo đủ các kiểu lệch, sửa thẳng bảng docs bằng SQL cho phía mây. Kiểm tra: chưa đăng nhập → nút đăng nhập; sổ khớp → “✓ Sổ khớp”;
 mỗi nhóm (⚠️ cả hai cùng đổi / mây đã xoá / mất trên mây / máy thiếu · ⏫ chưa gửi · ⏬ chưa nhận · ℹ️ xoá chưa gửi) đếm đúng từ;
@@ -27,6 +27,7 @@ def device(b, **kw):
     ctx.add_init_script("if (location.protocol.indexOf('http') === 0) localStorage.setItem('cloud:sbcfg', %s);" % json.dumps(SBCFG))
     ctx.block = False
     ctx.route(sb.url + "/rest/v1/docs*", lambda r: r.abort() if (ctx.block and (r.request.method == "POST" or "or=" in r.request.url)) else r.fallback())   # chặn gửi + lần kéo tăng dần của đồng bộ nền; lần đọc toàn bộ của trang Kiểm tra vẫn qua
+    ctx.route(sb.url + "/rest/v1/inbox*", lambda r: r.abort() if (ctx.block and r.request.method == "DELETE") else r.fallback())   # Sổ nhận rồi cũng không xoá được khỏi hộp thư
     pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     return ctx, pg
 def login(pg, create):
@@ -105,13 +106,13 @@ with sync_playwright() as p:
     ok(len(s["ok"]) == 20 - 6, "còn lại 14 thẻ khớp (%d)" % len(s["ok"]))
     ok(G["stvm"]["down"] == ["zorbit"] and G["stvm"]["ok"] == ["quaxel"], "từ tự thêm: zorbit ⏬ mây mới hơn, quaxel khớp")
     txt = A.inner_text("#ktbox")
-    ok(A.is_visible(".ktsum.bad") and "4 từ lệch" in txt and "4 từ đang chờ đồng bộ" in txt, "tóm tắt: ⚠️ 4 từ lệch · 4 từ đang chờ đồng bộ (%s)" % txt.split("\n")[0])
+    ok(A.is_visible(".ktsum.bad") and "4 mục lệch" in txt and "4 mục đang chờ đồng bộ" in txt, "tóm tắt: ⚠️ 4 mục lệch · 4 mục đang chờ đồng bộ (%s)" % txt.split("\n")[0])
     ok(A.evaluate("JSON.stringify([SRS, MINE])") == before_loc and (rows(uid), rows(uid, "stvm")) == before_db, "chỉ kiểm tra: KHÔNG đổi gì trên máy lẫn trên mây")
     ok(A.is_visible("details[data-ktg='stvs-both'][open]") and not A.evaluate("document.querySelector(\"details[data-ktg='stvs-up']\").open"), "nhóm ⚠️ mở sẵn, nhóm ⏫ thu gọn")
     row = A.inner_text("details[data-ktg='stvs-both']")
     ok("Máy này:" in row and "Trên mây:" in row and "đã ôn 8 lần" in row and "đã ôn 12 lần" in row, "mỗi từ hiện bản trên máy và bản trên mây")
     ok(A.get_attribute("details[data-ktg='stvs-both'] .ktw", "href") == "#/w/" + ks[1].replace(" ", "%20"), "tên từ là link sang trang từ")
-    ok(A.is_visible("[data-kt=fix]") and "7 từ" in A.inner_text("[data-kt=fix]"), "nút 🔧 Đồng bộ lại 7 từ (6 thẻ + 1 từ tự thêm; không tính thẻ đã xoá trên máy) (%s)" % A.inner_text("[data-kt=fix]"))
+    ok(A.is_visible("[data-kt=fix]") and "7 mục" in A.inner_text("[data-kt=fix]"), "nút 🔧 Đồng bộ lại 7 mục (6 thẻ + 1 từ tự thêm; không tính thẻ đã xoá trên máy) (%s)" % A.inner_text("[data-kt=fix]"))
     # báo cáo
     with A.expect_download() as dl: A.click("[data-kt=dl]")
     rep = open(dl.value.path(), encoding="utf-8").read()
@@ -142,16 +143,96 @@ with sync_playwright() as p:
     ok(A.evaluate("MINE.zorbit.s[0][2]") == "nghĩa sửa trên máy khác" and M["zorbit"]["s"][0][2] == "nghĩa sửa trên máy khác", "từ tự thêm: lấy bản mây mới hơn")
     ok(not A.errs, "không lỗi JS (%s)" % A.errs[:2])
 
+    # ===== ĐỢT 2: A4 phần AI / Anh – Anh / Từ liên quan / ảnh · A5 hộp thư · A6 lịch sử =====
+    ws = A.evaluate("WORDS.filter(w => !w.mine).slice(60, 72).map(w => w.k)")
+    A.evaluate("""ws => { const t = Date.now();
+      const ax = {w: ws[0], at: t, auto: 1, ai: {senses: []}}; AUTO[ws[0]] = ax; IDB.batch('x', [[ws[0], ax]]); markX(ws[0]);
+      const e1 = {h: 'x', d: [['G', 'def', 'B1']], at: t}; EN[ws[1]] = e1; IDB.batch('en', [[ws[1], e1]]); markMany('cloud:edirty', [ws[1]]);
+      const r1 = {syn: [], ant: [], col: [], fam: [], at: t}; REL[ws[2]] = r1; IDB.batch('rel', [[ws[2], r1]]); markMany('cloud:rdirty', [ws[2]]); }""", ws)
+    A.evaluate("""async () => { const b = await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')).blob();
+      await IDB.put('zorbit', b); MINE.zorbit.img = {src: 'own', idb: 1}; saveMine(); syncMine(); markI('zorbit'); }""")
+    sync(A, 1500); sync(A, 800)
+    cur = sb.db.cursor(); cur.execute("select coll, id from public.docs where user_id = %s and coll in ('stvx','stve','stvr','stvi')", (uid,)); have = set(cur.fetchall())
+    ok({("stvx", ws[0]), ("stve", ws[1]), ("stvr", ws[2]), ("stvi", "zorbit")} <= have, "chuẩn bị đợt 2: phần AI, Anh – Anh, Từ liên quan, ảnh đã lên mây")
+    G2 = check(A); I = A.evaluate("Object.fromEntries(Object.entries(KT.idb).map(([c, r]) => [c, r.g.ok.length]))")
+    ok(I == {"stvx": 1, "stve": 1, "stvr": 1, "stvi": 1} and A.is_visible(".ktsum.good"), "sau khi lên mây: 4 nhóm đều khớp 1 / 1, sổ khớp (%s)" % I)
+    ok("Phần AI" in A.inner_text(".ktst") and "Từ liên quan" in A.inner_text(".ktst") and "Ảnh của bạn" in A.inner_text(".ktst"), "ô số liệu có Phần AI, Anh – Anh, Từ liên quan, Ảnh")
+    # tạo lệch
+    ca.block = True
+    A.evaluate("""ws => { const t = Date.now();
+      const lx = {w: ws[3], at: t, auto: 1, ai: {senses: []}}; AUTO[ws[3]] = lx; IDB.batch('x', [[ws[3], lx]]);      // lostq: máy có, không nằm trong hàng chờ
+      const e2 = {h: 'y', d: [['G', 'def2', 'B2']], at: t}; EN[ws[4]] = e2; IDB.batch('en', [[ws[4], e2]]); markMany('cloud:edirty', [ws[4]]); }""", ws)   # up
+    def old(q, args):   # sửa bảng docs mà giữ updated_at cũ (bỏ qua trigger) → như đã xảy ra trước lần kéo gần nhất
+        sql("set session_replication_role = replica"); sql(q, args); sql("set session_replication_role = origin")
+    old("update public.docs set del = true, v = null, updated_at = '2026-01-02' where user_id = %s and coll = 'stvr' and id = %s", (uid, ws[2]))   # gone
+    old("insert into public.docs (user_id, coll, id, v, updated_at) values (%s, 'stvx', %s, %s, '2026-01-02')", (uid, ws[5], json.dumps({"w": ws[5], "at": 5, "auto": 1, "ai": {"senses": []}})))   # miss
+    sql("insert into public.docs (user_id, coll, id, v) values (%s, 'stve', %s, %s)", (uid, ws[6], json.dumps({"h": "z", "d": [["G", "d3", "C1"]], "at": int(time.time() * 1000)})))   # down
+    A.evaluate("() => { MINE.quaxel.img = {src: 'own', idb: 1}; saveMine(); syncMine(); }")   # imglost: ghi là ảnh của bạn mà không có ảnh ở đâu
+    told = int(time.time() * 1000) - 3600000
+    sql("insert into public.inbox (user_id, id, data, created_at) values (%s, 'ib1', %s, now() - interval '1 hour')", (uid, json.dumps({"w": "plinth", "act": "add", "t": told, "url": "https://vd.example.com/bai"})))
+    hk = ks[7]; hn = A.evaluate("k => SRS[k].n", hk)
+    sql("insert into public.docs_history (user_id, coll, id, day, v, del, ver_at) values (%s, 'stvs', %s, current_date - 2, %s, false, now() - interval '2 days')", (uid, hk, json.dumps(card(30))))   # giảm số lần ôn 30 → hn
+    gk = A.evaluate("WORDS.filter(w => !w.mine)[80].k")
+    sql("insert into public.docs_history (user_id, coll, id, day, v, del, ver_at) values (%s, 'stvs', %s, current_date - 3, %s, false, now() - interval '3 days')", (uid, gk, json.dumps(card(6))))   # thẻ đã xoá
+    sql("insert into public.docs_history (user_id, coll, id, day, v, del, ver_at) values (%s, 'stvm', 'blorpex', current_date - 1, %s, false, now() - interval '1 day')", (uid, json.dumps({"w": "blorpex", "at": 1, "up": 1, "s": [["n", "", "từ đã xoá"]]})))
+    A.wait_for_timeout(3500)
+    G2 = check(A); X = A.evaluate("Object.fromEntries(Object.entries(KT.idb).map(([c, r]) => [c, Object.fromEntries(Object.entries(r.g).filter(([k, v]) => v.length))]))")
+    ok(X["stvx"].get("lostq") == [ws[3]], "A4 ⚠️ phần AI máy có, mây chưa có, không trong hàng chờ (%s)" % X["stvx"])
+    ok(X["stvx"].get("miss") == [ws[5]], "A4 ⚠️ phần AI máy này thiếu (mục cũ trên mây)")
+    ok(X["stve"].get("up") == [ws[4]] and X["stve"].get("down") == [ws[6]], "A4 ⏫ Anh – Anh chờ gửi · ⏬ Anh – Anh mây mới hơn chưa kéo (%s)" % X["stve"])
+    ok(X["stvr"].get("gone") == [ws[2]], "A4 ⚠️ Từ liên quan: mây đã xoá từ trước, máy vẫn còn (%s)" % X["stvr"])
+    ok(X["stvi"].get("imglost") == ["quaxel"] and X["stvi"].get("ok") == ["zorbit"], "A4 ⚠️ ảnh mất cả máy lẫn mây · ảnh zorbit khớp (%s)" % X["stvi"])
+    IB = A.evaluate("KT.inbox.map(x => x.w)")
+    ok(IB == ["plinth"] and A.is_visible("details[data-ktg=inbox].warn[open]") and "vd.example.com" in A.inner_text("details[data-ktg=inbox]"), "A5 ⚠️ hộp thư: mục gửi 1 giờ trước Sổ chưa nhận (từ, nguồn)")
+    D = A.evaluate("KT.hist.dec.map(x => [x.id, x.from, x.to])"); GN = sorted(A.evaluate("KT.hist.gone.map(x => x.coll + ':' + x.id)"))
+    ok(D == [[hk, 30, hn]], "A6 ⚠️ thẻ giảm số lần ôn: 30 → %d (%s)" % (hn, D))
+    ok("stvs:" + gk in GN and "stvm:blorpex" in GN and "stvs:" + ks[5] in GN, "A6 ℹ️ đã xoá trong 30 ngày: thẻ xoá (cả thẻ đã xoá ở phần 1) + từ tự thêm xoá (%s)" % GN)
+    ok(A.is_visible("details[data-ktg=hist-dec][open]") and not A.evaluate("document.querySelector('details[data-ktg=hist-gone]').open"), "nhóm thẻ giảm lượt mở sẵn, nhóm đã xoá thu gọn")
+    tx2 = A.inner_text("#ktbox")
+    ok("30 lần ôn" in tx2 or "30</b> lần ôn" in A.inner_html("#ktbox"), "dòng thẻ giảm hiện số lần ôn cũ → mới")
+    ok(A.is_visible(".ktsum.bad") and not A.errs, "tóm tắt đỏ, không lỗi JS (%s)" % A.errs[:2])
+    with A.expect_download() as dl: A.click("[data-kt=dl]")
+    rep = open(dl.value.path(), encoding="utf-8").read()
+    ok("[Phần AI]" in rep and ws[3] in rep and "[Hộp thư extension] 1" in rep and "plinth" in rep and "30 lần" in rep and "blorpex" in rep, "báo cáo có A4, A5, A6")
+    A.set_viewport_size({"width": 390, "height": 844}); A.wait_for_timeout(300)
+    A.screenshot(path=SHOT + "/dot2_hep.png", full_page=True)
+    ok(A.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "đợt 2 · màn hẹp 390px: không tràn ngang")
+    A.set_viewport_size({"width": 1200, "height": 900})
+    # 🔧 sửa
+    ca.block = False
+    A.click("[data-kt=fix]"); A.wait_for_function("KT && KT.res && !KT.run && !KT.fixing", timeout=60000); A.wait_for_timeout(500)
+    cur = sb.db.cursor(); cur.execute("select coll, id, del from public.docs where user_id = %s and coll in ('stvx','stve','stvr')", (uid,)); dd = {(c, i): d for c, i, d in cur.fetchall()}
+    ok(dd.get(("stvx", ws[3])) is False, "sau 🔧: phần AI máy có đã lên mây")
+    ok(dd.get(("stve", ws[4])) is False, "sau 🔧: Anh – Anh trong hàng chờ đã gửi")
+    ok(dd.get(("stvr", ws[2])) is False, "sau 🔧: Từ liên quan mây đã xoá → gửi lại bản trên máy")
+    ok(A.evaluate("ws => [!!AUTO[ws[5]], !!EN[ws[6]]]", ws) == [True, True], "sau 🔧: phần AI máy thiếu + Anh – Anh mới đã kéo về")
+    ok(A.evaluate("!!MINE.plinth") and not A.evaluate("KT.inbox.length"), "sau 🔧: Sổ nhận từ trong hộp thư, hộp thư trống")
+    X2 = A.evaluate("Object.fromEntries(Object.entries(KT.idb).map(([c, r]) => [c, Object.fromEntries(Object.entries(r.g).filter(([k, v]) => v.length && k !== 'ok'))]))")
+    ok(X2 == {"stvx": {}, "stve": {}, "stvr": {}, "stvi": {"imglost": ["quaxel"]}}, "kiểm tra lại: A4 chỉ còn ảnh mất (không tự sửa được) (%s)" % X2)
+    ok(A.evaluate("KT.hist.dec.length") == 1, "thẻ giảm lượt vẫn còn (🔧 không tự đổi tiến độ)")
+    # A6: ↩ lấy lại + bỏ qua
+    A.click("details[data-ktg=hist-dec] [data-kth=r]"); A.wait_for_timeout(4000)
+    ok(A.evaluate("k => SRS[k].n", hk) == 30 and rows(uid)[hk]["n"] == 30, "↩ Lấy lại bản cũ: thẻ về 30 lần ôn, đã lên mây")
+    A.click("details[data-ktg=hist-gone] summary")
+    n0 = A.evaluate("KT.hist.gone.length")
+    A.click("details[data-ktg=hist-gone] [data-kth=i][data-id='blorpex']"); A.wait_for_timeout(300)
+    ok(A.evaluate("KT.hist.gone.length") == n0 - 1 and A.evaluate("JSON.parse(localStorage.getItem('stv:ktok'))['d:stvm:blorpex']") == 1, "Bỏ qua: ẩn khỏi danh sách, nhớ ở stv:ktok")
+    A.click("[data-kt=run]"); A.wait_for_function("KT && KT.res && !KT.run", timeout=30000)
+    ok(not A.evaluate("KT.hist.dec.length") and "stvm:blorpex" not in A.evaluate("KT.hist.gone.map(x => x.coll + ':' + x.id)"), "↻ Kiểm tra lại: hết thẻ giảm lượt, mục đã bỏ qua không hiện lại")
+    A.click("details[data-ktg=hist-gone] summary")
+    A.click("details[data-ktg=hist-gone] [data-kth=r][data-id='%s']" % gk); A.wait_for_timeout(4000)
+    ok(A.evaluate("k => SRS[k] && SRS[k].n", gk) == 6 and rows(uid).get(gk, {}) and rows(uid)[gk]["n"] == 6, "↩ Lấy lại thẻ đã xoá: thẻ quay lại sổ và lên mây")
+    ok(not A.errs, "đợt 2 không lỗi JS (%s)" % A.errs[:2])
     # 3) máy B: đăng nhập, mở thẳng #/kiemtra lúc tải trang
     cb, B = device(b); login(B, False)
     B.goto(STV + "#/kiemtra"); B.wait_for_function("KT && (KT.res || KT.err) && !KT.run", timeout=40000)
-    ok(not B.evaluate("KT.err") and B.is_visible(".ktsum.good"), "máy B mở thẳng #/kiemtra lúc tải trang: chờ đồng bộ xong rồi so → khớp (%s)" % B.inner_text("#ktbox")[:80])
-    ok("20 / 20 khớp" in B.inner_text(".ktst"), "máy B: 20 / 20 thẻ ôn khớp (19 cũ + 1 lấy về)")
+    ok(not B.evaluate("KT.err") and all(not v for k, v in B.evaluate("KT.res.stvs.g").items() if k != "ok"), "máy B mở thẳng #/kiemtra lúc tải trang: chờ đồng bộ xong rồi so → thẻ ôn khớp hết (%s)" % B.inner_text("#ktbox")[:80])
+    ok("21 / 21 khớp" in B.inner_text(".ktst"), "máy B: 21 / 21 thẻ ôn khớp (19 + thẻ lấy về + thẻ lấy lại từ lịch sử) (%s)" % B.inner_text(".ktst")[:60])
     ok(not B.errs, "máy B không lỗi JS (%s)" % B.errs[:2])
     # ↻ Kiểm tra lại sau khi B ôn một thẻ (chưa tới A)
     B.evaluate("k => { SRS[k] = Object.assign({}, SRS[k], {r: 20, n: 20}); saveSRS(); }", ks[6]); B.wait_for_timeout(4500)
     A.click("[data-kt=run]"); A.wait_for_function("KT && KT.res && !KT.run", timeout=30000)
-    ok(A.evaluate("KT.res.stvs.g.down") == [ks[6]] and A.is_visible(".ktsum.mid"), "↻ Kiểm tra lại: máy B vừa ôn → A thấy ⏬ 1 thẻ chưa nhận (không phải lệch)")
+    ok(A.evaluate("KT.res.stvs.g.down") == [ks[6]], "↻ Kiểm tra lại: máy B vừa ôn → A thấy ⏬ 1 thẻ chưa nhận (không phải lệch)")
     b.close()
 
 print("\n%d lỗi" % len(errs) if errs else "\nTẤT CẢ ĐẠT")

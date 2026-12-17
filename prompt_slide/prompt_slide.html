@@ -1415,6 +1415,24 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     async function histList() { return (await rest("/rest/v1/kv_history?select=k,day,ver_at,rev&order=k.asc,day.desc&limit=3000")) || []; }
     async function histGet(k, day) { var r = (await rest("/rest/v1/kv_history?select=v&k=eq." + enc(k) + "&day=eq." + enc(day) + "&limit=1")) || []; return r[0] ? r[0].v : null; }
     /* 🕘 lịch sử từng dòng docs nhóm stvs / stvm (12/12/2026, bảng docs_history: một bản cũ / dòng / ngày, 30 ngày) — chỉ đọc */
+    /* 🩺 Kiểm tra sổ (17/12/2026): danh sách mục KHÔNG kèm nội dung (Từ liên quan ~6.700 mục — chỉ cần biết có / đã xoá / lúc nào) và toàn bộ lịch sử 30 ngày của một nhóm */
+    async function docsList(coll) {
+      var all = [], last = "";
+      for (var page = 0; page < 1000; page++) {
+        var rows = await rest("/rest/v1/docs?select=id,del,updated_at&coll=eq." + enc(coll) + (last ? "&id=gt." + enc(last) : "") + "&order=id.asc&limit=1000") || [];
+        rows.forEach(function (r) { all.push({ id: r.id, del: !!r.del, at: r.updated_at }); });
+        if (rows.length < 1000) break; last = rows[rows.length - 1].id;
+      }
+      return all;
+    }
+    async function docsHistAll(coll) {
+      var all = [];
+      for (var off = 0; off < 1e6; off += 1000) {
+        var rows = await rest("/rest/v1/docs_history?select=id,day,v,del&coll=eq." + enc(coll) + "&order=id.asc,day.asc&limit=1000&offset=" + off) || [];
+        all = all.concat(rows); if (rows.length < 1000) break;
+      }
+      return all;
+    }
     async function docsHist(coll, id) { return (await rest("/rest/v1/docs_history?select=day,v,del,ver_at&coll=eq." + enc(coll) + "&id=eq." + enc(id) + "&order=day.desc&limit=40")) || []; }
     async function kvDel(items) { await kvRpc(items.map(function (it) { return { k: it.k, del: true, rev: +it.u }; })); return items.length; }
     /* ----- docs ----- */
@@ -1498,7 +1516,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       name: "supabase",
       auth: { signIn: signIn, mfaDone: mfaDone, lookup: lookup, sendVerify: sendVerify, sendReset: sendReset, changePw: changePw, enrollStart: enrollStart, enrollDone: enrollDone, unenroll: unenroll, token: token, fromLink: fromLink, recoverDone: recoverDone },
       kv: { list: kvList, head: kvHead, get: kvGet, put: kvPut, del: kvDel, history: { list: histList, get: histGet } },
-      docs: { pull: docsPull, push: docsPush, count: docsCount, hist: docsHist },
+      docs: { pull: docsPull, push: docsPush, count: docsCount, hist: docsHist, list: docsList, histAll: docsHistAll },
       inbox: { list: inboxList, del: inboxDel, put: inboxPut },
       realtime: { url: function () { var c = C(); return c.url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + enc(c.key) + "&vsn=1.0.0"; }, table: "sync_ping" },
       dump: dump,
@@ -1546,7 +1564,9 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
     pull: function (coll, mark, onPage) { return STORE.docs.pull(coll, mark, onPage); },
     push: function (coll, items) { return items.length ? STORE.docs.push(coll, items) : Promise.resolve(0); },
     count: function (coll, onlyDel) { return STORE.docs.count(coll, onlyDel); },
-    hist: function (coll, id) { return STORE.docs.hist(coll, id); }
+    hist: function (coll, id) { return STORE.docs.hist(coll, id); },
+    list: function (coll) { return STORE.docs.list(coll); },
+    histAll: function (coll) { return STORE.docs.histAll(coll); }
   };
   var INBOX = {
     list: function () { return STORE.inbox.list(); },
