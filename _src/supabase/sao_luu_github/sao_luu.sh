@@ -49,7 +49,8 @@ tot=$(Q -c "select count(*) from public.kv")
 if [ "$tot" -eq 0 ]; then echo "❌ Bảng kv trống — có thể nhầm project / database. Không coi là sao lưu thành công." >&2; exit 1; fi
 # 🛡️ thẻ ôn của Sổ từ vựng tụt bất thường → báo lỗi (GitHub gửi email), file sao lưu hôm nay VẪN được lưu như thường.
 # 17/12/2026 (Giai đoạn 3): thẻ ôn chỉ còn TỪNG DÒNG (docs coll stvs), khối kv stv:srs không còn được ghi → đếm dòng:
-#   trước = dòng còn + dòng bị xoá trong 2 ngày qua; tụt > 5% (≥ 20 thẻ) → lỗi. Không có dòng nào mà khối cũ (stv:srs / .old) có ≥ 20 thẻ → lỗi.
+#   trước = dòng còn + dòng bị xoá trong 2 ngày qua; tụt > 5% (≥ 20 thẻ) → lỗi. Sổ không bao giờ xoá hẳn dòng (chỉ đánh dấu del), nên mất thẻ luôn hiện ở phép này.
+#   Không có dòng nào mà khối cũ (stv:srs / .old) có thẻ → chỉ THÔNG BÁO: tài khoản chưa mở Sổ từ bản 12/12 (vd. tài khoản test dừng dùng từ 09/12), không phải mất thẻ.
 bad=0
 while IFS='|' read -r email now prev old; do
   [ -n "$email" ] || continue
@@ -57,10 +58,9 @@ while IFS='|' read -r email now prev old; do
     bad=1
     echo "::error::Thẻ ôn của $email giảm từ $prev xuống $now ($((prev - now)) dòng stvs bị xoá trong 2 ngày qua) — kiểm tra trước khi tin bản sao lưu hôm nay"
     echo "| ⚠️ $email | thẻ ôn giảm từ $prev xuống $now | | | |" >> "$SUM"
-  elif [ "$now" -eq 0 ] && [ "$old" -ge 20 ]; then
-    bad=1
-    echo "::error::$email không có dòng thẻ ôn nào (stvs) trong khi khối cũ có $old thẻ — kiểm tra trước khi tin bản sao lưu hôm nay"
-    echo "| ⚠️ $email | không có dòng thẻ ôn (khối cũ $old) | | | |" >> "$SUM"
+  elif [ "$now" -eq 0 ] && [ "$old" -gt 0 ]; then
+    echo "::notice::$email chưa có dòng thẻ ôn nào (stvs) — $old thẻ chỉ nằm trong khối cũ (tài khoản chưa mở Sổ từ bản 12/12). Không phải lỗi; vẫn có trong file sao lưu."
+    echo "• $email: $old thẻ ôn trong khối cũ (chưa có từng dòng)"
   else
     echo "• $email: $now thẻ ôn (từng dòng; xoá trong 2 ngày qua: $((prev - now)))"
   fi

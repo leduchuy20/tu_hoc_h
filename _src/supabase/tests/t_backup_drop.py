@@ -1,6 +1,7 @@
 """Test 🛡️ kiểm tra tụt thẻ trong script sao lưu GitHub. 17/12/2026 (Giai đoạn 3): thẻ ôn chỉ còn từng dòng (docs coll stvs) →
 trước = dòng còn + dòng bị xoá trong 2 ngày qua; tụt > 5% → script vẫn ghi file sao lưu nhưng báo ::error:: và thoát mã 1 (GitHub gửi email).
-Dòng xoá từ lâu không tính; không có dòng nào mà khối kv cũ (stv:srs / .old) có ≥ 20 thẻ → lỗi. Bình thường → thoát 0. Postgres cục bộ sbtest."""
+Dòng xoá từ lâu không tính; không có dòng nào mà khối kv cũ (stv:srs / .old) có thẻ → chỉ ::notice:: (tài khoản chưa mở Sổ bản mới,
+vd. tài khoản test dừng dùng từ 09/12 — 17/12/2026 bản đầu báo lỗi nhầm trên GitHub Actions). Bình thường → thoát 0. Postgres cục bộ sbtest."""
 import json, os, shutil, subprocess, sys
 import psycopg2
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +42,6 @@ ok(r.returncode == 0 and "drop@test.vn: 11 thẻ ôn" in r.stdout, "dòng xoá t
 cur.execute("delete from public.docs where user_id = %s", (U,))
 cur.execute("insert into public.kv (user_id, k, v) values (%s, 'stv:srs.old', %s)", (U, json.dumps({"w%03d" % i: json.loads(card) for i in range(40)})))
 r, out = run()
-ok(r.returncode == 1 and "::error::drop@test.vn không có dòng thẻ ôn nào" in r.stdout, "mất hết dòng mà khối cũ còn 40 thẻ: báo lỗi, thoát 1")
+ok(r.returncode == 0 and "::notice::drop@test.vn chưa có dòng thẻ ôn nào" in r.stdout and "::error::" not in r.stdout, "chưa có dòng nào, chỉ khối cũ 40 thẻ (tài khoản chưa mở Sổ bản mới): chỉ thông báo, thoát 0")
 cur.execute("delete from auth.users where id = %s", (U,))
 print("\n%d lỗi" % len(errs) if errs else "\nTẤT CẢ ĐẠT"); sys.exit(1 if errs else 0)
