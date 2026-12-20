@@ -544,19 +544,39 @@ function planDay(d) {   // việc của ngày d (số ngày), theo thứ trong t
     { k: "doc", ic: "📖", sk: "Đọc", t: doc[0], d: doc[1], u: doc[2], b: doc[3] },
     { k: "viet", ic: "✍️", sk: "Viết", t: viet[0], d: viet[1], u: viet[2], b: viet[3] }];
 }
+// Việc tự nhận ra của MỘT ngày bất kỳ (dùng cả cho các ngày đã qua trong dải T2–CN): từ vựng / nói / viết
+// Từ vựng (20/12/2026): tính đạt theo luật chuỗi ngày (🔥 hubStk): đã chấm ≥ 1 thẻ VÀ (ôn hết thẻ đến hạn lúc đó hoặc ≥ 20 thẻ) — trước đây chỉ khi
+// còn 0 thẻ đến hạn, nên thẻ bậc 6 / 12 tiếng đến hạn rải rác trong ngày làm việc này gần như không bao giờ tự đánh dấu.
+function logDay(d) {
+  const e = (get("stv:log", {}) || {})[d]; if (!e) return null; const o = { r: 0, cl: 0 };
+  Object.values(e).forEach(x => { if (!x) return; o.r += x.r || 0; if (x.cl) o.cl = 1; }); return o;
+}
+function autoOf(d) {
+  const a = {}, g = logDay(d);
+  if (g && g.r >= 1 && (g.cl || g.r >= 20)) a.voc = g.r + " thẻ đã ôn";
+  else if (d === PD()) { const srs = get("stv:srs", {}) || {}; if (!dueOf("stv:srs", 4).n && Object.keys(srs).length) a.voc = "hết thẻ đến hạn"; }
+  const noi = get("stv:noi", null); if (noi && noi.days && (noi.days[d] || 0) >= 3) a.noi = noi.days[d] + " lượt luyện nói";
+  const wr = (get("stv:write", []) || []).filter(x => x && x.t && Math.floor((x.t - new Date(x.t).getTimezoneOffset() * 60000 - 4 * 3600000) / 86400000) === d).length;
+  if (wr >= 3) a.viet = wr + " câu đã viết";
+  return a;
+}
 function planAuto(d, P) {   // việc nào tự nhận ra là đã làm hôm nay
-  const a = {}, rc = Object.keys(localStorage).filter(k => /^ox5k_rc_\d+$/.test(k) && (get(k, {}) || {}).sub).length;
+  const rc = Object.keys(localStorage).filter(k => /^ox5k_rc_\d+$/.test(k) && (get(k, {}) || {}).sub).length;
   const day = P.days[d] = P.days[d] || { done: {}, base: {} };
   // mốc = số đoạn đã nộp ở lần mở trang cuối cùng của ngày trước (để vẫn nhận ra nếu hôm nay đọc trước rồi mới mở trang tổng)
   if (day.base.rc == null) day.base.rc = P.rcLast && P.rcLast.d < d ? Math.min(P.rcLast.n, rc) : rc;
   P.rcLast = { d, n: rc };
-  const srs = get("stv:srs", {}) || {}, due = dueOf("stv:srs", 4).n;
-  if (!due && Object.keys(srs).length) a.voc = "hết thẻ đến hạn";
-  const noi = get("stv:noi", null); if (noi && noi.days && (noi.days[d] || 0) >= 3) a.noi = noi.days[d] + " lượt luyện nói";
-  const wr = (get("stv:write", []) || []).filter(x => x && x.t && Math.floor((x.t - new Date(x.t).getTimezoneOffset() * 60000 - 4 * 3600000) / 86400000) === d).length;
-  if (wr >= 3) a.viet = wr + " câu đã viết";
+  const a = autoOf(d);
   if (rc > day.base.rc) a.doc = "đã nộp đọc hiểu";
+  // 20/12/2026: lưu lại việc đã tự nhận ra (chỉ thêm, không bỏ) → dải T2–CN còn giữ khi qua ngày (trước đây mất, các ngày cũ luôn “·”)
+  day.auto = day.auto || {}; Object.keys(a).forEach(k => { day.auto[k] = 1; });
   return a;
+}
+// số việc đã làm của một ngày trong dải tuần: đánh dấu tay ∪ tự nhận ra đã lưu ∪ tính lại từ dữ liệu (ngày trước khi có bản lưu)
+function planCount(k, P, d, auto) {
+  const x = P.days[k] || {}, s = new Set([...Object.keys(x.done || {}), ...Object.keys(x.auto || {})]);
+  if (k <= d) Object.keys(k === d ? auto : autoOf(k)).forEach(a => s.add(a));
+  return s.size;
 }
 function planHTML(first) {
   const d = PD(), P = get("hub:plan", { min: 45, days: {} }); P.days = P.days || {};
@@ -564,7 +584,7 @@ function planHTML(first) {
   const tasks = planDay(d), mins = PMIN[P.min] || PMIN[45], dd = P.days[d].done || {};
   const isDone = t => !!(dd[t.k] || auto[t.k]), n = tasks.filter(isDone).length;
   const wdN = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"], wd = new Date(d * 86400000).getUTCDay();
-  const week = []; for (let k = d - ((wd + 6) % 7); k < d - ((wd + 6) % 7) + 7; k++) { const x = P.days[k], c = x ? Object.keys(x.done || {}).length + (k === d ? Object.keys(auto).filter(a => !(x.done || {})[a]).length : 0) : 0; week.push({ k, c, w: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][new Date(k * 86400000).getUTCDay()] }); }
+  const week = []; for (let k = d - ((wd + 6) % 7); k < d - ((wd + 6) % 7) + 7; k++) { const c = planCount(k, P, d, auto); week.push({ k, c, w: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][new Date(k * 86400000).getUTCDay()] }); }
   return `<section class="card plan ${first ? "fade" : ""}" id="plan">
     <div class="ph"><div><div class="kicker">📅 Lộ trình hôm nay · ${wdN[wd]}</div><h2 style="margin:2px 0 0">${n === 5 ? "🎉 Xong cả 5 việc hôm nay!" : `${n}/5 việc · khoảng ${mins.reduce((a, b) => a + b, 0)} phút`}</h2></div>
       <div class="seg pmin">${[30, 45, 60].map(m => `<button class="${(P.min || 45) === m ? "on" : ""}" data-pmin="${m}">${m} phút</button>`).join("")}</div></div>

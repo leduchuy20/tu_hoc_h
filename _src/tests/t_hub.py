@@ -38,7 +38,8 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(500)
     ok(pg.locator("#plan .ptask").count() == 5 and [x.split(" · ")[0].split(" ", 1)[1] for x in pg.locator("#plan .psk").all_inner_texts()] == ["TỪ VỰNG", "NGHE", "NÓI", "ĐỌC", "VIẾT"], "lộ trình: 5 việc (từ vựng + 4 kỹ năng)")
     ok(pg.locator("#plan").bounding_box()["y"] < pg.locator(".focus").bounding_box()["y"], "lộ trình nằm trên cùng, trước 2 thẻ trọng tâm")
-    ok("Ôn 2 thẻ đến hạn" in pg.inner_text("#plan") and "Đoạn 7" in pg.inner_text("#plan"), "việc gắn với dữ liệu thật: số thẻ đến hạn, đoạn Oxford đang đọc")
+    pdoan = pg.evaluate("planDay(PD()).some(t => /Đoạn/.test(t.t + t.b))")   # 20/12/2026: chỉ vài thứ trong tuần có việc nhắc đoạn đang đọc
+    ok("Ôn 2 thẻ đến hạn" in pg.inner_text("#plan") and (not pdoan or "Đoạn 7" in pg.inner_text("#plan")), "việc gắn với dữ liệu thật: số thẻ đến hạn, đoạn Oxford đang đọc")
     ok("~45" in pg.inner_text("#plan h2").replace("khoảng ", "~"), "mặc định 45 phút")
     pg.click("[data-pmin='30']"); pg.wait_for_timeout(200)
     ok("khoảng 30 phút" in pg.inner_text("#plan h2") and "7 PHÚT" in pg.inner_text("#plan .psk >> nth=0").upper(), "đổi sang 30 phút → chia lại thời gian")
@@ -65,6 +66,19 @@ with sync_playwright() as p:
     t = pg.inner_text("#plan")
     ok(pg.locator(".ptask.ok").count() == 5 and "Xong cả 5 việc" in t and "hết thẻ đến hạn" in t and "4 lượt luyện nói" in t and "3 câu đã viết" in t and "đã nộp đọc hiểu" in t, "tự nhận ra: hết thẻ, luyện nói, viết câu, nộp đọc hiểu → 5/5")
     ok(pg.locator(".pweek span.today.full").count() == 1 and pg.locator(".pweek span").count() == 7, "dải tuần: hôm nay đủ 5 việc")
+    # 20/12/2026: Từ vựng tự đạt theo luật chuỗi ngày (≥ 20 thẻ hôm nay) dù vẫn còn thẻ đến hạn; việc tự nhận ra được lưu; ngày trước trong tuần tính từ stv:log
+    r = pg.evaluate("""() => { const d = PD(), wd = (new Date(d * 86400000).getUTCDay() + 6) % 7, mon = d - wd, L = {};
+      L[d] = { m1: { r: 25, nw: 5, q: [0, 0, 10, 10], ms: 1000 } }; if (mon < d) L[mon] = { m1: { r: 3, nw: 0, q: [0, 0, 3, 0], ms: 100, cl: 1 } };
+      localStorage.setItem('stv:log', JSON.stringify(L)); localStorage.setItem('stv:srs', JSON.stringify({ a: { r: 2, i: 3, e: 2.5, l: 0, d: d } }));
+      localStorage.removeItem('stv:noi'); localStorage.setItem('stv:write', '[]'); return [mon < d, mon]; }""")
+    pg.reload(); pg.wait_for_timeout(500)
+    t = pg.inner_text("#plan")
+    ok("Ôn 1 thẻ đến hạn" in t and "25 thẻ đã ôn" in t and pg.locator(".ptask >> nth=0").get_attribute("class").find("ok") >= 0, "Từ vựng: ôn ≥ 20 thẻ hôm nay → tự đạt dù còn 1 thẻ đến hạn")
+    ok(pg.evaluate("JSON.parse(localStorage.getItem('hub:plan')).days[PD()].auto.voc") == 1, "việc tự nhận ra được lưu vào hub:plan (days[ngày].auto)")
+    if r[0]:
+        ok(pg.locator(".pweek span >> nth=0").inner_text().split("\n")[-1] == "1", "dải tuần: ngày đầu tuần đã ôn sạch (stv:log) hiện 1 việc dù không có bản lưu")
+    pg.evaluate("localStorage.setItem('stv:log', JSON.stringify({ [PD()]: { m1: { r: 5, nw: 0, q: [0, 0, 5, 0], ms: 1 } } }))"); pg.reload(); pg.wait_for_timeout(500)
+    ok("Ôn 1 thẻ đến hạn" in pg.inner_text("#plan") and "thẻ đã ôn" not in pg.inner_text("#plan .ptask >> nth=0"), "ôn < 20 thẻ và còn thẻ đến hạn → chưa tự đạt")
     ks = pg.evaluate("() => { const d = PD(); return [0,1,2,3,4,5,6].map(i => planDay(d + i).map(t => t.t).join('|')); }")
     ok(len(set(ks)) >= 5, "nội dung đổi theo thứ trong tuần (%d kiểu ngày)" % len(set(ks)))
     ok(pg.locator("#plan a[href^='https://learningenglish.voanews.com']").count() >= 1 and pg.locator("#plan a[target=_blank]").count() >= 2, "gợi ý nguồn nghe giọng thật (mở tab mới)")

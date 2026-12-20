@@ -30,6 +30,11 @@ with sync_playwright() as p:
         ok(pg.evaluate("location.hash").startswith("#/add/zyzzogeton"), name + ": từ chưa có → mở Thêm từ (tra bằng AI)")
         pg.goto(BASE + "#/"); pg.wait_for_timeout(300)
         ok(pg.locator(".mbars.past .mb").count() == 14 and pg.locator(".mbars.fut .mb").count() == 7, name + ": biểu đồ 14 ngày qua + 7 ngày tới")
+        # 20/12/2026: số lớn (vài trăm thẻ / ngày như dữ liệu thật) → biểu đồ vẫn nằm trong thẻ, cột cao nhất không đè số / nhãn ngày
+        pg.evaluate("() => { const L = JSON.parse(JSON.stringify(LOG)), t = today(); for (let i = 0; i < 14; i++) L[t - i] = Object.assign({}, L[t - i], { zz: { r: 120 + i * 53, nw: 0, q: [0, 0, 0, 0], ms: 1 } }); LOG = L; route(); }"); pg.wait_for_timeout(300)
+        fit = pg.evaluate("""() => { const c = document.querySelector('.hprog').getBoundingClientRect(); return [...document.querySelectorAll('.pcharts > div')].every(d => { const r = d.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; })
+          && [...document.querySelectorAll('.mbars .mb')].every(b => { const v = b.querySelector('.mv').getBoundingClientRect(), i = b.querySelector('i').getBoundingClientRect(), s = b.querySelector('small').getBoundingClientRect(); return i.top >= v.bottom - 1 && s.top >= i.bottom - 1; }); }""")
+        ok(fit and pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), name + ": biểu đồ số lớn vẫn nằm trong thẻ, cột không đè số / nhãn")
         tot = pg.evaluate("Object.keys(SRS).length"); fsum = int(pg.inner_text(".pcharts > div:nth-child(2) .ct span").split()[0].replace(".", ""))
         ok(fsum <= tot and fsum > 0, name + ": dự báo đến hạn %d / %d thẻ đã học" % (fsum, tot))
         ok(pg.locator(".tg").count() == 3 and pg.locator(".tile").count() == 12, name + ": công cụ 3 nhóm, 12 ô")
@@ -38,6 +43,12 @@ with sync_playwright() as p:
         pg.evaluate("() => { PREF.perSes = 30; savePref(); clearSes(); route(); }"); pg.wait_for_timeout(300)
         ok("lượt 30 thẻ" in pg.inner_text(".hnow .hsub"), name + ": số thẻ / lượt (chỉnh ở màn hình chuẩn bị) hiện trên Tổng quan")
         ok(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), name + ": không tràn ngang")
+        # 20/12/2026: trang từ chưa có phần AI không còn khung trắng rỗng; có phần AI (Nghĩa gợi ý) thì khung hiện
+        k0 = pg.evaluate("(WORDS.find(w => !w.x && !w.ej) || {}).k"); pg.evaluate("k => location.hash = '#/w/' + encodeURIComponent(k)", k0); pg.wait_for_timeout(300)
+        ok(pg.evaluate("[...document.querySelectorAll('.wcard.wx')].every(e => getComputedStyle(e).display === 'none' || e.innerText.trim())"), name + ": trang từ chưa có phần AI không có khung rỗng (%s)" % k0)
+        pg.evaluate("k => { const w = KEY[k]; w.x = { ai: { senses: [{ pos: 'n', vi: 'nghĩa thử', ex: 'An example.' }] } }; route(); }", k0); pg.wait_for_timeout(300)
+        ok(pg.evaluate("[...document.querySelectorAll('.wcard.wx')].some(e => getComputedStyle(e).display !== 'none' && /Nghĩa gợi ý/.test(e.innerText))"), name + ": có Nghĩa gợi ý → khung hiện")
+        pg.evaluate("k => { delete KEY[k].x; }", k0)
         hrefs = pg.evaluate("[...document.querySelectorAll('.tile')].map(a => a.getAttribute('href'))")
         bad = []
         for h in hrefs:

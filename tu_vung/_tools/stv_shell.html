@@ -904,6 +904,10 @@ html.srs-on,html.srs-on body{overflow-anchor:none}
 .kt .ktv{display:grid;gap:3px;font-size:13.5px;color:var(--muted)}.kt .ktv b{color:var(--ink)}
 .kt .ktchips{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 16px 14px}
 @media (max-width:640px){.kt .ktr{grid-template-columns:1fr;gap:4px}}
+/* 20/12/2026 (kiểm thử): ô con của lưới biểu đồ phải co được, không thì 14 cột + chữ nowrap đẩy lưới rộng hơn thẻ (điện thoại tràn ngang);
+   khung phần bổ sung ở trang từ chỉ còn ô Nghĩa gợi ý rỗng (từ chưa có phần AI) thì ẩn — hiện lại ngay khi AI viết vào #sugsec */
+.pcharts>*{min-width:0}
+.wcard.wx:has(> #sugsec:empty:only-child){display:none}
 </style>
 </head>
 <body>

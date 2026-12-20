@@ -904,6 +904,10 @@ html.srs-on,html.srs-on body{overflow-anchor:none}
 .kt .ktv{display:grid;gap:3px;font-size:13.5px;color:var(--muted)}.kt .ktv b{color:var(--ink)}
 .kt .ktchips{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 16px 14px}
 @media (max-width:640px){.kt .ktr{grid-template-columns:1fr;gap:4px}}
+/* 20/12/2026 (kiểm thử): ô con của lưới biểu đồ phải co được, không thì 14 cột + chữ nowrap đẩy lưới rộng hơn thẻ (điện thoại tràn ngang);
+   khung phần bổ sung ở trang từ chỉ còn ô Nghĩa gợi ý rỗng (từ chưa có phần AI) thì ẩn — hiện lại ngay khi AI viết vào #sugsec */
+.pcharts>*{min-width:0}
+.wcard.wx:has(> #sugsec:empty:only-child){display:none}
 </style>
 <!-- PWA START · cài như app + chạy offline (tạo bởi _src/finalize.py) -->
 <link rel="manifest" href="../manifest.webmanifest">
@@ -1121,7 +1125,7 @@ function viewHome() {   // Tổng quan (làm lại 06/12/2026): Hôm nay · Ti�
   const fut = []; for (let i = 0; i < 7; i++) fut.push({ d: t + i, v: 0 });
   Object.values(SRS).forEach(s => { const i = s.t ? Math.max(0, Math.min(99, dayOf(s.t) - t)) : s.d - t; if (i <= 0) fut[0].v++; else if (i < 7) fut[i].v++; });
   const DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"], dw = d => DOW[new Date(d * 86400000).getUTCDay()];
-  const bars = (arr, cls, lab) => { const mx = Math.max(1, ...arr.map(x => x.v)); return `<div class="mbars ${cls}">${arr.map((x, i) => `<div class="mb${x.d === t ? " now" : ""}" title="${lab(x, i)}: ${fmt(x.v)} thẻ"><span class="mv">${x.v ? fmt(x.v) : ""}</span><i style="height:${Math.max(x.v ? 6 : 2, x.v / mx * 100)}%"></i><small>${cls === "fut" ? (i ? dw(x.d) : "Nay") : (i % 2 === 1 || x.d === t ? (x.d === t ? "Nay" : dayDate(x.d)) : "")}</small></div>`).join("")}</div>`; };
+  const bars = (arr, cls, lab) => { const mx = Math.max(1, ...arr.map(x => x.v)); return `<div class="mbars ${cls}">${arr.map((x, i) => `<div class="mb${x.d === t ? " now" : ""}" title="${lab(x, i)}: ${fmt(x.v)} thẻ"><span class="mv">${x.v ? fmt(x.v) : ""}</span><i style="height:max(${x.v ? 5 : 2}px, calc((100% - 30px) * ${(x.v / mx).toFixed(3)}))"></i><small>${cls === "fut" ? (i ? dw(x.d) : "Nay") : (i % 2 === 1 || x.d === t ? (x.d === t ? "Nay" : dayDate(x.d)) : "")}</small></div>`).join("")}</div>`; };
   const prog = `<div class="card hprog"><div class="row" style="justify-content:space-between"><div class="kicker">Tiến độ cả sổ</div><a class="mini" href="#/thongke">📊 Thống kê chi tiết →</a></div>
       <div class="pnum"><span><b style="color:var(--ok)">${fmt(known)}</b> đã thuộc</span><span><b style="color:var(--acc)">${fmt(learned - known)}</b> đang học</span><span><b>${fmt(unl)}</b> chưa học</span><span class="muted">/ ${fmt(WORDS.length)} từ</span></div>
       <div class="bar big"><i class="k" style="width:${known / WORDS.length * 100}%"></i><i class="l" style="width:${(learned - known) / WORDS.length * 100}%"></i></div>
