@@ -1,17 +1,20 @@
-# Sao lưu Góc tự học hằng tuần (GĐ B, 10/12/2026). Trong repo RIÊNG TƯ (không phải tu_hoc_h công khai), tạo file
-# .github/workflows/sao-luu.yml với nội dung y hệt file này (GitHub → Add file → Create new file).
-# Secret cần có: SUPABASE_DB_URL = chuỗi kết nối “Session pooler” (Supabase Dashboard → Connect), đã thay [YOUR-PASSWORD].
-# Kết quả: artifact “sao-luu-<ngày>” giữ 90 ngày (Actions → chọn lần chạy → Artifacts) — giải nén ra file .json.gz rồi
-# khôi phục bằng “⬆ Khôi phục từ file” trên trang tổng. Lần chạy lỗi thì GitHub gửi email báo.
-name: Sao lưu Supabase hằng tuần
+# Sao lưu Góc tự học HẰNG NGÀY (20/12/2026; trước là hằng tuần). Trong repo RIÊNG TƯ (không phải tu_hoc_h công khai), file
+# .github/workflows/sao-luu.yml có nội dung y hệt file này. Cần ở thư mục gốc repo: sao_luu.sh, xuat_dong.py, luu_dong.sh.
+# Secret: SUPABASE_DB_URL = chuỗi kết nối “Session pooler” (Supabase Dashboard → Connect), đã thay [YOUR-PASSWORD].
+# Mỗi ngày làm 2 việc:
+#   1. File .zip “sao-luu-<ngày>” giữ 30 ngày (Actions → lần chạy → Artifacts) — khôi phục nhanh bằng “⬆ Khôi phục từ file”.
+#   2. Ghi vào thư mục du_lieu/ của repo dạng TỪNG DÒNG (không có API key) rồi commit — giữ mãi, chỉ lưu phần đổi.
+#      Lấy lại một ngày bất kỳ: workflow “Khôi phục theo ngày” (khoi-phuc.yml).
+# Lần chạy lỗi (mất kết nối, số thẻ ôn tụt bất thường, repo bị chuyển sang công khai) → GitHub gửi email báo.
+name: Sao lưu Supabase hằng ngày
 
 on:
   schedule:
-    - cron: "17 20 * * 6"     # 03:17 sáng Chủ nhật giờ Việt Nam (20:17 UTC thứ Bảy)
+    - cron: "17 20 * * *"     # 03:17 sáng mỗi ngày giờ Việt Nam (20:17 UTC hôm trước)
   workflow_dispatch:          # nút “Run workflow” để chạy tay
 
 permissions:
-  contents: read
+  contents: write             # để commit thư mục du_lieu/ vào chính repo này
 
 concurrency:
   group: sao-luu
@@ -20,25 +23,44 @@ concurrency:
 jobs:
   sao-luu:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+
+      - name: Chỉ chạy trong repo riêng tư
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          p=$(gh api "repos/${{ github.repository }}" --jq .private)
+          if [ "$p" != "true" ]; then echo "::error::Repo này đang CÔNG KHAI — dừng để không lộ dữ liệu học tập. Settings → Change visibility → Private rồi chạy lại."; exit 1; fi
 
       - name: Kiểm tra psql
         run: psql --version || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
 
       - name: Xuất dữ liệu
+        id: xuat
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           echo "NGAY=$(TZ=Asia/Ho_Chi_Minh date +%F)" >> "$GITHUB_ENV"
-          bash sao_luu.sh out
+          # sao_luu.sh lỗi vì số thẻ tụt vẫn lưu file → vẫn ghi lịch sử, cuối job mới báo lỗi; không có file nào (mất kết nối…) → dừng ngay
+          if bash sao_luu.sh out; then echo "tut=0" >> "$GITHUB_OUTPUT"; else echo "tut=1" >> "$GITHUB_OUTPUT"; fi
+          ls out/*.json.gz > /dev/null
 
-      - name: Lưu bản sao lưu (90 ngày)
+      - name: Lưu file .zip (30 ngày)
         uses: actions/upload-artifact@v6
         with:
           name: sao-luu-${{ env.NGAY }}
           path: out/*.json.gz
-          retention-days: 90
+          retention-days: 30
           if-no-files-found: error
           compression-level: 0
+
+      - name: Ghi lịch sử từng dòng (giữ mãi)
+        run: bash luu_dong.sh out
+
+      - name: Báo lỗi số thẻ ôn tụt
+        if: steps.xuat.outputs.tut == '1'
+        run: |
+          echo "::error::Số thẻ ôn tụt bất thường — xem bước “Xuất dữ liệu”. Bản hôm nay vẫn được lưu; bản các ngày trước còn nguyên trong lịch sử."
+          exit 1

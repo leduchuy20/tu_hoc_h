@@ -111,7 +111,7 @@ with sync_playwright() as p:
     with pb.expect_file_chooser() as fc:
         pb.click("[data-cl=restore]")
     fc.value.set_files(old)
-    try: pb.wait_for_function("() => /Đã khôi phục/.test(document.getElementById('cloudBox').innerText)", timeout=30000)
+    try: pb.wait_for_function("() => /Đã khôi phục từ bản sao lưu lúc [^\\n]*1970/.test(document.getElementById('cloudBox').innerText)", timeout=30000)   # chờ đúng lần khôi phục này (file có at = 1 → năm 1970), không phải thông báo của lần trước
     except Exception: pass
     ok("zeta" in json.loads(pb.evaluate("localStorage.getItem('stv:srs') || '{}'")) and "stv:srs" not in sb.kv(uid), "file sao lưu cũ có thẻ ôn (stv:srs): gộp vào máy này, không ghi lại khối kv")
     pb.goto(STV); pb.wait_for_timeout(4500)

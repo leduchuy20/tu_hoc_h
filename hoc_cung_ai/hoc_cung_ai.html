@@ -1943,7 +1943,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
   /* 💾 Sao lưu / khôi phục toàn bộ (10/12/2026). Gói Free của Supabase KHÔNG tự sao lưu → người dùng tải file về máy.
      File: {app: "goc-tu-hoc-backup", v: 1, at, email, kv: {khoá: chuỗi}, docs: {coll: {id: chuỗi | null}}, inbox: [{id, data}]}, nén gzip nếu trình duyệt hỗ trợ.
      Khôi phục = GỘP, không xoá gì: tiến độ gộp vào máy này bằng merge() rồi đồng bộ lên; dữ liệu Sổ: mục trên mây chưa có hoặc cũ hơn (“at”)
-     thì ghi lại, mục đã xoá trên mây thì giữ xoá; hộp thư: ghi lại (id cố định, không trùng). Chứa cả API key AI (aikey:*) → giữ file kín. */
+     thì ghi lại, mục đã xoá trên mây thì giữ xoá (riêng thẻ ôn / từ tự thêm: bản ôn nhiều lần hơn / sửa muộn hơn thắng, mục đã xoá được lấy lại); hộp thư: ghi lại (id cố định, không trùng). Chứa cả API key AI (aikey:*) → giữ file kín. */
   async function backup(step) {
     if (!auth()) throw E("Đăng nhập trước khi sao lưu.");
     step = step || function () {};
@@ -2002,12 +2002,21 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
       if (mv !== lv) { LS.s(k, mv); rep.kv++; }
     });
     var at = function (v) { try { var x = JSON.parse(v); return x && typeof x.at === "number" ? x.at : 0; } catch (e) { return 0; } };
+    /* 20/12/2026: thẻ ôn (stvs) / từ tự thêm (stvm) chỉ còn ở dạng từng dòng → so TỪNG MỤC với mây: bản sao lưu thắng khi thẻ ôn NHIỀU LẦN hơn
+       (tổng số lần ôn n — không so r: bấm Quên sau lúc sao lưu thì r về 0 mà vẫn là bản mới hơn) / từ tự thêm sửa muộn hơn; mục mây đã xoá
+       hoặc mất → lấy lại (khôi phục là để cứu tiến độ). Các nhóm khác giữ cách cũ (mục mây đã xoá sau lúc sao lưu → giữ xoá). */
+    var RC = {}; for (var rk in ROWK) RC[ROWK[rk]] = 1;
+    var revN = function (x) { return x && typeof x.n === "number" ? x.n : x ? (x.r || 0) + (x.l || 0) : -1; };
+    var newer = function (c, v, hv) { var f, m; try { f = JSON.parse(v); m = JSON.parse(hv); } catch (e) { return !m; }
+      return c === "stvs" ? revN(f) > revN(m) : (f.up || f.at || 0) > (m.up || m.at || 0); };
+    rep.back = 0;
     for (var c in o.docs) {
       step("So dữ liệu Sổ (" + c + ") với " + SN() + "…");
       var have = {}; (await STORE.docs.pull(c, null)).docs.forEach(function (d) { have[d.id] = d; });
       var put = [];
       Object.keys(o.docs[c]).forEach(function (id) {
         var v = o.docs[c][id], h = have[id]; if (v == null) return;
+        if (RC[c]) { if (!h || h.del) { put.push({ id: id, v: v }); if (h) rep.back++; } else if (newer(c, v, h.v)) put.push({ id: id, v: v }); return; }
         if (h && h.del) { rep.kept++; return; }   // đã xoá trên mây sau lúc sao lưu → giữ xoá
         if (!h || (c !== "stvi" && at(v) > at(h.v))) put.push({ id: id, v: v });
       });
@@ -2600,7 +2609,7 @@ if(y<60||d<-6)b.classList.remove("hb-hide");else if(d>6&&y>120)b.classList.add("
         var f = fi.files && fi.files[0]; fi.remove(); if (!f) return;
         try {
           var rr = await restoreBackup(f, function (m) { say("⏳ " + m); });
-          say("✅ Đã khôi phục từ bản sao lưu lúc " + new Date(rr.at).toLocaleString("vi-VN") + ": gộp " + rr.kv + " / " + rr.keys + " khoá tiến độ · ghi lại " + rr.docs.toLocaleString("vi-VN") + " mục dữ liệu Sổ" + (rr.kept ? " (giữ xoá " + rr.kept + " mục đã xoá sau lúc sao lưu)" : "") + " · hộp thư " + rr.inbox + " từ. Mở Sổ từ vựng để kéo phần mới về.", "ok");
+          say("✅ Đã khôi phục từ bản sao lưu lúc " + new Date(rr.at).toLocaleString("vi-VN") + ": gộp " + rr.kv + " / " + rr.keys + " khoá tiến độ · ghi lại " + rr.docs.toLocaleString("vi-VN") + " mục dữ liệu Sổ" + (rr.back ? " (lấy lại " + rr.back + " thẻ / từ đã bị xoá)" : "") + (rr.kept ? " (giữ xoá " + rr.kept + " mục đã xoá sau lúc sao lưu)" : "") + " · hộp thư " + rr.inbox + " từ. Mở Sổ từ vựng để kéo phần mới về.", "ok");
         } catch (er) { say("❌ " + vnErr(er), "err"); }
       };
       fi.click();

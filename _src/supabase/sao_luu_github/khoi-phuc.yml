@@ -1,0 +1,40 @@
+# Khôi phục Góc tự học theo NGÀY từ lịch sử từng dòng (20/12/2026). Trong repo sao lưu RIÊNG TƯ, file
+# .github/workflows/khoi-phuc.yml có nội dung y hệt file này. Cần ở thư mục gốc repo: khoi_phuc.sh, dung_lai.py.
+# Dùng: Actions → “Khôi phục theo ngày” → Run workflow → nhập ngày (vd. 2026-12-20; để trống = bản mới nhất) → chờ xong →
+# tải file .zip “khoi-phuc-…” → trang tổng Góc tự học → thẻ ☁️ → “⬆ Khôi phục từ file” → chọn thẳng file .zip đó.
+# File dựng lại KHÔNG có API key AI → khôi phục xong dán lại key ở ⚙️ Cài đặt AI của Sổ từ vựng.
+name: Khôi phục theo ngày
+
+on:
+  workflow_dispatch:
+    inputs:
+      ngay:
+        description: "Ngày cần lấy, dạng 2026-12-20 (giờ Việt Nam). Để trống = bản mới nhất."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  khoi-phuc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0          # cần cả lịch sử để lấy bản của ngày cũ
+
+      - name: Dựng lại file khôi phục
+        env:
+          NGAY: ${{ inputs.ngay }}
+        run: bash khoi_phuc.sh "$NGAY" out
+
+      - name: Lưu file khôi phục (7 ngày)
+        uses: actions/upload-artifact@v6
+        with:
+          name: khoi-phuc-${{ inputs.ngay || 'moi-nhat' }}
+          path: out/*.json.gz
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0

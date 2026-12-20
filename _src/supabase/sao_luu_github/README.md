@@ -1,47 +1,70 @@
-# 💾 Tự sao lưu Góc tự học hằng tuần (GitHub Actions)
+# 💾 Tự sao lưu Góc tự học hằng ngày (GitHub Actions)
 
-Gói miễn phí của Supabase **không tự sao lưu**. Repo này (để **RIÊNG TƯ**) chạy mỗi Chủ nhật lúc 3:17 sáng giờ Việt Nam, và bạn cũng bấm chạy tay được.
-Mỗi lần chạy, nó xuất dữ liệu của mỗi tài khoản thành một file `.json.gz` **giống hệt** file của nút “💾 Tải bản sao lưu toàn bộ” trên trang tổng, rồi giữ file đó trên GitHub **90 ngày**.
+Gói miễn phí của Supabase **không tự sao lưu**. Repo này (để **RIÊNG TƯ**) chạy mỗi ngày lúc 3:17 sáng giờ Việt Nam, và bạn cũng bấm chạy tay được. Mỗi lần chạy làm 2 việc:
 
-- File gồm: tiến độ mọi khoá, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, hộp thư, **API key AI**. Repo phải để riêng tư và không chia sẻ.
-- File không gồm: bảng tài khoản (mật khẩu), lịch sử tiến độ 30 ngày (đã nằm sẵn trên Supabase).
-- Lần chạy nào lỗi thì GitHub gửi email báo cho bạn.
+1. **File `.zip` giữ 30 ngày** (mục Artifacts của lần chạy): mỗi tài khoản một file `.json.gz` giống hệt file của nút “💾 Tải bản sao lưu toàn bộ”, có cả API key AI. Dùng để khôi phục nhanh.
+2. **Lịch sử từng dòng giữ mãi** (thư mục `du_lieu/` của repo, từ 20/12/2026): mỗi từ / mỗi khoá tiến độ là một dòng chữ, mỗi ngày một commit. Git chỉ lưu những dòng thay đổi, nên giữ được bản của **mọi ngày** mà mỗi ngày chỉ tốn vài chục KB (thử với dữ liệu thật: 12 tuần ≈ 7 MB, so với 84 MB nếu giữ file zip). **Không có API key** trong phần này.
 
-## Cài đặt (làm một lần, khoảng 10 phút)
+- Gồm: tiến độ mọi khoá, thẻ ôn, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, hộp thư.
+- Không gồm: bảng tài khoản (mật khẩu), lịch sử 30 ngày trên Supabase (`kv_history`, `docs_history`).
+- Lần chạy nào lỗi (mất kết nối, số thẻ ôn tụt bất thường, repo bị chuyển sang công khai) thì GitHub gửi email báo.
+- Repo **phải để riêng tư**: workflow tự kiểm tra và dừng nếu repo công khai.
 
-1. **Tạo repo riêng tư**: vào <https://github.com/new>, đặt tên ví dụ `tu_hoc_sao_luu`, chọn **Private**, bấm Create repository.
-   Không dùng repo công khai `tu_hoc_h`.
-2. **Đưa 2 file vào repo** (làm ngay trên trang GitHub của repo vừa tạo):
-   - **Add file → Upload files**: kéo file `sao_luu.sh` vào (lấy từ `D:\experiences\goc_tu_hoc\_src\supabase\sao_luu_github\`; kéo cả `README.md` này nếu muốn) → Commit changes.
-   - **Add file → Create new file**: ô tên file gõ đúng `.github/workflows/sao-luu.yml` (gõ cả dấu `/`, GitHub tự tạo thư mục).
-     Mở file `sao-luu.yml` ở thư mục trên máy bằng Notepad, chép toàn bộ, dán vào → Commit changes.
-3. **Lấy chuỗi kết nối database**: vào Supabase Dashboard, mở project Góc tự học, bấm nút **Connect** ở trên cùng, chọn **Session pooler**, rồi chép chuỗi dạng
+## Thư mục `du_lieu/`
+
+```
+du_lieu/<email>/meta.json                 số mục mỗi nhóm
+du_lieu/<email>/kv.jsonl                  tiến độ mọi khoá học — mỗi dòng {"k": tên khoá, "v": giá trị}
+du_lieu/<email>/docs/stvs/a.jsonl         thẻ ôn các từ bắt đầu bằng “a” — mỗi dòng {"id": từ, "v": {d, e, i, l, n, r}}
+du_lieu/<email>/docs/stvm|stvx|stve|stvr|stvi/…   từ tự thêm · phần AI · Anh – Anh · Từ liên quan · ảnh
+du_lieu/<email>/inbox.jsonl               hộp thư extension
+```
+
+Thẻ ôn: `n` tổng số lần ôn · `r` số lần nhớ liên tiếp · `l` số lần quên · `i` khoảng ôn (ngày) · `e` độ dễ · `d` ngày đến hạn. Mục đã xoá: `{"id": …, "xoa": true}`.
+Xem lịch sử một nhóm từ: mở file trên GitHub → **History**, bấm một commit để thấy đúng các dòng đã đổi hôm đó.
+
+## Cài đặt lần đầu (khoảng 10 phút)
+
+1. **Tạo repo riêng tư**: vào <https://github.com/new>, đặt tên ví dụ `tu_hoc_sao_luu`, chọn **Private**, bấm Create repository. Không dùng repo công khai `tu_hoc_h`.
+2. **Đưa file vào repo** (làm ngay trên trang GitHub của repo):
+   - **Add file → Upload files**: kéo vào 5 file `sao_luu.sh`, `xuat_dong.py`, `luu_dong.sh`, `dung_lai.py`, `khoi_phuc.sh` (lấy từ `D:\experiences\goc_tu_hoc\_src\supabase\sao_luu_github\`; kéo cả `README.md` này nếu muốn) → Commit changes.
+   - **Add file → Create new file**: ô tên file gõ đúng `.github/workflows/sao-luu.yml` (gõ cả dấu `/`). Mở file `sao-luu.yml` ở thư mục trên máy bằng Notepad, chép toàn bộ, dán vào → Commit changes.
+   - Làm tương tự cho `.github/workflows/khoi-phuc.yml` (nội dung = file `khoi-phuc.yml`).
+3. **Lấy chuỗi kết nối database**: Supabase Dashboard → project Góc tự học → nút **Connect** ở trên cùng → **Session pooler** → chép chuỗi dạng
    `postgresql://postgres.lnpuoaaydygfwbzpbcne:[YOUR-PASSWORD]@aws-…pooler.supabase.com:5432/postgres`
-   - Phải dùng **Session pooler**: GitHub Actions chỉ kết nối được IPv4, mà kết nối trực tiếp (`db.<mã>.supabase.co`) của gói Free chỉ có IPv6.
-   - Thay `[YOUR-PASSWORD]` bằng **mật khẩu database** (đặt lúc tạo project). Quên thì vào Project Settings → Database → **Reset database password**.
-     Nên đặt mật khẩu chỉ gồm chữ và số. Mật khẩu có ký tự như `@ # / : ?` thì phải mã hoá kiểu URL, ví dụ `@` thành `%40`.
+   - Phải dùng **Session pooler**: GitHub Actions chỉ kết nối được IPv4, mà kết nối trực tiếp của gói Free chỉ có IPv6.
+   - Thay `[YOUR-PASSWORD]` bằng **mật khẩu database**. Quên thì vào Project Settings → Database → **Reset database password**. Nên đặt mật khẩu chỉ gồm chữ và số (ký tự như `@ # / : ?` phải mã hoá kiểu URL, ví dụ `@` thành `%40`).
    - Mình (Claude) không cần và không nên thấy chuỗi này. Bạn tự dán ở bước 4.
-4. **Dán vào GitHub Secrets**: trong repo riêng tư, vào Settings → Secrets and variables → Actions → **New repository secret**.
-   Name: `SUPABASE_DB_URL` · Secret: chuỗi ở bước 3 (đã thay mật khẩu) → Add secret.
-5. **Chạy thử**: vào tab **Actions**, chọn “Sao lưu Supabase hằng tuần”, bấm **Run workflow**, rồi đợi khoảng 1 phút để thấy dấu ✓ xanh.
-   Bấm vào lần chạy sẽ thấy bảng tóm tắt (số khoá tiến độ / mục Sổ / từ hộp thư) và mục **Artifacts** `sao-luu-<ngày>`.
+4. **Dán vào GitHub Secrets**: repo → Settings → Secrets and variables → Actions → **New repository secret** · Name: `SUPABASE_DB_URL` · Secret: chuỗi ở bước 3 → Add secret.
+5. **Chạy thử**: tab **Actions** → “Sao lưu Supabase hằng ngày” → **Run workflow** → đợi khoảng 1 phút để thấy dấu ✓ xanh. Trong lần chạy có bảng tóm tắt, mục **Artifacts** `sao-luu-<ngày>`, và trên trang repo xuất hiện thư mục `du_lieu/` cùng commit “Sao lưu <ngày>”.
+
+## Nâng cấp từ bản hằng tuần (đã cài từ trước)
+
+1. **Add file → Upload files**: kéo vào 5 file `sao_luu.sh`, `xuat_dong.py`, `luu_dong.sh`, `dung_lai.py`, `khoi_phuc.sh` (file trùng tên sẽ được thay) → Commit changes.
+2. Mở `.github/workflows/sao-luu.yml` trong repo → bấm ✏️ (Edit) → xoá hết, dán nội dung file `sao-luu.yml` mới → Commit changes.
+3. **Add file → Create new file** `.github/workflows/khoi-phuc.yml` → dán nội dung file `khoi-phuc.yml` → Commit changes.
+4. Chạy tay “Sao lưu Supabase hằng ngày” một lần như bước 5 ở trên. Secret `SUPABASE_DB_URL` giữ nguyên, không cần làm lại.
+
+Các bản `.zip` 90 ngày cũ vẫn còn tới khi hết hạn; từ nay bản mới giữ 30 ngày.
 
 ## Khôi phục
 
-1. Vào tab Actions, chọn một lần chạy, rồi tải artifact `sao-luu-<ngày>` (một file `.zip`).
-2. Vào trang tổng Góc tự học, đăng nhập, mở thẻ ☁️ → **⬆ Khôi phục từ file** → chọn thẳng file `.zip`.
-   Không cần giải nén: trang tự lấy file của tài khoản đang đăng nhập.
-3. Khôi phục chỉ **gộp thêm**, không xoá gì:
-   - Mục bị mất được ghi lại.
-   - Bản mới hơn đang có được giữ nguyên.
-   - Mục bạn đã xoá sau lúc sao lưu vẫn là đã xoá.
+**Nhanh (trong 30 ngày):** tab Actions → chọn lần chạy → tải artifact `sao-luu-<ngày>` (file `.zip`).
 
-Muốn quay một khoá tiến độ về đúng ngày hôm trước thì dùng “🕘 Lịch sử tiến độ” trên trang tổng (30 ngày, có ↶ Hoàn tác). Mục đó không cần đến file sao lưu.
+**Bất kỳ ngày nào (lịch sử từng dòng):** tab Actions → **Khôi phục theo ngày** → **Run workflow** → nhập ngày, ví dụ `2026-12-20` (để trống = bản mới nhất) → đợi xong → tải artifact `khoi-phuc-<ngày>`. File này **không có API key**: khôi phục xong vào ⚙️ Cài đặt AI của Sổ từ vựng dán lại key.
+
+Sau đó: trang tổng Góc tự học → đăng nhập → thẻ ☁️ → **⬆ Khôi phục từ file** → chọn thẳng file `.zip` (không cần giải nén, trang tự lấy file của tài khoản đang đăng nhập).
+Khôi phục chỉ **gộp thêm**, không xoá gì:
+- Thẻ ôn: bản đã ôn **nhiều lần hơn** thắng (thẻ bạn ôn thêm sau lúc sao lưu không bị lùi lại); thẻ bị mất hoặc bị đánh dấu xoá được lấy lại.
+- Từ tự thêm: bản sửa muộn hơn thắng; từ bị xoá được lấy lại.
+- Phần AI, Anh – Anh, Từ liên quan, ảnh: mục bị mất được ghi lại, bản mới hơn đang có giữ nguyên, mục bạn đã xoá sau lúc sao lưu vẫn là đã xoá.
+
+Muốn quay một khoá tiến độ về hôm trước thì dùng “🕘 Lịch sử tiến độ” trên trang tổng (30 ngày, có ↶ Hoàn tác), không cần file sao lưu.
 
 ## Ghi chú
 
-- Đổi lịch chạy: sửa dòng `cron` trong `.github/workflows/sao-luu.yml` của repo riêng tư. Giờ ghi trong đó là **giờ UTC**, tức giờ Việt Nam − 7.
-- Đổi mật khẩu database thì nhớ cập nhật lại secret `SUPABASE_DB_URL`. Nếu không, lần chạy sau sẽ lỗi và GitHub gửi email báo.
-- Mỗi tuần có một lần kết nối database, thường đủ để Supabase không coi project là bỏ không (gói Free tạm dừng project sau 7 ngày không hoạt động). Nếu vẫn bị tạm dừng, vào Dashboard bấm Restore là xong, dữ liệu không mất.
-- Chạy thử trên máy: `SUPABASE_DB_URL="…" bash sao_luu.sh out` (cần `psql`).
-- Mã nguồn gốc: `_src/supabase/sao_luu_github/` trong thư mục Góc tự học (`sao_luu.sh`, `sao-luu.yml` = nội dung file workflow). Test: `_src/supabase/tests/t_backup_job.py`.
+- Đổi lịch chạy: sửa dòng `cron` trong `.github/workflows/sao-luu.yml`. Giờ trong đó là **giờ UTC** (giờ Việt Nam − 7).
+- Đổi mật khẩu database thì cập nhật lại secret `SUPABASE_DB_URL`, nếu không lần chạy sau sẽ lỗi và GitHub gửi email.
+- Chạy mỗi ngày cũng giữ cho Supabase không coi project là bỏ không (gói Free tạm dừng sau 7 ngày không hoạt động).
+- Chạy thử trên máy: `SUPABASE_DB_URL="…" bash sao_luu.sh out && PUSH=0 bash luu_dong.sh out` (cần `psql`, `python3`, đứng trong một repo git).
+- Mã nguồn gốc: `_src/supabase/sao_luu_github/` trong thư mục Góc tự học. Test: `_src/supabase/tests/t_backup_job.py`, `t_sao_luu_dong.py`, `t_restore_dong.py`.
