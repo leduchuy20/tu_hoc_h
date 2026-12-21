@@ -315,7 +315,29 @@ function revInfo(s, short) {
   if (!s) return ""; const n = revN(s); if (!n) return short ? "" : "chưa ôn lần nào";
   return short ? (s.n == null ? "≥" : "") + n : (s.n == null ? "đã ôn ít nhất " : "đã ôn ") + n + " lần" + (s.l ? " · quên " + s.l + " lần" : "");
 }
-function next(s, q) {
+/* ---------- dàn đều ngày đến hạn (21/12/2026, giống Anki: fuzz + load balancer) ----------
+   Chỉ khi CHẤM THẬT: rate() gọi next(s, q, khoá thẻ). Nút chấm vẫn hiện khoảng gốc (next(s, q) không ngẫu nhiên — test cũ dựa vào đây).
+   Fuzz (bảng của Anki): khoảng ôn ≥ 2,5 ngày được lệch ± delta, delta = 1 ngày + 15 % phần 2,5–7 ngày + 10 % phần 7–20 ngày + 5 % phần > 20 ngày
+   (vd 4 ngày → 3–5, 10 ngày → 8–12, 20 ngày → 17–23, 100 ngày → 93–107); không dưới 2 ngày. Khoảng < 2,5 ngày, bậc 6 / 12 tiếng, Quên: giữ nguyên.
+   Load balancer (Anki 24.11): trong khoảng cho phép, chọn ngẫu nhiên có trọng số 1 / (số thẻ đã hẹn ngày đó + 1)² × 1 / khoảng → ngày vắng dễ được chọn hơn.
+   Số thẻ mỗi ngày đếm từ SRS trong bộ nhớ (không gọi mạng). Khoảng đã lệch được LƯU vào i (lần sau nhân tiếp từ đó, như Anki). Không đổi dạng thẻ. */
+const FUZZ = [[2.5, 7, .15], [7, 20, .1], [20, Infinity, .05]];
+function fuzzRange(iv) {
+  if (!(iv >= 2.5)) return [iv, iv];
+  const delta = 1 + FUZZ.reduce((a, [lo, hi, f]) => a + f * Math.max(0, Math.min(iv, hi) - lo), 0);
+  return [Math.max(2, Math.round(iv - delta)), Math.round(iv + delta)];
+}
+const spreadRnd = () => (window.__STV_RND || Math.random)();   // test thay bằng hàm cố định
+function spreadIv(iv, k) {
+  const [lo, hi] = fuzzRange(iv); if (hi <= lo) return iv;
+  const t = today(), cnt = {};
+  for (const key in SRS) { if (key === k) continue; const x = SRS[key], o = x && typeof x.d === "number" ? x.d - t : NaN; if (o >= lo && o <= hi) cnt[o] = (cnt[o] || 0) + 1; }
+  const ws = []; let sum = 0;
+  for (let o = lo; o <= hi; o++) { const w = 1 / Math.pow((cnt[o] || 0) + 1, 2) / o; ws.push([o, w]); sum += w; }
+  let r = spreadRnd() * sum; for (const [o, w] of ws) { r -= w; if (r <= 0) return o; }
+  return ws[ws.length - 1][0];
+}
+function next(s, q, k) {   // k = khoá thẻ khi chấm thật → dàn đều ngày đến hạn; không có k = chỉ tính khoảng gốc (nhãn nút, test)
   s = s ? { ...s } : { r: 0, i: 0, e: 2.5, l: 0 }; s.n = revN(s) + 1;
   if (q === 1) { s.l = (s.l || 0) + (s.r > 0 ? 1 : 0); s.r = 0; s.i = 0; s.e = Math.max(1.3, s.e - .2); delete s.h; }
   else if (s.r === 0 && !s.h && q < 4) {   // bậc giờ của từ mới / vừa quên: Khó → 6 tiếng, Nhớ → 12 tiếng, rồi mới tới 1 ngày
@@ -323,6 +345,7 @@ function next(s, q) {
   else if (s.r === 0) { delete s.h; s.i = q === 4 ? 4 : 1; s.r = 1; if (q === 2) s.e = Math.max(1.3, s.e - .15); }
   else if (s.r === 1) { s.i = q === 2 ? 2 : q === 3 ? 3 : 6; s.r = 2; s.e = Math.max(1.3, s.e + (q === 2 ? -.15 : q === 4 ? .15 : 0)); }
   else { const base = s.i; s.i = q === 2 ? Math.max(base + 1, Math.round(base * 1.2)) : q === 3 ? Math.max(base + 1, Math.round(base * s.e)) : Math.max(base + 2, Math.round(base * s.e * 1.3)); s.r++; s.e = Math.max(1.3, s.e + (q === 2 ? -.15 : q === 4 ? .15 : 0)); }
+  if (k) s.i = spreadIv(s.i, k);
   s.d = today() + s.i; delete s.t; return s;
 }
 const ivNext = n => n.h ? n.h + " tiếng" : ivLabel(n.i);
@@ -419,7 +442,7 @@ function rate(q) {
   // Quên: không quay lại trong lượt này — thẻ đến hạn ngay, vào lượt ôn sau.
   const isNew = !SRS[w.k], ms = Date.now() - (SES.shown || Date.now());
   (SES.hist = SES.hist || []).push({ k: w.k, prev: SRS[w.k] ? JSON.parse(JSON.stringify(SRS[w.k])) : null, q, isNew, ms }); if (SES.hist.length > 20) SES.hist.shift();
-  SRS[w.k] = next(SRS[w.k], q); SES.stat[q] = (SES.stat[q] || 0) + 1;
+  SRS[w.k] = next(SRS[w.k], q, w.k); SES.stat[q] = (SES.stat[q] || 0) + 1;
   saveSRS(); logRate(q, isNew, ms); SES.pos++; SES.flipped = false; SES.allow = null; saveSes(); drawCard();
 }
 

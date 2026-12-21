@@ -54,7 +54,7 @@ Thư mục này là **kho khoá học tự học cá nhân** của led_huy, mỗ
 
 | Phần | Ghi chú kỹ thuật | Tìm trong nhật ký (từ khoá) |
 |---|---|---|
-| Sổ từ vựng (`tu_vung/`) | ghi-chu: “Sổ từ vựng”, “Sổ từ vựng · Thêm từ”; bản đồ mã nguồn ở mục “Bắt đầu phiên mới” | `stv_`, `#/`, Ôn tập, Thêm từ, Nghĩa gợi ý, Mẹo nhớ, Word form, Từ liên quan, Anh – Anh, eJOY |
+| Sổ từ vựng (`tu_vung/`) | ghi-chu: “Sổ từ vựng”, “Sổ từ vựng · Thêm từ”; bản đồ mã nguồn ở mục “Bắt đầu phiên mới” | `stv_`, `#/`, Ôn tập, dàn đều (`spreadIv`, `fuzzRange`), Thêm từ, Nghĩa gợi ý, Mẹo nhớ, Word form, Từ liên quan, Anh – Anh, eJOY |
 | 🩺 Kiểm tra sổ | — | `stv_check.js`, `#/kiemtra`, Kiểm tra sổ · đợt |
 | 🗣️ Luyện nói (trong Sổ) | — | `stv_noi`, Luyện nói |
 | 📊 Thống kê / 🔥 Streak | mục “Bảng khoá lưu trữ” (`stv:log`) | `stv_stat.js`, Streak, Huy hiệu |
@@ -266,6 +266,7 @@ Trên web (GitHub Pages) mọi trang cùng origin nên dùng chung `localStorage
 - GitHub Pages phân biệt hoa / thường trong đường dẫn; PWA (service worker) không chạy qua `file://`.
 - Máy người dùng: Kaspersky chặn `pip install` (CERTIFICATE_VERIFY_FAILED) → việc cần thư viện ngoài (Playwright, pytest…) chạy trong sandbox.
 - Test chập chờn khi chạy dồn (`t_rel`, `t_login`, `t_en`, toast của `t_stat`); `t_hub` có câu phụ thuộc thứ trong tuần → chạy lại riêng trước khi kết luận lỗi.
+- `next(s, q)` (không khoá thẻ) phải giữ KHÔNG ngẫu nhiên: nhãn nút chấm và nhiều test dựa vào nó; dàn đều ngày đến hạn chỉ chạy khi `rate()` truyền khoá (`next(s, q, k)`) (21/12).
 - Xoá dữ liệu trên Supabase: sao lưu + đối chiếu trước; Supabase hỏi xác nhận và có thể hết giờ (20/12).
 
 ## Nhật ký tóm tắt
@@ -294,11 +295,12 @@ Trên web (GitHub Pages) mọi trang cùng origin nên dùng chung `localStorage
 - 15/12/2026 · sửa tab trong khung xem nhanh bị cuộn lệch
 - 17/12/2026 · tách `stv:srs` GĐ 3 (chỉ đồng bộ từng dòng), 🩺 Kiểm tra sổ đợt 1–3
 - 20/12/2026 · bỏ khối kv cũ, sao lưu hằng ngày GitHub, GĐ 4 xoá schema `sao_luu`, kiểm thử toàn bộ Sổ + sửa 4 bug, tách CLAUDE.md thành 3 file
+- 21/12/2026 · Sổ từ vựng: dàn đều ngày đến hạn khi chấm thẻ (fuzz + load balancer như Anki)
 
 ## Việc tiếp theo
 - ~~Tách CLAUDE.md thành 3 file~~ **XONG 20/12 (khuya)** (xem nhật ký). Còn: người dùng hỏi thử vài chi tiết cũ để kiểm tra; hụt thì gộp lại từ `_backup/CLAUDE.truoc-tach-2012.md`.
 - **Bug từ đợt kiểm thử 20/12** — ĐÃ SỬA (tối 20/12): 1, 2, 3, 5. CÒN: 4, 6, 7. Danh sách gốc: (1) trang tổng · Lộ trình hôm nay: việc tự nhận ra (`planAuto`) không được lưu vào `hub:plan` → dải T2–CN luôn trống; (2) việc Từ vựng chỉ tự tick khi 0 thẻ đến hạn (thẻ bậc 6 / 12 tiếng làm gần như không bao giờ đạt) → nên dùng luật chuỗi ngày (`cl` hoặc ≥ 20 thẻ trong `stv:log`); (3) điện thoại: biểu đồ “Đã ôn 14 ngày qua” ở Tổng quan tràn khung (ô con của `.pcharts` cần `min-width:0`); (4) dữ liệu tách PDF lỗi 11 mục: key `(constant)+Companion`, `deflate/ˌdiːˈfleɪt/`, `get by (+on/in/with sth)` (có tiến độ); IPA lọt vào nghĩa: term, process, tile, bit, burn the midnight oil (“khyua”); từ khác dính vào nghĩa: spread (+circular), clutter (+geothermal); admission “N(n)” — sửa trong `stv_data_base.json`, đổi key thì chuyển tiến độ; (5) trang từ chưa có phần AI hiện một khung trắng rỗng (`.card.wcard.wx` chỉ chứa `#sugsec` rỗng); (6) `stvm` “verse” có `w` = “VERSE” (bôi đen chữ in hoa trên web) → nên đưa về chữ thường khi nhận hộp thư; (7) điện thoại chưa đăng nhập: nhãn ☁️ dài che nút Bắt đầu ôn ở `#/batdau`.
-- **Đề xuất từ đợt kiểm thử 20/12**: dàn đều ngày đến hạn (fuzz ±5–10 % khoảng ôn; mai 641 thẻ); xem lại thói quen chấm (7 ngày qua thẻ cũ gần như 100 % bấm Dễ, 0 lần Quên → “đã thuộc” có thể cao hơn thực tế); `stv:chk` 110 KB đồng bộ cả khối mỗi lần soát nghĩa (tách từng dòng nếu dùng nhiều); thêm kiểm tra “nghĩa có phiên âm / từ khác dính vào” vào Kiểm tra sổ đợt 4; sửa test `t_hub` theo thứ trong tuần.
+- **Đề xuất từ đợt kiểm thử 20/12**: ~~dàn đều ngày đến hạn~~ xong 21/12 (fuzz + load balancer khi chấm; CHƯA dàn lại các thẻ đang dồn sẵn — “cách 3”, chờ người dùng quyết: sửa ngày hẹn hàng loạt trên mây, cần sao lưu + xem trước); xem lại thói quen chấm (7 ngày qua thẻ cũ gần như 100 % bấm Dễ, 0 lần Quên → “đã thuộc” có thể cao hơn thực tế); `stv:chk` 110 KB đồng bộ cả khối mỗi lần soát nghĩa (tách từng dòng nếu dùng nhiều); thêm kiểm tra “nghĩa có phiên âm / từ khác dính vào” vào Kiểm tra sổ đợt 4; sửa test `t_hub` theo thứ trong tuần.
 - **Người dùng**: (đã xong 20/12: push repo; sao lưu hằng ngày chạy xanh) — còn: thử workflow “Khôi phục theo ngày” nếu chưa thử; (3) cất file zip sao lưu 20/12 lên Drive (có API key — giữ kín); (4) mở 🩺 Kiểm tra sổ trên các máy, báo nếu có mục lạ.
 - ~~Giai đoạn 4~~ xong 20/12/2026 (tối): đã xoá schema `sao_luu`.
 - **Giai đoạn 5**: số thẻ đến hạn trên icon extension (badge) + nhắc ôn hằng ngày.
