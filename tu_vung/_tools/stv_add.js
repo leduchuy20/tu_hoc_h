@@ -1096,6 +1096,27 @@ async function cloudInbox(C, mode) {
     const a = location.hash.split("/")[1] || ""; if (["", "w", "day", "mine", "lich", "add"].includes(a)) route();
   }
 }
+/* ---------- từ bôi đen chữ IN HOA trên web (21/12/2026, bug 6: thẻ “VERSE”) ----------
+   Cả cụm viết hoa (≥ 2 chữ cái, không có chữ thường) → lấy cách viết của AI (ai.lemma / lemma / ai.word) nếu chỉ khác hoa / thường và có chữ thường;
+   AI cũng viết hoa hết → viết tắt thật (NASA, CEO), giữ nguyên; không có AI → ≤ 4 chữ cái giữ nguyên (có thể là viết tắt), dài hơn thì viết thường. */
+function wCase(w, a, lemma) {
+  w = String(w || "").trim(); const L = w.replace(/[^A-Za-z]/g, "");
+  if (L.length < 2 || /[a-z]/.test(w)) return w;
+  const lw = w.toLowerCase(), cs = [a && a.lemma, lemma, a && a.word].map(x => String(x || "").trim()).filter(x => x && x.toLowerCase() === lw);
+  const c = cs.find(x => /[a-z]/.test(x)); if (c) return c;
+  if (cs.length) return w;
+  return L.length <= 4 ? w : lw;
+}
+function caseOne(m) {   // sửa tại chỗ một từ tự thêm; true nếu có đổi
+  if (!m || !m.w) return false; const w2 = wCase(m.w, m.ai, m.lemma); if (w2 === m.w) return false;
+  m.w = w2; if (m.ai && String(m.ai.word || "").toLowerCase() === w2.toLowerCase()) m.ai.word = w2; return true;
+}
+function mineCaseFix() {   // một lần sau khi mở Sổ (sau lượt đồng bộ đầu): sửa các từ đã nhận trước khi có wCase
+  MINE = get("mine", {}); let n = 0;
+  for (const k of Object.keys(MINE)) if (caseOne(MINE[k])) { MINE[k].up = Date.now(); n++; }
+  if (n) { saveMine(); syncMine(); if (typeof liveRedraw === "function") liveRedraw(); }
+  return n;
+}
 function inboxApply(its) {
   MINE = get("mine", {}); SRS = get("srs", SRS); XS = get("xs", {}); syncMine();   // đọc lại bản mới nhất (vừa đồng bộ xong có thể đã kéo dữ liệu máy khác về)
   let add = 0, due = 0, sense = 0; const need = [];
@@ -1115,7 +1136,8 @@ function inboxApply(its) {
     const s = a ? a.senses.map(x => [x.pos, x.ipa, x.vi]) : [];
     MINE[k] = { w: it.w, at: it.t, s, ai: a, dict: null, img: null, emoji: (a && a.emoji) || "", ctx: it.ctx || "", ref: it.url || "", tags: [], ok: false, lemma: (a && a.lemma) || "",
       t: rootsFor(it.w, a && a.lemma, a && a.parts), src: "ext" };
-    if (!s.length) need.push({ w: it.w, ctx: it.ctx || "" });
+    caseOne(MINE[k]);   // bôi đen chữ in hoa (VERSE) → verse
+    if (!s.length) need.push({ w: wCase(it.w, a), ctx: it.ctx || "" });
     add++;
   }
   if (sense) put("xs", XS);
@@ -1489,3 +1511,4 @@ async function lfRun() {
 /* ================= khởi động ================= */
 AUTO_READY = loadAuto(); EN_READY = loadEn(); REL_READY = loadRel(); saveSRS(); route();
 lfSoon(4000);   // sau lần kéo dữ liệu đầu tiên của đồng bộ mây
+setTimeout(mineCaseFix, 4500);   // từ in hoa nhận trước 21/12 (VERSE)

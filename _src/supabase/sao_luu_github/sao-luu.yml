@@ -1,11 +1,12 @@
 # Sao lưu Góc tự học HẰNG NGÀY (20/12/2026; trước là hằng tuần). Trong repo RIÊNG TƯ (không phải tu_hoc_h công khai), file
-# .github/workflows/sao-luu.yml có nội dung y hệt file này. Cần ở thư mục gốc repo: sao_luu.sh, xuat_dong.py, luu_dong.sh.
+# .github/workflows/sao-luu.yml có nội dung y hệt file này. Cần ở thư mục gốc repo: sao_luu.sh, xuat_dong.py, luu_dong.sh, kiem_tra.sh, kiem_tra.sql.
 # Secret: SUPABASE_DB_URL = chuỗi kết nối “Session pooler” (Supabase Dashboard → Connect), đã thay [YOUR-PASSWORD].
 # Mỗi ngày làm 2 việc:
 #   1. File .zip “sao-luu-<ngày>” giữ 30 ngày (Actions → lần chạy → Artifacts) — khôi phục nhanh bằng “⬆ Khôi phục từ file”.
 #   2. Ghi vào thư mục du_lieu/ của repo dạng TỪNG DÒNG (không có API key) rồi commit — giữ mãi, chỉ lưu phần đổi.
 #      Lấy lại một ngày bất kỳ: workflow “Khôi phục theo ngày” (khoi-phuc.yml).
-# Lần chạy lỗi (mất kết nối, số thẻ ôn tụt bất thường, repo bị chuyển sang công khai) → GitHub gửi email báo.
+# 3. (21/12/2026) Kiểm tra dữ liệu bằng kiem_tra.sh + kiem_tra.sql (CHỈ ĐỌC): dòng hỏng, thẻ sai luật, thẻ giảm lượt ôn, thẻ mất dòng, khối kv cũ quay lại.
+# Lần chạy lỗi (mất kết nối, số thẻ ôn tụt bất thường, dữ liệu có lỗi, repo bị chuyển sang công khai) → GitHub gửi email báo.
 name: Sao lưu Supabase hằng ngày
 
 on:
@@ -59,8 +60,17 @@ jobs:
       - name: Ghi lịch sử từng dòng (giữ mãi)
         run: bash luu_dong.sh out
 
-      - name: Báo lỗi số thẻ ôn tụt
-        if: steps.xuat.outputs.tut == '1'
+      - name: Kiểm tra dữ liệu (chỉ đọc)
+        id: kiemtra
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          echo "::error::Số thẻ ôn tụt bất thường — xem bước “Xuất dữ liệu”. Bản hôm nay vẫn được lưu; bản các ngày trước còn nguyên trong lịch sử."
+          # lỗi dữ liệu → ghi lại, để bước cuối báo đỏ (bản sao lưu hôm nay đã được lưu ở các bước trên)
+          if bash kiem_tra.sh; then echo "loi=0" >> "$GITHUB_OUTPUT"; else echo "loi=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Báo lỗi
+        if: steps.xuat.outputs.tut == '1' || steps.kiemtra.outputs.loi == '1'
+        run: |
+          if [ "${{ steps.xuat.outputs.tut }}" = "1" ]; then echo "::error::Số thẻ ôn tụt bất thường — xem bước “Xuất dữ liệu”. Bản hôm nay vẫn được lưu; bản các ngày trước còn nguyên trong lịch sử."; fi
+          if [ "${{ steps.kiemtra.outputs.loi }}" = "1" ]; then echo "::error::Dữ liệu có lỗi — xem bước “Kiểm tra dữ liệu” (bảng tóm tắt của lần chạy). Chưa sửa gì trên Supabase."; fi
           exit 1

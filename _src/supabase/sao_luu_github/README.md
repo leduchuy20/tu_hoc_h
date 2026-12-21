@@ -7,7 +7,12 @@ Gói miễn phí của Supabase **không tự sao lưu**. Repo này (để **RI�
 
 - Gồm: tiến độ mọi khoá, thẻ ôn, từ của tôi, phần AI, Từ liên quan, Anh – Anh, ảnh, hộp thư.
 - Không gồm: bảng tài khoản (mật khẩu), lịch sử 30 ngày trên Supabase (`kv_history`, `docs_history`).
-- Lần chạy nào lỗi (mất kết nối, số thẻ ôn tụt bất thường, repo bị chuyển sang công khai) thì GitHub gửi email báo.
+- **Kiểm tra dữ liệu** (từ 21/12/2026, `kiem_tra.sh` + `kiem_tra.sql`, CHỈ ĐỌC): sau khi sao lưu, đối chiếu dữ liệu trên Supabase:
+  - ❌ lỗi (lần chạy đỏ + email): dòng dữ liệu Sổ hỏng (JSON), thẻ ôn sai luật (hạn ôn, khoảng ôn, độ dễ, số lần ôn), thẻ có bản cũ trong 30 ngày ôn NHIỀU lần hơn hiện tại (mất lượt ôn — thẻ đã “Bỏ qua” trong 🩺 Kiểm tra sổ thì thôi), thẻ có lịch sử mà dòng trên mây biến mất, khối kv `stv:srs` / `stv:mine` cũ quay lại;
+  - ⚠️ cảnh báo (vàng, không đỏ): từ extension nằm trong hộp thư > 1 ngày, từ tự thêm tên trống / viết HOA toàn bộ, database > 400 MB;
+  - ℹ️ thông tin: thẻ quá hạn > 30 ngày, ngày nhiều thẻ đến hạn nhất trong 7 ngày tới, dung lượng database.
+  Kết quả nằm trong bảng tóm tắt của mỗi lần chạy (tab Actions → bấm lần chạy).
+- Lần chạy nào lỗi (mất kết nối, số thẻ ôn tụt bất thường, dữ liệu có lỗi, repo bị chuyển sang công khai) thì GitHub gửi email báo.
 - Repo **phải để riêng tư**: workflow tự kiểm tra và dừng nếu repo công khai.
 
 ## Thư mục `du_lieu/`
@@ -27,7 +32,7 @@ Xem lịch sử một nhóm từ: mở file trên GitHub → **History**, bấm 
 
 1. **Tạo repo riêng tư**: vào <https://github.com/new>, đặt tên ví dụ `tu_hoc_sao_luu`, chọn **Private**, bấm Create repository. Không dùng repo công khai `tu_hoc_h`.
 2. **Đưa file vào repo** (làm ngay trên trang GitHub của repo):
-   - **Add file → Upload files**: kéo vào 5 file `sao_luu.sh`, `xuat_dong.py`, `luu_dong.sh`, `dung_lai.py`, `khoi_phuc.sh` (lấy từ `D:\experiences\goc_tu_hoc\_src\supabase\sao_luu_github\`; kéo cả `README.md` này nếu muốn) → Commit changes.
+   - **Add file → Upload files**: kéo vào 7 file `sao_luu.sh`, `xuat_dong.py`, `luu_dong.sh`, `dung_lai.py`, `khoi_phuc.sh`, `kiem_tra.sh`, `kiem_tra.sql` (lấy từ `D:\experiences\goc_tu_hoc\_src\supabase\sao_luu_github\`; kéo cả `README.md` này nếu muốn) → Commit changes.
    - **Add file → Create new file**: ô tên file gõ đúng `.github/workflows/sao-luu.yml` (gõ cả dấu `/`). Mở file `sao-luu.yml` ở thư mục trên máy bằng Notepad, chép toàn bộ, dán vào → Commit changes.
    - Làm tương tự cho `.github/workflows/khoi-phuc.yml` (nội dung = file `khoi-phuc.yml`).
 3. **Lấy chuỗi kết nối database**: Supabase Dashboard → project Góc tự học → nút **Connect** ở trên cùng → **Session pooler** → chép chuỗi dạng
@@ -37,6 +42,12 @@ Xem lịch sử một nhóm từ: mở file trên GitHub → **History**, bấm 
    - Mình (Claude) không cần và không nên thấy chuỗi này. Bạn tự dán ở bước 4.
 4. **Dán vào GitHub Secrets**: repo → Settings → Secrets and variables → Actions → **New repository secret** · Name: `SUPABASE_DB_URL` · Secret: chuỗi ở bước 3 → Add secret.
 5. **Chạy thử**: tab **Actions** → “Sao lưu Supabase hằng ngày” → **Run workflow** → đợi khoảng 1 phút để thấy dấu ✓ xanh. Trong lần chạy có bảng tóm tắt, mục **Artifacts** `sao-luu-<ngày>`, và trên trang repo xuất hiện thư mục `du_lieu/` cùng commit “Sao lưu <ngày>”.
+
+## Thêm bước kiểm tra dữ liệu (21/12/2026, đã cài sao lưu hằng ngày từ trước)
+
+1. **Add file → Upload files**: kéo vào 2 file `kiem_tra.sh`, `kiem_tra.sql` → Commit changes.
+2. Mở `.github/workflows/sao-luu.yml` trong repo → bấm ✏️ (Edit) → xoá hết, dán nội dung file `sao-luu.yml` mới → Commit changes.
+3. Chạy tay “Sao lưu Supabase hằng ngày” một lần → mở lần chạy, xem bảng “🩺 Kiểm tra dữ liệu” trong phần tóm tắt.
 
 ## Nâng cấp từ bản hằng tuần (đã cài từ trước)
 
@@ -67,4 +78,5 @@ Muốn quay một khoá tiến độ về hôm trước thì dùng “🕘 Lịc
 - Đổi mật khẩu database thì cập nhật lại secret `SUPABASE_DB_URL`, nếu không lần chạy sau sẽ lỗi và GitHub gửi email.
 - Chạy mỗi ngày cũng giữ cho Supabase không coi project là bỏ không (gói Free tạm dừng sau 7 ngày không hoạt động).
 - Chạy thử trên máy: `SUPABASE_DB_URL="…" bash sao_luu.sh out && PUSH=0 bash luu_dong.sh out` (cần `psql`, `python3`, đứng trong một repo git).
-- Mã nguồn gốc: `_src/supabase/sao_luu_github/` trong thư mục Góc tự học. Test: `_src/supabase/tests/t_backup_job.py`, `t_sao_luu_dong.py`, `t_restore_dong.py`.
+- Mã nguồn gốc: `_src/supabase/sao_luu_github/` trong thư mục Góc tự học. Test: `_src/supabase/tests/t_backup_job.py`, `t_sao_luu_dong.py`, `t_restore_dong.py`, `t_kiem_tra.py`.
+- Chạy thử kiểm tra trên máy: `SUPABASE_DB_URL="…" bash kiem_tra.sh` (chỉ cần `psql`).

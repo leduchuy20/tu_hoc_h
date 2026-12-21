@@ -21,10 +21,13 @@ def ok(c, m):
 
 sb = SB()
 SBCFG = json.dumps({"url": sb.url, "key": KEY})
+PDF11 = ["term", "process", "spread", "tile", "burn the midnight oil", "bit", "clutter", "admission", "(constant)+companion", "deflate/ˌdiːˈfleɪt/", "get by (+on/in/with sth)"]
 def device(b, **kw):
     ctx = b.new_context(viewport=kw.pop("viewport", {"width": 1200, "height": 900}), accept_downloads=True, **kw)
     sb.setup(ctx); ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, body=""))
     ctx.add_init_script("if (location.protocol.indexOf('http') === 0) localStorage.setItem('cloud:sbcfg', %s);" % json.dumps(SBCFG))
+    # đợt 4 (21/12/2026): sổ PDF có sẵn 11 thẻ lỗi tách PDF (mục F, ⚠️) → Bỏ qua sẵn để các phép “Sổ khớp với mây” chỉ đo phần đồng bộ (đợt 4 test riêng ở _src/tests/t_check_dot4.py)
+    ctx.add_init_script("try { const o = JSON.parse(localStorage.getItem('stv:ktok') || '{}'); %s.forEach(k => o['pdf:' + k] = 1); localStorage.setItem('stv:ktok', JSON.stringify(o)); } catch (e) {}" % json.dumps(PDF11))
     ctx.block = False
     ctx.route(sb.url + "/rest/v1/docs*", lambda r: r.abort() if (ctx.block and (r.request.method == "POST" or "or=" in r.request.url)) else r.fallback())   # chặn gửi + lần kéo tăng dần của đồng bộ nền; lần đọc toàn bộ của trang Kiểm tra vẫn qua
     ctx.route(sb.url + "/rest/v1/inbox*", lambda r: r.abort() if (ctx.block and r.request.method == "DELETE") else r.fallback())   # Sổ nhận rồi cũng không xoá được khỏi hộp thư

@@ -10,7 +10,11 @@
      (hoặc bạn đã ↶ hoàn tác / 🕘 khôi phục); thẻ / từ tự thêm đã xoá trong 30 ngày. Từng từ: “↩ Lấy lại bản cũ” / “Bỏ qua” (stv:ktok, đồng bộ).
    ⑤ Đợt 3 — dữ liệu TRONG MÁY (ktData, không cần mạng): B1 thẻ mồ côi (tiến độ ôn của từ không còn trong sổ) · B2 số liệu ôn vô lý (hạn ôn / khoảng ôn /
      độ dễ / số lần ôn sai luật next()) → Chuẩn hoá · C1 lệch dạng (lfNeed, viết lại bằng lfFix) · C2 phần AI hỏng (0 nghĩa / không ví dụ) → AI viết lại
-     · C3 từ tự thêm không có nghĩa → mở trang sửa · D1 thẻ trùng (canonKey + chính tả Anh – Mỹ, hoặc lemma AI trỏ tới thẻ khác) → chỉ báo. C7 nằm ở ②. */
+     · C3 từ tự thêm không có nghĩa → mở trang sửa · D1 thẻ trùng (canonKey + chính tả Anh – Mỹ, hoặc lemma AI trỏ tới thẻ khác) → chỉ báo. C7 nằm ở ②.
+   ⑥ Đợt 4 (21/12/2026, cũng trong ktData, không cần mạng, CHỈ BÁO — không nút sửa hàng loạt): F lỗi tách PDF (phiên âm lọt vào nghĩa, khoá lạ,
+     rác loại từ “N(n)”) · C4 AI báo không phải từ thật · E nghĩa nghi sai của 🔎 Soát nghĩa chưa xử lý · B3 thẻ quá hạn > 30 ngày · C6 câu gặp không
+     chứa từ (ktCtxHas) · C8 Anh – Anh viết cho nghĩa cũ (!enFresh) · D2 nghĩa lặp trong một thẻ (cùng loại từ) · D3 nghĩa sửa / nghĩa bổ sung /
+     kết quả soát trỏ tới từ hoặc nghĩa không còn. Bỏ qua → stv:ktok "<loại>:<khoá>". C5 (IPA của dạng chia) không làm: không kiểm chứng được nếu không có từ điển. */
 var KTG = [
   ["both", "⚠️", "Cả hai cùng đổi, khác nhau", "Máy này và máy khác cùng sửa từ này từ lần khớp trước. Sửa = gộp (thẻ ôn nhiều lần hơn thắng; từ tự thêm bản mới hơn thắng)."],
   ["gone", "⚠️", "Trên mây đã đánh dấu xoá", "Máy này có (và đã sửa) nhưng trên mây ghi là đã xoá. Sửa = giữ bản trên máy, gửi lại lên mây."],
@@ -145,14 +149,48 @@ function ktData() {
     addP(o, w.k, canonKey(o) === canonKey(w.k) ? "cùng một từ (khác ngoặc / sb, sth)" : "chính tả Anh – Mỹ"); }); if (!g.includes(w.k)) g.push(w.k); grp.set(v, g); }); });
   WORDS.forEach(w => { const x = w.x, lm = String((x && (x.lemma || (x.ai && x.ai.lemma))) || "").toLowerCase().trim(); if (!lm || lm === w.k || !ktInfl(w.k, lm)) return; const b = KEY[lm] ? lm : findKey(lm); if (b && b !== w.k) addP(w.k, b, `“${w.w}” là dạng chia của “${lm}” (theo phần AI)`); });
   D.dup = [...pairs.values()];
+  // ---------- ⑥ đợt 4 (21/12/2026) ----------
+  const td = today(), IPAC = /[ˈˌəʃʒθðŋɪʊɔæɑʌːɜɒ]/, nvS = x => norm(String(x || "")).replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/^((mot|su|cai|viec|nhung|cac|nguoi|dieu)\s+)+/, "").trim();
+  D.pdf = []; D.nf = []; D.old = []; D.ctx = []; D.en = []; D.d2 = []; D.dang = [];
+  WORDS.forEach(w => {
+    const k = w.k;
+    if (!w.mine && !ign["pdf:" + k]) {   // F: lỗi tách PDF (nghĩa đang hiện — đã sửa bằng ✏️ Sửa nghĩa thì thôi)
+      const why = [];
+      if (IPAC.test(w.w) || /\+/.test(w.w.replace(/\([^)]*\)/g, "")) || /\(\s*\+/.test(w.w)) why.push("tên thẻ lạ (dính phiên âm / ghi chú ngữ pháp)");
+      baseS(w).forEach((x, i) => { const v = String(x[2] || ""); if (IPAC.test(v)) why.push(`nghĩa ${i + 1} có phiên âm lọt vào`); if (/(^|\s)[NVA]\s*\((n|v|adj|adv)\)/i.test(v)) why.push(`nghĩa ${i + 1} có chữ loại từ thừa`); });
+      if (why.length) D.pdf.push({ k, why });
+    }
+    const s0 = SRS[k]; if (s0 && typeof s0.d === "number" && !s0.t && s0.d < td - 30) D.old.push(k);   // B3
+    const c = (w.x && w.x.ctx) || (w.ej && w.ej.c) || "";   // C6
+    if (c && !ign["ctx:" + k] && !ktCtxHas(w.w, c)) D.ctx.push({ k, c });
+    if (enOk(w) && !enFresh(w)) D.en.push(k);   // C8
+    if (!ign["d2:" + k]) { const seen = {}; w.s.forEach((x, i) => { const n = nvS(x[2]); if (!n) return; const id = (x[0] || "") + "|" + n; if (seen[id] != null) D.d2.push({ k, a: seen[id] + 1, b: i + 1, v: x[2] }); else seen[id] = i; }); }   // D2
+  });
+  for (const k of Object.keys(MINE)) { const a = MINE[k] && MINE[k].ai; if (a && a.found === false && !ign["nf:" + k]) D.nf.push(k); }   // C4
+  for (const k of Object.keys(FIX)) { const w = KEY[k], v = FIX[k] && FIX[k].v || {}; if (!Object.keys(v).length) continue;   // D3
+    if (!w) D.dang.push({ k, why: "nghĩa bạn sửa cho từ không còn trong sổ" }); else { const n = (w.o || []).length; const bad = Object.keys(v).filter(i => +i >= n && v[i] !== ""); if (bad.length) D.dang.push({ k, why: `nghĩa sửa ở vị trí ${bad.map(i => +i + 1).join(", ")} mà thẻ chỉ có ${n} nghĩa` }); } }
+  for (const k of Object.keys(XS)) if ((XS[k] || []).length && !KEY[k]) D.dang.push({ k, why: "nghĩa gặp trên web cho từ không còn trong sổ" });
+  for (const k of Object.keys(CHK)) { const c = CHK[k]; if (!c || typeof c !== "object") continue; const w = KEY[k];
+    if (!w) { if (c.st === "o") D.dang.push({ k, why: "kết quả 🔎 Soát nghĩa cho từ không còn trong sổ" }); continue; }
+    const n = baseS(w).length, bad = (c.b || []).filter(i => +i >= n); if (bad.length && c.st === "o") D.dang.push({ k, why: `🔎 Soát nghĩa chỉ vào nghĩa ${bad.map(i => +i + 1).join(", ")} mà thẻ chỉ có ${n} nghĩa` }); }
+  D.dang = D.dang.filter(x => !ign["dang:" + x.k]);
+  D.chk = chkOpen().map(w => w.k);   // E
   return D;
+}
+// C6: câu gặp có chứa từ không — dễ dãi hơn formsRx (thẻ điền từ): mỗi chữ chính của từ (≥ 3 ký tự, bỏ sb / sth / someone…) phải có trong câu,
+// so theo gốc bỏ 2 chữ cuối (glory → glorifies, depend → dependent, finite → infinitely), không cần liền nhau (sort something out).
+function ktCtxHas(word, c) {
+  const q = x => String(x || "").toLowerCase().replace(/[’‘`´]/g, "'");
+  const t = q(c), ws = q(word).replace(/\([^)]*\)/g, " ").replace(/\+.*$/, "").replace(SBRX, " ").replace(/\b(someone's|somebody's|one's|someone|something)\b/g, " ").split(/[^a-z']+/).filter(x => x.replace(/'/g, "").length >= 3);
+  if (!ws.length) return true;
+  return ws.every(x => t.includes(x.length > 4 ? x.slice(0, -2) : x.length === 4 ? x.slice(0, 3) : x));
 }
 function ktInfl(w, b) {   // w có phải dạng chia (-s, -ed, -ing, -er/-est…) của từ đơn b không — tránh bắt cụm (used to → use) hay từ ghép
   if (/[^a-z]/.test(w) || /[^a-z]/.test(b) || w.length <= b.length) return false;
   const st = b.replace(/e$/, ""), y = b.replace(/y$/, "i"), dd = b + b.slice(-1);
   return [b + "s", b + "es", b + "ed", b + "d", b + "ing", st + "ing", y + "es", y + "ed", dd + "ed", dd + "ing", b + "er", b + "est", b + "r", b + "st", y + "er", y + "est", dd + "er", dd + "est"].includes(w);
 }
-const KD_WARN = ["bad", "lf", "aib", "nom"];
+const KD_WARN = ["bad", "lf", "aib", "nom", "pdf", "nf", "chk"];   // ⚠️ (đếm vào tổng cần xem); còn lại ℹ️
 const ktDataWarn = () => KT.data ? KD_WARN.reduce((n, k) => n + KT.data[k].length, 0) : 0;
 async function ktDataFix(act, btn) {   // nút của từng nhóm đợt 3 (bấm mới chạy)
   const D = KT.data; if (!D || KT.dfix) return;
@@ -209,6 +247,23 @@ function ktDataHTML() {
     lst(D.orph, k => `<div class="ktr"><b class="ktw">${esc(k)}</b><div class="ktv"><span>${esc(srsBrief(SRS[k]))}</span><span>${ign("o", k)}</span></div></div>`));
   if (D.dup.length) h += ktBox("d-dup", false, "ℹ️", "D1 · Có thể là thẻ trùng", D.dup.length, "Hai thẻ có vẻ là cùng một từ, ôn riêng nên tiến độ bị chia đôi. Chỉ báo — xem rồi tự quyết (xoá một thẻ ở trang từ) hoặc Bỏ qua.",
     lst(D.dup, x => `<div class="ktr"><span class="ktw">${ktW(x.a)} ⇄ ${ktW(x.b)}</span><div class="ktv"><span>${esc(x.why)}</span><span>${esc(x.a)}: ${esc(srsBrief(SRS[x.a]))}</span><span>${esc(x.b)}: ${esc(srsBrief(SRS[x.b]))}</span><span>${ign("dup", x.a + "|" + x.b)}</span></div></div>`));
+  // ⑥ đợt 4 — chỉ báo
+  if (D.pdf.length) h += ktBox("d-pdf", true, "⚠️", "F · Lỗi khi tách sổ PDF", D.pdf.length, "Phiên âm hoặc chữ thừa lọt vào nghĩa / tên thẻ lúc đọc file PDF. Nghĩa sai: mở trang từ → ✏️ Sửa nghĩa. Tên thẻ lạ: cần sửa trong dữ liệu sổ (nhờ Claude — tiến độ ôn được chuyển theo).",
+    lst(D.pdf, x => `<div class="ktr">${ktW(x.k)}<div class="ktv"><span>${esc(x.why.join(" · "))}</span><span>${esc(baseS(KEY[x.k]).map(s => s[2]).join(" | ").slice(0, 160))}</span><span>${ign("pdf", x.k)}</span></div></div>`));
+  if (D.nf.length) h += ktBox("d-nf", true, "⚠️", "C4 · AI báo không phải từ thật", D.nf.length, "Lúc thêm từ, AI trả lời “không tìm thấy từ này” — có thể gõ / bôi đen nhầm chữ, hoặc là tên riêng. Mở trang sửa để tra lại, xoá nếu nhầm, hoặc Bỏ qua.",
+    lst(D.nf, k => `<div class="ktr">${ktW(k)}<div class="ktv"><span><a class="btn ghost sm" href="#/add/${encodeURIComponent(k)}/edit">✏️ Mở trang sửa</a> ${ign("nf", k)}</span></div></div>`));
+  if (D.chk.length) h += ktBox("d-chk", true, "⚠️", "E · Nghĩa nghi sai chưa xử lý (🔎 Soát nghĩa)", D.chk.length, "AI soát nghĩa thấy có nghĩa có thể dịch sai mà bạn chưa chọn dùng nghĩa đề xuất / tự sửa / giữ nguyên. Khi ôn, mặt sau các thẻ này có dòng ⚠️.",
+    `<div class="ktchips">${D.chk.slice(0, 60).map(ktW).join("")}</div>` + ktMore(D.chk.length) + `<div class="row" style="padding:4px 16px 14px"><a class="btn acc sm" href="#/soat">🔎 Mở danh sách Nghĩa cần xem lại</a></div>`);
+  if (D.old.length) h += ktBox("d-old", false, "ℹ️", "B3 · Thẻ quá hạn hơn 30 ngày", D.old.length, "Đến hạn từ hơn một tháng trước mà chưa ôn. Lượt ôn luôn lấy thẻ quá hạn lâu nhất trước, nên chỉ cần ôn đều là hết — không cần sửa.",
+    `<div class="ktchips">${D.old.slice(0, 60).map(ktW).join("")}</div>` + ktMore(D.old.length));
+  if (D.ctx.length) h += ktBox("d-ctx", false, "ℹ️", "C6 · Câu gặp không chứa từ", D.ctx.length, "Câu bạn gặp từ này (dán / bôi đen / eJOY) không có chữ của từ (kể cả dạng -s, -ed, -ing) — thẻ “điền vào câu” sẽ không dùng được câu này. Thường do bôi đen lệch hoặc từ đổi dạng đặc biệt.",
+    lst(D.ctx, x => `<div class="ktr">${ktW(x.k)}<div class="ktv"><span>“${esc(x.c.slice(0, 140))}”</span><span>${ign("ctx", x.k)}</span></div></div>`));
+  if (D.en.length) h += ktBox("d-en", false, "ℹ️", "C8 · Anh – Anh viết cho nghĩa cũ", D.en.length, "Nghĩa tiếng Việt đã đổi (bạn sửa / thêm nghĩa) sau khi AI viết định nghĩa tiếng Anh. Mở trang từ là tự viết lại (cần API key), hoặc viết hàng loạt ở trang 📖 Anh – Anh.",
+    `<div class="ktchips">${D.en.slice(0, 60).map(ktW).join("")}</div>` + ktMore(D.en.length) + `<div class="row" style="padding:4px 16px 14px"><a class="btn ghost sm" href="#/anhanh">📖 Mở trang Anh – Anh</a></div>`);
+  if (D.d2.length) h += ktBox("d-d2", false, "ℹ️", "D2 · Nghĩa lặp trong một thẻ", D.d2.length, "Hai nghĩa giống hệt nhau (cùng loại từ) trong cùng một thẻ — thường do sổ PDF ghi từ đó ở hai ngày. Không ảnh hưởng ôn tập; muốn gọn thì ✏️ Sửa nghĩa.",
+    lst(D.d2, x => `<div class="ktr">${ktW(x.k)}<div class="ktv"><span>nghĩa ${x.a} = nghĩa ${x.b}: ${esc(x.v)}</span><span>${ign("d2", x.k)}</span></div></div>`));
+  if (D.dang.length) h += ktBox("d-dang", false, "ℹ️", "D3 · Ghi chép trỏ tới chỗ không còn", D.dang.length, "Nghĩa bạn sửa, nghĩa gặp trên web hoặc kết quả Soát nghĩa gắn với một từ / một vị trí nghĩa không còn (từ bị xoá, sổ dựng lại). Không hiện ở đâu, không ảnh hưởng ôn tập — giữ lại phòng khi thêm lại từ.",
+    lst(D.dang, x => `<div class="ktr"><b class="ktw">${KEY[x.k] ? ktW(x.k) : esc(x.k)}</b><div class="ktv"><span>${esc(x.why)}</span><span>${ign("dang", x.k)}</span></div></div>`));
   return h ? `<h2 style="margin-top:18px">🧪 Dữ liệu trong máy</h2>${h}` : "";
 }
 async function ktIdle() {   // mở thẳng #/kiemtra: chờ lượt đồng bộ lúc mở trang (bắt đầu sau 0,6 giây) chạy xong, để không so giữa lúc đang kéo dữ liệu
@@ -383,6 +438,15 @@ function ktReport() {
   DD.nom.forEach(k => L.push(`  ⚠️ C3 ${k}: chưa có nghĩa`));
   DD.orph.forEach(k => L.push(`  ℹ️ B1 ${k}: ${JSON.stringify(SRS[k])}`));
   DD.dup.forEach(x => L.push(`  ℹ️ D1 ${x.a} ⇄ ${x.b}: ${x.why}`));
+  L.push("", `[Đợt 4] F ${DD.pdf.length} · C4 ${DD.nf.length} · E ${DD.chk.length} · B3 ${DD.old.length} · C6 ${DD.ctx.length} · C8 ${DD.en.length} · D2 ${DD.d2.length} · D3 ${DD.dang.length}`);
+  DD.pdf.forEach(x => L.push(`  ⚠️ F ${x.k}: ${x.why.join(", ")}`));
+  DD.nf.forEach(k => L.push(`  ⚠️ C4 ${k}: AI báo không phải từ thật`));
+  DD.chk.forEach(k => L.push(`  ⚠️ E ${k}: nghĩa nghi sai chưa xử lý`));
+  if (DD.old.length) L.push(`  ℹ️ B3 quá hạn > 30 ngày: ${DD.old.join(", ")}`);
+  DD.ctx.forEach(x => L.push(`  ℹ️ C6 ${x.k}: ${x.c}`));
+  if (DD.en.length) L.push(`  ℹ️ C8 Anh – Anh theo nghĩa cũ: ${DD.en.join(", ")}`);
+  DD.d2.forEach(x => L.push(`  ℹ️ D2 ${x.k}: nghĩa ${x.a} = nghĩa ${x.b} (${x.v})`));
+  DD.dang.forEach(x => L.push(`  ℹ️ D3 ${x.k}: ${x.why}`));
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([L.join("\n")], { type: "text/plain;charset=utf-8" }));
   a.download = "kiem-tra-so-" + new Date().toISOString().slice(0, 10) + ".txt"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
