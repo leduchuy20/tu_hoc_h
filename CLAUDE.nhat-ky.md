@@ -12,6 +12,12 @@ Ghi NGAY sau mỗi bước làm xong (không đợi chốt phiên), thêm vào n
 - Còn dở / chờ người dùng: … (hoặc —)
 ```
 
+## 21/12/2026 (14:15) · Chốt phiên
+- Làm: kiểm tra mã nguồn — mọi file sửa / tạo trong sandbox đã nằm trên máy (stv_app.js, stv_add.js, stv_check.js, 5 test mới, `kiem_tra.sh` / `.sql`, `sao-luu.yml`, README sao lưu, `t_check.py`); người dùng đã commit (3e2ad68 lúc 14:02, cây làm việc sạch). Dựng lại `build.py tu_vung` ra đúng từng byte bản đã test (`so_tu_vung.html` md5 6fdaf680…). Gộp 2 dòng 21/12 của Nhật ký tóm tắt thành một; thêm đề xuất phiên sau vào “Việc tiếp theo”.
+- File: `CLAUDE.md` (bản trước: `_backup/CLAUDE.truoc-chot-2112.md`), file này.
+- Test: —
+- Còn dở / chờ người dùng: chép `kiem_tra.sh` + `kiem_tra.sql` + `sao-luu.yml` vào repo sao lưu riêng tư; commit lần sửa CLAUDE.md này.
+
 ## 21/12/2026 (chiều 2) · Bug 6 (từ IN HOA), kiểm tra dữ liệu hằng ngày trên GitHub Actions, 🩺 Kiểm tra sổ đợt 4
 - Làm: người dùng chọn mục 2, 3, 4 trong đề xuất sau lần kiểm tra; mục 2 chọn GitHub Actions.
   (4) **Bug 6** `stv_add.js`: `wCase(w, a, lemma)` — cả cụm viết hoa (≥ 2 chữ cái, không chữ thường) → lấy `ai.lemma` / `lemma` / `ai.word` nếu chỉ khác hoa / thường và có chữ thường; AI cũng viết hoa hết → viết tắt thật (NASA, UNESCO) giữ; không có AI → ≤ 4 chữ cái giữ, dài hơn viết thường. `caseOne(m)` sửa cả `ai.word`; gọi trong `inboxApply` (từ extension) và `mineCaseFix()` chạy MỘT lần 4,5 giây sau khi mở Sổ (từ đã lưu trước đây, đặt `up` mới để mọi máy lấy bản này) — “verse” (`w` = VERSE, ai.word = VERSE, lemma = verse) sẽ tự sửa lần đầu mở Sổ bản mới.
